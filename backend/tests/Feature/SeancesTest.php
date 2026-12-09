@@ -86,6 +86,83 @@ it('schedules passages one after another with the pause, then recalculates them'
         ->assertOk()->assertJsonPath('data.passages.*.debut', ['2026-12-11T14:00', '2026-12-11T14:20', '2026-12-11T14:40']);
 });
 
+it('adds a moderator typed freely to the team members and assigns them', function (): void {
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $connu = MembreEquipe::factory()->for($this->equipe)->create();
+
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), [
+        'passages' => [$passage->id],
+        'membres' => [$connu->id],
+        'nouveau' => ['titre' => 'Dr', 'nom' => '  RAZAFY   Hery ', 'email' => 'Hery.Razafy@Exemple.MG', 'equipe_accueil_id' => $this->equipe->id],
+        'role' => 'moderateur',
+    ])->assertOk()->assertJsonPath('message', fn (string $texte) => str_contains($texte, 'Dr RAZAFY Hery figure maintenant parmi les membres d\'équipe (EAD 1)'));
+
+    $nouveau = MembreEquipe::query()->where('email', 'hery.razafy@exemple.mg')->sole();
+    expect($nouveau->only(['titre', 'nom', 'equipe_accueil_id']))->toBe(['titre' => 'Dr', 'nom' => 'RAZAFY Hery', 'equipe_accueil_id' => $this->equipe->id])
+        ->and($nouveau->fonction->value)->toBe('membre')
+        ->and($passage->intervenants()->pluck('membres_equipe.id')->sort()->values()->all())->toBe([$connu->id, $nouveau->id]);
+});
+
+it('reuses the known person when the typed e-mail already exists', function (): void {
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $connu = MembreEquipe::factory()->for($this->equipe)->create(['email' => 'pr.rakoto@exemple.mg']);
+
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), [
+        'passages' => [$passage->id],
+        'nouveau' => ['titre' => 'Pr', 'nom' => 'RAKOTO', 'email' => 'PR.Rakoto@exemple.mg', 'equipe_accueil_id' => $this->equipe->id],
+        'role' => 'jury',
+    ])->assertOk();
+
+    expect(MembreEquipe::query()->count())->toBe(1)
+        ->and($passage->intervenants()->pluck('membres_equipe.id')->all())->toBe([$connu->id]);
+});
+
+it('creates nobody when the typed person cannot be assigned', function (): void {
+    $seance = seanceLe();
+    $a = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $b = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-10 08:15', '2026-12-10 08:45')->create();
+
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), [
+        'passages' => [$a->id, $b->id],
+        'nouveau' => ['titre' => 'Dr', 'nom' => 'RAZAFY Hery', 'email' => 'hery@exemple.mg', 'equipe_accueil_id' => $this->equipe->id],
+        'role' => 'moderateur',
+    ])->assertUnprocessable()->assertJsonPath('conflits.0', fn (string $texte) => str_contains($texte, 'Dr RAZAFY Hery ne peut pas être à deux passages'));
+
+    expect(MembreEquipe::query()->count())->toBe(0);
+});
+
+it('rejects an incomplete free entry', function (array $nouveau, string $champ): void {
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $valide = ['titre' => 'Dr', 'nom' => 'RAZAFY Hery', 'email' => 'hery@exemple.mg', 'equipe_accueil_id' => $this->equipe->id];
+
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$passage->id], 'nouveau' => [...$valide, ...$nouveau], 'role' => 'moderateur'])
+        ->assertUnprocessable()->assertJsonValidationErrors("nouveau.{$champ}");
+
+    expect(MembreEquipe::query()->count())->toBe(0);
+})->with([
+    'sans grade' => [['titre' => ''], 'titre'],
+    'sans nom' => [['nom' => '  '], 'nom'],
+    'sans e-mail' => [['email' => ''], 'email'],
+    'e-mail faux' => [['email' => 'hery'], 'email'],
+    'équipe inconnue' => [['equipe_accueil_id' => 999], 'equipe_accueil_id'],
+]);
+
+it('forbids anyone but the school from adding a moderator freely', function (string $role): void {
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+
+    $this->actingAs(User::factory()->{$role}()->create())->postJson(route('seances.affecter', $seance), [
+        'passages' => [$passage->id],
+        'nouveau' => ['titre' => 'Dr', 'nom' => 'RAZAFY Hery', 'email' => 'hery@exemple.mg', 'equipe_accueil_id' => $this->equipe->id],
+        'role' => 'moderateur',
+    ])->assertForbidden();
+
+    expect(MembreEquipe::query()->count())->toBe(0);
+})->with(['membreEad', 'doctorant']);
+
 it('never books a moderator or jury member twice at the same time, even in another session', function (): void {
     $membre = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RAKOTO Eliot', 'titre' => 'Pr']);
     $autre = MembreEquipe::factory()->for($this->equipe)->create();

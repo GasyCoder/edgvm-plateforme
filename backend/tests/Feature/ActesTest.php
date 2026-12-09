@@ -251,3 +251,26 @@ it('lists the students who already have the act before a bulk delivery, then del
         ->assertJsonPath('data.erreurs.0.message', fn (string $m) => str_contains($m, 'Déjà délivré'));
     $this->actingAs($admin)->postJson(route('actes.lot'), [...$corps, 'doublons' => 'confirmer'])->assertOk()->assertJsonCount(2, 'data.delivres');
 });
+
+it('fills the examiners of the evaluation sheet from the team members, or freely', function (): void {
+    $fiche = ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->sole();
+    $doctorant = doctorantInscrit($this->annee);
+
+    expect(collect($fiche->champs)->where('type', 'membre')->pluck('cle')->all())->toBe(['examinateur_1', 'examinateur_2', 'examinateur_3']);
+
+    $this->actingAs(superAdmin())->postJson(route('actes.store'), ['modele_acte_id' => $fiche->id, 'doctorant' => $doctorant->uuid, 'champs' => [
+        'date_audition' => '2026-11-20',
+        'examinateur_1' => 'Pr RAKOTO Jean',
+        'examinateur_2' => 'Dr Personne Hors Liste',
+        'decision_examinateurs' => 'Favorable',
+        'decision_conseil' => 'Admission',
+        'modalite_audition' => 'PRESENTIEL',
+    ]])->assertCreated();
+
+    expect(Acte::query()->sole()->contenu)->toContain('Examinateur 1 : Pr RAKOTO Jean')->toContain('Examinateur 2 : Dr Personne Hors Liste');
+
+    $this->actingAs(superAdmin())->postJson(route('modeles-actes.store'), [
+        'nom' => 'Procès-verbal', 'titre' => 'PROCÈS-VERBAL', 'corps' => '<p>Président : {{president}}</p>',
+        'champs' => [['libelle' => 'Président', 'type' => 'membre', 'obligatoire' => true]],
+    ])->assertCreated()->assertJsonPath('data.champs.0.type', 'membre');
+});

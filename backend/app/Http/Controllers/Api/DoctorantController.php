@@ -85,7 +85,7 @@ class DoctorantController extends Controller
 
         $doctorant = SituationFinanciere::avecTotaux(Doctorant::query()->whereKey($doctorant->id))->firstOrFail();
 
-        return new DoctorantResource($doctorant->load(['user', 'equipeAccueil', 'inscriptions.anneeUniversitaire', 'inscriptions.frais', 'inscriptionCourante.anneeUniversitaire', 'passages.seance']));
+        return new DoctorantResource($doctorant->load(['user', 'equipeAccueil', 'inscriptions.anneeUniversitaire', 'inscriptions.frais', 'inscriptionCourante.anneeUniversitaire', 'passages.seance', 'passages.intervenants', 'commissionLecture.equipeAccueil']));
     }
 
     /**

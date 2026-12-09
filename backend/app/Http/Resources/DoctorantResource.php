@@ -5,10 +5,13 @@ namespace App\Http\Resources;
 use App\Enums\NiveauDoctorat;
 use App\Enums\StatutInscription;
 use App\Models\Doctorant;
+use App\Models\MembreEquipe;
+use App\Models\Passage;
 use App\Models\User;
 use App\Support\SituationFinanciere;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
 
 /**
  * Dossier doctorant. Les données personnelles ne sont visibles que par l'administration et le doctorant lui-même.
@@ -66,6 +69,34 @@ class DoctorantResource extends JsonResource
                         'observation' => $passage->decision_observation,
                     ])->values()),
             ]),
+            'these' => $this->when(! $this->estCandidat() && $this->relationLoaded('passages'), fn () => [
+                'livre_depose_le' => $this->livre_depose_le?->toDateString(),
+                'lecture_le' => $this->lecture_le?->toDateString(),
+                'lecture_corrections' => $this->lecture_corrections?->value,
+                'lecture_corrections_libelle' => $this->lecture_corrections?->libelle(),
+                'lecture_observation' => $this->lecture_observation,
+                'corrections_validees_le' => $this->corrections_validees_le?->toDateString(),
+                'corrections_terminees' => $this->correctionsTerminees(),
+                'livre_final_depose_le' => $this->livre_final_depose_le?->toDateString(),
+                /* Commission de lecture : réservée à la scolarité (adresses e-mail des membres) */
+                'commission' => $user->estSuperAdmin() && $this->relationLoaded('commissionLecture')
+                    ? $this->commissionLecture->map(fn (MembreEquipe $membre) => [
+                        'id' => $membre->id,
+                        'nom_avec_titre' => $membre->nomAvecTitre(),
+                        'equipe' => $membre->equipeAccueil?->sigle,
+                        'email' => $membre->email,
+                        'informe_le' => $membre->pivot->informe_le ? Carbon::parse($membre->pivot->informe_le)->toIso8601String() : null,
+                    ])->values()->all()
+                    : null,
+                'soutenance' => ($soutenance = $this->soutenanceChargee()) ? [
+                    'seance_id' => $soutenance->seance_id,
+                    'date' => $soutenance->debut->format('Y-m-d\TH:i'),
+                    'lieu' => $soutenance->seance->lieu,
+                    'jury' => $soutenance->juryDecrit(),
+                    'mention' => $soutenance->mention?->value,
+                    'mention_libelle' => $soutenance->mention?->libelle(),
+                ] : null,
+            ]),
             'est_boursier' => $this->est_boursier,
             'visible_annuaire' => $this->visible_annuaire,
             'compte' => $this->when($user->estSuperAdmin() && $this->relationLoaded('user'), fn () => [
@@ -108,6 +139,17 @@ class DoctorantResource extends JsonResource
     /**
      * @param  array<int, int>  $rangs
      */
+    /**
+     * Soutenance parmi les passages chargés : celle qui a une mention, sinon la plus récente (séances non annulées).
+     */
+    private function soutenanceChargee(): ?Passage
+    {
+        return $this->passages
+            ->filter(fn (Passage $passage) => $passage->seance?->estSoutenance() && $passage->seance->estModifiable())
+            ->sortBy([fn (Passage $a, Passage $b) => ($a->mention === null) <=> ($b->mention === null), fn (Passage $a, Passage $b) => $b->debut <=> $a->debut])
+            ->first();
+    }
+
     private function avecRang(InscriptionResource $ressource, array $rangs, bool $detailsVisibles): InscriptionResource
     {
         $ressource->rangDerogation = $rangs[$ressource->resource->id] ?? null;

@@ -57,6 +57,10 @@ class DelivrerActe
             }
         }
 
+        if ($exigence = GabaritActe::exigenceThese($modele, $doctorant)) {
+            throw new ActeImpossible($exigence);
+        }
+
         $doctorant->loadMissing(['equipeAccueil']);
 
         return DB::transaction(function () use ($modele, $doctorant, $annee, $inscription, $champs, $par): Acte {

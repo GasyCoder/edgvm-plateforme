@@ -18,6 +18,8 @@ class MembreEquipeResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'equipe_accueil_id' => $this->equipe_accueil_id,
+            'equipe' => $this->whenLoaded('equipeAccueil', fn () => $this->equipeAccueil ? ['id' => $this->equipeAccueil->id, 'sigle' => $this->equipeAccueil->sigle] : null),
             'nom' => $this->nom,
             'titre' => $this->titre,
             'nom_avec_titre' => $this->nomAvecTitre(),
@@ -27,6 +29,7 @@ class MembreEquipeResource extends JsonResource
             'etablissement' => $this->etablissement,
             'email' => $this->email,
             'telephone' => $this->telephone,
+            'passages_count' => $this->whenCounted('passages'),
         ];
     }
 }

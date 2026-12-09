@@ -30,6 +30,11 @@ export type FonctionMembre = 'responsable' | 'encadrant' | 'membre'
 
 export interface MembreEquipe {
   id: number
+  equipe_accueil_id: number | null
+  /** Présent dans la liste des membres d'équipe ; null pour une personne extérieure */
+  equipe?: { id: number, sigle: string } | null
+  /** Passages de séance où la personne intervient (liste des membres d'équipe) */
+  passages_count?: number
   nom: string
   titre: string | null
   nom_avec_titre: string
@@ -121,6 +126,27 @@ export interface Doctorant {
   statut_libelle: string
   est_candidat?: boolean
   candidature?: Candidature
+  /** Parcours de la thèse : livre, commission de lecture, corrections, livre final, soutenance (fiche d'un doctorant) */
+  these?: {
+    livre_depose_le: string | null
+    lecture_le: string | null
+    lecture_corrections: CorrectionsThese | null
+    lecture_corrections_libelle: string | null
+    lecture_observation: string | null
+    corrections_validees_le: string | null
+    corrections_terminees: boolean
+    livre_final_depose_le: string | null
+    /** Commission de lecture (administration seulement) */
+    commission: Array<{ id: number, nom_avec_titre: string, equipe: string | null, email: string | null, informe_le: string | null }> | null
+    soutenance: {
+      seance_id: number
+      date: string
+      lieu: string | null
+      jury: string
+      mention: MentionSoutenance | null
+      mention_libelle: string | null
+    } | null
+  }
   est_boursier: boolean
   visible_annuaire: boolean
   inscription_courante?: Inscription | null
@@ -161,7 +187,7 @@ export interface PieceJointe {
 export interface ChampModele {
   cle: string
   libelle: string
-  type: 'texte' | 'texte_long' | 'date' | 'heure' | 'choix'
+  type: 'texte' | 'texte_long' | 'date' | 'heure' | 'choix' | 'membre'
   options?: string[]
   obligatoire?: boolean
 }
@@ -300,8 +326,10 @@ export interface Candidature {
   presentations?: { seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, observation: string | null }[]
 }
 
-export type TypeSeance = 'seminaire' | 'etat_avancement' | 'presentation_projet' | 'autre'
-export type RoleIntervenant = 'moderateur' | 'jury'
+export type TypeSeance = 'seminaire' | 'etat_avancement' | 'presentation_projet' | 'soutenance' | 'autre'
+export type RoleIntervenant = 'moderateur' | 'jury' | 'president' | 'rapporteur' | 'examinateur' | 'directeur'
+export type MentionSoutenance = 'honorable' | 'tres_honorable' | 'tres_honorable_felicitations'
+export type CorrectionsThese = 'aucune' | 'mineures' | 'majeures'
 
 export interface IntervenantPassage {
   id: number
@@ -328,7 +356,10 @@ export interface PassageSeance {
   decision_libelle: string | null
   decision_observation: string | null
   decision_notifiee_le: string | null
-  doctorant: { id: string, nom_complet: string, matricule: string, photo_url: string | null, niveau: string | null, est_derogation: boolean, equipe: string | null, statut: Doctorant['statut'], admis_le: string | null }
+  /** Soutenance : résultat du jury */
+  mention: MentionSoutenance | null
+  mention_libelle: string | null
+  doctorant: { id: string, nom_complet: string, matricule: string | null, livre_final_depose_le: string | null, photo_url: string | null, niveau: string | null, est_derogation: boolean, equipe: string | null, statut: Doctorant['statut'], admis_le: string | null }
   intervenants: IntervenantPassage[]
 }
 
@@ -347,6 +378,10 @@ export interface Seance {
   annee_universitaire_id: number | null
   exige_paiement_solde: boolean
   pour_candidats: boolean
+  est_soutenance: boolean
+  /** Rôles possibles pour les intervenants (modérateur et jury, ou jury de soutenance) */
+  roles: { valeur: RoleIntervenant, libelle: string }[]
+  annoncee_le: string | null
   statut: 'brouillon' | 'publiee' | 'annulee'
   statut_libelle: string
   convocations_envoyees_le: string | null

@@ -6,15 +6,18 @@ use App\Enums\FonctionMembre;
 use Database\Factories\MembreEquipeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
- * Personne d'une équipe d'accueil : responsable, encadrant (directeur de thèse) ou membre.
+ * Membre d'équipe : responsable, encadrant (directeur de thèse) ou membre d'une équipe d'accueil,
+ * ou personne extérieure sans équipe. Répertoire réutilisé pour les modérateurs et les jurys.
  */
 #[Table('membres_equipe')]
-#[Fillable(['nom', 'titre', 'fonction', 'specialite', 'etablissement', 'email', 'telephone'])]
+#[Fillable(['equipe_accueil_id', 'nom', 'titre', 'fonction', 'specialite', 'etablissement', 'email', 'telephone'])]
 class MembreEquipe extends Model
 {
     /** @use HasFactory<MembreEquipeFactory> */
@@ -28,7 +31,58 @@ class MembreEquipe extends Model
         return $this->belongsTo(EquipeAccueil::class);
     }
 
+    /**
+     * Passages de séance où la personne est modératrice ou membre du jury.
+     *
+     * @return BelongsToMany<Passage, $this>
+     */
+    public function passages(): BelongsToMany
+    {
+        return $this->belongsToMany(Passage::class, 'intervenants_passage')->withPivot('role')->withTimestamps();
+    }
+
+    /**
+     * Recherche sur le nom, le titre, l'e-mail ou la spécialité.
+     *
+     * @param  Builder<MembreEquipe>  $query
+     */
+    public function scopeRecherche(Builder $query, string $terme): void
+    {
+        $motif = '%'.mb_strtolower($terme).'%';
+        $query->where(fn (Builder $q) => $q->whereRaw('lower(nom) like ?', [$motif])
+            ->orWhereRaw('lower(titre) like ?', [$motif])
+            ->orWhereRaw('lower(email) like ?', [$motif])
+            ->orWhereRaw('lower(specialite) like ?', [$motif]));
+    }
+
     /** « Pr RAKOTO Jean » : titre puis nom, tel qu'on l'écrit dans un acte. */
+    /**
+     * Doctorants dont la personne est membre de la commission de lecture.
+     *
+     * @return BelongsToMany<Doctorant, $this>
+     */
+    public function commissionsLecture(): BelongsToMany
+    {
+        return $this->belongsToMany(Doctorant::class, 'commission_lecture')->withPivot('informe_le')->withTimestamps();
+    }
+
+    /**
+     * Personne saisie librement (grade, nom, e-mail, équipe) : celle qui a déjà cette adresse, sinon une nouvelle.
+     *
+     * @param  array{titre: string, nom: string, email: string, equipe_accueil_id?: ?int}  $saisie
+     */
+    public static function reprendreOuCreer(array $saisie): self
+    {
+        return self::query()->whereRaw('lower(email) = ?', [mb_strtolower($saisie['email'])])->first()
+            ?? self::query()->create([
+                'equipe_accueil_id' => $saisie['equipe_accueil_id'] ?? null,
+                'titre' => $saisie['titre'],
+                'nom' => $saisie['nom'],
+                'email' => $saisie['email'],
+                'fonction' => FonctionMembre::Membre,
+            ]);
+    }
+
     public function nomAvecTitre(): string
     {
         return trim(($this->titre ? $this->titre.' ' : '').$this->nom);

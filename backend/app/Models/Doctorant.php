@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\CorrectionsThese;
 use App\Enums\DecisionCandidature;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
+use App\Enums\StatutSeance;
+use App\Enums\TypeSeance;
 use App\Support\NumeroMatricule;
 use Database\Factories\DoctorantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,12 +16,13 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'user_id', 'matricule', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
-    'numero_piece', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation',
+    'numero_piece', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
 ])]
 class Doctorant extends Model
 {
@@ -46,6 +50,11 @@ class Doctorant extends Model
             'candidature_le' => 'date',
             'decision_candidature' => DecisionCandidature::class,
             'admis_le' => 'datetime',
+            'livre_depose_le' => 'date',
+            'lecture_le' => 'date',
+            'lecture_corrections' => CorrectionsThese::class,
+            'corrections_validees_le' => 'date',
+            'livre_final_depose_le' => 'date',
             'est_boursier' => 'boolean',
             'visible_annuaire' => 'boolean',
         ];
@@ -141,6 +150,59 @@ class Doctorant extends Model
                 return [$inscription->id => ++$rang];
             })
             ->all();
+    }
+
+    /**
+     * Passages du doctorant aux soutenances de thèse (séances non annulées).
+     *
+     * @return HasMany<Passage, $this>
+     */
+    /**
+     * Membres de la commission de lecture, informés ou non du dépôt du livre.
+     *
+     * @return BelongsToMany<MembreEquipe, $this>
+     */
+    public function commissionLecture(): BelongsToMany
+    {
+        return $this->belongsToMany(MembreEquipe::class, 'commission_lecture')->withPivot('informe_le')->withTimestamps()->orderBy('nom');
+    }
+
+    public function passagesSoutenance(): HasMany
+    {
+        return $this->hasMany(Passage::class)
+            ->whereHas('seance', fn (Builder $seance) => $seance->where('type', TypeSeance::Soutenance->value)->where('statut', '!=', StatutSeance::Annulee->value));
+    }
+
+    /**
+     * Sa soutenance : celle où le jury a rendu sa mention, sinon la plus récente programmée.
+     */
+    public function soutenance(): ?Passage
+    {
+        return $this->passagesSoutenance()->with(['seance', 'intervenants'])
+            ->orderByRaw('CASE WHEN mention IS NULL THEN 1 ELSE 0 END')
+            ->latest('debut')
+            ->first();
+    }
+
+    /**
+     * Corrections de la commission de lecture terminées : aucune demandée, ou demandées et validées.
+     */
+    public function correctionsTerminees(): bool
+    {
+        return $this->lecture_le !== null
+            && ($this->lecture_corrections === CorrectionsThese::Aucune || $this->corrections_validees_le !== null);
+    }
+
+    /**
+     * Doctorants en dérogation cette année (inscription non annulée) qui n'ont pas encore déposé leur livre de thèse.
+     *
+     * @param  Builder<Doctorant>  $query
+     */
+    public function scopeDerogationSansLivre(Builder $query): void
+    {
+        $query->where('statut', StatutDoctorant::Actif->value)
+            ->whereNull('livre_depose_le')
+            ->niveauCourant('derogation');
     }
 
     public function nomComplet(): string

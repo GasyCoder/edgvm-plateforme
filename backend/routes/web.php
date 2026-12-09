@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\ActeController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CarteDoctoratController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
+use App\Http\Controllers\Api\ImportExportMembresEquipeController;
 use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PhotoDoctorantController;
 use App\Http\Controllers\Api\PhotoUtilisateurController;
@@ -26,6 +27,8 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth'])->prefix('telecha
     Route::get('/candidats.{format}', [CandidatController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('candidats.export');
     Route::get('/modele-import-candidats.csv', [ImportExportDoctorantsController::class, 'modeleCandidats'])->name('candidats.modele-import');
     Route::get('/modele-import-doctorants.csv', [ImportExportDoctorantsController::class, 'modele'])->name('doctorants.modele-import');
+    Route::get('/membres-equipe.{format}', [ImportExportMembresEquipeController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('membres-equipe.export');
+    Route::get('/modele-import-membres-equipe.csv', [ImportExportMembresEquipeController::class, 'modele'])->name('membres-equipe.modele-import');
     Route::get('/utilisateurs/{utilisateur}/photo', [PhotoUtilisateurController::class, 'afficher'])->name('utilisateurs.photo');
     Route::get('/doctorants/{doctorant}/photo', [PhotoDoctorantController::class, 'afficher'])->name('doctorants.photo');
     Route::get('/doctorants/{doctorant}/carte.pdf', [CarteDoctoratController::class, 'une'])->name('doctorants.carte');

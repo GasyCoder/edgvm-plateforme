@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Pagine, Seance } from '~/types'
 
 definePageMeta({ roles: ['super_admin', 'membre_ead', 'doctorant'] })
-useHead({ title: 'Séminaires et avancements' })
+useHead({ title: 'Séances' })
 
 const route = useRoute()
 const router = useRouter()
@@ -24,7 +24,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
 
 <template>
   <div>
-    <EnTetePage :titre="estDoctorant ? 'Mes séances' : 'Séminaires et avancements'" :description="estDoctorant ? 'Vos passages aux séminaires doctoraux et états d\'avancement.' : 'Séances de communication : passages des doctorants, modérateurs et jury, convocations.'">
+    <EnTetePage :titre="estDoctorant ? 'Mes séances' : 'Séances'" :description="estDoctorant ? 'Vos passages et les soutenances annoncées.' : 'Séminaires, états d\'avancement, présentations de projet et soutenances : programme, jury, convocations.'">
       <template v-if="estSuperAdmin" #actions>
         <Button @click="dialogue = true"><Plus /> Nouvelle séance</Button>
       </template>

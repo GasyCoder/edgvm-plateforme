@@ -13,6 +13,18 @@ class ModelesActesSeeder extends Seeder
 {
     public function run(): void
     {
+        foreach (self::modeles() as $modele) {
+            ModeleActe::query()->firstOrCreate(['code' => $modele['code']], $modele);
+        }
+    }
+
+    /**
+     * Modèles de départ, indexés par code.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function modeles(): array
+    {
         $modeles = [
             [
                 'code' => 'attestation-inscription',
@@ -55,9 +67,9 @@ HTML,
                 'champs' => [
                     ['cle' => 'date_audition', 'libelle' => "Date d'audition", 'type' => 'date', 'obligatoire' => true],
                     ['cle' => 'heure_audition', 'libelle' => "Heure d'audition", 'type' => 'heure', 'obligatoire' => false],
-                    ['cle' => 'examinateur_1', 'libelle' => 'Examinateur 1', 'type' => 'texte', 'obligatoire' => true],
-                    ['cle' => 'examinateur_2', 'libelle' => 'Examinateur 2', 'type' => 'texte', 'obligatoire' => false],
-                    ['cle' => 'examinateur_3', 'libelle' => 'Examinateur 3', 'type' => 'texte', 'obligatoire' => false],
+                    ['cle' => 'examinateur_1', 'libelle' => 'Examinateur 1', 'type' => 'membre', 'obligatoire' => true],
+                    ['cle' => 'examinateur_2', 'libelle' => 'Examinateur 2', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_3', 'libelle' => 'Examinateur 3', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'decision_examinateurs', 'libelle' => 'Décision des examinateurs', 'type' => 'texte_long', 'obligatoire' => true],
                     ['cle' => 'decision_conseil', 'libelle' => "Décision du Conseil de l'École Doctorale", 'type' => 'choix', 'options' => ['Admission', 'Admission sous réserve', 'Ajournement', 'Refus'], 'obligatoire' => true],
                     ['cle' => 'modalite_audition', 'libelle' => "Modalité de l'audition", 'type' => 'choix', 'options' => ['PRESENTIEL', 'EN LIGNE'], 'obligatoire' => true],
@@ -81,10 +93,38 @@ HTML,
 <p>L'audition s'est déroulée en {{modalite_audition}}</p>
 HTML,
             ],
+            [
+                'code' => 'attestation-soutenance',
+                'nom' => 'Attestation de soutenance',
+                'titre' => 'ATTESTATION DE SOUTENANCE DE THÈSE',
+                'exige_inscription' => false,
+                'ordre' => 4,
+                'champs' => [],
+                'corps' => <<<'HTML'
+<p style="text-align: justify">Le Directeur de l'École Doctorale Génie du Vivant et Modélisation de l'Université de Mahajanga atteste que :</p>
+<p style="text-align: justify"><strong>{{civilite}} {{nom_complet}}</strong>, {{ne}} le {{date_naissance}} à {{lieu_naissance}}, a soutenu publiquement sa thèse de doctorat le {{date_soutenance}}, intitulée :</p>
+<p style="text-align: justify"><strong>« {{sujet_these}} »</strong></p>
+<p>Équipe d'Accueil Doctorale : {{equipe}}</p>
+<p style="text-align: justify">Jury : {{jury_soutenance}}.</p>
+<p style="text-align: justify">Le jury lui a décerné la mention <strong>{{mention_soutenance}}</strong>.</p>
+HTML,
+            ],
+            [
+                'code' => 'attestation-correction',
+                'nom' => 'Attestation de correction',
+                'titre' => 'ATTESTATION DE CORRECTION',
+                'exige_inscription' => false,
+                'ordre' => 5,
+                'champs' => [],
+                'corps' => <<<'HTML'
+<p style="text-align: justify">Le Directeur de l'École Doctorale Génie du Vivant et Modélisation de l'Université de Mahajanga atteste que :</p>
+<p style="text-align: justify"><strong>{{civilite}} {{nom_complet}}</strong>, {{ne}} le {{date_naissance}} à {{lieu_naissance}}, doctorant(e) de l'Équipe d'Accueil Doctorale {{equipe_sigle}}, a présenté son livre de thèse intitulé <strong>« {{sujet_these}} »</strong> à la commission de lecture le {{date_commission_lecture}}.</p>
+<p style="text-align: justify">Les corrections demandées par la commission ({{corrections_demandees}}) ont été effectuées et validées le {{date_validation_corrections}}.</p>
+<p style="text-align: justify">{{civilite}} {{nom_complet}} est {{autorise}} à déposer la version finale de son livre de thèse en vue de la soutenance.</p>
+HTML,
+            ],
         ];
 
-        foreach ($modeles as $modele) {
-            ModeleActe::query()->firstOrCreate(['code' => $modele['code']], $modele);
-        }
+        return array_column($modeles, null, 'code');
     }
 }

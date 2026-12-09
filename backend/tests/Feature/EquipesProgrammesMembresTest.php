@@ -97,11 +97,11 @@ it('saves the scientific domain of the team', function (): void {
         ->assertOk()->assertJsonPath('data.domaine', 'Sciences de la vie');
 });
 
-it('deletes the programmes and people with an empty team', function (): void {
+it('deletes the programmes of an empty team and keeps its people in the directory', function (): void {
     ProgrammeDoctoral::factory()->for($this->equipe)->create();
-    MembreEquipe::factory()->for($this->equipe)->create();
+    $membre = MembreEquipe::factory()->for($this->equipe)->create();
 
     $this->actingAs(superAdmin())->deleteJson(route('equipes.destroy', $this->equipe))->assertNoContent();
 
-    expect(ProgrammeDoctoral::query()->count())->toBe(0)->and(MembreEquipe::query()->count())->toBe(0);
+    expect(ProgrammeDoctoral::query()->count())->toBe(0)->and($membre->fresh()->equipe_accueil_id)->toBeNull();
 });

@@ -3,7 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\RoleIntervenant;
-use App\Models\MembreEquipe;
+use App\Enums\TypeSeance;
 use App\Models\Passage;
 use App\Support\GabaritActe;
 use App\Support\TableauCourriel;
@@ -24,25 +24,24 @@ class ConvocationPassage extends NotificationPlateforme
     protected function message(): string
     {
         $seance = $this->passage->seance;
-        $noms = fn (RoleIntervenant $role) => $this->passage->intervenants
-            ->filter(fn (MembreEquipe $membre) => $membre->pivot->role === $role->value)
-            ->map->nomAvecTitre()->implode(', ');
 
         return 'Votre passage à « '.$seance->titre.' » est prévu le '.GabaritActe::dateLongue($this->passage->debut)
             .' de '.$this->passage->debut->format('H:i').' à '.$this->passage->fin->format('H:i')
             .($seance->lieu ? ', '.$seance->lieu : '').'.'
-            .(($m = $noms(RoleIntervenant::Moderateur)) ? ' Modération : '.$m.'.' : '')
-            .(($j = $noms(RoleIntervenant::Jury)) ? ' Jury : '.$j.'.' : '');
+            .(($m = $this->passage->nomsIntervenants([RoleIntervenant::Moderateur])) ? ' Modération : '.$m.'.' : '')
+            .(($j = $this->jury()) ? ' Jury : '.$j.'.' : '');
     }
 
     protected function introductionCourriel(): HtmlString
     {
         $seance = $this->passage->seance;
 
+        $objet = $seance->type === TypeSeance::Soutenance ? 'pour soutenir votre thèse' : 'pour présenter vos travaux';
+
         return TableauCourriel::phrase(
             $seance->lieu
-                ? 'Vous êtes convoqué(e) à la séance :seance le :date, de :horaire, :lieu, pour présenter vos travaux.'
-                : 'Vous êtes convoqué(e) à la séance :seance le :date, de :horaire, pour présenter vos travaux.',
+                ? 'Vous êtes convoqué(e) à la séance :seance le :date, de :horaire, :lieu, '.$objet.'.'
+                : 'Vous êtes convoqué(e) à la séance :seance le :date, de :horaire, '.$objet.'.',
             [
                 'seance' => $seance->intitule(),
                 'date' => GabaritActe::dateLongue($this->passage->debut),
@@ -57,15 +56,19 @@ class ConvocationPassage extends NotificationPlateforme
      */
     protected function detailsCourriel(): array
     {
-        $noms = fn (RoleIntervenant $role) => $this->passage->intervenants
-            ->filter(fn (MembreEquipe $membre) => $membre->pivot->role === $role->value)
-            ->map->nomAvecTitre()->implode(', ');
-
         return [
             'Sujet présenté' => $this->passage->sujet ?? $this->passage->doctorant->sujet_these,
-            'Modération' => $noms(RoleIntervenant::Moderateur),
-            'Jury' => $noms(RoleIntervenant::Jury),
+            'Modération' => $this->passage->nomsIntervenants([RoleIntervenant::Moderateur]),
+            'Jury' => $this->jury(),
         ];
+    }
+
+    /** Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle. */
+    private function jury(): string
+    {
+        return $this->passage->seance->type === TypeSeance::Soutenance
+            ? $this->passage->juryDecrit()
+            : $this->passage->nomsIntervenants([RoleIntervenant::Jury]);
     }
 
     protected function lien(): string

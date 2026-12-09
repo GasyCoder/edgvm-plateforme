@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\RoleIntervenant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
@@ -52,7 +53,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
     public function message(): string
     {
         $lignes = $this->passages->map(function (Passage $passage): string {
-            $role = $passage->intervenants->firstWhere('id', $this->membre->id)?->pivot->role === 'jury' ? 'jury' : 'modération';
+            $role = mb_strtolower($this->role($passage));
 
             return $passage->debut->format('H:i').'-'.$passage->fin->format('H:i').' '.$passage->doctorant->nomComplet().' ('.$role.')';
         })->implode(' ; ');
@@ -77,8 +78,8 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
             ->greeting('Bonjour '.$this->membre->nomAvecTitre().',')
             ->line(TableauCourriel::phrase(
                 $this->seance->lieu
-                    ? 'Vous intervenez comme modérateur ou membre du jury à la séance :seance le :date, :lieu. Voici les passages qui vous concernent.'
-                    : 'Vous intervenez comme modérateur ou membre du jury à la séance :seance le :date. Voici les passages qui vous concernent.',
+                    ? 'Vous intervenez à la séance :seance le :date, :lieu. Voici les passages qui vous concernent.'
+                    : 'Vous intervenez à la séance :seance le :date. Voici les passages qui vous concernent.',
                 ['seance' => $this->seance->intitule(), 'date' => GabaritActe::dateLongue($this->seance->date), 'lieu' => $this->seance->lieu],
             ))
             ->line(TableauCourriel::tableau(['Horaire', 'Doctorant', 'Niveau', 'Sujet', 'Rôle'], $this->passages->map(fn (Passage $passage) => [
@@ -86,7 +87,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
                 $passage->doctorant->nomComplet(),
                 $passage->doctorant->loadMissing('inscriptionCourante')->inscriptionCourante?->niveauAffiche() ?? 'Non inscrit',
                 $passage->sujet ?? $passage->doctorant->sujet_these,
-                $passage->intervenants->firstWhere('id', $this->membre->id)?->pivot->role === 'jury' ? 'Jury' : 'Modération',
+                $this->role($passage),
             ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']));
 
         if ($notifiable instanceof User) {
@@ -94,5 +95,13 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
         }
 
         return $message->salutation("L'équipe de l'{$nom}");
+    }
+
+    /** Rôle de la personne dans ce passage : « Modération », « Jury », « Président du jury »... */
+    private function role(Passage $passage): string
+    {
+        $role = RoleIntervenant::tryFrom((string) $passage->intervenants->firstWhere('id', $this->membre->id)?->pivot->role);
+
+        return $role === RoleIntervenant::Moderateur || $role === null ? 'Modération' : $role->libelle();
     }
 }

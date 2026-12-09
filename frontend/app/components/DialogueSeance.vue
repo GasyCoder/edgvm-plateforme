@@ -15,7 +15,7 @@ const props = defineProps<{ seance?: Seance | null }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ enregistre: [seance: Seance] }>()
 
-const TYPES: [TypeSeance, string][] = [['seminaire', 'Séminaire doctoral'], ['etat_avancement', "État d'avancement"], ['presentation_projet', 'Présentation de projet de thèse (candidats)'], ['autre', 'Autre communication']]
+const TYPES: [TypeSeance, string][] = [['seminaire', 'Séminaire doctoral'], ['etat_avancement', "État d'avancement"], ['presentation_projet', 'Présentation de projet de thèse (candidats)'], ['soutenance', 'Soutenance de thèse'], ['autre', 'Autre communication']]
 
 const api = useApi()
 const { anneeCourante } = useReferentiels()
@@ -39,6 +39,9 @@ watch(ouvert, (estOuvert) => {
 watch(() => formulaire.type, (type, avant) => {
   const libelle = (t?: TypeSeance) => (TYPES.find(([v]) => v === t)?.[1] ?? '').replace(' (candidats)', '')
   if (!formulaire.titre || formulaire.titre === libelle(avant)) formulaire.titre = libelle(type)
+  /* Une soutenance dure trois heures par défaut, sans règle de paiement */
+  if (!props.seance && type === 'soutenance' && formulaire.duree_passage === 30) Object.assign(formulaire, { duree_passage: 180, exige_paiement_solde: false })
+  if (!props.seance && avant === 'soutenance' && formulaire.duree_passage === 180) formulaire.duree_passage = 30
 }, { immediate: true })
 
 async function enregistrer() {
@@ -100,7 +103,10 @@ async function enregistrer() {
         <p v-if="formulaire.type === 'presentation_projet'" class="rounded-md bg-sun-50 px-4 py-3 text-sm text-sun-700 sm:col-span-2">
           Séance de sélection : les candidats présentent leur projet de thèse ; le jury décide admis, ajourné ou non admis. Les admis sont ensuite inscrits en D1.
         </p>
-        <div v-else class="flex items-start justify-between gap-4 rounded-md border p-4 sm:col-span-2">
+        <p v-if="formulaire.type === 'soutenance'" class="rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-800 sm:col-span-2">
+          Seuls les doctorants qui ont déposé leur livre final (après la commission de lecture) peuvent être programmés. Jury : président, rapporteurs, examinateurs et directeur de thèse. Annoncez ensuite la soutenance à tous les doctorants.
+        </p>
+        <div v-if="formulaire.type !== 'presentation_projet'" class="flex items-start justify-between gap-4 rounded-md border p-4 sm:col-span-2">
           <div>
             <Label for="seance-paiement">Réservé aux doctorants à jour de paiement</Label>
             <p class="mt-1 text-xs text-slate-400">Un doctorant qui n'a pas réglé la totalité de ses frais ne peut pas être programmé.</p>

@@ -2,11 +2,14 @@
 
 namespace App\Support;
 
+use App\Enums\CorrectionsThese;
+use App\Enums\RoleIntervenant;
 use App\Enums\StatutInscription;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Inscription;
 use App\Models\ModeleActe;
+use App\Models\Passage;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 
@@ -44,7 +47,26 @@ class GabaritActe
         'date_du_jour' => ['Date de délivrance', '02 mars 2026'],
         'ville' => ['Ville', 'Mahajanga'],
         'numero_acte' => ["Numéro de l'acte", 'EDGVM/2026/000001'],
+        'autorise' => ['« autorisé » ou « autorisée »', 'autorisé'],
+        'date_depot_livre' => ['Date de dépôt du livre de thèse', '05 septembre 2026'],
+        'date_commission_lecture' => ['Date de la commission de lecture', '10 octobre 2026'],
+        'corrections_demandees' => ['Corrections demandées par la commission de lecture', 'Corrections mineures'],
+        'date_validation_corrections' => ['Date de validation des corrections', '20 novembre 2026'],
+        'date_depot_livre_final' => ['Date de dépôt du livre final', '25 novembre 2026'],
+        'date_soutenance' => ['Date de la soutenance', '15 décembre 2026'],
+        'lieu_soutenance' => ['Lieu de la soutenance', 'Amphithéâtre A'],
+        'mention_soutenance' => ['Mention', 'Très honorable'],
+        'president_jury' => ['Président du jury', 'Pr RAKOTO Jean'],
+        'rapporteurs' => ['Rapporteurs', 'Pr RABE Hery, Dr RASOA Mialy'],
+        'examinateurs' => ['Examinateurs', 'Dr RANDRIA Paul'],
+        'jury_soutenance' => ['Jury complet, avec les rôles', 'Pr RAKOTO Jean (Président du jury), Pr RABE Hery (Rapporteur)'],
     ];
+
+    /** Variables qui exigent une thèse soutenue (mention rendue) pour délivrer l'acte. */
+    public const VARIABLES_SOUTENANCE = ['date_soutenance', 'lieu_soutenance', 'mention_soutenance', 'president_jury', 'rapporteurs', 'examinateurs', 'jury_soutenance'];
+
+    /** Variables qui exigent le passage à la commission de lecture. */
+    public const VARIABLES_LECTURE = ['date_commission_lecture', 'corrections_demandees', 'date_validation_corrections'];
 
     /**
      * @param  array<string, mixed>  $champs  valeurs des champs complémentaires du modèle
@@ -76,6 +98,7 @@ class GabaritActe
             'ne' => $feminin ? 'née' : 'né',
             'inscrit' => $feminin ? 'inscrite' : 'inscrit',
             'admis' => $feminin ? 'admise' : 'admis',
+            'autorise' => $feminin ? 'autorisée' : 'autorisé',
             'niveau' => $inscription ? ($inscription->est_derogation ? 'D3 (dérogation)' : $inscription->niveau->value) : '',
             'annee_universitaire' => (string) ($annee?->libelle ?? $inscription?->anneeUniversitaire?->libelle),
             'annee_debut' => (string) $debut,
@@ -89,6 +112,16 @@ class GabaritActe
             'date_du_jour' => self::dateLongue($date),
             'ville' => $ville,
             'numero_acte' => $numero,
+            'date_depot_livre' => $doctorant->livre_depose_le ? self::dateLongue($doctorant->livre_depose_le) : '',
+            'date_commission_lecture' => $doctorant->lecture_le ? self::dateLongue($doctorant->lecture_le) : '',
+            'corrections_demandees' => (string) $doctorant->lecture_corrections?->libelle(),
+            'date_validation_corrections' => match (true) {
+                $doctorant->lecture_corrections === CorrectionsThese::Aucune && $doctorant->lecture_le !== null => self::dateLongue($doctorant->lecture_le),
+                $doctorant->corrections_validees_le !== null => self::dateLongue($doctorant->corrections_validees_le),
+                default => '',
+            },
+            'date_depot_livre_final' => $doctorant->livre_final_depose_le ? self::dateLongue($doctorant->livre_final_depose_le) : '',
+            ...self::valeursSoutenance($doctorant->soutenance()),
         ];
 
         foreach ($modele->champs ?? [] as $champ) {
@@ -96,6 +129,58 @@ class GabaritActe
         }
 
         return $valeurs;
+    }
+
+    /**
+     * Variables de la soutenance (vides tant que la thèse n'est pas soutenue).
+     *
+     * @return array<string, string>
+     */
+    private static function valeursSoutenance(?Passage $soutenance): array
+    {
+        if (! $soutenance?->estSoutenue()) {
+            return array_fill_keys(self::VARIABLES_SOUTENANCE, '');
+        }
+
+        return [
+            'date_soutenance' => self::dateLongue($soutenance->debut),
+            'lieu_soutenance' => (string) $soutenance->seance->lieu,
+            'mention_soutenance' => $soutenance->mention->libelle(),
+            'president_jury' => $soutenance->nomsIntervenants([RoleIntervenant::President]),
+            'rapporteurs' => $soutenance->nomsIntervenants([RoleIntervenant::Rapporteur]),
+            'examinateurs' => $soutenance->nomsIntervenants([RoleIntervenant::Examinateur]),
+            'jury_soutenance' => $soutenance->juryDecrit(),
+        ];
+    }
+
+    /**
+     * Ce qu'exige le texte d'un modèle avant délivrance, d'après les variables qu'il utilise :
+     * le passage à la commission de lecture, des corrections validées, une thèse soutenue. Message d'erreur, ou null.
+     */
+    public static function exigenceThese(ModeleActe $modele, Doctorant $doctorant): ?string
+    {
+        $texte = $modele->titre.' '.$modele->corps;
+        $utilise = fn (string $variable): bool => preg_match('/\{\{\s*'.$variable.'\s*\}\}/i', $texte) === 1;
+        $lecture = array_filter(self::VARIABLES_LECTURE, $utilise);
+        $soutenance = array_filter(self::VARIABLES_SOUTENANCE, $utilise);
+
+        if ($lecture !== [] && $doctorant->lecture_le === null) {
+            return 'Commission de lecture pas encore passée : enregistrez-la sur la fiche du doctorant.';
+        }
+
+        if ($utilise('date_validation_corrections') && ! $doctorant->correctionsTerminees()) {
+            return 'Corrections demandées par la commission de lecture pas encore validées.';
+        }
+
+        if ($utilise('date_depot_livre_final') && $doctorant->livre_final_depose_le === null) {
+            return 'Livre final pas encore déposé.';
+        }
+
+        if ($soutenance !== [] && ! $doctorant->soutenance()?->estSoutenue()) {
+            return 'Thèse pas encore soutenue : saisissez d\'abord le résultat de la soutenance.';
+        }
+
+        return null;
     }
 
     /**

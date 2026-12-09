@@ -21,6 +21,7 @@ class PassageResource extends JsonResource
     public function toArray(Request $request): array
     {
         $admin = $request->user()->estSuperAdmin();
+        $sien = $request->user()->doctorant?->id === $this->doctorant_id;
         $inscription = $this->doctorant->inscriptionCourante;
 
         return [
@@ -38,10 +39,13 @@ class PassageResource extends JsonResource
             'decision_libelle' => $this->decision?->libelle(),
             'decision_observation' => $admin ? $this->decision_observation : null,
             'decision_notifiee_le' => $this->decision_notifiee_le?->toIso8601String(),
+            'mention' => $this->mention?->value,
+            'mention_libelle' => $this->mention?->libelle(),
             'doctorant' => [
                 'id' => $this->doctorant->uuid,
                 'nom_complet' => $this->doctorant->nomComplet(),
-                'matricule' => $this->doctorant->matricule,
+                'matricule' => $admin || $sien || $request->user()->estMembreEad() ? $this->doctorant->matricule : null,
+                'livre_final_depose_le' => $admin ? $this->doctorant->livre_final_depose_le?->toDateString() : null,
                 'photo_url' => $this->doctorant->photo_chemin ? '/telechargements/doctorants/'.$this->doctorant->uuid.'/photo?v='.substr(md5($this->doctorant->photo_chemin), 0, 8) : null,
                 'niveau' => $this->doctorant->estCandidat() ? 'Candidat' : $inscription?->niveauAffiche(),
                 'est_derogation' => (bool) $inscription?->est_derogation,

@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['code', 'nom', 'titre', 'corps', 'champs', 'exige_inscription', 'inclure_signature', 'actif', 'ordre'])]
 class ModeleActe extends Model
 {
-    public const TYPES_CHAMPS = ['texte', 'texte_long', 'date', 'heure', 'choix'];
+    public const TYPES_CHAMPS = ['texte', 'texte_long', 'date', 'heure', 'choix', 'membre'];
 
     /**
      * @return array<string, string>

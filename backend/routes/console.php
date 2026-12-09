@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Rappels de paiement et récapitulatif des retards, chaque matin
 Schedule::command('paiements:rappels')->dailyAt('08:00')->withoutOverlapping();
+
+// Rappel du dépôt du livre de thèse aux doctorants en dérogation (une fois par semaine au plus chacun)
+Schedule::command('theses:rappels-livre')->dailyAt('08:15')->withoutOverlapping();

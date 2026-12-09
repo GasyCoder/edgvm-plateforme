@@ -149,6 +149,7 @@ async function delivrer(choixDoublons?: 'confirmer' | 'ignorer') {
                 <SelectItem v-for="option in champ.options" :key="option" :value="option">{{ option }}</SelectItem>
               </SelectContent>
             </Select>
+            <ChampMembre v-else-if="champ.type === 'membre'" :id="`champ-${champ.cle}`" v-model="champs[champ.cle]" />
             <Input v-else :id="`champ-${champ.cle}`" v-model="champs[champ.cle]" :type="champ.type === 'date' ? 'date' : champ.type === 'heure' ? 'time' : 'text'" />
           </ChampFormulaire>
         </template>

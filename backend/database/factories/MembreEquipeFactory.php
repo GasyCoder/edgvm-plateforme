@@ -38,4 +38,10 @@ class MembreEquipeFactory extends Factory
     {
         return $this->state(['fonction' => FonctionMembre::Membre]);
     }
+
+    /** Personne extérieure, rattachée à aucune équipe (jury d'une autre université). */
+    public function exterieur(): static
+    {
+        return $this->state(['equipe_accueil_id' => null, 'fonction' => FonctionMembre::Membre]);
+    }
 }

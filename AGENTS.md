@@ -94,7 +94,7 @@ scripts/construire.sh
 - `users` : compte de connexion, `role`, `telephone` (format E.164, `+261...`).
 - `equipes_accueil` : `sigle`, `nom`. Le `sigle` est le même que sur le site vitrine.
 - `membres_ead` (pivot `user` × `equipe_accueil`, avec la fonction : responsable, membre).
-- `equipes_accueil` : `sigle` (identique au site vitrine), `nom`, `domaine`, `description` ; `programmes_doctoraux` (nom unique par équipe, `ordre`) ; `membres_equipe` (personnes de l'équipe sans compte obligatoire : `nom`, `titre`, `fonction` responsable, encadrant ou membre, spécialité, établissement, contacts). Les comptes qui voient les doctorants de l'équipe restent dans `equipe_accueil_user`.
+- `equipes_accueil` : `sigle` (identique au site vitrine), `nom`, `domaine`, `description` ; `programmes_doctoraux` (nom unique par équipe, `ordre`) ; `membres_equipe` (répertoire réutilisable, menu « Membres d'équipe » : personnes sans compte obligatoire, `nom`, `titre` (grade), `fonction` responsable, encadrant ou membre, spécialité, établissement, contacts ; `equipe_accueil_id` facultatif pour une personne extérieure ; e-mail unique ; import CSV avec vérification, export Excel ou CSV ; suppression refusée si la personne est programmée dans une séance ; supprimer une équipe garde ses personnes). Les comptes qui voient les doctorants de l'équipe restent dans `equipe_accueil_user`.
 - `doctorants` : `user_id`, `matricule` unique, identité, `equipe_accueil_id`, `est_boursier`, `visible_annuaire` (accord pour l'annuaire public), `statut` (`actif`, `suspendu`, `abandon`, `diplome`).
 - `annees_universitaires` : `libelle` (« 2026-2027 »), `debut`, `fin`, `est_courante`.
 - `inscriptions` : `doctorant` × `annee_universitaire`, `niveau` (`D1`, `D2`, `D3`), `type` (`premiere`, `reinscription`), `est_derogation` + `motif_derogation` + `decision_derogation`, `statut`.
@@ -155,10 +155,22 @@ Les numéros sont en E.164. SMS et WhatsApp passent par des canaux maison derri�
 
 - `seances` (séminaire doctoral, état d'avancement, autre) : date, heure de début, durée d'un passage, pause, lieu, `exige_paiement_solde`, statut `brouillon` / `publiee` / `annulee`.
 - `passages` : un doctorant par créneau (`debut`, `fin`, heures locales sans fuseau), unique par séance ; `intervenants_passage` : personnes des équipes (`membres_equipe`) avec le rôle `moderateur` ou `jury`.
+- Modérateur ou jury absent de la liste : saisie libre (grade, nom complet, e-mail, équipe) dans `SeanceController::affecter` (`nouveau`) ; la personne est ajoutée à `membres_equipe` (fonction `membre`), ou reprise si son e-mail existe déjà. Rien n'est créé si l'affectation est refusée.
 - `App\Support\Disponibilites` : une personne ou un doctorant ne peut pas être à deux passages qui se chevauchent (toutes séances non annulées). Toute affectation, modification d'horaire ou replanification passe par ce contrôle ; en cas de conflit, rien n'est enregistré.
 - Paiement : si `exige_paiement_solde`, un doctorant dont le reste à payer est supérieur à 0 ne peut pas être programmé (`Seance::raisonInadmissible`).
 - Convocations (`SeanceController::convoquer`) : `ConvocationPassage` au doctorant (cloche et e-mail), `ConvocationIntervenant` à chaque modérateur ou jury (e-mail ; cloche aussi si un compte a la même adresse).
 - Modes d'envoi : `intelligent` (par défaut : jamais convoqués, ou modifiés depuis l'envoi d'après `passages.convocation_empreinte`), `tous`, `passages` (un ou plusieurs). Un modérateur ou jury reçoit toujours la liste complète de ses passages dans la séance.
+
+## Soutenances de thèse
+
+- Une soutenance est une séance de type `soutenance` (planning, chevauchements, convocations des séances). Jury : rôles `president`, `rapporteur`, `examinateur`, `directeur` (`RoleIntervenant::pour()` ; modérateur et jury restent réservés aux autres séances).
+- Parcours avant la soutenance, sur la fiche du doctorant (`DossierTheseController`, `PUT /api/doctorants/{id}/these`, ordre vérifié par `DossierTheseRequest`) : dépôt du livre (`livre_depose_le`), commission de lecture (`lecture_le`, `lecture_corrections` `aucune` / `mineures` / `majeures`, `lecture_observation`), validation des corrections (`corrections_validees_le`), dépôt du livre final (`livre_final_depose_le`). La commission de lecture n'est pas une séance.
+- Le doctorant dépose son livre à la scolarité ; la scolarité pointe le dépôt, choisit les membres de la commission de lecture (`commission_lecture`, pivot doctorant × `membres_equipe`, saisie libre possible) et les informe (`CommissionLectureController::informer`, `TransmissionLivreCommission` par e-mail, cloche si un compte a la même adresse ; `informe_le` ; par défaut seuls les non informés). La commission rend son avis (corrections), que la scolarité enregistre.
+- Programmation refusée sans livre final déposé ou si la thèse est déjà soutenue.
+- « Annoncer » (`SoutenanceController::annoncer`, `seances.annoncee_le`) : `AnnonceSoutenance` (cloche et e-mail) à tous les doctorants actifs au compte actif ; la soutenance annoncée devient visible par tous les doctorants et membres d'équipe (sans matricule).
+- Résultat par passage : `mention` et observation.
+- Actes (`GabaritActe::exigenceThese`) : un modèle qui cite `date_commission_lecture`, `corrections_demandees` ou `date_validation_corrections` exige la commission passée et les corrections validées (attestation de correction, délivrable avant la soutenance) ; un modèle qui cite `date_soutenance`, `mention_soutenance`, `jury_soutenance`... exige une thèse soutenue (attestation de soutenance).
+- Rappel `theses:rappels-livre` (chaque jour, 08:15) : `RappelDepotLivre` aux doctorants en dérogation sans livre, au plus une fois par semaine (`RappelerDepotLivre`, aussi depuis la fiche).
 
 ## Skills disponibles
 

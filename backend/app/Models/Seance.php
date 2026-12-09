@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * chacun devant ses modérateurs et son jury.
  */
 #[Table('seances')]
-#[Fillable(['type', 'titre', 'description', 'lieu', 'date', 'heure_debut', 'duree_passage', 'pause', 'annee_universitaire_id', 'exige_paiement_solde', 'statut', 'convocations_envoyees_le', 'cree_par'])]
+#[Fillable(['type', 'titre', 'description', 'lieu', 'date', 'heure_debut', 'duree_passage', 'pause', 'annee_universitaire_id', 'exige_paiement_solde', 'statut', 'convocations_envoyees_le', 'annoncee_le', 'cree_par'])]
 class Seance extends Model
 {
     /** @use HasFactory<SeanceFactory> */
@@ -71,6 +71,17 @@ class Seance extends Model
             return 'Dossier '.mb_strtolower($doctorant->statut->libelle()).'.';
         }
 
+        if ($this->estSoutenance()) {
+            if ($doctorant->livre_final_depose_le === null) {
+                return 'Livre final non déposé (après la commission de lecture et les corrections).';
+            }
+
+            $soutenue = $doctorant->passagesSoutenance()->whereNotNull('mention')->where('seance_id', '!=', $this->id)->with('seance')->first();
+            if ($soutenue !== null) {
+                return 'Thèse déjà soutenue le '.$soutenue->debut->format('d/m/Y').'.';
+            }
+        }
+
         if ($this->exige_paiement_solde) {
             $reste = SituationFinanciere::pour($doctorant)['reste'];
 
@@ -85,6 +96,7 @@ class Seance extends Model
     /**
      * Séances visibles : toutes pour l'administration ; pour un doctorant, celles où il passe ;
      * pour un membre d'équipe, celles des doctorants de ses équipes ou celles où il intervient (même e-mail).
+     * Une soutenance annoncée est publique : tous les doctorants et membres d'équipe la voient.
      *
      * @param  Builder<Seance>  $query
      */
@@ -94,15 +106,18 @@ class Seance extends Model
             return;
         }
 
+        $annoncee = fn (Builder $q) => $q->where('type', TypeSeance::Soutenance->value)->whereNotNull('annoncee_le')->where('statut', '!=', StatutSeance::Annulee->value);
+
         if ($user->estDoctorant()) {
-            $query->whereHas('passages', fn (Builder $p) => $p->where('doctorant_id', $user->doctorant?->id ?? 0));
+            $query->where(fn (Builder $q) => $q->whereHas('passages', fn (Builder $p) => $p->where('doctorant_id', $user->doctorant?->id ?? 0))->orWhere($annoncee));
 
             return;
         }
 
-        $query->whereHas('passages', fn (Builder $p) => $p
+        $query->where(fn (Builder $q) => $q->whereHas('passages', fn (Builder $p) => $p
             ->whereHas('doctorant', fn (Builder $d) => $d->whereIn('equipe_accueil_id', $user->idsEquipesSuivies()))
-            ->orWhereHas('intervenants', fn (Builder $m) => $m->where('email', $user->email)));
+            ->orWhereHas('intervenants', fn (Builder $m) => $m->where('email', $user->email)))
+            ->orWhere($annoncee));
     }
 
     /** « Séminaire doctoral de décembre », ou « État d'avancement, EAD 1 » si le titre ne dit pas déjà le type. */
@@ -117,6 +132,12 @@ class Seance extends Model
     public function pourCandidats(): bool
     {
         return $this->type === TypeSeance::PresentationProjet;
+    }
+
+    /** Soutenance de thèse : jury (président, rapporteurs, examinateurs, directeur), annonce publique, résultat. */
+    public function estSoutenance(): bool
+    {
+        return $this->type === TypeSeance::Soutenance;
     }
 
     public function estModifiable(): bool
@@ -134,6 +155,7 @@ class Seance extends Model
             'pause' => 'integer',
             'exige_paiement_solde' => 'boolean',
             'convocations_envoyees_le' => 'datetime',
+            'annoncee_le' => 'datetime',
         ];
     }
 }

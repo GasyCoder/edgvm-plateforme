@@ -31,6 +31,11 @@ class SeanceFactory extends Factory
         ];
     }
 
+    public function soutenance(): static
+    {
+        return $this->state(['type' => TypeSeance::Soutenance, 'titre' => 'Soutenance de thèse', 'duree_passage' => 180]);
+    }
+
     public function exigePaiement(): static
     {
         return $this->state(['exige_paiement_solde' => true]);

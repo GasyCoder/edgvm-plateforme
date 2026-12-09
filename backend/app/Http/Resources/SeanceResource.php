@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\RoleIntervenant;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
@@ -36,6 +37,9 @@ class SeanceResource extends JsonResource
             'annee_universitaire_id' => $this->annee_universitaire_id,
             'exige_paiement_solde' => $this->exige_paiement_solde,
             'pour_candidats' => $this->pourCandidats(),
+            'est_soutenance' => $this->estSoutenance(),
+            'roles' => array_map(fn (RoleIntervenant $role) => ['valeur' => $role->value, 'libelle' => $role->libelle()], RoleIntervenant::pour($this->type)),
+            'annoncee_le' => $this->annoncee_le?->toIso8601String(),
             'statut' => $this->statut->value,
             'statut_libelle' => $this->statut->libelle(),
             'convocations_envoyees_le' => $this->convocations_envoyees_le?->toIso8601String(),
@@ -45,14 +49,17 @@ class SeanceResource extends JsonResource
         ];
     }
 
-    /** Un doctorant ne voit que son passage ; un membre d'équipe, ceux de ses doctorants et ceux où il intervient. */
     /**
+     * Un doctorant ne voit que son passage ; un membre d'équipe, ceux de ses doctorants et ceux où il intervient.
+     * Une soutenance annoncée est publique : tous ses passages sont visibles.
+     *
      * @param  array<int, int>  $equipes
      */
     private function passageVisible(Passage $passage, User $user, array $equipes): bool
     {
         return match (true) {
             $user->estSuperAdmin() => true,
+            $this->estSoutenance() && $this->annoncee_le !== null => true,
             $user->estDoctorant() => $passage->doctorant_id === $user->doctorant?->id,
             default => in_array($passage->doctorant->equipe_accueil_id, $equipes, true)
                 || $passage->intervenants->contains(fn ($membre) => $membre->email && $membre->email === $user->email),

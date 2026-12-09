@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\AdmettreCandidat;
 use App\Enums\DecisionCandidature;
-use App\Enums\RoleIntervenant;
+use App\Enums\FonctionMembre;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutSeance;
 use App\Exceptions\AdmissionImpossible;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
 use App\Models\Doctorant;
@@ -38,7 +39,7 @@ use RuntimeException;
  */
 class SeanceController extends Controller
 {
-    private const RELATIONS = ['passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil'];
+    public const RELATIONS = ['passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -295,27 +296,36 @@ class SeanceController extends Controller
 
     /**
      * Affecte des personnes (modérateur ou jury) à un ou plusieurs passages. Tout est refusé si l'une d'elles est déjà prise.
+     * Une personne saisie librement (`nouveau`) est ajoutée aux membres d'équipe, sauf si son adresse
+     * e-mail y figure déjà : on reprend alors la personne connue. Rien n'est créé si l'affectation est refusée.
      */
-    public function affecter(Request $request, Seance $seance): JsonResponse
+    public function affecter(AffecterIntervenantsRequest $request, Seance $seance): JsonResponse
     {
-        $this->authorize('update', $seance);
         abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
-        $donnees = $request->validate([
-            'passages' => ['required', 'array', 'min:1'],
-            'passages.*' => ['integer', Rule::exists('passages', 'id')->where('seance_id', $seance->id)],
-            'membres' => ['required', 'array', 'min:1', 'max:20'],
-            'membres.*' => ['integer', 'distinct', Rule::exists('membres_equipe', 'id')],
-            'role' => ['required', Rule::enum(RoleIntervenant::class)],
-        ], ['membres.required' => 'Choisissez au moins une personne.', 'passages.required' => 'Choisissez au moins un passage.']);
+        $donnees = $request->validated();
 
         $passages = $seance->passages()->whereIn('id', $donnees['passages'])->get();
-        $membres = MembreEquipe::query()->whereIn('id', $donnees['membres'])->get();
-        $conflits = [];
+        $membres = MembreEquipe::query()->whereIn('id', $donnees['membres'] ?? [])->get();
+        $nouveau = $donnees['nouveau'] ?? null;
 
-        foreach ($membres as $membre) {
-            foreach ($passages as $passage) {
-                foreach (Disponibilites::occupationsMembre($membre->id, $passage->debut, $passage->fin, $passages->modelKeys()) as $occupe) {
-                    $conflits[] = $membre->nomAvecTitre().' est déjà pris : '.Disponibilites::decrire($occupe).'.';
+        if ($nouveau !== null) {
+            $existant = MembreEquipe::query()->whereRaw('lower(email) = ?', [$nouveau['email']])->first();
+
+            if ($existant !== null) {
+                $membres = $membres->push($existant)->unique('id')->values();
+                $nouveau = null;
+            }
+        }
+
+        $conflits = [];
+        $aControler = $nouveau === null ? $membres : $membres->concat([new MembreEquipe(['titre' => $nouveau['titre'], 'nom' => $nouveau['nom']])]);
+
+        foreach ($aControler as $membre) {
+            if ($membre->exists) {
+                foreach ($passages as $passage) {
+                    foreach (Disponibilites::occupationsMembre($membre->id, $passage->debut, $passage->fin, $passages->modelKeys()) as $occupe) {
+                        $conflits[] = $membre->nomAvecTitre().' est déjà pris : '.Disponibilites::decrire($occupe).'.';
+                    }
                 }
             }
             /* Deux passages choisis qui se chevauchent : la même personne ne peut pas tenir les deux. */
@@ -334,14 +344,27 @@ class SeanceController extends Controller
             return response()->json(['message' => 'Personne non disponible sur ce créneau.', 'conflits' => $conflits, 'errors' => ['membres' => [$conflits[0]]]], 422);
         }
 
-        foreach ($passages as $passage) {
-            $passage->intervenants()->syncWithoutDetaching($membres->mapWithKeys(fn (MembreEquipe $m) => [$m->id => ['role' => $donnees['role']]])->all());
-            $membres->each(fn (MembreEquipe $m) => $passage->intervenants()->updateExistingPivot($m->id, ['role' => $donnees['role']]));
-        }
+        DB::transaction(function () use ($passages, &$membres, $nouveau, $donnees): void {
+            if ($nouveau !== null) {
+                $membres->push(MembreEquipe::query()->create([
+                    'equipe_accueil_id' => $nouveau['equipe_accueil_id'] ?? null,
+                    'titre' => $nouveau['titre'],
+                    'nom' => $nouveau['nom'],
+                    'email' => $nouveau['email'],
+                    'fonction' => FonctionMembre::Membre,
+                ]));
+            }
+
+            foreach ($passages as $passage) {
+                $passage->intervenants()->syncWithoutDetaching($membres->mapWithKeys(fn (MembreEquipe $m) => [$m->id => ['role' => $donnees['role']]])->all());
+                $membres->each(fn (MembreEquipe $m) => $passage->intervenants()->updateExistingPivot($m->id, ['role' => $donnees['role']]));
+            }
+        });
 
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'message' => $membres->count().' personne(s) affectée(s) à '.$passages->count().' passage(s).',
+            'message' => $membres->count().' personne(s) affectée(s) à '.$passages->count().' passage(s).'
+                .($nouveau !== null ? ' '.$membres->last()->nomAvecTitre().' figure maintenant parmi les membres d\'équipe'.($membres->last()->equipeAccueil ? ' ('.$membres->last()->equipeAccueil->sigle.')' : '').'.' : ''),
         ]);
     }
 

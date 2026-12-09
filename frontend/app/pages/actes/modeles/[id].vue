@@ -52,6 +52,7 @@ const TYPES = [
   { valeur: 'date', libelle: 'Date' },
   { valeur: 'heure', libelle: 'Heure' },
   { valeur: 'choix', libelle: 'Liste de choix' },
+  { valeur: 'membre', libelle: "Membre d'équipe (liste)" },
 ]
 const cleDe = (libelle: string) => libelle.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
 const ajouterChamp = () => formulaire.champs.push({ cle: '', libelle: '', type: 'texte', options: [], obligatoire: true })

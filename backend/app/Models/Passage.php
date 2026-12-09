@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\DecisionCandidature;
+use App\Enums\MentionSoutenance;
 use App\Enums\RoleIntervenant;
 use Database\Factories\PassageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
  */
 #[Table('passages')]
-#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'decision', 'decision_observation', 'decision_notifiee_le', 'ordre', 'convoque_le', 'convocation_empreinte'])]
+#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'decision', 'decision_observation', 'decision_notifiee_le', 'mention', 'ordre', 'convoque_le', 'convocation_empreinte'])]
 class Passage extends Model
 {
     /** @use HasFactory<PassageFactory> */
@@ -48,8 +49,36 @@ class Passage extends Model
         return $this->belongsToMany(MembreEquipe::class, 'intervenants_passage')
             ->withPivot('role')
             ->withTimestamps()
-            ->orderByRaw("CASE intervenants_passage.role WHEN '".RoleIntervenant::Moderateur->value."' THEN 0 ELSE 1 END")
+            ->orderByRaw("CASE intervenants_passage.role WHEN 'moderateur' THEN 0 WHEN 'president' THEN 1 WHEN 'rapporteur' THEN 2 WHEN 'examinateur' THEN 3 WHEN 'directeur' THEN 4 ELSE 5 END")
             ->orderBy('membres_equipe.nom');
+    }
+
+    /**
+     * Noms des intervenants ayant l'un de ces rôles : « Pr RAKOTO Jean, Dr RABE Hery ».
+     * Avec $avecRole, chaque nom est suivi de son rôle : « Pr RAKOTO Jean (Président du jury) ».
+     *
+     * @param  array<int, RoleIntervenant>  $roles
+     */
+    public function nomsIntervenants(array $roles, bool $avecRole = false): string
+    {
+        $valeurs = array_map(fn (RoleIntervenant $role) => $role->value, $roles);
+
+        return $this->intervenants
+            ->filter(fn (MembreEquipe $membre) => in_array($membre->pivot->role, $valeurs, true))
+            ->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre().($avecRole ? ' ('.RoleIntervenant::from($membre->pivot->role)->libelle().')' : ''))
+            ->implode(', ');
+    }
+
+    /** Tout le jury, rôle compris (sans les modérateurs). */
+    public function juryDecrit(): string
+    {
+        return $this->nomsIntervenants(array_values(array_filter(RoleIntervenant::cases(), fn (RoleIntervenant $role) => $role->estJury())), true);
+    }
+
+    /** Thèse soutenue : le jury a rendu sa mention. */
+    public function estSoutenue(): bool
+    {
+        return $this->mention !== null;
     }
 
     /**
@@ -92,6 +121,7 @@ class Passage extends Model
             'convoque_le' => 'datetime',
             'decision' => DecisionCandidature::class,
             'decision_notifiee_le' => 'datetime',
+            'mention' => MentionSoutenance::class,
         ];
     }
 }
