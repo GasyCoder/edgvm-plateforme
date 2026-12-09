@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PhotoDoctorantController;
 use App\Http\Controllers\Api\PhotoUtilisateurController;
 use App\Http\Controllers\Api\PieceJointeController;
+use App\Http\Controllers\Api\ProcesVerbalController;
 use App\Http\Controllers\Api\ProgrammeDoctoralController;
 use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
@@ -132,6 +133,16 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::put('/passages/{passage}', [SeanceController::class, 'modifierPassage'])->name('passages.update');
     Route::delete('/passages/{passage}', [SeanceController::class, 'supprimerPassage'])->name('passages.destroy');
     Route::delete('/passages/{passage}/intervenants/{membre}', [SeanceController::class, 'retirerIntervenant'])->name('passages.retirer-intervenant');
+
+    // PV d'évaluation (séminaires, états d'avancement)
+    Route::get('/passages/{passage}/proces-verbal', [ProcesVerbalController::class, 'show'])->name('passages.proces-verbal');
+    Route::put('/passages/{passage}/proces-verbal', [ProcesVerbalController::class, 'enregistrer'])->name('passages.proces-verbal.enregistrer');
+    Route::post('/proces-verbaux/{procesVerbal}/fiche-signee', [ProcesVerbalController::class, 'deposerFiche'])->name('proces-verbaux.fiche-signee.deposer');
+    Route::delete('/proces-verbaux/{procesVerbal}/fiche-signee', [ProcesVerbalController::class, 'retirerFiche'])->name('proces-verbaux.fiche-signee.retirer');
+    Route::get('/doctorants/{doctorant}/proces-verbaux', [ProcesVerbalController::class, 'duDoctorant'])->name('doctorants.proces-verbaux');
+    Route::get('/doctorants/{doctorant}/proces-verbaux/nouveau', [ProcesVerbalController::class, 'nouveau'])->name('doctorants.proces-verbaux.nouveau');
+    Route::post('/doctorants/{doctorant}/proces-verbaux', [ProcesVerbalController::class, 'creer'])->name('doctorants.proces-verbaux.creer');
+    Route::put('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'modifier'])->name('proces-verbaux.modifier');
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');
     Route::post('/reglages-matricule', [ReglagesMatriculeController::class, 'update'])->name('reglages-matricule.update');
     Route::post('/reglages-matricule/apercu', [ReglagesMatriculeController::class, 'apercu'])->name('reglages-matricule.apercu');

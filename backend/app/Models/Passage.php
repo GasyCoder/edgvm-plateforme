@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
@@ -37,6 +38,16 @@ class Passage extends Model
     public function doctorant(): BelongsTo
     {
         return $this->belongsTo(Doctorant::class);
+    }
+
+    /**
+     * PV d'évaluation saisi après la séance (séminaire, état d'avancement).
+     *
+     * @return HasOne<ProcesVerbal, $this>
+     */
+    public function procesVerbal(): HasOne
+    {
+        return $this->hasOne(ProcesVerbal::class);
     }
 
     /**

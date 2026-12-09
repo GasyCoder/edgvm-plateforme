@@ -1,0 +1,347 @@
+<?php
+
+use App\Enums\AvisEvaluation;
+use App\Enums\NiveauDoctorat;
+use App\Enums\StatutDoctorant;
+use App\Enums\StatutSeance;
+use App\Enums\TypeSeance;
+use App\Models\AnneeUniversitaire;
+use App\Models\Doctorant;
+use App\Models\EquipeAccueil;
+use App\Models\Inscription;
+use App\Models\MembreEquipe;
+use App\Models\Passage;
+use App\Models\ProcesVerbal;
+use App\Models\Seance;
+use App\Models\User;
+use App\Support\GenerateurFichesEvaluation;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function (): void {
+    $this->travelTo('2026-12-15 10:00');
+    Storage::fake(ProcesVerbal::DISQUE);
+    $this->annee = anneeCourante();
+    $this->equipe = EquipeAccueil::factory()->create(['sigle' => 'EAD 1']);
+    $this->admin = superAdmin();
+});
+
+/**
+ * Passage d'un doctorant inscrit au niveau donné, dans une séance (séminaire par défaut) du 10/12/2026.
+ *
+ * @param  array<string, mixed>  $seance
+ */
+function passagePv(EquipeAccueil $equipe, string $niveau = 'D2', array $seance = [], bool $derogation = false): Passage
+{
+    $doctorant = Doctorant::factory()->dansEquipe($equipe)->create(['sujet_these' => 'Résistance du riz à la sécheresse', 'directeur_these' => 'Pr RAKOTO Jean']);
+    $inscription = Inscription::factory()->for($doctorant)->for(AnneeUniversitaire::courante(), 'anneeUniversitaire')->niveau(NiveauDoctorat::from($niveau));
+    ($derogation ? $inscription->derogation() : $inscription)->create();
+    $seance = Seance::factory()->create(['date' => '2026-12-10', 'annee_universitaire_id' => AnneeUniversitaire::courante()->id, ...$seance]);
+
+    return Passage::factory()->for($seance)->for($doctorant)->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function saisiePv(array $valeurs = []): array
+{
+    return [
+        'version' => 'these',
+        'avis_rapport' => 'valide',
+        'remarques_rapport' => 'Rapport conforme.',
+        'credits_accordes' => 120,
+        'articles_publies' => 2,
+        'avis_document' => 'valide_sous_reserve',
+        'remarques_ecole' => 'D3, dérogation 06 mois',
+        'formations_suivies' => 2,
+        'avis_comite' => 'valide_sous_reserve',
+        'remarques_generales' => 'Renforcer les tests en laboratoire.',
+        'observation_comite' => null,
+        'derogation_a_deposer' => true,
+        'evalue_le' => '2026-12-10',
+        ...$valeurs,
+    ];
+}
+
+it('prints prefilled evaluation forms for the chosen passages, in one PDF', function (): void {
+    $passage = passagePv($this->equipe);
+    $autre = Passage::factory()->for($passage->seance)->entre('2026-12-10 08:30', '2026-12-10 09:00')->create();
+    $membre = MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RABE Hery']);
+    $passage->intervenants()->attach($membre->id, ['role' => 'jury']);
+
+    $this->actingAs($this->admin)->get(route('seances.fiches-evaluation', [$passage->seance, 'passages' => [$passage->id, $autre->id]]))
+        ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+    $html = GenerateurFichesEvaluation::html(collect([$passage->load(['seance', 'doctorant.equipeAccueil', 'intervenants'])]));
+    expect($html)->toContain("FICHE D'ÉVALUATION")
+        ->toContain(e($passage->doctorant->nomComplet()))
+        ->toContain('Résistance du riz à la sécheresse')
+        ->toContain('Pr RAKOTO Jean')
+        ->toContain('Pr RABE Hery (Jury)')
+        ->toContain('Évaluation du document de thèse')
+        ->not->toContain($passage->doctorant->matricule)
+        ->not->toContain('Niveau :');
+});
+
+it('prints blank evaluation forms for the students ticked in the list, without candidates', function (): void {
+    $d1 = passagePv($this->equipe, 'D1')->doctorant;
+    $d2 = passagePv($this->equipe, 'D2')->doctorant;
+    $candidat = Doctorant::factory()->create(['statut' => StatutDoctorant::Candidat]);
+
+    $this->actingAs($this->admin)->get(route('doctorants.fiches-evaluation', ['ids' => [$d1->uuid, $d2->uuid, $candidat->uuid]]))
+        ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->actingAs($this->admin)->get(route('doctorants.fiches-evaluation', ['ids' => [$candidat->uuid]]))->assertNotFound();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('doctorants.fiches-evaluation', ['ids' => [$d1->uuid]]))->assertForbidden();
+    $this->actingAs($d1->user)->get(route('doctorants.fiches-evaluation', ['ids' => [$d1->uuid]]))->assertForbidden();
+
+    $d1->load('inscriptionCourante');
+    expect(GenerateurFichesEvaluation::fiche($d1))->toMatchArray(['doctorant' => $d1->nomComplet(), 'directeur' => 'Pr RAKOTO Jean', 'comite' => []])
+        ->and(GenerateurFichesEvaluation::fiche($d1)['libelles']['tableau_document'])->toBe('Évaluation relative à la formation doctorale 90 crédits');
+});
+
+it('chooses the project version of the form for a first year student, the thesis version otherwise', function (string $niveau, bool $derogation, string $version, string $titre): void {
+    $passage = passagePv($this->equipe, $niveau, derogation: $derogation);
+
+    $this->actingAs($this->admin)->getJson(route('passages.proces-verbal', $passage))
+        ->assertOk()->assertJsonPath('data', null)->assertJsonPath('proposition.version', $version)->assertJsonPath('saisie_ouverte', true);
+    expect(GenerateurFichesEvaluation::fiche($passage)['libelles']['tableau_rapport'])->toBe($titre);
+})->with([
+    'D1' => ['D1', false, 'projet_these', 'Évaluation du document de projet de thèse'],
+    'D2' => ['D2', false, 'these', 'Évaluation du document de thèse'],
+    'dérogation' => ['D3', true, 'these', 'Évaluation du document de thèse'],
+]);
+
+it('refuses forms for candidates, defenses and cancelled sessions', function (array $seance): void {
+    $passage = passagePv($this->equipe, seance: $seance);
+
+    $this->actingAs($this->admin)->get(route('seances.fiches-evaluation', $passage->seance))->assertStatus(422);
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertStatus(422);
+})->with([
+    'présentation de projet' => [['type' => TypeSeance::PresentationProjet]],
+    'soutenance' => [['type' => TypeSeance::Soutenance]],
+    'annulée' => [['statut' => StatutSeance::Annulee]],
+]);
+
+it('lets only the school print the forms', function (): void {
+    $passage = passagePv($this->equipe);
+
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('seances.fiches-evaluation', $passage->seance))->assertForbidden();
+    $this->actingAs($passage->doctorant->user)->get(route('seances.fiches-evaluation', $passage->seance))->assertForbidden();
+});
+
+it('records the report of a passage, then updates it', function (): void {
+    $passage = passagePv($this->equipe);
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())
+        ->assertCreated()
+        ->assertJsonPath('data.avis_comite', 'valide_sous_reserve')
+        ->assertJsonPath('data.avis_comite_libelle', 'Validé sous réserve')
+        ->assertJsonPath('data.credits_accordes', 120)
+        ->assertJsonPath('data.niveau', 'D2')
+        ->assertJsonPath('data.rappels.0.type', 'corrections')
+        ->assertJsonPath('data.rappels.1.type', 'derogation');
+
+    $autreAdmin = superAdmin();
+    $this->actingAs($autreAdmin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['avis_comite' => 'valide', 'derogation_a_deposer' => false]))
+        ->assertOk()->assertJsonPath('message', 'PV mis à jour.')->assertJsonPath('data.rappels', []);
+
+    expect(ProcesVerbal::query()->count())->toBe(1)
+        ->and($passage->procesVerbal()->first()->saisi_par)->toBe($autreAdmin->id);
+
+    $this->actingAs($this->admin)->getJson(route('seances.show', $passage->seance))
+        ->assertJsonPath('data.passages.0.proces_verbal.avis_comite', 'valide')
+        ->assertJsonPath('data.fiches_evaluation', true);
+});
+
+it('validates the report', function (array $valeurs, string $champ): void {
+    $passage = passagePv($this->equipe);
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv($valeurs))
+        ->assertJsonValidationErrors([$champ]);
+})->with([
+    'avis du comité manquant' => [['avis_comite' => null], 'avis_comite'],
+    'avis inconnu' => [['avis_rapport' => 'peut_etre'], 'avis_rapport'],
+    'crédits au delà de 150' => [['credits_accordes' => 151], 'credits_accordes'],
+    'crédits négatifs' => [['credits_accordes' => -1], 'credits_accordes'],
+    'date manquante' => [['evalue_le' => null], 'evalue_le'],
+    'date future' => [['evalue_le' => '2026-12-20'], 'evalue_le'],
+    'version inconnue' => [['version' => 'autre'], 'version'],
+]);
+
+it('opens the report entry on the day of the session', function (): void {
+    $passage = passagePv($this->equipe, seance: ['date' => '2026-12-20']);
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertStatus(422);
+    $this->actingAs($this->admin)->getJson(route('passages.proces-verbal', $passage))->assertJsonPath('saisie_ouverte', false);
+});
+
+it('lets only the school record a report', function (): void {
+    $passage = passagePv($this->equipe);
+
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertForbidden();
+    $this->actingAs($passage->doctorant->user)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertForbidden();
+});
+
+it('shows reports to the team and to the student, never to another student', function (): void {
+    $passage = passagePv($this->equipe);
+    ProcesVerbal::factory()->pour($passage)->create(['remarques_ecole' => 'Réservé à l\'École']);
+    $doctorant = $passage->doctorant;
+
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('doctorants.proces-verbaux', $doctorant))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.remarques_ecole', 'Réservé à l\'École');
+    $this->actingAs($doctorant->user)->getJson(route('doctorants.proces-verbaux', $doctorant))
+        ->assertOk()->assertJsonCount(1, 'data')->assertJsonMissingPath('data.0.remarques_ecole');
+    $this->actingAs($doctorant->user)->getJson(route('passages.proces-verbal', $passage))->assertOk()->assertJsonPath('proposition', null);
+
+    $this->actingAs(Doctorant::factory()->create()->user)->getJson(route('doctorants.proces-verbaux', $doctorant))->assertForbidden();
+    $this->actingAs(Doctorant::factory()->create()->user)->getJson(route('passages.proces-verbal', $passage))->assertForbidden();
+    $this->actingAs(User::factory()->membreEad(EquipeAccueil::factory()->create())->create())->getJson(route('doctorants.proces-verbaux', $doctorant))->assertForbidden();
+});
+
+it('attaches the signed form, replaces it and serves it according to rights', function (): void {
+    $passage = passagePv($this->equipe);
+    $pv = ProcesVerbal::factory()->pour($passage)->create();
+
+    $this->actingAs($this->admin)->post(route('proces-verbaux.fiche-signee.deposer', $pv), ['fichier' => UploadedFile::fake()->create('fiche.pdf', 300, 'application/pdf')], ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonPath('data.fiche_signee.nom', 'fiche.pdf');
+    $premier = $pv->fresh()->fiche_signee_chemin;
+    Storage::disk(ProcesVerbal::DISQUE)->assertExists($premier);
+
+    $this->actingAs($this->admin)->post(route('proces-verbaux.fiche-signee.deposer', $pv), ['fichier' => UploadedFile::fake()->image('fiche.jpg')], ['Accept' => 'application/json'])->assertOk();
+    Storage::disk(ProcesVerbal::DISQUE)->assertMissing($premier);
+    Storage::disk(ProcesVerbal::DISQUE)->assertExists($pv->fresh()->fiche_signee_chemin);
+
+    $this->actingAs($passage->doctorant->user)->get(route('proces-verbaux.fiche-signee', $pv))->assertOk();
+    $this->actingAs(Doctorant::factory()->create()->user)->get(route('proces-verbaux.fiche-signee', $pv))->assertForbidden();
+    $this->actingAs($passage->doctorant->user)->post(route('proces-verbaux.fiche-signee.deposer', $pv), ['fichier' => UploadedFile::fake()->image('x.jpg')], ['Accept' => 'application/json'])->assertForbidden();
+
+    $this->actingAs($this->admin)->deleteJson(route('proces-verbaux.fiche-signee.retirer', $pv))->assertOk()->assertJsonPath('data.fiche_signee', null);
+    expect(Storage::disk(ProcesVerbal::DISQUE)->allFiles())->toBe([]);
+});
+
+it('refuses a signed form of another type or too large', function (UploadedFile $fichier): void {
+    $pv = ProcesVerbal::factory()->pour(passagePv($this->equipe))->create();
+
+    $this->actingAs($this->admin)->post(route('proces-verbaux.fiche-signee.deposer', $pv), ['fichier' => $fichier], ['Accept' => 'application/json'])
+        ->assertJsonValidationErrors(['fichier']);
+})->with([
+    'document Word' => fn () => UploadedFile::fake()->create('fiche.docx', 100, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    'plus de 10 Mo' => fn () => UploadedFile::fake()->create('fiche.pdf', 10_300, 'application/pdf'),
+]);
+
+it('reminds what the form plans after the committee opinion', function (): void {
+    $passage = passagePv($this->equipe);
+
+    $pv = ProcesVerbal::factory()->pour($passage)->avis(AvisEvaluation::NonValide)->create(['evalue_le' => '2026-12-10']);
+    expect($pv->rappels())->toHaveCount(1)
+        ->and($pv->rappels()[0])->toMatchArray(['type' => 'nouvelle_presentation', 'echeance' => '2026-12-24', 'en_retard' => false]);
+
+    $this->travelTo('2026-12-26');
+    expect($pv->rappels()[0]['en_retard'])->toBeTrue();
+
+    $pv->update(['avis_comite' => AvisEvaluation::Valide]);
+    expect($pv->rappels())->toBe([]);
+});
+
+it('lists the reports of a student from the most recent', function (): void {
+    $ancien = passagePv($this->equipe);
+    ProcesVerbal::factory()->pour($ancien)->avis(AvisEvaluation::NonValide)->create(['evalue_le' => '2026-06-10']);
+    $seance = Seance::factory()->create(['date' => '2026-12-12']);
+    $recent = Passage::factory()->for($seance)->for($ancien->doctorant)->entre('2026-12-12 08:00', '2026-12-12 08:30')->create();
+    ProcesVerbal::factory()->pour($recent)->avis(AvisEvaluation::Valide)->create(['evalue_le' => '2026-12-12']);
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.proces-verbaux', $ancien->doctorant))
+        ->assertJsonPath('data.0.evalue_le', '2026-12-12')
+        ->assertJsonPath('data.0.rappels', [])
+        ->assertJsonPath('data.1.avis_comite', 'non_valide');
+});
+
+it('keeps a passage and its session once a report is recorded', function (): void {
+    $passage = passagePv($this->equipe);
+    ProcesVerbal::factory()->pour($passage)->create();
+
+    $this->actingAs($this->admin)->deleteJson(route('passages.destroy', $passage))->assertStatus(409);
+    $this->actingAs($this->admin)->deleteJson(route('seances.destroy', $passage->seance))->assertStatus(409);
+    expect(Passage::query()->whereKey($passage->id)->exists())->toBeTrue();
+});
+
+it('records a report from the student file, outside any session', function (): void {
+    $doctorant = passagePv($this->equipe, 'D1')->doctorant;
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.proces-verbaux.nouveau', $doctorant))
+        ->assertOk()->assertJsonPath('proposition.version', 'projet_these')->assertJsonPath('proposition.evalue_le', '2026-12-15');
+
+    $this->actingAs($this->admin)->postJson(route('doctorants.proces-verbaux.creer', $doctorant), saisiePv(['version' => 'projet_these']))
+        ->assertCreated()->assertJsonPath('data.seance', null)->assertJsonPath('data.niveau', 'D1');
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.proces-verbaux', $doctorant))->assertJsonCount(1, 'data');
+});
+
+it('attaches a report from the student file to one of their past sessions', function (): void {
+    $passage = passagePv($this->equipe);
+    $doctorant = $passage->doctorant;
+    $futur = Passage::factory()->for(Seance::factory()->create(['date' => '2026-12-20']))->for($doctorant)->entre('2026-12-20 08:00', '2026-12-20 08:30')->create();
+    $autre = passagePv($this->equipe);
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.proces-verbaux.nouveau', $doctorant))
+        ->assertJsonCount(1, 'passages')->assertJsonPath('passages.0.id', $passage->id);
+
+    $creer = fn (int $id) => $this->actingAs($this->admin)->postJson(route('doctorants.proces-verbaux.creer', $doctorant), saisiePv(['passage_id' => $id]));
+    $creer($autre->id)->assertJsonValidationErrors(['passage_id' => "Cette séance n'est pas celle du doctorant."]);
+    $creer($futur->id)->assertJsonValidationErrors(['passage_id']);
+    $creer($passage->id)->assertCreated()->assertJsonPath('data.seance.id', $passage->seance_id);
+    $creer($passage->id)->assertJsonValidationErrors(['passage_id' => 'Le PV de cette séance est déjà saisi : modifiez-le.']);
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.proces-verbaux.nouveau', $doctorant))->assertJsonCount(0, 'passages');
+});
+
+it('updates a report from the student file', function (): void {
+    $pv = ProcesVerbal::factory()->pour(passagePv($this->equipe))->create();
+
+    $this->actingAs($this->admin)->putJson(route('proces-verbaux.modifier', $pv), saisiePv(['avis_comite' => 'non_valide']))
+        ->assertOk()->assertJsonPath('data.avis_comite', 'non_valide');
+    $this->actingAs($this->admin)->putJson(route('proces-verbaux.modifier', $pv), saisiePv(['credits_accordes' => 200]))->assertJsonValidationErrors(['credits_accordes']);
+});
+
+it('lets only the school record a report from the student file', function (): void {
+    $doctorant = passagePv($this->equipe)->doctorant;
+    $pv = ProcesVerbal::factory()->pour($doctorant->passages()->first())->create();
+
+    foreach ([User::factory()->membreEad($this->equipe)->create(), $doctorant->user] as $utilisateur) {
+        $this->actingAs($utilisateur)->getJson(route('doctorants.proces-verbaux.nouveau', $doctorant))->assertForbidden();
+        $this->actingAs($utilisateur)->postJson(route('doctorants.proces-verbaux.creer', $doctorant), saisiePv())->assertForbidden();
+        $this->actingAs($utilisateur)->putJson(route('proces-verbaux.modifier', $pv), saisiePv())->assertForbidden();
+    }
+});
+
+it('prints a recorded report on the evaluation form, without the school remarks for the student', function (): void {
+    $passage = passagePv($this->equipe);
+    $pv = ProcesVerbal::factory()->pour($passage)->avis(AvisEvaluation::ValideSousReserve)->create([
+        'credits_accordes' => 120, 'articles_publies' => 2, 'formations_suivies' => 2,
+        'remarques_ecole' => 'Réservé à l\'École', 'derogation_a_deposer' => true, 'evalue_le' => '2026-12-10',
+    ]);
+
+    $this->actingAs($this->admin)->get(route('proces-verbaux.pdf', $pv))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->actingAs($passage->doctorant->user)->get(route('proces-verbaux.pdf', $pv))->assertOk();
+    $this->actingAs(Doctorant::factory()->create()->user)->get(route('proces-verbaux.pdf', $pv))->assertForbidden();
+
+    $pv->load(['doctorant', 'passage.seance', 'passage.intervenants']);
+    expect(GenerateurFichesEvaluation::html(collect([$pv])))
+        ->toContain('120</span>/150')->toContain('02 articles publiés')->toContain('02 formations')
+        ->toContain('Demande de dérogation à déposer.')->toContain('10 / 12 / 2026')->toContain('Réservé à l');
+    expect(GenerateurFichesEvaluation::html(collect([$pv]), remarquesEcole: false))->not->toContain('Réservé à l');
+});
+
+it('gives the school the latest report of each student in the list', function (): void {
+    $doctorant = passagePv($this->equipe)->doctorant;
+    $pv = ProcesVerbal::factory()->pour($doctorant->passages()->first())->create();
+    $sans = passagePv($this->equipe)->doctorant;
+
+    $lignes = collect($this->actingAs($this->admin)->getJson(route('doctorants.index'))->assertOk()->json('data'))->keyBy('id');
+    expect($lignes[$doctorant->uuid]['dernier_pv_id'])->toBe($pv->id)
+        ->and($lignes[$sans->uuid]['dernier_pv_id'])->toBeNull();
+
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('doctorants.index'))
+        ->assertJsonMissingPath('data.0.dernier_pv_id');
+});

@@ -61,7 +61,8 @@ class DelivrerActe
             throw new ActeImpossible($exigence);
         }
 
-        $doctorant->loadMissing(['equipeAccueil']);
+        /* Relations lues par GabaritActe::valeurs() : chargées ici, car en lot le doctorant fait partie d'une collection (chargement paresseux interdit). */
+        $doctorant->loadMissing(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire']);
 
         return DB::transaction(function () use ($modele, $doctorant, $annee, $inscription, $champs, $par): Acte {
             $date = now();

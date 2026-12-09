@@ -63,6 +63,8 @@ HTML,
                 'nom' => "Fiche d'évaluation de candidature",
                 'titre' => "FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT",
                 'exige_inscription' => false,
+                /* Masquée de la délivrance : les fiches à remettre au comité sont générées vierges par le module des PV. */
+                'actif' => false,
                 'ordre' => 3,
                 'champs' => [
                     ['cle' => 'date_audition', 'libelle' => "Date d'audition", 'type' => 'date', 'obligatoire' => true],

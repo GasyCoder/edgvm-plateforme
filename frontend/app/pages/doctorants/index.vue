@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ChevronLeft, ChevronRight, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, IdCard, MoreHorizontal, Pencil, Plus, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, IdCard, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -117,6 +117,13 @@ function exporter(seulementSelection = false, format: 'xlsx' | 'csv' = 'xlsx') {
 const importOuvert = ref(false)
 const delivrance = ref(false)
 const fraisSelection = ref(false)
+/* Ajouter une évaluation (PV) depuis la liste */
+const evaluation = ref(false)
+const doctorantEvalue = ref<{ id: string, nom_complet: string } | null>(null)
+function evaluer(doctorant: Doctorant) {
+  doctorantEvalue.value = { id: doctorant.id, nom_complet: doctorant.nom_complet }
+  evaluation.value = true
+}
 
 async function renvoyerLien(doctorant: Doctorant) {
   if (!doctorant.compte) return
@@ -216,6 +223,9 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
           <Button size="sm" variant="outline" @click="exporter(true)"><FileSpreadsheet /> Exporter en Excel</Button>
           <Button v-if="estSuperAdmin" size="sm" variant="outline" as-child>
             <a :href="`/telechargements/cartes-doctorat.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><IdCard /> Cartes de doctorat</a>
+          </Button>
+          <Button v-if="estSuperAdmin" size="sm" variant="outline" as-child>
+            <a :href="`/telechargements/fiches-evaluation.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><ClipboardList /> Fiches d'évaluation</a>
           </Button>
           <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
         </div>
@@ -343,6 +353,12 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
                   <Button v-if="doctorant.peut.modifier" variant="ghost" size="icon-sm" class="hidden text-slate-400 hover:text-brand-700 lg:inline-flex lg:opacity-0 lg:group-hover:opacity-100" as-child>
                     <NuxtLink :to="`/doctorants/${doctorant.id}/modifier`" :aria-label="`Modifier ${doctorant.nom_complet}`"><Pencil /></NuxtLink>
                   </Button>
+                  <template v-if="estSuperAdmin && doctorant.statut !== 'candidat'">
+                    <Button v-if="doctorant.dernier_pv_id" variant="ghost" size="icon-sm" class="text-brand-700 hover:text-brand-800" as-child>
+                      <a :href="`/telechargements/proces-verbaux/${doctorant.dernier_pv_id}.pdf`" target="_blank" rel="noopener" :aria-label="`Imprimer le PV de ${doctorant.nom_complet}`" title="Imprimer le PV d'évaluation"><Printer /></a>
+                    </Button>
+                    <Button v-else variant="ghost" size="icon-sm" class="text-slate-500 hover:text-brand-700" :aria-label="`Ajouter une évaluation pour ${doctorant.nom_complet}`" title="Ajouter une évaluation" @click="evaluer(doctorant)"><Plus /></Button>
+                  </template>
                   <DropdownMenu>
                     <DropdownMenuTrigger as-child>
                       <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Actions pour ${doctorant.nom_complet}`"><MoreHorizontal /></Button>
@@ -352,6 +368,8 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
                       <template v-if="doctorant.peut.modifier">
                         <DropdownMenuItem as-child><NuxtLink :to="`/doctorants/${doctorant.id}/modifier`"><Pencil /> Modifier</NuxtLink></DropdownMenuItem>
                         <DropdownMenuItem as-child><NuxtLink :to="`/doctorants/${doctorant.id}?inscrire=1`"><CalendarPlus /> Inscrire ou réinscrire</NuxtLink></DropdownMenuItem>
+                        <DropdownMenuItem v-if="estSuperAdmin && doctorant.statut !== 'candidat'" @select="evaluer(doctorant)"><ClipboardCheck /> Ajouter une évaluation</DropdownMenuItem>
+                        <DropdownMenuItem v-if="estSuperAdmin && doctorant.dernier_pv_id" as-child><a :href="`/telechargements/proces-verbaux/${doctorant.dernier_pv_id}.pdf`" target="_blank" rel="noopener"><Printer /> Imprimer le dernier PV</a></DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem @select="renvoyerLien(doctorant)"><Send /> Renvoyer le lien d'accès</DropdownMenuItem>
                       </template>
@@ -397,6 +415,7 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
 
     <DialogueImport v-if="estSuperAdmin" v-model:open="importOuvert" @importe="actualiser()" />
     <DialogueFrais v-if="estSuperAdmin" v-model:open="fraisSelection" :doctorants="lignes.filter(d => selection.includes(d.id)).map(d => ({ id: d.id, nom_complet: d.nom_complet }))" @ajoute="actualiser()" />
+    <DialogueProcesVerbal v-if="estSuperAdmin" v-model:open="evaluation" :doctorant="doctorantEvalue" @enregistre="() => { clearNuxtData(`proces-verbaux-${doctorantEvalue?.id}`); actualiser() }" />
     <DialogueDelivrance v-if="estSuperAdmin" v-model:open="delivrance" :doctorants="lignes.filter(d => selection.includes(d.id)).map(d => ({ id: d.id, nom_complet: d.nom_complet }))" />
   </div>
 </template>

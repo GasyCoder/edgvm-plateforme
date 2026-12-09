@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PhotoDoctorantController;
 use App\Http\Controllers\Api\PhotoUtilisateurController;
 use App\Http\Controllers\Api\PieceJointeController;
+use App\Http\Controllers\Api\ProcesVerbalController;
 use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\InterfaceController;
@@ -34,6 +35,10 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth'])->prefix('telecha
     Route::get('/doctorants/{doctorant}/carte.pdf', [CarteDoctoratController::class, 'une'])->name('doctorants.carte');
     Route::get('/cartes-doctorat.pdf', [CarteDoctoratController::class, 'lot'])->name('doctorants.cartes');
     Route::get('/pieces/{piece}', [PieceJointeController::class, 'telecharger'])->name('pieces.telecharger');
+    Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
+    Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');
+    Route::get('/proces-verbaux/{procesVerbal}.pdf', [ProcesVerbalController::class, 'pdf'])->name('proces-verbaux.pdf');
+    Route::get('/proces-verbaux/{procesVerbal}/fiche-signee', [ProcesVerbalController::class, 'telechargerFiche'])->name('proces-verbaux.fiche-signee');
     Route::get('/actes.pdf', [ActeController::class, 'pdfLot'])->name('actes.pdf-lot');
     Route::get('/actes/{acte}.pdf', [ActeController::class, 'pdf'])->name('actes.pdf');
     Route::get('/paiements/{paiement}/recu.pdf', [PaiementController::class, 'recu'])->name('paiements.recu');

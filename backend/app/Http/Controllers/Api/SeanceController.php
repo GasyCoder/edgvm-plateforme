@@ -39,7 +39,7 @@ use RuntimeException;
  */
 class SeanceController extends Controller
 {
-    public const RELATIONS = ['passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil'];
+    public const RELATIONS = ['passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil', 'passages.procesVerbal'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -110,6 +110,10 @@ class SeanceController extends Controller
 
         if ($seance->convocations_envoyees_le) {
             return response()->json(['message' => 'Les convocations sont parties : annulez la séance plutôt que de la supprimer.'], 409);
+        }
+
+        if ($seance->passages()->whereHas('procesVerbal')->exists()) {
+            return response()->json(['message' => 'Des PV d\'évaluation sont saisis pour cette séance : annulez-la plutôt que de la supprimer.'], 409);
         }
 
         $seance->delete();
@@ -235,6 +239,7 @@ class SeanceController extends Controller
     {
         $seance = $passage->seance;
         $this->authorize('update', $seance);
+        abort_if($passage->procesVerbal()->exists(), 409, 'Le PV d\'évaluation de ce passage est saisi : le passage ne peut plus être retiré.');
         $passage->delete();
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Passage retiré.']);

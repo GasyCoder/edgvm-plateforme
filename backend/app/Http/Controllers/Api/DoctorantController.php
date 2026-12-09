@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DoctorantRequest;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
+use App\Models\ProcesVerbal;
 use App\Support\SituationFinanciere;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +27,7 @@ class DoctorantController extends Controller
         $this->authorize('viewAny', Doctorant::class);
 
         $doctorants = self::requeteFiltree($request)
+            ->addSelect(['dernier_pv_id' => ProcesVerbal::query()->select('id')->whereColumn('proces_verbaux.doctorant_id', 'doctorants.id')->orderByDesc('evalue_le')->orderByDesc('id')->limit(1)])
             ->paginate(min(max($request->integer('par_page', 20), 5), 100))
             ->withQueryString();
 

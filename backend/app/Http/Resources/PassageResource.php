@@ -41,6 +41,15 @@ class PassageResource extends JsonResource
             'decision_notifiee_le' => $this->decision_notifiee_le?->toIso8601String(),
             'mention' => $this->mention?->value,
             'mention_libelle' => $this->mention?->libelle(),
+            'proces_verbal' => $this->when(
+                $this->relationLoaded('procesVerbal') && $this->procesVerbal !== null && ($admin || $sien || $request->user()->can('view', $this->doctorant)),
+                fn () => [
+                    'id' => $this->procesVerbal->id,
+                    'avis_comite' => $this->procesVerbal->avis_comite->value,
+                    'avis_comite_libelle' => $this->procesVerbal->avis_comite->libelle(),
+                    'a_fiche_signee' => $this->procesVerbal->aFicheSignee(),
+                ],
+            ),
             'doctorant' => [
                 'id' => $this->doctorant->uuid,
                 'nom_complet' => $this->doctorant->nomComplet(),

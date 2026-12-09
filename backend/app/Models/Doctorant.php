@@ -167,6 +167,16 @@ class Doctorant extends Model
         return $this->belongsToMany(MembreEquipe::class, 'commission_lecture')->withPivot('informe_le')->withTimestamps()->orderBy('nom');
     }
 
+    /**
+     * PV d'évaluation (séminaires, états d'avancement), du plus récent au plus ancien.
+     *
+     * @return HasMany<ProcesVerbal, $this>
+     */
+    public function procesVerbaux(): HasMany
+    {
+        return $this->hasMany(ProcesVerbal::class)->latest('evalue_le')->latest('id');
+    }
+
     public function passagesSoutenance(): HasMany
     {
         return $this->hasMany(Passage::class)

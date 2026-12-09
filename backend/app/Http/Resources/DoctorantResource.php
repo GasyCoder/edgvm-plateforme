@@ -118,6 +118,8 @@ class DoctorantResource extends JsonResource
             'paiement' => $this->situationPaiement($user, $personnel),
             'photo_url' => $this->photo_chemin ? '/telechargements/doctorants/'.$this->uuid.'/photo?v='.substr(md5($this->photo_chemin), 0, 8) : null,
             'url_carte' => $this->when($user->can('update', $this->resource), '/telechargements/doctorants/'.$this->uuid.'/carte.pdf'),
+            /* Liste : PV le plus récent, pour l'imprimer d'un clic */
+            'dernier_pv_id' => $this->when($user->estSuperAdmin() && array_key_exists('dernier_pv_id', $this->resource->getAttributes()), fn () => $this->dernier_pv_id),
             'peut' => [
                 'modifier' => $user->can('update', $this->resource),
             ],

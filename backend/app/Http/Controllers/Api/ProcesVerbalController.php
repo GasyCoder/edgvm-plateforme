@@ -1,0 +1,300 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Enums\StatutDoctorant;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\EnregistrerProcesVerbalRequest;
+use App\Http\Requests\FicheSigneeRequest;
+use App\Http\Resources\ProcesVerbalResource;
+use App\Models\Doctorant;
+use App\Models\Passage;
+use App\Models\ProcesVerbal;
+use App\Models\Seance;
+use App\Support\GenerateurFichesEvaluation;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * PV d'évaluation : fiches pré-remplies à imprimer avant la séance, saisie par la scolarité après,
+ * scan de la fiche signée, historique dans le dossier du doctorant.
+ */
+class ProcesVerbalController extends Controller
+{
+    /**
+     * Fiches d'évaluation pré-remplies des passages choisis (tous si aucun), une par page, dans l'ordre du programme.
+     */
+    public function fiches(Request $request, Seance $seance): Response
+    {
+        $this->authorize('update', $seance);
+        abort_unless(ProcesVerbal::seanceConcernee($seance), 422, 'Les fiches d\'évaluation concernent les séminaires et les états d\'avancement.');
+
+        $ids = array_map('intval', (array) $request->input('passages', []));
+        $passages = $seance->passages()
+            ->with(['seance', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante', 'intervenants'])
+            ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
+            ->get();
+        abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');
+
+        return $this->reponsePdf(GenerateurFichesEvaluation::generer($passages), 'fiches-evaluation-'.$seance->date->toDateString().'.pdf');
+    }
+
+    /**
+     * Fiches d'évaluation vierges des doctorants cochés dans la liste (sans séance), par ordre alphabétique.
+     * Les candidats n'en reçoivent pas : leur présentation de projet a sa propre fiche.
+     */
+    public function fichesDoctorants(Request $request): Response
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:300'], 'ids.*' => ['string']]);
+
+        $doctorants = Doctorant::query()
+            ->whereIn('uuid', (array) $request->input('ids'))
+            ->where('statut', '!=', StatutDoctorant::Candidat->value)
+            ->with('inscriptionCourante')
+            ->orderBy('nom')
+            ->orderBy('prenoms')
+            ->get();
+        abort_if($doctorants->isEmpty(), 404, 'Aucun doctorant à imprimer.');
+
+        return $this->reponsePdf(GenerateurFichesEvaluation::generer($doctorants), 'fiches-evaluation-'.now()->format('Y-m-d-His').'.pdf');
+    }
+
+    /**
+     * Le PV imprimé sur la fiche d'évaluation, cases cochées et remarques remplies.
+     * Le doctorant n'y voit pas les remarques réservées à l'École doctorale.
+     */
+    public function pdf(Request $request, ProcesVerbal $procesVerbal): Response
+    {
+        $this->authorize('view', $procesVerbal);
+        $procesVerbal->load(['doctorant', 'passage.seance', 'passage.intervenants']);
+
+        return $this->reponsePdf(
+            GenerateurFichesEvaluation::generer(collect([$procesVerbal]), $request->user()->can('viewRemarquesEcole', $procesVerbal)),
+            'pv-evaluation-'.$procesVerbal->evalue_le->toDateString().'.pdf',
+        );
+    }
+
+    /**
+     * PV du passage, ou null. Pour la scolarité, la proposition de départ d'un nouveau PV (version, niveau, date).
+     */
+    public function show(Request $request, Passage $passage): JsonResponse
+    {
+        $this->authorize('view', $passage->doctorant);
+        $pv = $passage->procesVerbal;
+
+        $proposition = null;
+        if ($pv === null && $request->user()->can('create', ProcesVerbal::class)) {
+            $inscription = ProcesVerbal::inscriptionPour($passage);
+            $proposition = [
+                'version' => ProcesVerbal::versionPour($inscription)->value,
+                'niveau' => $inscription?->niveau?->value,
+                'est_derogation' => (bool) $inscription?->est_derogation,
+                'evalue_le' => $passage->seance->date->toDateString(),
+            ];
+        }
+
+        return response()->json([
+            'data' => $pv ? new ProcesVerbalResource($pv->load(['passage.seance', 'saisiPar'])) : null,
+            'proposition' => $proposition,
+            'saisie_ouverte' => ProcesVerbal::raisonSaisieImpossible($passage) === null,
+        ]);
+    }
+
+    /**
+     * Crée ou met à jour le PV du passage. Possible à partir du jour de la séance.
+     */
+    public function enregistrer(EnregistrerProcesVerbalRequest $request, Passage $passage): JsonResponse
+    {
+        if ($raison = ProcesVerbal::raisonSaisieImpossible($passage)) {
+            abort(422, $raison);
+        }
+
+        $pv = $passage->procesVerbal;
+        if ($pv !== null) {
+            $pv->update($this->donnees($request));
+
+            return $this->reponse($pv, 'PV mis à jour.');
+        }
+
+        return $this->reponse($this->creerPour($passage->doctorant, $passage, $request), 'PV enregistré.', 201);
+    }
+
+    /**
+     * Pour saisir un PV depuis le dossier : version et niveau proposés, séances passées où le doctorant attend encore son PV.
+     */
+    public function nouveau(Doctorant $doctorant): JsonResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $inscription = $doctorant->inscriptionCourante;
+
+        $passages = $doctorant->passages()
+            ->with(['seance', 'doctorant.inscriptionCourante'])
+            ->whereDoesntHave('procesVerbal')
+            ->get()
+            ->filter(fn (Passage $passage) => ProcesVerbal::raisonSaisieImpossible($passage) === null)
+            ->sortByDesc('debut')
+            ->values();
+
+        return response()->json([
+            'proposition' => [
+                'version' => ProcesVerbal::versionPour($inscription)->value,
+                'evalue_le' => today()->toDateString(),
+            ],
+            'passages' => $passages->map(fn (Passage $passage) => [
+                'id' => $passage->id,
+                'intitule' => $passage->seance->intitule(),
+                'date' => $passage->seance->date->toDateString(),
+                'version' => ProcesVerbal::versionPour(ProcesVerbal::inscriptionPour($passage))->value,
+            ]),
+        ]);
+    }
+
+    /**
+     * Saisie depuis le dossier du doctorant : rattachée à l'une de ses séances, ou hors séance.
+     */
+    public function creer(EnregistrerProcesVerbalRequest $request, Doctorant $doctorant): JsonResponse
+    {
+        $passage = null;
+        if ($request->filled('passage_id')) {
+            $passage = $doctorant->passages()->with('procesVerbal')->find($request->integer('passage_id'));
+            $raison = match (true) {
+                $passage === null => 'Cette séance n\'est pas celle du doctorant.',
+                $passage->procesVerbal !== null => 'Le PV de cette séance est déjà saisi : modifiez-le.',
+                default => ProcesVerbal::raisonSaisieImpossible($passage),
+            };
+            if ($raison !== null) {
+                throw ValidationException::withMessages(['passage_id' => $raison]);
+            }
+        }
+
+        return $this->reponse($this->creerPour($doctorant, $passage, $request), 'PV enregistré.', 201);
+    }
+
+    public function modifier(EnregistrerProcesVerbalRequest $request, ProcesVerbal $procesVerbal): JsonResponse
+    {
+        $this->authorize('update', $procesVerbal);
+        $procesVerbal->update($this->donnees($request));
+
+        return $this->reponse($procesVerbal, 'PV mis à jour.');
+    }
+
+    /**
+     * Le niveau est figé au moment de la saisie : celui de l'année de la séance, sinon l'inscription courante.
+     */
+    private function creerPour(Doctorant $doctorant, ?Passage $passage, EnregistrerProcesVerbalRequest $request): ProcesVerbal
+    {
+        $inscription = $passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionCourante;
+
+        return ProcesVerbal::query()->create([
+            ...$this->donnees($request),
+            'passage_id' => $passage?->id,
+            'doctorant_id' => $doctorant->id,
+            'niveau' => $inscription?->niveau?->value,
+            'est_derogation' => (bool) $inscription?->est_derogation,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function donnees(EnregistrerProcesVerbalRequest $request): array
+    {
+        return [
+            ...$request->safe()->except('passage_id'),
+            'derogation_a_deposer' => $request->boolean('derogation_a_deposer'),
+            'saisi_par' => $request->user()->id,
+        ];
+    }
+
+    private function reponse(ProcesVerbal $pv, string $message, int $statut = 200): JsonResponse
+    {
+        return response()->json([
+            'data' => new ProcesVerbalResource($pv->load(['passage.seance', 'saisiPar'])),
+            'message' => $message,
+        ], $statut);
+    }
+
+    /**
+     * Dépose ou remplace le scan de la fiche signée (l'ancien fichier est supprimé).
+     */
+    public function deposerFiche(FicheSigneeRequest $request, ProcesVerbal $procesVerbal): JsonResponse
+    {
+        $fichier = $request->file('fichier');
+        $extension = strtolower($fichier->getClientOriginalExtension() ?: $fichier->extension());
+        $ancien = $procesVerbal->fiche_signee_chemin;
+
+        $procesVerbal->update([
+            'fiche_signee_chemin' => $fichier->storeAs('proces-verbaux', Str::uuid().'.'.$extension, ProcesVerbal::DISQUE),
+            'fiche_signee_nom' => $fichier->getClientOriginalName(),
+            'fiche_signee_type' => $fichier->getMimeType() ?? 'application/octet-stream',
+            'fiche_signee_taille' => $fichier->getSize(),
+        ]);
+
+        if ($ancien) {
+            Storage::disk(ProcesVerbal::DISQUE)->delete($ancien);
+        }
+
+        return response()->json([
+            'data' => new ProcesVerbalResource($procesVerbal->load(['passage.seance', 'saisiPar'])),
+            'message' => 'Fiche signée jointe au PV.',
+        ]);
+    }
+
+    public function retirerFiche(ProcesVerbal $procesVerbal): JsonResponse
+    {
+        $this->authorize('update', $procesVerbal);
+
+        if ($procesVerbal->fiche_signee_chemin) {
+            Storage::disk(ProcesVerbal::DISQUE)->delete($procesVerbal->fiche_signee_chemin);
+        }
+        $procesVerbal->update(['fiche_signee_chemin' => null, 'fiche_signee_nom' => null, 'fiche_signee_type' => null, 'fiche_signee_taille' => null]);
+
+        return response()->json([
+            'data' => new ProcesVerbalResource($procesVerbal->load(['passage.seance', 'saisiPar'])),
+            'message' => 'Fiche signée retirée.',
+        ]);
+    }
+
+    /**
+     * « ?afficher=1 » ouvre le PDF ou l'image dans le navigateur ; sinon le fichier se télécharge.
+     */
+    public function telechargerFiche(Request $request, ProcesVerbal $procesVerbal): StreamedResponse
+    {
+        $this->authorize('view', $procesVerbal);
+        abort_unless($procesVerbal->aFicheSignee() && Storage::disk(ProcesVerbal::DISQUE)->exists($procesVerbal->fiche_signee_chemin), 404, 'Fichier introuvable.');
+
+        $disposition = $request->boolean('afficher') && $procesVerbal->ficheSigneeSAffiche() ? 'inline' : 'attachment';
+
+        return Storage::disk(ProcesVerbal::DISQUE)->response($procesVerbal->fiche_signee_chemin, $procesVerbal->fiche_signee_nom, [
+            'Content-Type' => $procesVerbal->fiche_signee_type,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+        ], $disposition);
+    }
+
+    /**
+     * Historique des PV du doctorant, du plus récent au plus ancien. Seul le plus récent porte les rappels en cours.
+     */
+    public function duDoctorant(Doctorant $doctorant): AnonymousResourceCollection
+    {
+        $this->authorize('view', $doctorant);
+
+        return ProcesVerbalResource::collection($doctorant->procesVerbaux()->with(['passage.seance', 'saisiPar'])->get());
+    }
+
+    private function reponsePdf(string $pdf, string $nom): Response
+    {
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$nom.'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+}

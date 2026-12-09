@@ -157,6 +157,8 @@ export interface Doctorant {
   photo_url: string | null
   url_carte?: string
   peut: { modifier: boolean }
+  /** Liste (scolarité) : PV d'évaluation le plus récent */
+  dernier_pv_id?: number | null
 }
 
 export interface Pagine<T> {
@@ -361,6 +363,8 @@ export interface PassageSeance {
   mention_libelle: string | null
   doctorant: { id: string, nom_complet: string, matricule: string | null, livre_final_depose_le: string | null, photo_url: string | null, niveau: string | null, est_derogation: boolean, equipe: string | null, statut: Doctorant['statut'], admis_le: string | null }
   intervenants: IntervenantPassage[]
+  /** Séminaire, état d'avancement : résumé du PV d'évaluation saisi */
+  proces_verbal?: { id: number, avis_comite: AvisEvaluation, avis_comite_libelle: string, a_fiche_signee: boolean }
 }
 
 export interface Seance {
@@ -379,6 +383,10 @@ export interface Seance {
   exige_paiement_solde: boolean
   pour_candidats: boolean
   est_soutenance: boolean
+  /** Séminaire, état d'avancement, autre : fiches d'évaluation et PV */
+  fiches_evaluation: boolean
+  /** PV saisissables : à partir du jour de la séance */
+  saisie_pv_ouverte: boolean
   /** Rôles possibles pour les intervenants (modérateur et jury, ou jury de soutenance) */
   roles: { valeur: RoleIntervenant, libelle: string }[]
   annoncee_le: string | null
@@ -388,4 +396,46 @@ export interface Seance {
   passages_count?: number
   passages?: PassageSeance[]
   peut: { modifier: boolean }
+}
+
+export type AvisEvaluation = 'valide' | 'non_valide' | 'valide_sous_reserve'
+export type VersionFicheEvaluation = 'projet_these' | 'these'
+
+export interface RappelProcesVerbal {
+  type: 'nouvelle_presentation' | 'corrections' | 'derogation'
+  message: string
+  echeance: string | null
+  en_retard: boolean
+}
+
+/** PV d'évaluation d'un passage (recopie de la fiche signée par le comité de suivi) */
+export interface ProcesVerbal {
+  id: number
+  passage_id: number
+  seance?: { id: number, intitule: string, type_libelle: string, date: string }
+  version: VersionFicheEvaluation
+  version_libelle: string
+  libelles: { tableau_rapport: string, critere_rapport: string, tableau_document: string, regle_validation: string }
+  niveau: string | null
+  est_derogation: boolean
+  avis_rapport: AvisEvaluation | null
+  avis_rapport_libelle: string | null
+  remarques_rapport: string | null
+  credits_accordes: number | null
+  articles_publies: number | null
+  avis_document: AvisEvaluation | null
+  avis_document_libelle: string | null
+  /** Absent pour le doctorant */
+  remarques_ecole?: string | null
+  formations_suivies: number | null
+  avis_comite: AvisEvaluation
+  avis_comite_libelle: string
+  remarques_generales: string | null
+  observation_comite: string | null
+  derogation_a_deposer: boolean
+  evalue_le: string
+  fiche_signee: { nom: string, taille: number, url: string } | null
+  rappels: RappelProcesVerbal[]
+  saisi_par?: string | null
+  modifie_le: string | null
 }

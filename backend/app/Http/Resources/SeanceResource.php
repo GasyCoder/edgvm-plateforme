@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use App\Enums\RoleIntervenant;
 use App\Models\Passage;
+use App\Models\ProcesVerbal;
 use App\Models\Seance;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -38,6 +39,8 @@ class SeanceResource extends JsonResource
             'exige_paiement_solde' => $this->exige_paiement_solde,
             'pour_candidats' => $this->pourCandidats(),
             'est_soutenance' => $this->estSoutenance(),
+            'fiches_evaluation' => ProcesVerbal::seanceConcernee($this->resource),
+            'saisie_pv_ouverte' => ProcesVerbal::seanceConcernee($this->resource) && ! $this->date->isFuture(),
             'roles' => array_map(fn (RoleIntervenant $role) => ['valeur' => $role->value, 'libelle' => $role->libelle()], RoleIntervenant::pour($this->type)),
             'annoncee_le' => $this->annoncee_le?->toIso8601String(),
             'statut' => $this->statut->value,

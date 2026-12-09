@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, Clock, Gavel, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, RefreshCw, Send, Trash2, UserCheck, UserPlus, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ClipboardCheck, Clock, Gavel, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -210,6 +210,24 @@ async function admettreTous() {
   if (reponse?.refus?.length) toast.warning(reponse.refus.map(r => `${r.doctorant} : ${r.raison}`).join('\n'))
 }
 const informer = () => appeler(`/api/seances/${seance.value!.id}/informer`, { method: 'POST' })
+
+/* Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV */
+const imprimerFiches = (ids: number[] = []) => window.open(`/telechargements/seances/${seance.value!.id}/fiches-evaluation.pdf${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
+const dialoguePv = ref(false)
+const passagePv = ref<PassageSeance | null>(null)
+function ouvrirPv(passage: PassageSeance) {
+  passagePv.value = passage
+  dialoguePv.value = true
+}
+async function rechargerSeance() {
+  try {
+    mettreAJour((await api<{ data: Seance }>(`/api/seances/${seance.value!.id}`)).data)
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+}
+const pvSaisis = computed(() => passages.value.filter(p => p.proces_verbal).length)
 const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-4 last:pe-4 sm:first:ps-5 sm:last:pe-5'
 const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm:first:ps-5 sm:last:pe-5'
 </script>
@@ -241,6 +259,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <div v-if="gerer" class="flex flex-wrap gap-2">
           <Button variant="outline" class="bg-white" @click="dialogueSeance = true"><Pencil /> Modifier</Button>
           <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
+          <Button v-if="seance.fiches_evaluation" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
           <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
             <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
           </Button>
@@ -283,6 +302,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
+            <Button v-if="seance.fiches_evaluation" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
           </template>
           <template v-else>
@@ -290,6 +310,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner les mêmes modérateurs ou le même jury.</p>
             <p v-if="gerer && sansModerateur" class="ms-auto text-sm text-sun-700">{{ sansModerateur }} sans modérateur</p>
             <p v-if="gerer && sansPresident" class="ms-auto text-sm text-sun-700">{{ sansPresident }} sans président du jury</p>
+            <p v-if="gerer && seance.saisie_pv_ouverte && passages.length" class="text-sm" :class="[pvSaisis < passages.length ? 'text-sun-700' : 'text-leaf-600', sansModerateur ? '' : 'ms-auto']">PV saisis : {{ pvSaisis }} sur {{ passages.length }}</p>
           </template>
         </div>
 
@@ -306,6 +327,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <th v-for="colonne in colonnes" :key="colonne.cle" :class="th">{{ colonne.titre }}</th>
                 <th v-if="seance.pour_candidats" :class="th">Décision</th>
                 <th v-if="seance.est_soutenance" :class="th">Résultat</th>
+                <th v-if="seance.fiches_evaluation" :class="th">PV</th>
                 <th v-if="gerer" :class="th" class="w-24"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -346,6 +368,15 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   <button v-if="gerer" type="button" class="rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="passage.mention ? 'bg-leaf-50 text-leaf-600' : 'bg-gray-100 text-slate-500'" @click="ouvrirResultat(passage)">{{ passage.mention_libelle ?? 'Saisir le résultat' }}</button>
                   <span v-else class="inline-block rounded px-2 py-0.5 text-xs font-semibold" :class="passage.mention ? 'bg-leaf-50 text-leaf-600' : 'bg-gray-100 text-slate-500'">{{ passage.mention_libelle ?? 'À venir' }}</span>
                 </td>
+                <td v-if="seance.fiches_evaluation" :class="td">
+                  <button v-if="gerer && seance.saisie_pv_ouverte" type="button" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeAvis(passage.proces_verbal?.avis_comite)" @click="ouvrirPv(passage)">
+                    {{ passage.proces_verbal?.avis_comite_libelle ?? 'Saisir le PV' }}
+                    <ClipboardCheck v-if="passage.proces_verbal?.a_fiche_signee" class="size-3.5" aria-label="Fiche signée jointe" />
+                  </button>
+                  <span v-else-if="passage.proces_verbal" class="inline-block rounded px-2 py-0.5 text-xs font-semibold" :class="classeAvis(passage.proces_verbal.avis_comite)">{{ passage.proces_verbal.avis_comite_libelle }}</span>
+                  <span v-else-if="gerer" class="inline-block rounded bg-gray-100 px-2 py-0.5 text-xs text-slate-500" :title="`La saisie du PV s'ouvre le jour de la séance`">Saisie dès le {{ formaterDate(seance.date) }}</span>
+                  <span v-else class="inline-block rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-slate-500">À venir</span>
+                </td>
                 <td v-if="seance.pour_candidats" :class="td">
                   <span v-if="passage.doctorant.admis_le" class="inline-block rounded bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800">Admis, inscrit en D1</span>
                   <button v-else-if="gerer" type="button" class="rounded px-2 py-0.5 text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeDecision(passage.decision)" @click="ouvrirDecision(passage)">{{ passage.decision_libelle ?? 'Décider' }}</button>
@@ -363,6 +394,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="seance.pour_candidats && !passage.doctorant.admis_le" @select="ouvrirDecision(passage)"><Gavel /> Décision du jury</DropdownMenuItem>
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirResultat(passage)"><Award /> Résultat de la soutenance</DropdownMenuItem>
+                        <DropdownMenuItem v-if="seance.fiches_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
+                        <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="convoquer('passages', [passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -381,6 +414,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueSeance v-model:open="dialogueSeance" :seance="seance" @enregistre="mettreAJour" />
         <DialogueCandidatsSeance v-model:open="dialogueCandidats" :seance="seance" @ajoute="mettreAJour" />
         <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" />
+        <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
 
       <!-- Modifier un passage -->

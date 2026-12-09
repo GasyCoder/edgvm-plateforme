@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AvisEvaluation;
+use App\Enums\NiveauDoctorat;
+use App\Enums\StatutSeance;
+use App\Enums\TypeSeance;
+use App\Enums\VersionFicheEvaluation;
+use Carbon\CarbonImmutable;
+use Database\Factories\ProcesVerbalFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * PV d'évaluation d'un passage (séminaire doctoral, état d'avancement) : recopie par la scolarité
+ * de la fiche d'évaluation remplie et signée à la main par le comité. C'est une trace dans le dossier :
+ * la plateforme rappelle les suites prévues par la fiche, sans rien bloquer.
+ */
+#[Table('proces_verbaux')]
+#[Fillable([
+    'passage_id', 'doctorant_id', 'version', 'niveau', 'est_derogation',
+    'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies',
+    'avis_document', 'remarques_ecole', 'formations_suivies',
+    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'evalue_le',
+    'fiche_signee_chemin', 'fiche_signee_nom', 'fiche_signee_type', 'fiche_signee_taille', 'saisi_par',
+])]
+class ProcesVerbal extends Model
+{
+    /** @use HasFactory<ProcesVerbalFactory> */
+    use HasFactory;
+
+    public const DISQUE = 'local';
+
+    /** Fiche signée : PDF ou photo, 10 Mo au plus */
+    public const EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
+
+    public const TAILLE_MAX_KO = 10240;
+
+    /** Crédits accordés : sur 150 */
+    public const CREDITS_MAX = 150;
+
+    /** Non validé : nouvelle présentation dans les deux semaines */
+    public const DELAI_NOUVELLE_PRESENTATION_JOURS = 14;
+
+    /** Séances dont les passages reçoivent une fiche d'évaluation */
+    public const TYPES_SEANCES = [TypeSeance::Seminaire, TypeSeance::EtatAvancement, TypeSeance::Autre];
+
+    protected static function booted(): void
+    {
+        static::deleted(function (ProcesVerbal $pv): void {
+            if ($pv->fiche_signee_chemin) {
+                Storage::disk(self::DISQUE)->delete($pv->fiche_signee_chemin);
+            }
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'version' => VersionFicheEvaluation::class,
+            'est_derogation' => 'boolean',
+            'avis_rapport' => AvisEvaluation::class,
+            'avis_document' => AvisEvaluation::class,
+            'avis_comite' => AvisEvaluation::class,
+            'credits_accordes' => 'integer',
+            'articles_publies' => 'integer',
+            'formations_suivies' => 'integer',
+            'derogation_a_deposer' => 'boolean',
+            'evalue_le' => 'immutable_date',
+            'fiche_signee_taille' => 'integer',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Passage, $this>
+     */
+    public function passage(): BelongsTo
+    {
+        return $this->belongsTo(Passage::class);
+    }
+
+    /**
+     * @return BelongsTo<Doctorant, $this>
+     */
+    public function doctorant(): BelongsTo
+    {
+        return $this->belongsTo(Doctorant::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function saisiPar(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'saisi_par');
+    }
+
+    /**
+     * PV qu'un utilisateur a le droit de voir : ceux des doctorants qu'il voit.
+     *
+     * @param  Builder<ProcesVerbal>  $query
+     */
+    public function scopeVisiblesPour(Builder $query, User $user): void
+    {
+        $query->whereHas('doctorant', fn (Builder $doctorant) => $doctorant->visiblesPour($user));
+    }
+
+    /**
+     * Une séance de ce type reçoit-elle des fiches d'évaluation ? Les candidats et les soutenances ont leur propre résultat.
+     */
+    public static function seanceConcernee(Seance $seance): bool
+    {
+        return in_array($seance->type, self::TYPES_SEANCES, true) && $seance->statut !== StatutSeance::Annulee;
+    }
+
+    /**
+     * Pourquoi le PV de ce passage ne peut pas encore être saisi, ou null s'il le peut.
+     */
+    public static function raisonSaisieImpossible(Passage $passage): ?string
+    {
+        return match (true) {
+            ! self::seanceConcernee($passage->seance) => 'Le PV se saisit pour un séminaire ou un état d\'avancement.',
+            $passage->seance->date->isFuture() => 'La saisie du PV s\'ouvre le jour de la séance ('.$passage->seance->date->format('d/m/Y').').',
+            default => null,
+        };
+    }
+
+    /**
+     * Inscription du doctorant pour l'année de la séance, sinon son inscription courante.
+     */
+    public static function inscriptionPour(Passage $passage): ?Inscription
+    {
+        $doctorant = $passage->doctorant;
+        $annee = $passage->seance->annee_universitaire_id;
+
+        if ($annee !== null) {
+            $inscription = $doctorant->inscriptions()->where('annee_universitaire_id', $annee)->first();
+            if ($inscription !== null) {
+                return $inscription;
+            }
+        }
+
+        return $doctorant->inscriptionCourante;
+    }
+
+    /**
+     * Version de la fiche selon l'inscription : D1 (hors dérogation) remplit la fiche « projet de thèse », les autres la fiche « document de thèse ».
+     */
+    public static function versionPour(?Inscription $inscription): VersionFicheEvaluation
+    {
+        return $inscription !== null && $inscription->niveau === NiveauDoctorat::D1 && ! $inscription->est_derogation
+            ? VersionFicheEvaluation::ProjetThese
+            : VersionFicheEvaluation::These;
+    }
+
+    /**
+     * Ce que la fiche prévoit après cet avis : corrections, nouvelle présentation, dérogation à déposer.
+     *
+     * @return array<int, array{type: string, message: string, echeance: ?string, en_retard: bool}>
+     */
+    public function rappels(): array
+    {
+        $rappels = [];
+
+        if ($this->avis_comite === AvisEvaluation::NonValide) {
+            $echeance = CarbonImmutable::parse($this->evalue_le)->addDays(self::DELAI_NOUVELLE_PRESENTATION_JOURS);
+            $rappels[] = [
+                'type' => 'nouvelle_presentation',
+                'message' => "Présenter le document modifié (et éventuellement un exposé) avant le {$echeance->format('d/m/Y')}.",
+                'echeance' => $echeance->toDateString(),
+                'en_retard' => $echeance->isBefore(today()),
+            ];
+        }
+
+        if ($this->avis_comite === AvisEvaluation::ValideSousReserve) {
+            $rappels[] = ['type' => 'corrections', 'message' => 'Apporter les modifications demandées par le jury.', 'echeance' => null, 'en_retard' => false];
+        }
+
+        if ($this->derogation_a_deposer) {
+            $rappels[] = ['type' => 'derogation', 'message' => 'Déposer la demande de dérogation.', 'echeance' => null, 'en_retard' => false];
+        }
+
+        return $rappels;
+    }
+
+    public function aFicheSignee(): bool
+    {
+        return $this->fiche_signee_chemin !== null;
+    }
+
+    public function ficheSigneeSAffiche(): bool
+    {
+        return $this->fiche_signee_type === 'application/pdf' || str_starts_with((string) $this->fiche_signee_type, 'image/');
+    }
+}

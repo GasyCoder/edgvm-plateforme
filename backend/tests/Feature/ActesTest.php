@@ -252,8 +252,35 @@ it('lists the students who already have the act before a bulk delivery, then del
     $this->actingAs($admin)->postJson(route('actes.lot'), [...$corps, 'doublons' => 'confirmer'])->assertOk()->assertJsonCount(2, 'data.delivres');
 });
 
+it('hides the candidacy evaluation sheet from delivery', function (): void {
+    $fiche = ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->sole();
+
+    expect($fiche->actif)->toBeFalse();
+    $this->actingAs(superAdmin())->getJson(route('modeles-actes.disponibles'))
+        ->assertOk()->assertJsonMissing(['code' => 'fiche-evaluation-candidature']);
+});
+
+it('delivers in bulk a model that needs no registration, without lazy loading', function (): void {
+    $fiche = ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->sole();
+    $fiche->update(['actif' => true]);
+    $doctorants = [doctorantInscrit($this->annee, ['nom' => 'Andry']), doctorantInscrit($this->annee, ['nom' => 'Bema'])];
+
+    $this->actingAs(superAdmin())->postJson(route('actes.lot'), [
+        'modele_acte_id' => $fiche->id,
+        'doctorants' => collect($doctorants)->pluck('uuid')->all(),
+        'champs' => [
+            'date_audition' => '2026-11-20',
+            'examinateur_1' => 'Pr RAKOTO Jean',
+            'decision_examinateurs' => 'Favorable',
+            'decision_conseil' => 'Admission',
+            'modalite_audition' => 'PRESENTIEL',
+        ],
+    ])->assertOk()->assertJsonCount(2, 'data.delivres')->assertJsonPath('data.erreurs', []);
+});
+
 it('fills the examiners of the evaluation sheet from the team members, or freely', function (): void {
     $fiche = ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->sole();
+    $fiche->update(['actif' => true]);
     $doctorant = doctorantInscrit($this->annee);
 
     expect(collect($fiche->champs)->where('type', 'membre')->pluck('cle')->all())->toBe(['examinateur_1', 'examinateur_2', 'examinateur_3']);

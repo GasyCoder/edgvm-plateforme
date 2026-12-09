@@ -13,3 +13,6 @@ Thumbs.db
 
 # Application mobile : APK construit (déposé sur le serveur à part)
 /backend/public/application/
+
+# Fiches papier remplies (données réelles de doctorants)
+/modèle-PV-doctorants/
