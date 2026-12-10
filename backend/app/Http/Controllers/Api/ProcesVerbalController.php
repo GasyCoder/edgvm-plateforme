@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\AdmettreNiveauSuperieur;
 use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EnregistrerProcesVerbalRequest;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -57,7 +59,7 @@ class ProcesVerbalController extends Controller
         $doctorants = Doctorant::query()
             ->whereIn('uuid', (array) $request->input('ids'))
             ->where('statut', '!=', StatutDoctorant::Candidat->value)
-            ->with('inscriptionCourante')
+            ->with(['inscriptionCourante', 'equipeAccueil'])
             ->orderBy('nom')
             ->orderBy('prenoms')
             ->get();
@@ -73,7 +75,7 @@ class ProcesVerbalController extends Controller
     public function pdf(Request $request, ProcesVerbal $procesVerbal): Response
     {
         $this->authorize('view', $procesVerbal);
-        $procesVerbal->load(['doctorant', 'passage.seance', 'passage.intervenants']);
+        $procesVerbal->load(['doctorant.equipeAccueil', 'passage.seance', 'passage.intervenants']);
 
         return $this->reponsePdf(
             GenerateurFichesEvaluation::generer(collect([$procesVerbal]), $request->user()->can('viewRemarquesEcole', $procesVerbal)),
@@ -118,12 +120,10 @@ class ProcesVerbalController extends Controller
 
         $pv = $passage->procesVerbal;
         if ($pv !== null) {
-            $pv->update($this->donnees($request));
-
-            return $this->reponse($pv, 'PV mis à jour.');
+            return $this->apresAdmission($request, fn () => tap($pv)->update($this->donnees($request)), 'PV mis à jour.');
         }
 
-        return $this->reponse($this->creerPour($passage->doctorant, $passage, $request), 'PV enregistré.', 201);
+        return $this->apresAdmission($request, fn () => $this->creerPour($passage->doctorant, $passage, $request), 'PV enregistré.', 201);
     }
 
     /**
@@ -174,15 +174,31 @@ class ProcesVerbalController extends Controller
             }
         }
 
-        return $this->reponse($this->creerPour($doctorant, $passage, $request), 'PV enregistré.', 201);
+        return $this->apresAdmission($request, fn () => $this->creerPour($doctorant, $passage, $request), 'PV enregistré.', 201);
     }
 
     public function modifier(EnregistrerProcesVerbalRequest $request, ProcesVerbal $procesVerbal): JsonResponse
     {
         $this->authorize('update', $procesVerbal);
-        $procesVerbal->update($this->donnees($request));
 
-        return $this->reponse($procesVerbal, 'PV mis à jour.');
+        return $this->apresAdmission($request, fn () => tap($procesVerbal)->update($this->donnees($request)), 'PV mis à jour.');
+    }
+
+    /**
+     * Enregistre le PV puis, si le comité a coché « ADMIS : Oui », inscrit le doctorant au niveau supérieur
+     * l'année suivante ; le message dit ce qui a été fait. Tout ou rien.
+     *
+     * @param  callable(): ProcesVerbal  $enregistrer
+     */
+    private function apresAdmission(EnregistrerProcesVerbalRequest $request, callable $enregistrer, string $message, int $statut = 200): JsonResponse
+    {
+        [$pv, $suite] = DB::transaction(function () use ($enregistrer, $request): array {
+            $pv = $enregistrer();
+
+            return [$pv, app(AdmettreNiveauSuperieur::class)($pv->loadMissing(['doctorant', 'passage.seance']), $request->user())];
+        });
+
+        return $this->reponse($pv, $suite ? "{$message} {$suite}" : $message, $statut);
     }
 
     /**

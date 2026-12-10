@@ -450,6 +450,8 @@ export interface ProcesVerbal {
   remarques_generales: string | null
   observation_comite: string | null
   derogation_a_deposer: boolean
+  /** Case « ADMIS » de la fiche : null tant que le comité ne s'est pas prononcé */
+  admis: boolean | null
   evalue_le: string
   fiche_signee: { nom: string, taille: number, url: string } | null
   rappels: RappelProcesVerbal[]

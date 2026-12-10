@@ -223,7 +223,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
       <div class="grid content-start gap-6">
         <CarteThese v-if="doctorant.these && parcoursVisible" :doctorant="doctorant" @change="refresh()" />
-        <EvaluationsDoctorant v-if="!doctorant.est_candidat" :doctorant="doctorant" />
+        <EvaluationsDoctorant v-if="!doctorant.est_candidat" :doctorant="doctorant" @enregistre="refresh()" />
         <ActesDoctorant v-if="!doctorant.est_candidat" ref="actes" :doctorant="doctorant" />
 
         <Card>

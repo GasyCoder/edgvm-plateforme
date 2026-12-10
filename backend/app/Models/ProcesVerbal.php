@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
     'passage_id', 'doctorant_id', 'version', 'niveau', 'est_derogation',
     'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies',
     'avis_document', 'remarques_ecole', 'formations_suivies',
-    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'evalue_le',
+    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'evalue_le',
     'fiche_signee_chemin', 'fiche_signee_nom', 'fiche_signee_type', 'fiche_signee_taille', 'saisi_par',
 ])]
 class ProcesVerbal extends Model
@@ -68,6 +68,7 @@ class ProcesVerbal extends Model
         return [
             'version' => VersionFicheEvaluation::class,
             'est_derogation' => 'boolean',
+            'admis' => 'boolean',
             'avis_rapport' => AvisEvaluation::class,
             'avis_document' => AvisEvaluation::class,
             'avis_comite' => AvisEvaluation::class,

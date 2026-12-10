@@ -81,7 +81,53 @@ it('prints prefilled evaluation forms for the chosen passages, in one PDF', func
         ->toContain('Pr RABE Hery (Jury)')
         ->toContain('Évaluation du document de thèse')
         ->not->toContain($passage->doctorant->matricule)
-        ->not->toContain('Niveau :');
+        ->toContain('Niveau : <strong>Doctorant en deuxième année (D2)</strong>')
+        ->toContain('EAD 1 : <strong>'.e($this->equipe->nom).'</strong>')
+        ->toContain('Nom du Co-directeur de thèse : <strong></strong>');
+});
+
+it('prints the co-director of the thesis under the director', function (): void {
+    $passage = passagePv($this->equipe);
+    $passage->doctorant->update(['co_directeur' => 'Dr RABE Hery']);
+    $doctorant = $passage->doctorant->fresh()->load(['inscriptionCourante', 'equipeAccueil']);
+
+    expect(GenerateurFichesEvaluation::fiche($doctorant)['co_directeur'])->toBe('Dr RABE Hery')
+        ->and(GenerateurFichesEvaluation::html(collect([$doctorant])))
+        ->toContain('Nom du Directeur de thèse : <strong>Pr RAKOTO Jean</strong>')
+        ->toContain('Nom du Co-directeur de thèse : <strong>Dr RABE Hery</strong>');
+});
+
+it('prints the level of the year on the form, in words', function (string $niveau, bool $derogation, string $texte): void {
+    $passage = passagePv($this->equipe, $niveau, derogation: $derogation);
+
+    expect(GenerateurFichesEvaluation::fiche($passage)['niveau'])->toBe($texte)
+        ->and(GenerateurFichesEvaluation::fiche($passage->doctorant->load('inscriptionCourante'))['niveau'])->toBe($texte);
+})->with([
+    'D1' => ['D1', false, 'Doctorant en première année (D1)'],
+    'D2' => ['D2', false, 'Doctorant en deuxième année (D2)'],
+    'D3' => ['D3', false, 'Doctorant en troisième année (D3)'],
+    'dérogation' => ['D3', true, 'Doctorant en dérogation (au-delà de la troisième année)'],
+]);
+
+it('leaves the level and the team blank when they are unknown', function (): void {
+    $doctorant = Doctorant::factory()->create(['equipe_accueil_id' => null]);
+
+    expect(GenerateurFichesEvaluation::fiche($doctorant->load('inscriptionCourante')))->toMatchArray(['niveau' => null, 'equipe' => null])
+        ->and(GenerateurFichesEvaluation::html(collect([$doctorant])))->toContain('Niveau : <strong></strong>')->toContain("Équipe d'accueil : <strong></strong>");
+});
+
+it('prints a QR code to the platform at the bottom of each form, on a single page', function (): void {
+    config(['app.url' => 'https://plateforme.edgvm.test']);
+    $passage = passagePv($this->equipe);
+    $passage->doctorant->update(['sujet_these' => str_repeat('Caractérisation biochimique et valorisation multifonctionnelle des tiges ', 3), 'co_directeur' => 'Professeur RASOANANDRASANA Emilienne Hanitra']);
+    $doctorants = collect([$passage->doctorant->fresh()->load('inscriptionCourante'), passagePv($this->equipe, 'D1')->doctorant->load('inscriptionCourante')]);
+
+    $html = GenerateurFichesEvaluation::html($doctorants);
+    expect(substr_count($html, '<img class="qr" src="data:image/png;base64,'))->toBe(2)
+        ->and($html)->toContain('plateforme.edgvm.test');
+
+    preg_match_all('#/Type\s*/Page[^s]#', GenerateurFichesEvaluation::generer($doctorants), $pages);
+    expect($pages[0])->toHaveCount(2);
 });
 
 it('prints blank evaluation forms for the students ticked in the list, without candidates', function (): void {
@@ -344,4 +390,98 @@ it('gives the school the latest report of each student in the list', function ()
 
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('doctorants.index'))
         ->assertJsonMissingPath('data.0.dernier_pv_id');
+});
+
+it('enrols an admitted student at the next level for the next year, with the usual fees', function (string $niveau, string $suivant, int $montant): void {
+    tarifsInscription();
+    $suivante = AnneeUniversitaire::factory()->rentree(2027)->create();
+    $passage = passagePv($this->equipe, $niveau);
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true]))
+        ->assertCreated()
+        ->assertJsonPath('data.admis', true)
+        ->assertJsonPath('message', "PV enregistré. Inscrit en {$suivant} pour 2027-2028 (en attente), avec les frais obligatoires.");
+
+    $inscription = $passage->doctorant->inscriptions()->where('annee_universitaire_id', $suivante->id)->sole();
+    expect($inscription)
+        ->niveau->value->toBe($suivant)
+        ->type->value->toBe('reinscription')
+        ->statut->value->toBe('en_attente')
+        ->code_redoublement->value->toBe('nouveau')
+        ->est_derogation->toBeFalse()
+        ->and($inscription->frais()->sum('montant'))->toBe($montant);
+})->with([
+    'D1 vers D2' => ['D1', 'D2', 1_200_000],
+    'D2 vers D3' => ['D2', 'D3', 1_200_000],
+]);
+
+it('enrols nobody when the student is not admitted, is in D3 or in derogation', function (string $niveau, bool $derogation, ?bool $admis): void {
+    AnneeUniversitaire::factory()->rentree(2027)->create();
+    $passage = passagePv($this->equipe, $niveau, derogation: $derogation);
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => $admis]))
+        ->assertCreated()->assertJsonPath('message', 'PV enregistré.');
+
+    expect($passage->doctorant->inscriptions()->count())->toBe(1);
+})->with([
+    'D1 non admis' => ['D1', false, false],
+    'D1 sans réponse' => ['D1', false, null],
+    'D3 admis' => ['D3', false, true],
+    'dérogation admise' => ['D3', true, true],
+]);
+
+it('saves the report but explains why the admitted student could not be enrolled', function (): void {
+    $passage = passagePv($this->equipe, 'D1');
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true]))
+        ->assertCreated()
+        ->assertJsonPath('message', 'PV enregistré. Année 2027-2028 absente : créez-la, puis inscrivez le doctorant en D2.');
+
+    $suivante = AnneeUniversitaire::factory()->rentree(2027)->create();
+    Inscription::factory()->for($passage->doctorant)->for($suivante, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true]))
+        ->assertOk()
+        ->assertJsonPath('message', 'PV mis à jour. Déjà inscrit en D1 pour 2027-2028 : inscription laissée telle quelle.');
+
+    expect($passage->doctorant->inscriptions()->count())->toBe(2);
+});
+
+it('enrols an admitted student only once when the report is saved again', function (): void {
+    tarifsInscription();
+    $suivante = AnneeUniversitaire::factory()->rentree(2027)->create();
+    $passage = passagePv($this->equipe, 'D1');
+    $enregistrer = fn () => $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true]));
+
+    $enregistrer()->assertCreated();
+    $enregistrer()->assertOk()->assertJsonPath('message', 'PV mis à jour. Déjà inscrit en D2 pour 2027-2028 : inscription laissée telle quelle.');
+
+    expect($passage->doctorant->inscriptions()->where('annee_universitaire_id', $suivante->id)->count())->toBe(1);
+});
+
+it('enrols an admitted student from a report entered in the student file', function (): void {
+    AnneeUniversitaire::factory()->rentree(2027)->create();
+    $doctorant = passagePv($this->equipe, 'D2')->doctorant;
+
+    $this->actingAs($this->admin)->postJson(route('doctorants.proces-verbaux.creer', $doctorant), saisiePv(['admis' => true]))
+        ->assertCreated()->assertJsonPath('message', 'PV enregistré. Inscrit en D3 pour 2027-2028 (en attente), avec les frais obligatoires.');
+});
+
+it('refuses an admission answer that is not yes or no', function (): void {
+    $passage = passagePv($this->equipe, 'D1');
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => 'peut-être']))
+        ->assertUnprocessable()->assertJsonValidationErrors('admis');
+});
+
+it('prints the admission boxes on the form, ticked from the report', function (): void {
+    $passage = passagePv($this->equipe, 'D1');
+    $blanche = GenerateurFichesEvaluation::html(collect([$passage->doctorant->load(['inscriptionCourante', 'equipeAccueil'])]));
+    expect($blanche)->toContain('ADMIS :')->toContain('<span class="case"></span> Oui')->toContain('<span class="case"></span> Non');
+
+    $pv = ProcesVerbal::factory()->pour($passage)->create(['admis' => true]);
+    $pv->load(['doctorant.equipeAccueil', 'passage.seance', 'passage.intervenants']);
+    expect(GenerateurFichesEvaluation::html(collect([$pv])))
+        ->toContain('<span class="case"><span class="saisie">X</span></span> Oui')
+        ->toContain('<span class="case"></span> Non');
 });

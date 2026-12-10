@@ -12,6 +12,8 @@ const props = defineProps<{ doctorant: Doctorant }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
+/** Un PV « Admis : Oui » peut créer l'inscription de l'année suivante : la fiche se recharge aussi. */
+const emit = defineEmits<{ enregistre: [] }>()
 const { data: proces, status, refresh } = useAsyncData(
   () => `proces-verbaux-${props.doctorant.id}`,
   () => api<{ data: ProcesVerbal[] }>(`/api/doctorants/${props.doctorant.id}/proces-verbaux`).then(r => r.data),
@@ -83,6 +85,10 @@ function saisir(pv: ProcesVerbal | null = null) {
                 <dt class="text-xs text-slate-400">Remarques du comité de suivi</dt>
                 <dd class="whitespace-pre-line text-slate-700">{{ [pv.remarques_generales, pv.observation_comite].filter(Boolean).join('\n') }}</dd>
               </div>
+              <div v-if="pv.admis !== null">
+                <dt class="text-xs text-slate-400">Admis</dt>
+                <dd class="font-medium" :class="pv.admis ? 'text-brand-700' : 'text-slate-700'">{{ pv.admis ? 'Oui' : 'Non' }}</dd>
+              </div>
               <div v-if="pv.derogation_a_deposer">
                 <dt class="sr-only">Dérogation</dt>
                 <dd class="font-medium text-sun-700">Demande de dérogation à déposer</dd>
@@ -98,6 +104,6 @@ function saisir(pv: ProcesVerbal | null = null) {
         </ul>
       </template>
     </CardContent>
-    <DialogueProcesVerbal v-if="estSuperAdmin" v-model:open="saisie" :doctorant="{ id: doctorant.id, nom_complet: doctorant.nom_complet }" :proces-verbal="pvModifie" @enregistre="refresh()" />
+    <DialogueProcesVerbal v-if="estSuperAdmin" v-model:open="saisie" :doctorant="{ id: doctorant.id, nom_complet: doctorant.nom_complet }" :proces-verbal="pvModifie" @enregistre="() => { refresh(); emit('enregistre') }" />
   </Card>
 </template>

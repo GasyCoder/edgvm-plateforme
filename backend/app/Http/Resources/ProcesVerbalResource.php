@@ -46,6 +46,7 @@ class ProcesVerbalResource extends JsonResource
             'remarques_generales' => $this->remarques_generales,
             'observation_comite' => $this->observation_comite,
             'derogation_a_deposer' => $this->derogation_a_deposer,
+            'admis' => $this->admis,
             'evalue_le' => $this->evalue_le->toDateString(),
             'fiche_signee' => $this->aFicheSignee() ? [
                 'nom' => $this->fiche_signee_nom,

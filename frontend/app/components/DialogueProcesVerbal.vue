@@ -73,6 +73,7 @@ const vide = () => ({
   remarques_generales: '',
   observation_comite: '',
   derogation_a_deposer: false,
+  admis: null as boolean | null,
   evalue_le: '',
 })
 const formulaire = reactive(vide())
@@ -92,6 +93,7 @@ function remplir(d: ProcesVerbal) {
     remarques_generales: d.remarques_generales ?? '',
     observation_comite: d.observation_comite ?? '',
     derogation_a_deposer: d.derogation_a_deposer,
+    admis: d.admis,
     evalue_le: d.evalue_le,
   })
 }
@@ -308,6 +310,27 @@ function choisirFichier(evenement: Event) {
                 Demande de dérogation à déposer
                 <Switch id="pv-derogation" v-model="formulaire.derogation_a_deposer" />
               </label>
+              <fieldset class="grid gap-1.5">
+                <div class="flex items-center justify-between gap-4">
+                  <legend class="text-sm font-medium">Admis</legend>
+                  <div class="grid grid-cols-2 gap-2">
+                    <Button
+                      v-for="choix in [{ valeur: true, libelle: 'Oui' }, { valeur: false, libelle: 'Non' }]"
+                      :key="choix.libelle"
+                      type="button"
+                      size="sm"
+                      class="w-16"
+                      :variant="formulaire.admis === choix.valeur ? 'default' : 'outline'"
+                      :aria-pressed="formulaire.admis === choix.valeur"
+                      @click="formulaire.admis = formulaire.admis === choix.valeur ? null : choix.valeur"
+                    >
+                      {{ choix.libelle }}
+                    </Button>
+                  </div>
+                </div>
+                <p class="text-xs text-muted-foreground">Oui : un D1 ou un D2 est inscrit l'année suivante au niveau supérieur, avec les frais obligatoires.</p>
+                <p v-if="erreurs.admis" class="text-sm text-destructive">{{ erreurs.admis }}</p>
+              </fieldset>
             </section>
 
             <section class="grid gap-2 rounded-md border border-gray-300 p-3">
