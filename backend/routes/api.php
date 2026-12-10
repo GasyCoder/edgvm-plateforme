@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\DeuxFacteursController;
 use App\Http\Controllers\Api\DoctorantController;
 use App\Http\Controllers\Api\DossierTheseController;
 use App\Http\Controllers\Api\EquipeAccueilController;
+use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\FraisController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
@@ -156,6 +157,7 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/doctorants/{doctorant}/proces-verbaux/nouveau', [ProcesVerbalController::class, 'nouveau'])->name('doctorants.proces-verbaux.nouveau');
     Route::post('/doctorants/{doctorant}/proces-verbaux', [ProcesVerbalController::class, 'creer'])->name('doctorants.proces-verbaux.creer');
     Route::put('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'modifier'])->name('proces-verbaux.modifier');
+    Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');
     Route::post('/reglages-matricule', [ReglagesMatriculeController::class, 'update'])->name('reglages-matricule.update');
     Route::post('/reglages-matricule/apercu', [ReglagesMatriculeController::class, 'apercu'])->name('reglages-matricule.apercu');

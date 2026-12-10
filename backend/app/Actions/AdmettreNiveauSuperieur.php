@@ -7,7 +7,6 @@ use App\Enums\NiveauDoctorat;
 use App\Enums\StatutInscription;
 use App\Enums\TypeInscription;
 use App\Models\AnneeUniversitaire;
-use App\Models\Inscription;
 use App\Models\ProcesVerbal;
 use App\Models\User;
 
@@ -36,7 +35,7 @@ class AdmettreNiveauSuperieur
             return null;
         }
 
-        $actuelle = $this->inscriptionEvaluee($pv, $niveau);
+        $actuelle = $pv->inscriptionEvaluee();
         if ($actuelle === null) {
             return "Aucune inscription en {$niveau->value} trouvée : inscrivez le doctorant en {$suivant->value} depuis sa fiche.";
         }
@@ -66,24 +65,5 @@ class AdmettreNiveauSuperieur
         ($this->appliquerFrais)($inscription, $par);
 
         return "Inscrit en {$suivant->value} pour {$anneeSuivante->libelle} (en attente), avec les frais obligatoires.";
-    }
-
-    /**
-     * Inscription évaluée par le PV : celle de l'année de la séance si elle est à ce niveau,
-     * sinon la plus récente à ce niveau (hors dérogation et annulation).
-     */
-    private function inscriptionEvaluee(ProcesVerbal $pv, NiveauDoctorat $niveau): ?Inscription
-    {
-        $candidates = $pv->doctorant->inscriptions()
-            ->with('anneeUniversitaire')
-            ->where('niveau', $niveau)
-            ->where('est_derogation', false)
-            ->where('statut', '!=', StatutInscription::Annulee)
-            ->get()
-            ->sortByDesc(fn (Inscription $inscription) => $inscription->anneeUniversitaire->debut);
-
-        $anneeSeance = $pv->passage?->seance?->annee_universitaire_id;
-
-        return $candidates->firstWhere('annee_universitaire_id', $anneeSeance) ?? $candidates->first();
     }
 }

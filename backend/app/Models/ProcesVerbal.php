@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AvisEvaluation;
 use App\Enums\NiveauDoctorat;
+use App\Enums\StatutInscription;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Enums\VersionFicheEvaluation;
@@ -27,7 +28,7 @@ use Illuminate\Support\Facades\Storage;
     'passage_id', 'doctorant_id', 'version', 'niveau', 'est_derogation',
     'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies',
     'avis_document', 'remarques_ecole', 'formations_suivies',
-    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'evalue_le',
+    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'evalue_le', 'resultat_notifie_le', 'resultat_notifie_par', 'directeur_en_copie', 'resultat_a_renvoyer',
     'fiche_signee_chemin', 'fiche_signee_nom', 'fiche_signee_type', 'fiche_signee_taille', 'saisi_par',
 ])]
 class ProcesVerbal extends Model
@@ -51,8 +52,20 @@ class ProcesVerbal extends Model
     /** Séances dont les passages reçoivent une fiche d'évaluation */
     public const TYPES_SEANCES = [TypeSeance::Seminaire, TypeSeance::EtatAvancement, TypeSeance::Autre];
 
+    /** Ce que le doctorant reçoit : un changement après l'envoi le remet « à notifier » */
+    public const CHAMPS_RESULTAT = [
+        'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies', 'avis_document', 'formations_suivies',
+        'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'evalue_le',
+    ];
+
     protected static function booted(): void
     {
+        static::updating(function (ProcesVerbal $pv): void {
+            if ($pv->getOriginal('resultat_notifie_le') !== null && ! $pv->isDirty('resultat_notifie_le') && $pv->isDirty(self::CHAMPS_RESULTAT)) {
+                $pv->resultat_a_renvoyer = true;
+            }
+        });
+
         static::deleted(function (ProcesVerbal $pv): void {
             if ($pv->fiche_signee_chemin) {
                 Storage::disk(self::DISQUE)->delete($pv->fiche_signee_chemin);
@@ -69,6 +82,9 @@ class ProcesVerbal extends Model
             'version' => VersionFicheEvaluation::class,
             'est_derogation' => 'boolean',
             'admis' => 'boolean',
+            'resultat_notifie_le' => 'datetime',
+            'directeur_en_copie' => 'boolean',
+            'resultat_a_renvoyer' => 'boolean',
             'avis_rapport' => AvisEvaluation::class,
             'avis_document' => AvisEvaluation::class,
             'avis_comite' => AvisEvaluation::class,
@@ -133,6 +149,66 @@ class ProcesVerbal extends Model
             $passage->seance->date->isFuture() => 'La saisie du PV s\'ouvre le jour de la séance ('.$passage->seance->date->format('d/m/Y').').',
             default => null,
         };
+    }
+
+    /**
+     * @param  Builder<ProcesVerbal>  $requete
+     */
+    public function scopeANotifier(Builder $requete): void
+    {
+        $requete->where(fn (Builder $q) => $q->whereNull('resultat_notifie_le')->orWhere('resultat_a_renvoyer', true));
+    }
+
+    /**
+     * @param  Builder<ProcesVerbal>  $requete
+     */
+    public function scopeNotifies(Builder $requete): void
+    {
+        $requete->whereNotNull('resultat_notifie_le')->where('resultat_a_renvoyer', false);
+    }
+
+    /**
+     * Avis « non validé » ou « validé sous réserve », ou dérogation à déposer : la fiche prévoit une suite.
+     *
+     * @param  Builder<ProcesVerbal>  $requete
+     */
+    public function scopeAvecSuites(Builder $requete): void
+    {
+        $requete->where(fn (Builder $q) => $q->whereIn('avis_comite', [AvisEvaluation::NonValide, AvisEvaluation::ValideSousReserve])->orWhere('derogation_a_deposer', true));
+    }
+
+    /**
+     * Inscription évaluée : celle de l'année de la séance si elle est à ce niveau, sinon la plus récente à ce niveau
+     * (hors dérogation et annulation).
+     */
+    public function inscriptionEvaluee(): ?Inscription
+    {
+        $candidates = $this->doctorant->inscriptions()
+            ->with('anneeUniversitaire')
+            ->where('niveau', $this->niveau)
+            ->where('statut', '!=', StatutInscription::Annulee)
+            ->get()
+            ->sortByDesc(fn (Inscription $inscription) => $inscription->anneeUniversitaire->debut);
+
+        $anneeSeance = $this->passage?->seance?->annee_universitaire_id;
+
+        return $candidates->firstWhere('annee_universitaire_id', $anneeSeance) ?? $candidates->first();
+    }
+
+    /**
+     * Inscription de l'année qui suit l'inscription évaluée (créée par l'admission ou saisie à la main), ou null.
+     */
+    public function inscriptionSuivante(): ?Inscription
+    {
+        $debut = $this->inscriptionEvaluee()?->anneeUniversitaire->debut;
+
+        return $debut === null ? null : $this->doctorant->inscriptions()
+            ->with(['anneeUniversitaire', 'frais'])
+            ->where('statut', '!=', StatutInscription::Annulee)
+            ->whereHas('anneeUniversitaire', fn (Builder $q) => $q->where('debut', '>', $debut))
+            ->get()
+            ->sortBy(fn (Inscription $inscription) => $inscription->anneeUniversitaire->debut)
+            ->first();
     }
 
     /**
