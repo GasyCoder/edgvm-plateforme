@@ -367,3 +367,22 @@ it('still keeps e-mails away from a deactivated student account', function (): v
 
     expect((new ConvocationPassage(Passage::factory()->create(['doctorant_id' => $doctorant->id])))->via($doctorant->user))->toBe(['database']);
 });
+
+it('clears a jury decision so it can be entered again, but not once the candidate is admitted', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'ajourne', 'observation' => 'À revoir'])->assertOk();
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $passage))->assertOk();
+
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => null, 'observation' => null])->assertOk();
+    expect($passage->fresh())->decision->toBeNull()->decision_observation->toBeNull()->decision_notifiee_le->toBeNull()
+        ->and($candidat->fresh()->decision_candidature)->toBeNull();
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures'))->assertJsonPath('data.0.etat', 'decision_a_saisir');
+
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'admis'])->assertOk();
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $candidat->uuid))->assertOk();
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => null])->assertUnprocessable();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->putJson(route('passages.decision', $passage), ['decision' => null])->assertForbidden();
+});
