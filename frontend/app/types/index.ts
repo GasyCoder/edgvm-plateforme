@@ -528,3 +528,19 @@ export interface DestinataireEvaluation {
   directeur: string | null
   directeur_email: string | null
 }
+
+/** Document de l'École (charte de thèse, fiche d'inscription...) déposé dans les Paramètres */
+export interface DocumentEcole {
+  id: number
+  titre: string
+  description: string | null
+  nom_original: string
+  type_mime: string
+  taille: number
+  affichable: boolean
+  joindre_admission: boolean
+  visible_doctorants: boolean
+  ordre: number
+  url: string
+  ajoute_le: string | null
+}

@@ -219,6 +219,8 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
         <CartePaiements v-if="!doctorant.est_candidat && (estSuperAdmin || utilisateur?.doctorant_id === doctorant.id)" :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
 
         <PiecesJointes :doctorant-id="doctorant.id" :peut-ajouter="estSuperAdmin || utilisateur?.doctorant_id === doctorant.id" />
+
+        <DocumentsEcoleDoctorant v-if="utilisateur?.doctorant_id === doctorant.id" />
       </div>
 
       <div class="grid content-start gap-6">

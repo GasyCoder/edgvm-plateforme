@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarRange, FilePen, Globe, Hash, Loader2, Pencil, Plus, ReceiptText, Settings2, Trash2 } from '@lucide/vue'
+import { CalendarRange, FilePen, FileText, Globe, Hash, Loader2, Pencil, Plus, ReceiptText, Settings2, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -18,7 +18,7 @@ const api = useApi()
 const route = useRoute()
 const router = useRouter()
 /* Onglet dans l'adresse : un lien peut ouvrir directement « Application » ou « Frais et tarifs ». */
-const onglet = computed(() => ['application', 'matricule', 'frais', 'site'].includes(route.query.onglet as string) ? route.query.onglet as string : 'application')
+const onglet = computed(() => ['application', 'matricule', 'frais', 'documents', 'site'].includes(route.query.onglet as string) ? route.query.onglet as string : 'application')
 const changerOnglet = (valeur: string | number) => router.replace({ query: { ...route.query, onglet: String(valeur) } })
 const { data: types, status, refresh } = useAsyncData('types-frais', () => api<Ressource<TypeFrais[]>>('/api/types-frais').then(r => r.data), { lazy: true })
 
@@ -106,17 +106,19 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
 
 <template>
   <div>
-    <EnTetePage titre="Paramètres" description="Réglages de l'application, matricule des doctorants, frais et tarifs, connexion du site vitrine." />
+    <EnTetePage titre="Paramètres" description="Réglages de l'application, matricule des doctorants, frais et tarifs, documents de l'École, connexion du site vitrine." />
 
     <Tabs :model-value="onglet" class="mb-6" @update:model-value="changerOnglet">
       <TabsList>
         <TabsTrigger value="application" class="gap-1.5"><Settings2 class="size-4" aria-hidden="true" />Application</TabsTrigger>
         <TabsTrigger value="matricule" class="gap-1.5"><Hash class="size-4" aria-hidden="true" />Matricule</TabsTrigger>
         <TabsTrigger value="frais" class="gap-1.5"><ReceiptText class="size-4" aria-hidden="true" />Frais et tarifs</TabsTrigger>
+        <TabsTrigger value="documents" class="gap-1.5"><FileText class="size-4" aria-hidden="true" />Documents</TabsTrigger>
         <TabsTrigger value="site" class="gap-1.5"><Globe class="size-4" aria-hidden="true" />Site vitrine</TabsTrigger>
       </TabsList>
       <TabsContent value="application" class="mt-4"><ReglagesApplication /></TabsContent>
       <TabsContent value="matricule" class="mt-4"><ReglagesMatricule /></TabsContent>
+      <TabsContent value="documents" class="mt-4"><DocumentsEcole /></TabsContent>
       <TabsContent value="site" class="mt-4"><AccesSiteVitrine /></TabsContent>
       <TabsContent value="frais" class="mt-4">
 
