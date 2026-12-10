@@ -172,3 +172,16 @@ it('filters the thesis bank by status, team and search, and hides what is not pu
     $this->withToken($jeton)->getJson(route('public.theses.show', $cache->uuid))->assertNotFound();
     $this->withoutToken()->getJson(route('public.theses.index'))->assertUnauthorized();
 });
+
+it('gives the co-director of a thesis when there is one', function (): void {
+    $jeton = JetonApiPublique::generer();
+    $avec = doctorantPublic($this->equipe, 'Rabe', attributs: ['co_directeur' => 'Dr ZAFY Aina']);
+    $sans = doctorantPublic($this->equipe, 'Rakoto');
+
+    $this->withToken($jeton)->getJson(route('public.theses.show', $avec->uuid))
+        ->assertOk()
+        ->assertJsonPath('data.directeur.nom', 'Pr RABE Hery')
+        ->assertJsonPath('data.co_directeur', ['nom' => 'Dr ZAFY Aina', 'titre' => null]);
+    $this->withToken($jeton)->getJson(route('public.theses.show', $sans->uuid))->assertOk()->assertJsonPath('data.co_directeur', null);
+    $this->withToken($jeton)->getJson(route('public.theses.index'))->assertJsonPath('data.0.co_directeur.nom', 'Dr ZAFY Aina');
+});

@@ -52,6 +52,7 @@ Toutes en place (`App\Http\Controllers\ApiPublique`). La banque de thèses est t
   "mots_cles": ["..."],
   "doctorant": { "nom": "..." },
   "directeur": { "nom": "...", "titre": "Pr" },
+  "co_directeur": { "nom": "...", "titre": null } ou null,
   "equipe": { "sigle": "...", "nom": "..." },
   "specialite": "...",
   "universite": "Université de Mahajanga",

@@ -89,6 +89,7 @@ class TheseController extends Controller
             'mots_cles' => [],
             'doctorant' => ['nom' => $doctorant->nomComplet()],
             'directeur' => filled($doctorant->directeur_these) ? ['nom' => $doctorant->directeur_these, 'titre' => null] : null,
+            'co_directeur' => filled($doctorant->co_directeur) ? ['nom' => $doctorant->co_directeur, 'titre' => null] : null,
             'equipe' => $doctorant->equipeAccueil ? ['sigle' => $doctorant->equipeAccueil->sigle, 'nom' => $doctorant->equipeAccueil->nom] : null,
             'specialite' => null,
             'universite' => ReglagesApplication::texte('ecole.universite'),
