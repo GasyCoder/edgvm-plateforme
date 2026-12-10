@@ -7,7 +7,17 @@ defineProps<{ compact?: boolean }>()
 const emit = defineEmits<{ choisi: [] }>()
 const { sections, estActif } = useNavigation()
 const { compte: anomalies, rafraichir } = useAnomalies()
-onMounted(rafraichir)
+const { compte: evaluations, rafraichir: rafraichirEvaluations } = useEvaluations()
+onMounted(() => {
+  rafraichir()
+  rafraichirEvaluations()
+})
+
+/** Pastilles du menu : anomalies à traiter, résultats d'évaluation à envoyer */
+const pastilles = computed<Record<string, { nombre: number, libelle: string }>>(() => ({
+  anomalies: { nombre: anomalies.value, libelle: 'à traiter' },
+  evaluations: { nombre: evaluations.value, libelle: 'à notifier' },
+}))
 </script>
 
 <template>
@@ -41,11 +51,11 @@ onMounted(rafraichir)
               :class="[estActif(lien.vers) ? 'text-brand-800' : 'text-slate-600 group-hover:text-slate-800', compact ? 'opacity-0' : '']"
             >{{ lien.libelle }}</span>
             <span
-              v-if="lien.badge === 'anomalies' && anomalies > 0"
+              v-if="lien.badge && (pastilles[lien.badge]?.nombre ?? 0) > 0"
               class="ms-auto rounded-full bg-sun-300 px-1.5 text-xs font-bold tabular-nums text-slate-800 transition-opacity"
               :class="compact ? 'absolute end-1 top-1 opacity-100' : ''"
-              :aria-label="`${anomalies} à traiter`"
-            >{{ anomalies }}</span>
+              :aria-label="`${pastilles[lien.badge]?.nombre} ${pastilles[lien.badge]?.libelle}`"
+            >{{ pastilles[lien.badge]?.nombre }}</span>
           </NuxtLink>
         </li>
       </ul>

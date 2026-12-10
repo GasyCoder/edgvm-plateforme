@@ -50,6 +50,16 @@ class EvaluationController extends Controller
     }
 
     /**
+     * Nombre de résultats à envoyer, pour la pastille du menu.
+     */
+    public function compte(): JsonResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+
+        return response()->json(['data' => ['a_notifier' => ProcesVerbal::query()->aNotifier()->count()]]);
+    }
+
+    /**
      * Pour le dialogue d'envoi : chaque doctorant choisi, son adresse, et l'e-mail de son directeur s'il est connu.
      */
     public function destinataires(Request $request): JsonResponse

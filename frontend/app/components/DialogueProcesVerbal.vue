@@ -23,6 +23,8 @@ const emit = defineEmits<{ enregistre: [] }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 
 const api = useApi()
+/* Un PV enregistré ou modifié change le nombre de résultats à envoyer (pastille du menu) */
+const { rafraichir: rafraichirEvaluations } = useEvaluations()
 const chargement = ref(false)
 const occupe = ref(false)
 const pv = ref<ProcesVerbal | null>(null)
@@ -186,10 +188,12 @@ async function enregistrer() {
     pv.value = reponse.data
     if (fichier.value && !(await envoyerFichier())) {
       emit('enregistre')
+      rafraichirEvaluations()
       return
     }
     toast.success(reponse.message)
     emit('enregistre')
+    rafraichirEvaluations()
     ouvert.value = false
   }
   catch (e) {
@@ -228,6 +232,7 @@ async function retirerFichier() {
     pv.value = reponse.data
     toast.success(reponse.message)
     emit('enregistre')
+    rafraichirEvaluations()
   }
   catch (e) {
     toast.error(messageErreur(e))

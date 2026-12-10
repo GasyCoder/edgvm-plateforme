@@ -18,6 +18,8 @@ const route = useRoute()
 const router = useRouter()
 const api = useApi()
 const { equipes } = useReferentiels()
+const { rafraichir: rafraichirPastille } = useEvaluations()
+onMounted(rafraichirPastille)
 
 const ONGLETS = [
   { valeur: 'a_notifier', libelle: 'À notifier' },
@@ -86,6 +88,7 @@ function notifier(ids: number[]) {
 function apresEnvoi() {
   selection.value = []
   refresh()
+  rafraichirPastille()
 }
 
 const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis' : 'Non admis'

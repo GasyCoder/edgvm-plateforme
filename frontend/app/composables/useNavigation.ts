@@ -12,7 +12,7 @@ export interface LienNavigation {
   /** Affiché dans le menu du bas sur mobile */
   enBas?: boolean
   /** Pastille à côté du libellé */
-  badge?: 'anomalies'
+  badge?: 'anomalies' | 'evaluations'
 }
 
 const LIENS: LienNavigation[] = [
@@ -23,7 +23,7 @@ const LIENS: LienNavigation[] = [
   { libelle: "Équipes d'accueil", court: 'Équipes', vers: '/equipes', icone: Network, roles: ['super_admin', 'membre_ead'], section: 'Gestion' },
   { libelle: "Membres d'équipe", court: 'Membres', vers: '/membres-equipe', icone: Contact, roles: ['super_admin'], section: 'Gestion' },
   { libelle: 'Séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['super_admin', 'membre_ead'], section: 'Communication' },
-  { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication' },
+  { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },
   { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['doctorant'], section: 'Mon espace' },
   { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true },
   { libelle: 'Mes paiements', court: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['doctorant'], section: 'Mon espace', enBas: true },

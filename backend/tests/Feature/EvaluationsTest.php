@@ -237,3 +237,13 @@ it('keeps the sending of results for the school and checks the chosen reports', 
     $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [999], 'message' => str_repeat('a', 1001)])
         ->assertUnprocessable()->assertJsonValidationErrors(['ids.0', 'message']);
 });
+
+it('counts the reports to notify for the menu badge', function (): void {
+    pvEvalue($this->equipe, 'RABE');
+    pvEvalue($this->equipe, 'ZAFY', 'D2', ['resultat_notifie_le' => now(), 'resultat_a_renvoyer' => true]);
+    $notifie = pvEvalue($this->equipe, 'KOTO', 'D2', ['resultat_notifie_le' => now()]);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertOk()->assertExactJson(['data' => ['a_notifier' => 2]]);
+    $this->actingAs($notifie->doctorant->user)->getJson(route('evaluations.compte'))->assertForbidden();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('evaluations.compte'))->assertForbidden();
+});
