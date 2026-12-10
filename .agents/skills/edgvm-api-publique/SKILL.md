@@ -72,6 +72,7 @@ Toutes en place (`App\Http\Controllers\ApiPublique`). La banque de thèses est t
   "sujet": "...",
   "equipe": { "sigle": "...", "nom": "..." },
   "directeur": { "nom": "...", "titre": "Pr" },
+  "co_directeur": { "nom": "...", "titre": null } ou null,
   "these_id": "uuid ou null",
   "photo_url": "URL ou null"
 }

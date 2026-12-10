@@ -84,7 +84,7 @@ class TheseController extends Controller
             'titre' => $doctorant->sujet_these,
             'resume' => null,
             'statut' => $soutenue ? 'soutenue' : 'en_cours',
-            'annee' => ($soutenue ? $annees->last() : $annees->first())?->anneeUniversitaire->debut?->year,
+            'annee' => $soutenue ? $annees->last()?->anneeUniversitaire->debut?->year : $doctorant->premiereRentree(),
             'date_soutenance' => null,
             'mots_cles' => [],
             'doctorant' => ['nom' => $doctorant->nomComplet()],

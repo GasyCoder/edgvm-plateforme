@@ -185,3 +185,27 @@ it('gives the co-director of a thesis when there is one', function (): void {
     $this->withToken($jeton)->getJson(route('public.theses.show', $sans->uuid))->assertOk()->assertJsonPath('data.co_directeur', null);
     $this->withToken($jeton)->getJson(route('public.theses.index'))->assertJsonPath('data.0.co_directeur.nom', 'Dr ZAFY Aina');
 });
+
+it('gives the co-director in the directory when there is one', function (): void {
+    $jeton = JetonApiPublique::generer();
+    doctorantPublic($this->equipe, 'Rabe', attributs: ['co_directeur' => 'Dr ZAFY Aina']);
+    doctorantPublic($this->equipe, 'Rakoto');
+
+    $this->withToken($jeton)->getJson(route('public.doctorants.index'))
+        ->assertOk()
+        ->assertJsonPath('data.0.co_directeur', ['nom' => 'Dr ZAFY Aina', 'titre' => null])
+        ->assertJsonPath('data.1.co_directeur', null);
+});
+
+it('gives the year of first enrolment from the card number when older years were not imported', function (): void {
+    $jeton = JetonApiPublique::generer();
+    $ancien = doctorantPublic($this->equipe, 'Ancien', 'D3', ['matricule' => '100-23']);
+    $recent = doctorantPublic($this->equipe, 'Recent', 'D1', ['matricule' => 'EDGVM-2026-0001']);
+
+    $this->withToken($jeton)->getJson(route('public.doctorants.index'))
+        ->assertJsonPath('data.0.nom', fn (string $nom) => str_starts_with($nom, 'ANCIEN'))
+        ->assertJsonPath('data.0.annee_inscription', 2022)
+        ->assertJsonPath('data.1.annee_inscription', $this->annee->debut->year);
+    $this->withToken($jeton)->getJson(route('public.theses.show', $ancien->uuid))->assertJsonPath('data.annee', 2022);
+    $this->withToken($jeton)->getJson(route('public.theses.show', $recent->uuid))->assertJsonPath('data.annee', $this->annee->debut->year);
+});

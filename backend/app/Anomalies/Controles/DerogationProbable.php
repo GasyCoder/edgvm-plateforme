@@ -8,7 +8,6 @@ use App\Enums\NiveauDoctorat;
 use App\Enums\TypeAnomalie;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
-use App\Models\Inscription;
 
 /**
  * Un D3 de l'année en cours dont la première année remonte à plus de 3 ans devrait être en dérogation.
@@ -41,22 +40,6 @@ class DerogationProbable implements Controle
 
     public static function premiereRentree(Doctorant $doctorant): ?int
     {
-        $plusAncienne = $doctorant->inscriptions
-            ->map(fn (Inscription $inscription) => $inscription->anneeUniversitaire?->debut?->year)
-            ->filter()
-            ->min();
-
-        if ($plusAncienne !== null) {
-            $carte = self::rentreeDeLaCarte($doctorant->matricule);
-
-            return $carte !== null ? min($plusAncienne, $carte) : $plusAncienne;
-        }
-
-        return self::rentreeDeLaCarte($doctorant->matricule);
-    }
-
-    private static function rentreeDeLaCarte(?string $matricule): ?int
-    {
-        return preg_match('/^\d+-(\d{2})$/', (string) $matricule, $morceaux) ? 2000 + (int) $morceaux[1] - 1 : null;
+        return $doctorant->premiereRentree();
     }
 }

@@ -182,6 +182,26 @@ class Doctorant extends Model
     }
 
     /**
+     * Année de la première rentrée (2022 pour 2022-2023) : la plus ancienne inscription connue, ou l'année
+     * du numéro de carte si elle est plus ancienne (« 025-18 » : 2017-2018), les années antérieures
+     * n'ayant pas toutes été saisies. Null si rien ne permet de la connaître.
+     */
+    public function premiereRentree(): ?int
+    {
+        $plusAncienne = $this->inscriptions
+            ->map(fn (Inscription $inscription) => $inscription->anneeUniversitaire?->debut?->year)
+            ->filter()
+            ->min();
+        $carte = preg_match('/^\d+-(\d{2})$/', (string) $this->matricule, $morceaux) ? 2000 + (int) $morceaux[1] - 1 : null;
+
+        return match (true) {
+            $plusAncienne === null => $carte,
+            $carte === null => $plusAncienne,
+            default => min($plusAncienne, $carte),
+        };
+    }
+
+    /**
      * Le parcours de la thèse (livre, commission de lecture, corrections, livre final) s'ouvre en D3 :
      * une inscription D3 non annulée, ou une étape déjà enregistrée (dossier antérieur).
      */

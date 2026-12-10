@@ -5,7 +5,6 @@ namespace App\Http\Controllers\ApiPublique;
 use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
 use App\Models\Doctorant;
-use App\Models\Inscription;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -51,19 +50,15 @@ class DoctorantController extends Controller
      */
     private function format(Doctorant $doctorant): array
     {
-        $premiere = $doctorant->inscriptions
-            ->filter(fn (Inscription $inscription) => $inscription->anneeUniversitaire !== null)
-            ->sortBy(fn (Inscription $inscription) => $inscription->anneeUniversitaire->debut)
-            ->first();
-
         return [
             'id' => $doctorant->uuid,
             'nom' => $doctorant->nomComplet(),
             'niveau' => $doctorant->inscriptionCourante?->niveau->value,
-            'annee_inscription' => $premiere?->anneeUniversitaire->debut?->year,
+            'annee_inscription' => $doctorant->premiereRentree(),
             'sujet' => $doctorant->sujet_these,
             'equipe' => $doctorant->equipeAccueil ? ['sigle' => $doctorant->equipeAccueil->sigle, 'nom' => $doctorant->equipeAccueil->nom] : null,
             'directeur' => filled($doctorant->directeur_these) ? ['nom' => $doctorant->directeur_these, 'titre' => null] : null,
+            'co_directeur' => filled($doctorant->co_directeur) ? ['nom' => $doctorant->co_directeur, 'titre' => null] : null,
             'these_id' => filled($doctorant->sujet_these) ? $doctorant->uuid : null,
             'photo_url' => null,
         ];
