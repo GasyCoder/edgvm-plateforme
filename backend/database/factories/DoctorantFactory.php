@@ -33,7 +33,7 @@ class DoctorantFactory extends Factory
             'sujet_these' => ucfirst(fake()->sentence(10)),
             'statut' => StatutDoctorant::Actif,
             'est_boursier' => false,
-            'visible_annuaire' => false,
+            'visible_annuaire' => true,
         ];
     }
 

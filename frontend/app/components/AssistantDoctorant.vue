@@ -42,7 +42,7 @@ const vide = () => ({
   taux_bourse: '' as string | number, bourse_demandee_le: '', bourse_reference: '',
   equipe_accueil_id: null as number | null, sujet_these: '', directeur_these: '', co_directeur: '', co_encadrant: '',
   inscrire: true, inscription: { annee_universitaire_id: null as number | null, niveau: 'D1' },
-  matricule: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, visible_annuaire: false, observation: '',
+  matricule: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, visible_annuaire: true, observation: '',
 })
 const depuisDossier = (d: Doctorant) => ({
   ...vide(),

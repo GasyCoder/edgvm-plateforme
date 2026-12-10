@@ -345,3 +345,11 @@ it('reports a repeat code when the student has no registration this year', funct
         ->assertJsonPath('data.valides', 0)
         ->assertJsonPath('data.erreurs.0.erreurs.0', "Code de redoublement : aucune inscription en {$annee->libelle}.");
 });
+
+it('publishes imported students in the website directory by default', function (): void {
+    $csv = "Nom;Prénoms;E-mail;Équipe\nRakoto;Hérilala;heri@exemple.mg;EAD 2\n";
+
+    $this->actingAs(superAdmin())->post(route('doctorants.import'), ['fichier' => fichierCsv($csv)])->assertOk()->assertJsonPath('data.crees', 1);
+
+    expect(Doctorant::query()->whereRelation('user', 'email', 'heri@exemple.mg')->sole()->visible_annuaire)->toBeTrue();
+});
