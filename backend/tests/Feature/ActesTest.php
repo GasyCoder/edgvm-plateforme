@@ -252,12 +252,12 @@ it('lists the students who already have the act before a bulk delivery, then del
     $this->actingAs($admin)->postJson(route('actes.lot'), [...$corps, 'doublons' => 'confirmer'])->assertOk()->assertJsonCount(2, 'data.delivres');
 });
 
-it('hides the candidacy evaluation sheet from delivery', function (): void {
+it('offers the candidacy evaluation sheet for delivery again, as it is now issued at admission', function (): void {
     $fiche = ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->sole();
 
-    expect($fiche->actif)->toBeFalse();
+    expect($fiche->actif)->toBeTrue();
     $this->actingAs(superAdmin())->getJson(route('modeles-actes.disponibles'))
-        ->assertOk()->assertJsonMissing(['code' => 'fiche-evaluation-candidature']);
+        ->assertOk()->assertJsonFragment(['code' => 'fiche-evaluation-candidature']);
 });
 
 it('delivers in bulk a model that needs no registration, without lazy loading', function (): void {
