@@ -18,7 +18,7 @@ onMounted(() => {
 /** Pastilles du menu : anomalies à traiter, résultats d'évaluation à envoyer */
 const pastilles = computed<Record<string, { nombre: number, libelle: string }>>(() => ({
   anomalies: { nombre: anomalies.value, libelle: 'à traiter' },
-  evaluations: { nombre: evaluations.value, libelle: 'à notifier' },
+  evaluations: { nombre: evaluations.value, libelle: 'à traiter' },
   demandes: { nombre: demandes.value, libelle: 'en attente' },
 }))
 </script>

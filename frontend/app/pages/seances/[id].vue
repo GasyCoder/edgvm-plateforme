@@ -43,12 +43,15 @@ function affecterA(liste: PassageSeance[]) {
 }
 
 const occupe = ref(false)
+const { rafraichir: rafraichirEvaluations } = useEvaluations()
 async function appeler(chemin: string, options: Parameters<typeof api>[1] = {}) {
   occupe.value = true
   try {
     const reponse = await api<{ data: Seance, message?: string, conflits?: string[] }>(chemin, options)
     mettreAJour(reponse.data)
     if (reponse.message) toast.success(reponse.message)
+    /* Décision, admission ou information d'un candidat : la pastille « Évaluations » en tient compte */
+    if (reponse.data.pour_candidats) rafraichirEvaluations()
     return reponse
   }
   catch (e) {
@@ -211,8 +214,15 @@ async function admettreTous() {
 }
 const informer = () => appeler(`/api/seances/${seance.value!.id}/informer`, { method: 'POST' })
 
-/* Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV */
-const imprimerFiches = (ids: number[] = []) => window.open(`/telechargements/seances/${seance.value!.id}/fiches-evaluation.pdf${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
+/*
+ * Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV.
+ * Présentation de projet : fiches d'évaluation de candidature vierges pour le jury.
+ */
+const fichesImprimables = computed(() => !!seance.value && (seance.value.fiches_evaluation || seance.value.fiches_candidature))
+function imprimerFiches(ids: number[] = []) {
+  const fichier = seance.value!.fiches_candidature ? 'fiches-candidature.pdf' : 'fiches-evaluation.pdf'
+  window.open(`/telechargements/seances/${seance.value!.id}/${fichier}${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
+}
 const dialoguePv = ref(false)
 const passagePv = ref<PassageSeance | null>(null)
 function ouvrirPv(passage: PassageSeance) {
@@ -259,7 +269,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <div v-if="gerer" class="flex flex-wrap gap-2">
           <Button variant="outline" class="bg-white" @click="dialogueSeance = true"><Pencil /> Modifier</Button>
           <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
-          <Button v-if="seance.fiches_evaluation" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
+          <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
           <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
             <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
           </Button>
@@ -302,7 +312,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
-            <Button v-if="seance.fiches_evaluation" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
           </template>
           <template v-else>
@@ -394,7 +404,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="seance.pour_candidats && !passage.doctorant.admis_le" @select="ouvrirDecision(passage)"><Gavel /> Décision du jury</DropdownMenuItem>
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirResultat(passage)"><Award /> Résultat de la soutenance</DropdownMenuItem>
-                        <DropdownMenuItem v-if="seance.fiches_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
+                        <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="convoquer('passages', [passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>

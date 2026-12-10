@@ -402,6 +402,7 @@ export interface Seance {
   est_soutenance: boolean
   /** Séminaire, état d'avancement, autre : fiches d'évaluation et PV */
   fiches_evaluation: boolean
+  fiches_candidature: boolean
   /** PV saisissables : à partir du jour de la séance */
   saisie_pv_ouverte: boolean
   /** Rôles possibles pour les intervenants (modérateur et jury, ou jury de soutenance) */
@@ -574,4 +575,19 @@ export interface DocumentDemandable {
   code: string
   nom: string
   acte: { id: number, numero: string, pdf_url: string } | null
+}
+
+/** Passage d'un candidat devant le jury d'une présentation de projet (suivi des décisions). */
+export interface Candidature {
+  id: number
+  debut: string
+  seance: { id: number, titre: string, date: string }
+  doctorant: { id: string, nom_complet: string, matricule: string | null, equipe: string | null, sujet_these: string | null }
+  jury: string[]
+  decision: 'admis' | 'ajourne' | 'non_admis' | null
+  decision_libelle: string | null
+  observation: string | null
+  decision_notifiee_le: string | null
+  etat: 'decision_a_saisir' | 'a_admettre' | 'a_informer' | 'informe' | 'admis'
+  etat_libelle: string
 }

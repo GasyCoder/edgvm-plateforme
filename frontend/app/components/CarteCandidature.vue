@@ -14,6 +14,7 @@ const emit = defineEmits<{ admis: [] }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
+const { rafraichir: rafraichirEvaluations } = useEvaluations()
 const confirmation = ref(false)
 const envoi = ref(false)
 
@@ -39,6 +40,7 @@ async function admettre() {
     toast.success(reponse.message)
     confirmation.value = false
     clearNuxtData(cle => cle.startsWith('doctorant') || cle.startsWith('candidats'))
+    rafraichirEvaluations()
     emit('admis')
   }
   catch (e) {

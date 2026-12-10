@@ -25,6 +25,7 @@ const ONGLETS = [
   { valeur: 'a_notifier', libelle: 'À notifier' },
   { valeur: 'notifies', libelle: 'Notifiés' },
   { valeur: 'suites', libelle: 'Suites en attente' },
+  { valeur: 'candidatures', libelle: 'Candidatures' },
 ] as const
 
 const filtres = computed(() => ({
@@ -61,6 +62,20 @@ function filtrer(valeurs: Record<string, string | number | undefined>) {
 const recherche = ref(filtres.value.recherche)
 watch(recherche, useDebounceFn((terme: string) => filtrer({ recherche: terme.trim() || undefined }), 350))
 
+/* Sur mobile, l'onglet actif reste visible dans la barre qui défile */
+const barreOnglets = ref<HTMLElement | null>(null)
+function montrerOngletActif() {
+  barreOnglets.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+onMounted(montrerOngletActif)
+watch([() => filtres.value.onglet, () => data.value?.compteurs], () => nextTick(montrerOngletActif))
+
+/* Changer d'onglet repart d'une liste sans filtre (les candidatures ont les leurs) */
+function choisirOnglet(onglet: string) {
+  recherche.value = ''
+  router.replace({ query: onglet === 'a_notifier' ? {} : { onglet } })
+}
+
 const filtresActifs = computed(() => ['recherche', 'equipe', 'niveau', 'avis', 'admis'].some(cle => route.query[cle]))
 function effacer() {
   recherche.value = ''
@@ -96,14 +111,14 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
 
 <template>
   <div>
-    <EnTetePage titre="Évaluations" description="Résultats des PV à envoyer aux doctorants, et suites prévues par les fiches.">
+    <EnTetePage titre="Évaluations" description="Résultats des PV à envoyer aux doctorants, suites prévues par les fiches et décisions sur les candidatures.">
       <template #actions>
         <Button v-if="selection.length" @click="notifier(selection)"><Send /> Notifier la sélection ({{ selection.length }})</Button>
       </template>
     </EnTetePage>
 
     <!-- Onglets -->
-    <div class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Évaluations">
+    <div ref="barreOnglets" class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Évaluations">
       <button
         v-for="o in ONGLETS"
         :key="o.valeur"
@@ -112,13 +127,16 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
         class="flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
         :class="filtres.onglet === o.valeur ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
         :aria-selected="filtres.onglet === o.valeur"
-        @click="filtrer({ onglet: o.valeur })"
+        @click="choisirOnglet(o.valeur)"
       >
         {{ o.libelle }}
         <span v-if="data?.compteurs" class="rounded-full px-1.5 text-xs tabular-nums" :class="filtres.onglet === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ data.compteurs[o.valeur] }}</span>
       </button>
     </div>
 
+    <CandidaturesEvaluations v-if="filtres.onglet === 'candidatures'" @change="apresEnvoi" />
+
+    <template v-else>
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <!-- Filtres -->
       <div class="flex flex-col gap-3 border-b p-4 sm:p-5 xl:flex-row xl:items-center">
@@ -229,6 +247,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
     </div>
 
     <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
+    </template>
 
     <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" @envoye="apresEnvoi" />
   </div>
