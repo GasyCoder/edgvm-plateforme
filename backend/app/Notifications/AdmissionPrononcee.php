@@ -15,7 +15,7 @@ class AdmissionPrononcee extends NotificationPlateforme
 {
     protected bool $parEmail = true;
 
-    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits) {}
+    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null) {}
 
     protected function titre(): string
     {
@@ -45,6 +45,7 @@ class AdmissionPrononcee extends NotificationPlateforme
             'Matricule' => $this->doctorant->matricule,
             'Équipe d\'accueil' => $this->doctorant->equipeAccueil?->sigle,
             'Attestation d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
+            'Fiche d\'évaluation' => $this->fiche ? 'N° '.$this->fiche->numero.' (jointe à cet e-mail)' : null,
             'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
         ];
     }
@@ -56,6 +57,10 @@ class AdmissionPrononcee extends NotificationPlateforme
 
         if ($this->acte) {
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'attestation-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
+        }
+
+        if ($this->fiche) {
+            $courriel->attachData(GenerateurPdfActes::generer(collect([$this->fiche])), 'fiche-evaluation-'.str_replace('/', '-', $this->fiche->numero).'.pdf', ['mime' => 'application/pdf']);
         }
 
         return $courriel;

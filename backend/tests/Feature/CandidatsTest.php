@@ -3,6 +3,7 @@
 use App\Models\Acte;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
+use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\Passage;
 use App\Models\Seance;
@@ -184,4 +185,31 @@ it('refuses any act to a candidate before admission, then delivers the admission
     $candidat->update(['decision_candidature' => 'admis']);
     $this->actingAs($this->admin)->postJson(route('candidats.admettre', $candidat))->assertOk();
     expect(Acte::query()->where('doctorant_id', $candidat->id)->count())->toBe(1);
+});
+
+it('delivers the candidature evaluation form with the admission letter, filled from the presentation and its jury', function (): void {
+    $admis = nouveauCandidat($this->equipe);
+    $seance = presentation(['lieu' => 'Salle de conférence']);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$admis->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $admis->id)->sole();
+    $passage->intervenants()->attach([
+        MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'ASSOUMACOU Elia Béatrice'])->id => ['role' => 'jury'],
+        MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RAKOTOARIVELO Jean Baptiste'])->id => ['role' => 'jury'],
+    ]);
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'admis', 'observation' => 'Bon projet de thèse, ambitieux'])->assertOk();
+
+    $this->actingAs($this->admin)->postJson(route('seances.admettre', $seance))->assertOk();
+
+    $actes = Acte::query()->where('doctorant_id', $admis->id)->with('modele')->get()->keyBy(fn (Acte $a) => $a->modele->code);
+    expect($actes->keys()->sort()->values()->all())->toBe(['admission-doctorat', 'fiche-evaluation-candidature'])
+        ->and($actes['fiche-evaluation-candidature']->donnees)->toMatchArray([
+            'date_audition' => '2026-12-10',
+            'heure_audition' => $passage->debut->format('H:i'),
+            'examinateur_1' => 'Pr ASSOUMACOU Elia Béatrice',
+            'examinateur_2' => 'Pr RAKOTOARIVELO Jean Baptiste',
+            'decision_examinateurs' => 'Bon projet de thèse, ambitieux',
+            'decision_conseil' => 'Admission',
+            'modalite_audition' => 'PRESENTIEL',
+        ]);
+    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => count($n->toMail($admis->fresh()->user)->rawAttachments) === 2);
 });
