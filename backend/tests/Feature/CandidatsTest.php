@@ -6,6 +6,7 @@ use App\Models\EquipeAccueil;
 use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\Passage;
+use App\Models\PieceJointe;
 use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
@@ -18,6 +19,7 @@ use App\Support\GenerateurPdfActes;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     Notification::fake();
@@ -385,4 +387,44 @@ it('clears a jury decision so it can be entered again, but not once the candidat
     $this->actingAs($this->admin)->postJson(route('candidats.admettre', $candidat->uuid))->assertOk();
     $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => null])->assertUnprocessable();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->putJson(route('passages.decision', $passage), ['decision' => null])->assertForbidden();
+});
+
+it('deletes a candidate file with its account, presentations and attachments, but never an admitted student', function (): void {
+    Storage::fake(PieceJointe::DISQUE);
+    $candidat = nouveauCandidat($this->equipe);
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    Passage::query()->where('doctorant_id', $candidat->id)->sole()->intervenants()->attach(MembreEquipe::factory()->create()->id, ['role' => 'jury']);
+    $this->actingAs($this->admin)->post(route('pieces.store', $candidat->uuid), ['fichier' => UploadedFile::fake()->create('diplome.pdf', 20, 'application/pdf'), 'categorie' => 'autre'], ['Accept' => 'application/json'])->assertCreated();
+    $chemin = PieceJointe::query()->where('doctorant_id', $candidat->id)->value('chemin');
+    Storage::disk(PieceJointe::DISQUE)->assertExists($chemin);
+
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->deleteJson(route('candidats.destroy', $candidat->uuid))->assertForbidden();
+    $this->actingAs($this->admin)->deleteJson(route('candidats.destroy', $candidat->uuid))
+        ->assertOk()->assertJsonPath('message', "Dossier de {$candidat->nomComplet()} supprimé.");
+
+    expect(Doctorant::query()->whereKey($candidat->id)->exists())->toBeFalse()
+        ->and(User::query()->whereKey($candidat->user_id)->exists())->toBeFalse()
+        ->and(Passage::query()->where('doctorant_id', $candidat->id)->exists())->toBeFalse()
+        ->and(PieceJointe::query()->where('doctorant_id', $candidat->id)->exists())->toBeFalse()
+        ->and($seance->fresh())->not->toBeNull();
+    Storage::disk(PieceJointe::DISQUE)->assertMissing($chemin);
+
+    $doctorant = Doctorant::factory()->create();
+    $this->actingAs($this->admin)->deleteJson(route('candidats.destroy', $doctorant->uuid))
+        ->assertUnprocessable()->assertJsonPath('message', "{$doctorant->nomComplet()} n'est pas candidat : le dossier d'un doctorant ne se supprime pas.");
+    expect($doctorant->fresh())->not->toBeNull();
+});
+
+it('deletes the chosen candidates at once and keeps the students', function (): void {
+    $a = nouveauCandidat($this->equipe);
+    $b = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+    $doctorant = Doctorant::factory()->create();
+
+    $this->actingAs($this->admin)->postJson(route('candidats.supprimer-lot'), ['ids' => [$a->uuid, $b->uuid, $doctorant->uuid]])
+        ->assertOk()->assertJsonPath('supprimes', 2)->assertJsonPath('message', '2 dossiers de candidat supprimés.');
+    expect(Doctorant::query()->whereKey([$a->id, $b->id])->count())->toBe(0)->and($doctorant->fresh())->not->toBeNull();
+
+    $this->actingAs($this->admin)->postJson(route('candidats.supprimer-lot'), ['ids' => [$doctorant->uuid]])->assertUnprocessable();
+    $this->actingAs(User::factory()->doctorant()->create())->postJson(route('candidats.supprimer-lot'), ['ids' => [$doctorant->uuid]])->assertForbidden();
 });

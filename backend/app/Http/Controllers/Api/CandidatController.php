@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\AdmettreCandidat;
+use App\Actions\SupprimerCandidat;
 use App\Enums\DecisionCandidature;
 use App\Enums\StatutDoctorant;
 use App\Exceptions\AdmissionImpossible;
@@ -213,6 +214,47 @@ class CandidatController extends Controller
                 $nombre === 0 => 'Aucun candidat à informer dans la sélection.',
                 $nombre === 1 => '1 candidat informé par e-mail.',
                 default => "{$nombre} candidats informés par e-mail.",
+            },
+        ], $nombre > 0 ? 200 : 422);
+    }
+
+    /**
+     * Supprime le dossier d'un candidat jamais admis (compte, présentations, pièces jointes).
+     */
+    public function destroy(Doctorant $doctorant, SupprimerCandidat $supprimer): JsonResponse
+    {
+        $this->authorize('create', Doctorant::class);
+
+        if ($refus = SupprimerCandidat::refus($doctorant)) {
+            return response()->json(['message' => $refus], 422);
+        }
+
+        $nom = $doctorant->nomComplet();
+        $supprimer($doctorant);
+
+        return response()->json(['message' => "Dossier de {$nom} supprimé."]);
+    }
+
+    /**
+     * Supprime les dossiers des candidats cochés ; les doctorants sont ignorés.
+     */
+    public function supprimerLot(Request $request, SupprimerCandidat $supprimer): JsonResponse
+    {
+        $candidats = $this->selection($request)->whereNull('admis_le')->with('user')->get()
+            ->filter(fn (Doctorant $candidat) => SupprimerCandidat::refus($candidat) === null);
+
+        foreach ($candidats as $candidat) {
+            $supprimer($candidat);
+        }
+
+        $nombre = $candidats->count();
+
+        return response()->json([
+            'supprimes' => $nombre,
+            'message' => match (true) {
+                $nombre === 0 => 'Aucun dossier de candidat à supprimer dans la sélection.',
+                $nombre === 1 => '1 dossier de candidat supprimé.',
+                default => "{$nombre} dossiers de candidat supprimés.",
             },
         ], $nombre > 0 ? 200 : 422);
     }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, Plus, Presentation, Printer, Search, Upload, UserCheck, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, Pencil, Plus, Presentation, Printer, Search, Trash2, Upload, UserCheck, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -97,6 +97,18 @@ const aAdmettre = computed(() => choisis.value.filter(d => d.candidature?.decisi
 const aInformer = computed(() => choisis.value.filter(d => d.candidature?.presentations?.some(p => ['ajourne', 'non_admis'].includes(p.decision ?? '') && !p.informe_le)))
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${choisis.value.map(d => `ids[]=${encodeURIComponent(d.id)}`).join('&')}`)
 const confirmationAdmission = ref(false)
+/* Suppression : candidats jamais admis seulement (une ligne, ou la sélection) */
+const aSupprimer = ref<{ id: string, nom_complet: string }[]>([])
+const suppression = ref(false)
+const lotSupprimable = computed(() => choisis.value.filter(d => !d.candidature?.admis_le))
+function supprimer(candidats: Doctorant[]) {
+  aSupprimer.value = candidats.map(d => ({ id: d.id, nom_complet: d.nom_complet }))
+  suppression.value = true
+}
+async function apresSuppression() {
+  selection.value = []
+  await Promise.all([refresh(), actualiserCompteurs()])
+}
 const envoi = ref<'admettre' | 'informer' | null>(null)
 async function agir(action: 'admettre' | 'informer') {
   envoi.value = action
@@ -176,6 +188,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <Button v-if="aInformer.length" size="sm" variant="outline" :disabled="envoi !== null" @click="agir('informer')">
             <Loader2 v-if="envoi === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ aInformer.length }})
           </Button>
+          <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="supprimer(lotSupprimable)"><Trash2 /> Supprimer ({{ lotSupprimable.length }})</Button>
           <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
         </div>
         <template v-else>
@@ -239,7 +252,13 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               </td>
               <td :class="td"><span class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold" :class="etat(d).classe">{{ etat(d).libelle }}</span></td>
               <td :class="td" class="text-right">
-                <Button v-if="aImprimer(d)" size="sm" variant="outline" title="Fiche d'évaluation pour le jury" @click="imprimerFiche(aImprimer(d)!)"><Printer /><span class="hidden xl:inline">Fiche</span></Button>
+                <div class="flex items-center justify-end gap-1">
+                  <Button v-if="aImprimer(d)" size="sm" variant="outline" title="Fiche d'évaluation pour le jury" @click="imprimerFiche(aImprimer(d)!)"><Printer /><span class="hidden xl:inline">Fiche</span></Button>
+                  <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
+                    <NuxtLink :to="`/doctorants/${d.id}/modifier`" :aria-label="`Modifier le dossier de ${d.nom_complet}`" title="Modifier le dossier"><Pencil /></NuxtLink>
+                  </Button>
+                  <Button v-if="d.est_candidat" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer le dossier de ${d.nom_complet}`" title="Supprimer le dossier" @click="supprimer([d])"><Trash2 /></Button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -254,6 +273,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <Button variant="outline" size="icon-sm" :disabled="filtres.page >= data.meta.last_page" aria-label="Page suivante" @click="filtrer({ page: filtres.page + 1 })"><ChevronRight /></Button>
       </div>
     </div>
+
+    <DialogueSuppressionCandidats v-model:open="suppression" :candidats="aSupprimer" @supprime="apresSuppression" />
 
     <AlertDialog v-model:open="confirmationAdmission">
       <AlertDialogContent>

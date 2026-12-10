@@ -81,6 +81,9 @@ const lotInformer = computed(() => choisies.value.filter(c => c.etat === 'a_info
 const lotFiches = computed(() => [...new Set(choisies.value.filter(c => c.etat !== 'admis').map(c => c.doctorant.id))])
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${lotFiches.value.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`)
 const confirmationLot = ref(false)
+/* Dossiers de candidats jamais admis, supprimables */
+const lotSupprimable = computed(() => [...new Map(choisies.value.filter(c => c.etat !== 'admis').map(c => [c.doctorant.id, { id: c.doctorant.id, nom_complet: c.doctorant.nom_complet }])).values()])
+const suppression = ref(false)
 const envoiLot = ref<'admettre' | 'informer' | null>(null)
 async function agirLot(action: 'admettre' | 'informer') {
   envoiLot.value = action
@@ -155,6 +158,7 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
         <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="agirLot('informer')">
           <Loader2 v-if="envoiLot === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ lotInformer.length }})
         </Button>
+        <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer les dossiers ({{ lotSupprimable.length }})</Button>
         <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
       </div>
       <div v-else class="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:p-5">
@@ -275,6 +279,8 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    <DialogueSuppressionCandidats v-model:open="suppression" :candidats="lotSupprimable" @supprime="selection = []; apresChangement()" />
 
     <AlertDialog v-model:open="confirmationLot">
       <AlertDialogContent>

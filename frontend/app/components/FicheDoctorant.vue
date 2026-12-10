@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, FileUp, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
+import { CalendarPlus, FileUp, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, Trash2, TriangleAlert } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,6 +12,8 @@ const props = defineProps<{ id: string }>()
 
 const api = useApi()
 const { estSuperAdmin, estDoctorant, utilisateur } = useAuth()
+/* Un candidat jamais admis peut être supprimé ; retour à la liste des candidats ensuite */
+const suppression = ref(false)
 const { data: doctorant, status, refresh, error } = useAsyncData(
   () => `doctorant-${props.id}`,
   () => api<Ressource<Doctorant>>(`/api/doctorants/${props.id}`).then(r => r.data),
@@ -130,6 +132,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           <a :href="doctorant.url_carte" target="_blank" rel="noopener"><IdCard /> Carte de doctorat</a>
         </Button>
         <Button v-if="!doctorant.est_candidat" @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
+        <Button v-if="doctorant.est_candidat && estSuperAdmin" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer</Button>
       </div>
     </div>
 
@@ -269,5 +272,6 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
     <DialogueDemandeDerogation v-if="doctorant.peut.modifier" v-model:open="dialogueDemande" :inscription="inscriptionDemande" @enregistre="refresh()" />
     <DialogueInscription v-if="doctorant.peut.modifier" v-model:open="dialogueInscription" :doctorant="doctorant" :inscription="inscriptionModifiee" @enregistree="refresh()" />
+    <DialogueSuppressionCandidats v-if="doctorant?.est_candidat && estSuperAdmin" v-model:open="suppression" :candidats="[{ id: doctorant.id, nom_complet: doctorant.nom_complet }]" @supprime="navigateTo('/candidats')" />
   </div>
 </template>
