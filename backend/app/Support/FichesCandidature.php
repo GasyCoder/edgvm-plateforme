@@ -2,7 +2,11 @@
 
 namespace App\Support;
 
+use App\Enums\DecisionCandidature;
 use App\Enums\RoleIntervenant;
+use App\Enums\StatutSeance;
+use App\Enums\TypeSeance;
+use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
@@ -17,7 +21,7 @@ use Illuminate\Support\Str;
 class FichesCandidature
 {
     /**
-     * @param  Collection<int, Passage>  $passages
+     * @param  Collection<int, Passage|Doctorant>  $passages
      */
     public static function generer(Collection $passages): string
     {
@@ -25,11 +29,49 @@ class FichesCandidature
     }
 
     /**
-     * @param  Collection<int, Passage>  $passages
+     * @param  Collection<int, Passage|Doctorant>  $passages
      */
     public static function html(Collection $passages): string
     {
         return GenerateurFichesEvaluation::html($passages);
+    }
+
+    /**
+     * Une fiche par candidat choisi dans la liste : d'après sa présentation programmée sans décision (jury imprimé),
+     * sinon vierge.
+     *
+     * @param  Collection<int, Doctorant>  $candidats
+     * @return Collection<int, Passage|Doctorant>
+     */
+    public static function sources(Collection $candidats): Collection
+    {
+        $candidats->load(['equipeAccueil', 'inscriptionCourante', 'passages' => fn ($query) => $query
+            ->whereNull('decision')
+            ->whereHas('seance', fn ($seance) => $seance->where('type', TypeSeance::PresentationProjet->value)->where('statut', '!=', StatutSeance::Annulee->value))
+            ->with(['seance', 'intervenants'])
+            ->orderByDesc('debut')]);
+
+        return $candidats->map(fn (Doctorant $candidat): Passage|Doctorant => $candidat->passages->first()?->setRelation('doctorant', $candidat) ?? $candidat)->values();
+    }
+
+    /**
+     * Fiche remplie d'après la décision du jury, figée dans l'acte délivré à l'admission (voir GenerateurPdfActes) :
+     * projet validé, décision cochée, observation du jury, date de la présentation.
+     *
+     * @return array<string, mixed>
+     */
+    public static function remplie(Passage $passage): array
+    {
+        $passage->loadMissing(['seance', 'doctorant.equipeAccueil', 'intervenants']);
+        $fiche = GenerateurFichesEvaluation::fiche($passage);
+
+        return [...$fiche, 'candidature' => true, 'pv' => [
+            'avis_rapport' => $passage->decision === DecisionCandidature::Admis ? 'valide' : null,
+            'remarques_rapport' => [],
+            'decision' => $passage->decision?->value,
+            'remarques_generales' => array_values(array_filter([trim((string) $passage->decision_observation)])),
+            'date' => [$passage->debut->format('d'), $passage->debut->format('m'), $passage->debut->format('Y')],
+        ]];
     }
 
     /**

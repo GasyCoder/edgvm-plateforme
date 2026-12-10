@@ -74,7 +74,7 @@ class GenerateurFichesEvaluation
         $inscription = $pv ? null : ($passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionCourante);
         $version = $pv?->version ?? ProcesVerbal::versionPour($inscription);
         $equipe = $doctorant->equipeAccueil;
-        $candidature = ! $pv && (bool) $passage?->seance?->pourCandidats();
+        $candidature = ! $pv && ($passage ? $passage->seance->pourCandidats() : $doctorant->estCandidat());
 
         return [
             'candidature' => $candidature,

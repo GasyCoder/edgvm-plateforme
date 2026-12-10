@@ -41,6 +41,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth'])->prefix('telecha
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
     Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');
     Route::get('/seances/{seance}/fiches-candidature.pdf', [CandidatController::class, 'fiches'])->name('seances.fiches-candidature');
+    Route::get('/fiches-candidature.pdf', [CandidatController::class, 'fichesEvaluation'])->name('candidats.fiches-evaluation');
     Route::get('/proces-verbaux/{procesVerbal}.pdf', [ProcesVerbalController::class, 'pdf'])->name('proces-verbaux.pdf');
     Route::get('/proces-verbaux/{procesVerbal}/fiche-signee', [ProcesVerbalController::class, 'telechargerFiche'])->name('proces-verbaux.fiche-signee');
     Route::get('/actes.pdf', [ActeController::class, 'pdfLot'])->name('actes.pdf-lot');

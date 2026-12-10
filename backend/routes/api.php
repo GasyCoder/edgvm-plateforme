@@ -132,6 +132,8 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::apiResource('modeles-actes', ModeleActeController::class)->parameters(['modeles-actes' => 'modele']);
     Route::get('/candidats', [CandidatController::class, 'index'])->name('candidats.index');
     Route::get('/candidats/compteurs', [CandidatController::class, 'compteurs'])->name('candidats.compteurs');
+    Route::post('/candidats/admettre', [CandidatController::class, 'admettreLot'])->name('candidats.admettre-lot');
+    Route::post('/candidats/informer', [CandidatController::class, 'informerLot'])->name('candidats.informer-lot');
     Route::post('/doctorants/{doctorant}/admettre', [CandidatController::class, 'admettre'])->name('candidats.admettre');
     Route::put('/passages/{passage}/decision', [SeanceController::class, 'decider'])->name('passages.decision');
     Route::post('/passages/{passage}/informer', [CandidatController::class, 'informer'])->name('passages.informer');

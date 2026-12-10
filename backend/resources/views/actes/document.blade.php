@@ -42,11 +42,26 @@
     .compact .espace-signature { height: 2.8cm; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
+@if ($fiches ?? false)
+@include('proces-verbaux._styles')
+@endif
 </style>
 </head>
 <body>
 @foreach ($pages as $page)
     @php($acte = $page['acte'])
+    @if ($page['fiche'] ?? null)
+    {{-- Fiche d'évaluation de candidature : même mise en page que la fiche des doctorants, numéro et QR de l'acte --}}
+    <div class="page fiche-evaluation{{ $loop->last ? ' derniere' : '' }}">
+        @include('proces-verbaux._page', ['fiche' => $page['fiche'], 'logo_gauche' => $page['logo_gauche'], 'logo_droite' => $page['logo_droite'], 'qr' => $page['qr'], 'adresse' => $acte->urlVerification(), 'numero' => $acte->numero])
+        @if ($apercu)
+            <div class="filigrane apercu">APERÇU</div>
+        @elseif ($acte->estAnnule())
+            <div class="filigrane">ANNULÉ</div>
+        @endif
+    </div>
+    @continue
+    @endif
     <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}">
         @include('pdf.entete', ['logo_gauche' => $page['logo_gauche'], 'logo_droite' => $page['logo_droite']])
 

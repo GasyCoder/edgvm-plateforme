@@ -49,10 +49,11 @@ class GenerateurPdfActes
                 'qr' => $apercu ? null : self::qr($acte->urlVerification()),
                 'date' => GabaritActe::dateLongue($acte->delivre_le),
                 'compact' => self::estLong($acte->contenu),
+                'fiche' => $acte->donnees['fiche'] ?? null,
             ];
         });
 
-        return view('actes.document', ['pages' => $pages, 'apercu' => $apercu])->render();
+        return view('actes.document', ['pages' => $pages, 'apercu' => $apercu, 'fiches' => $pages->contains(fn (array $page) => $page['fiche'] !== null)])->render();
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Notifications\AdmissionPrononcee;
 use App\Notifications\DecisionCandidature;
 use App\Notifications\InvitationPlateforme;
 use App\Support\FichesCandidature;
+use App\Support\GenerateurPdfActes;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -213,6 +214,23 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'modalite_audition' => 'PRESENTIEL',
         ]);
     Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => count($n->toMail($admis->fresh()->user)->rawAttachments) === 2);
+
+    $fiche = $actes['fiche-evaluation-candidature'];
+    $html = GenerateurPdfActes::html(collect([$fiche]));
+    expect($html)->toContain("FICHE D'ÉVALUATION")
+        ->toContain('Nom du candidat : <strong>'.e($admis->nomComplet()).'</strong>')
+        ->toContain('Titre de la thèse : <strong>Plantes du Boeny</strong>')
+        ->toContain('Avis du jury sur le projet :')
+        ->toContain('<td class="coche"><span class="saisie">X</span></td><td class="coche"></td><td class="coche"></td>')
+        ->toContain('Bon projet de thèse, ambitieux')
+        ->toContain('Pr ASSOUMACOU Elia Béatrice (Jury)')
+        ->toContain('Date : <span class="saisie" style="font-size: 10pt">10 / 12 / 2026</span>')
+        ->toContain('N° '.$fiche->numero)
+        ->toContain(e($fiche->code_verification))
+        ->not->toContain('<h1 class="titre">');
+
+    $mixte = GenerateurPdfActes::html(collect([$actes['admission-doctorat'], $fiche]));
+    expect($mixte)->toContain('<h1 class="titre">')->toContain('Avis du jury sur le projet :');
 });
 
 it('prints blank candidacy evaluation sheets for the jury of a project presentation', function (): void {
@@ -273,4 +291,48 @@ it('refuses candidacy sheets outside a project presentation, without passage, or
     $this->actingAs($this->admin)->get(route('seances.fiches-candidature', $vide))->assertNotFound();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('seances.fiches-candidature', $vide))->assertForbidden();
     $this->actingAs(Doctorant::factory()->create()->user)->get(route('seances.fiches-candidature', $vide))->assertForbidden();
+});
+
+it('prints the evaluation sheets of the chosen candidates, from their presentation or blank', function (): void {
+    $programme = nouveauCandidat($this->equipe);
+    $libre = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$programme->uuid]])->assertOk();
+    Passage::query()->where('doctorant_id', $programme->id)->sole()->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RABE Hery'])->id, ['role' => 'jury']);
+
+    $this->actingAs($this->admin)->get(route('candidats.fiches-evaluation', ['ids' => [$programme->uuid, $libre->uuid]]))
+        ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+    $sources = FichesCandidature::sources(Doctorant::query()->whereIn('id', [$programme->id, $libre->id])->get());
+    $html = FichesCandidature::html($sources);
+    expect(substr_count($html, 'Nom du candidat'))->toBe(2)
+        ->and($html)->toContain('Pr RABE Hery (Jury)')->toContain(e($libre->nomComplet()));
+
+    $this->actingAs($this->admin)->get(route('candidats.fiches-evaluation', ['ids' => ['inconnu']]))->assertNotFound();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('candidats.fiches-evaluation', ['ids' => [$libre->uuid]]))->assertForbidden();
+});
+
+it('admits and informs the chosen candidates at once, and says why the others were left aside', function (): void {
+    $admis = nouveauCandidat($this->equipe);
+    $ajourne = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+    $attente = nouveauCandidat($this->equipe, 'Soa', 'soa@exemple.mg');
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$admis->uuid, $ajourne->uuid, $attente->uuid]])->assertOk();
+    foreach ([[$admis, 'admis'], [$ajourne, 'ajourne']] as [$candidat, $decision]) {
+        $this->actingAs($this->admin)->putJson(route('passages.decision', Passage::query()->where('doctorant_id', $candidat->id)->sole()), ['decision' => $decision])->assertOk();
+    }
+    $tous = [$admis->uuid, $ajourne->uuid, $attente->uuid];
+
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => $tous])
+        ->assertOk()->assertJsonCount(1, 'admis')->assertJsonCount(2, 'refus')->assertJsonPath('message', '1 candidat admis : inscrit en D1, attestation délivrée et notifié.');
+    expect($admis->fresh()->estCandidat())->toBeFalse()->and($ajourne->fresh()->estCandidat())->toBeTrue();
+
+    $this->actingAs($this->admin)->postJson(route('candidats.informer-lot'), ['ids' => $tous])
+        ->assertOk()->assertJsonPath('informes', 1)->assertJsonPath('message', '1 candidat informé par e-mail.');
+    Notification::assertSentTo($ajourne->user, DecisionCandidature::class);
+    $this->actingAs($this->admin)->postJson(route('candidats.informer-lot'), ['ids' => $tous])->assertUnprocessable()->assertJsonPath('message', 'Aucun candidat à informer dans la sélection.');
+
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => []])->assertUnprocessable();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson(route('candidats.admettre-lot'), ['ids' => $tous])->assertForbidden();
+    $this->actingAs(User::factory()->doctorant()->create())->postJson(route('candidats.informer-lot'), ['ids' => $tous])->assertForbidden();
 });

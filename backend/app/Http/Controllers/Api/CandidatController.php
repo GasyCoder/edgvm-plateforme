@@ -145,6 +145,100 @@ class CandidatController extends Controller
     }
 
     /**
+     * Fiches d'évaluation des candidats cochés dans la liste, par ordre alphabétique.
+     */
+    public function fichesEvaluation(Request $request): Response
+    {
+        $candidats = $this->selection($request)->get();
+        abort_if($candidats->isEmpty(), 404, 'Aucun candidat à imprimer.');
+
+        return response(FichesCandidature::generer(FichesCandidature::sources($candidats)), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="fiches-candidature-'.now()->format('Y-m-d-His').'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    /**
+     * Admet les candidats cochés que le jury a déclarés admis ; les autres sont listés avec la raison.
+     */
+    public function admettreLot(Request $request, AdmettreCandidat $admettre): JsonResponse
+    {
+        $admis = [];
+        $refus = [];
+        foreach ($this->selection($request)->with('user')->get() as $candidat) {
+            try {
+                $resultat = $admettre($candidat, $request->user());
+                $admis[] = ['doctorant' => $resultat['doctorant']->nomComplet(), 'matricule' => $resultat['doctorant']->matricule, 'acte' => $resultat['acte']?->numero];
+            } catch (AdmissionImpossible $exception) {
+                $refus[] = ['doctorant' => $candidat->nomComplet(), 'raison' => $exception->getMessage()];
+            }
+        }
+
+        $nombre = count($admis);
+
+        return response()->json([
+            'admis' => $admis,
+            'refus' => $refus,
+            'message' => match (true) {
+                $nombre === 0 => 'Aucun candidat de la sélection n\'est déclaré admis par le jury.',
+                $nombre === 1 => '1 candidat admis : inscrit en D1, attestation délivrée et notifié.',
+                default => "{$nombre} candidats admis : inscrits en D1, attestations délivrées et notifiés.",
+            },
+        ], $nombre > 0 ? 200 : 422);
+    }
+
+    /**
+     * Informe par e-mail les candidats cochés ajournés ou non admis, pas encore informés.
+     */
+    public function informerLot(Request $request): JsonResponse
+    {
+        $ids = $this->selection($request)->pluck('id');
+        $passages = Passage::query()->candidatures()
+            ->whereIn('doctorant_id', $ids)
+            ->whereIn('decision', [DecisionCandidature::Ajourne->value, DecisionCandidature::NonAdmis->value])
+            ->whereNull('decision_notifiee_le')
+            ->with(['seance', 'doctorant.user'])
+            ->get();
+
+        foreach ($passages as $passage) {
+            $passage->informerDecision();
+        }
+
+        $nombre = $passages->pluck('doctorant_id')->unique()->count();
+
+        return response()->json([
+            'informes' => $nombre,
+            'message' => match (true) {
+                $nombre === 0 => 'Aucun candidat à informer dans la sélection.',
+                $nombre === 1 => '1 candidat informé par e-mail.',
+                default => "{$nombre} candidats informés par e-mail.",
+            },
+        ], $nombre > 0 ? 200 : 422);
+    }
+
+    /**
+     * Candidats cochés dans la liste (identifiants publics), réservé à l'administration.
+     *
+     * @return Builder<Doctorant>
+     */
+    private function selection(Request $request): Builder
+    {
+        $this->authorize('create', Doctorant::class);
+        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:300'], 'ids.*' => ['string']], [
+            'ids.required' => 'Cochez au moins un candidat.',
+            'ids.min' => 'Cochez au moins un candidat.',
+            'ids.max' => 'Pas plus de 300 candidats à la fois.',
+        ]);
+
+        return Doctorant::query()
+            ->whereIn('uuid', (array) $request->input('ids'))
+            ->where('statut', StatutDoctorant::Candidat->value)
+            ->orderBy('nom')
+            ->orderBy('prenoms');
+    }
+
+    /**
      * Annonce sa décision à un candidat ajourné ou non admis (e-mail), depuis le suivi des candidatures.
      */
     public function informer(Passage $passage): JsonResponse

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Plus, Presentation, Printer, Search, Upload, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, Plus, Presentation, Printer, Search, Upload, UserCheck, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
+import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useDebounceFn } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
@@ -81,6 +83,38 @@ const aImprimer = (d: Doctorant) => { const p = derniere(d); return p && !p.deci
 function imprimerFiche(p: { seance_id: number, passage_id: number }) {
   window.open(`/telechargements/seances/${p.seance_id}/fiches-candidature.pdf?passages[]=${p.passage_id}`, '_blank', 'noopener')
 }
+/* Sélection multiple : fiches d'évaluation, admission des admis par le jury, information des ajournés et non admis */
+const { rafraichir: rafraichirEvaluations } = useEvaluations()
+const lignes = computed(() => data.value?.data ?? [])
+const selection = ref<string[]>([])
+watch(() => route.query, () => { selection.value = [] })
+const choisis = computed(() => lignes.value.filter(d => selection.value.includes(d.id) && d.est_candidat))
+const etatEntete = computed<boolean | 'indeterminate'>(() => lignes.value.length > 0 && lignes.value.every(d => selection.value.includes(d.id)) ? true : selection.value.length ? 'indeterminate' : false)
+const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? lignes.value.map(d => d.id) : [] }
+const basculer = (id: string, coche: boolean | 'indeterminate') => { selection.value = coche === true ? [...selection.value, id] : selection.value.filter(s => s !== id) }
+const aAdmettre = computed(() => choisis.value.filter(d => d.candidature?.decision === 'admis'))
+const aInformer = computed(() => choisis.value.filter(d => ['ajourne', 'non_admis'].includes(d.candidature?.decision ?? '')))
+const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${choisis.value.map(d => `ids[]=${encodeURIComponent(d.id)}`).join('&')}`)
+const confirmationAdmission = ref(false)
+const envoi = ref<'admettre' | 'informer' | null>(null)
+async function agir(action: 'admettre' | 'informer') {
+  envoi.value = action
+  try {
+    const reponse = await api<{ message: string, refus?: { doctorant: string, raison: string }[] }>(`/api/candidats/${action}`, { method: 'POST', body: { ids: (action === 'admettre' ? aAdmettre : aInformer).value.map(d => d.id) } })
+    toast.success(reponse.message)
+    if (reponse.refus?.length) toast.warning(reponse.refus.map(r => r.raison).join(' '))
+    confirmationAdmission.value = false
+    selection.value = []
+    await Promise.all([refresh(), actualiserCompteurs()])
+    rafraichirEvaluations()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    envoi.value = null
+  }
+}
 const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6'
 const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6'
 </script>
@@ -132,6 +166,18 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
 
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <div class="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center">
+        <div v-if="selection.length" class="flex flex-1 flex-wrap items-center gap-3">
+          <span class="text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
+          <Button v-if="choisis.length" size="sm" variant="outline" as-child>
+            <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
+          </Button>
+          <Button v-if="aAdmettre.length" size="sm" @click="confirmationAdmission = true"><UserCheck /> Admettre ({{ aAdmettre.length }})</Button>
+          <Button v-if="aInformer.length" size="sm" variant="outline" :disabled="envoi !== null" @click="agir('informer')">
+            <Loader2 v-if="envoi === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ aInformer.length }})
+          </Button>
+          <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
+        </div>
+        <template v-else>
         <div class="relative flex-1 lg:max-w-sm">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input v-model="recherche" type="search" placeholder="Nom, numéro ou e-mail" class="pl-9" aria-label="Rechercher un candidat" />
@@ -153,12 +199,14 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           </Select>
           <Button v-if="Object.keys(route.query).length" variant="ghost" class="text-slate-500" @click="recherche = ''; router.replace({ query: {} })"><X /> Effacer</Button>
         </div>
+        </template>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full border-collapse" :class="status === 'pending' && data ? 'opacity-60' : ''">
           <thead>
             <tr>
+              <th :class="th" class="w-10"><Checkbox :model-value="etatEntete" aria-label="Tout sélectionner" @update:model-value="basculerTout" /></th>
               <th :class="th">Candidat</th>
               <th :class="th" class="hidden md:table-cell">EAD visée</th>
               <th :class="th" class="hidden lg:table-cell">Projet de thèse</th>
@@ -168,7 +216,10 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             </tr>
           </thead>
           <tbody v-if="data?.data.length">
-            <tr v-for="d in data.data" :key="d.id" class="group transition-colors hover:bg-gray-50">
+            <tr v-for="d in data.data" :key="d.id" class="group transition-colors hover:bg-gray-50" :class="selection.includes(d.id) ? 'bg-brand-50/50' : ''">
+              <td :class="td" class="w-10 align-middle">
+                <Checkbox :model-value="selection.includes(d.id)" :aria-label="`Sélectionner ${d.nom_complet}`" @update:model-value="coche => basculer(d.id, coche)" />
+              </td>
               <td :class="td">
                 <NuxtLink :to="`/doctorants/${d.id}`" class="flex min-w-0 items-center gap-3">
                   <img v-if="d.photo_url" :src="d.photo_url" alt="" class="size-9 flex-none rounded-full object-cover object-top sm:size-10">
@@ -202,5 +253,23 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <Button variant="outline" size="icon-sm" :disabled="filtres.page >= data.meta.last_page" aria-label="Page suivante" @click="filtrer({ page: filtres.page + 1 })"><ChevronRight /></Button>
       </div>
     </div>
+
+    <AlertDialog v-model:open="confirmationAdmission">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Admettre {{ aAdmettre.length }} candidat{{ aAdmettre.length > 1 ? 's' : '' }} ?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Chacun reçoit son matricule, est inscrit en D1 avec ses droits, reçoit son attestation d'admission, sa fiche d'évaluation et son accès à la plateforme.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul class="max-h-48 overflow-y-auto text-sm text-slate-600">
+          <li v-for="d in aAdmettre" :key="d.id">{{ d.nom_complet }}</li>
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="envoi !== null">Annuler</AlertDialogCancel>
+          <Button :disabled="envoi !== null" @click="agir('admettre')"><Loader2 v-if="envoi === 'admettre'" class="animate-spin" /><UserCheck v-else /> Admettre</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>
