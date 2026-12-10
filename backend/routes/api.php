@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\CommissionLectureController;
 use App\Http\Controllers\Api\CompteController;
 use App\Http\Controllers\Api\DeuxFacteursController;
 use App\Http\Controllers\Api\DoctorantController;
+use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\DossierTheseController;
 use App\Http\Controllers\Api\EquipeAccueilController;
 use App\Http\Controllers\Api\EvaluationController;
@@ -157,6 +158,10 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/doctorants/{doctorant}/proces-verbaux/nouveau', [ProcesVerbalController::class, 'nouveau'])->name('doctorants.proces-verbaux.nouveau');
     Route::post('/doctorants/{doctorant}/proces-verbaux', [ProcesVerbalController::class, 'creer'])->name('doctorants.proces-verbaux.creer');
     Route::put('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'modifier'])->name('proces-verbaux.modifier');
+    Route::get('/documents-ecole', [DocumentEcoleController::class, 'index'])->name('documents-ecole.index');
+    Route::post('/documents-ecole', [DocumentEcoleController::class, 'store'])->name('documents-ecole.store');
+    Route::put('/documents-ecole/{document}', [DocumentEcoleController::class, 'update'])->name('documents-ecole.update');
+    Route::delete('/documents-ecole/{document}', [DocumentEcoleController::class, 'destroy'])->name('documents-ecole.destroy');
     Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/compte', [EvaluationController::class, 'compte'])->name('evaluations.compte');
     Route::get('/evaluations/destinataires', [EvaluationController::class, 'destinataires'])->name('evaluations.destinataires');

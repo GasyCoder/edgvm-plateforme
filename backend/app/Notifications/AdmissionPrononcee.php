@@ -4,16 +4,22 @@ namespace App\Notifications;
 
 use App\Models\Acte;
 use App\Models\Doctorant;
+use App\Models\DocumentEcole;
 use App\Models\User;
 use App\Support\GenerateurPdfActes;
 use App\Support\TableauCourriel;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 
 /** Au candidat admis : il devient doctorant ; l'attestation d'admission est jointe à l'e-mail. */
 class AdmissionPrononcee extends NotificationPlateforme
 {
     protected bool $parEmail = true;
+
+    /** @var Collection<int, DocumentEcole>|null */
+    private ?Collection $documentsJoints = null;
 
     public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null) {}
 
@@ -46,6 +52,7 @@ class AdmissionPrononcee extends NotificationPlateforme
             'Équipe d\'accueil' => $this->doctorant->equipeAccueil?->sigle,
             'Attestation d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
             'Fiche d\'évaluation' => $this->fiche ? 'N° '.$this->fiche->numero.' (jointe à cet e-mail)' : null,
+            'Dossier d\'inscription' => ($documents = $this->documentsJoints()->pluck('titre')->implode(', ')) !== '' ? $documents.' (joints à cet e-mail)' : null,
             'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
         ];
     }
@@ -59,11 +66,27 @@ class AdmissionPrononcee extends NotificationPlateforme
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'attestation-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
         }
 
+        foreach ($this->documentsJoints() as $document) {
+            if (Storage::disk(DocumentEcole::DISQUE)->exists($document->chemin)) {
+                $courriel->attachData(Storage::disk(DocumentEcole::DISQUE)->get($document->chemin), $document->nom_original, ['mime' => $document->type_mime]);
+            }
+        }
+
         if ($this->fiche) {
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->fiche])), 'fiche-evaluation-'.str_replace('/', '-', $this->fiche->numero).'.pdf', ['mime' => 'application/pdf']);
         }
 
         return $courriel;
+    }
+
+    /**
+     * Documents de l'École cochés « joindre à l'e-mail d'admission » (charte de thèse, fiche d'inscription...).
+     *
+     * @return Collection<int, DocumentEcole>
+     */
+    private function documentsJoints(): Collection
+    {
+        return $this->documentsJoints ??= DocumentEcole::query()->where('joindre_admission', true)->dansLOrdre()->get();
     }
 
     protected function lien(): string
