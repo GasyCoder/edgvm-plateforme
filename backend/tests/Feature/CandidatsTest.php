@@ -322,6 +322,8 @@ it('admits and informs the chosen candidates at once, and says why the others we
         $this->actingAs($this->admin)->putJson(route('passages.decision', Passage::query()->where('doctorant_id', $candidat->id)->sole()), ['decision' => $decision])->assertOk();
     }
     $tous = [$admis->uuid, $ajourne->uuid, $attente->uuid];
+    $informeLe = fn (): ?string => $this->actingAs($this->admin)->getJson(route('doctorants.show', $ajourne->uuid))->json('data.candidature.presentations.0.informe_le');
+    expect($informeLe())->toBeNull();
 
     $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => $tous])
         ->assertOk()->assertJsonCount(1, 'admis')->assertJsonCount(2, 'refus')->assertJsonPath('message', '1 candidat admis : inscrit en D1, attestation délivrée et notifié.');
@@ -330,6 +332,7 @@ it('admits and informs the chosen candidates at once, and says why the others we
     $this->actingAs($this->admin)->postJson(route('candidats.informer-lot'), ['ids' => $tous])
         ->assertOk()->assertJsonPath('informes', 1)->assertJsonPath('message', '1 candidat informé par e-mail.');
     Notification::assertSentTo($ajourne->user, DecisionCandidature::class);
+    expect($informeLe())->not->toBeNull();
     $this->actingAs($this->admin)->postJson(route('candidats.informer-lot'), ['ids' => $tous])->assertUnprocessable()->assertJsonPath('message', 'Aucun candidat à informer dans la sélection.');
 
     $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => []])->assertUnprocessable();

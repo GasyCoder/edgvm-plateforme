@@ -76,6 +76,7 @@ class DoctorantResource extends JsonResource
                         'decision' => $passage->decision?->value,
                         'decision_libelle' => $passage->decision?->libelle(),
                         'observation' => $passage->decision_observation,
+                        'informe_le' => $passage->decision_notifiee_le?->toIso8601String(),
                     ])->values()),
             ]),
             'these' => $this->when(! $this->estCandidat() && $this->relationLoaded('passages'), fn () => [

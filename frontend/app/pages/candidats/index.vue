@@ -93,7 +93,8 @@ const etatEntete = computed<boolean | 'indeterminate'>(() => lignes.value.length
 const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? lignes.value.map(d => d.id) : [] }
 const basculer = (id: string, coche: boolean | 'indeterminate') => { selection.value = coche === true ? [...selection.value, id] : selection.value.filter(s => s !== id) }
 const aAdmettre = computed(() => choisis.value.filter(d => d.candidature?.decision === 'admis'))
-const aInformer = computed(() => choisis.value.filter(d => ['ajourne', 'non_admis'].includes(d.candidature?.decision ?? '')))
+/* Ajournés et non admis dont une décision n'a pas encore été annoncée par e-mail */
+const aInformer = computed(() => choisis.value.filter(d => d.candidature?.presentations?.some(p => ['ajourne', 'non_admis'].includes(p.decision ?? '') && !p.informe_le)))
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${choisis.value.map(d => `ids[]=${encodeURIComponent(d.id)}`).join('&')}`)
 const confirmationAdmission = ref(false)
 const envoi = ref<'admettre' | 'informer' | null>(null)
