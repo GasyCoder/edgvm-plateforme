@@ -100,13 +100,13 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
     </EnTetePage>
 
     <!-- Onglets -->
-    <div class="mb-4 flex gap-1 overflow-x-auto border-b border-gray-300" role="tablist" aria-label="Évaluations">
+    <div class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Évaluations">
       <button
         v-for="o in ONGLETS"
         :key="o.valeur"
         type="button"
         role="tab"
-        class="-mb-px flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
+        class="flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
         :class="filtres.onglet === o.valeur ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
         :aria-selected="filtres.onglet === o.valeur"
         @click="filtrer({ onglet: o.valeur })"
