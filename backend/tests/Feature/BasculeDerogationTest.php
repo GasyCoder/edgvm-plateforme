@@ -195,3 +195,62 @@ it('forbids students and team members from switching a batch', function (): void
 
     expect($inscription->fresh()->est_derogation)->toBeFalse();
 });
+
+it('attaches the request letter and the period to a derogation recorded without them', function (): void {
+    $inscription = inscriptionD3($this->equipe, ['est_derogation' => true, 'motif_derogation' => 'Plus de trois ans d\'inscription.']);
+
+    $this->actingAs($this->admin)->postJson(route('inscriptions.demande-derogation', $inscription), ['demande' => demandeDerogation('lettre.pdf'), 'duree_mois' => 6])
+        ->assertOk()
+        ->assertJsonPath('data.duree_derogation_mois', 6)
+        ->assertJsonPath('data.demande_derogation.nom_original', 'lettre.pdf')
+        ->assertJsonPath('data.motif_derogation', 'Plus de trois ans d\'inscription.')
+        ->assertJsonPath('data.derogation_en_attente', true);
+
+    $piece = $inscription->fresh()->demandeDerogation;
+    expect($piece->categorie->value)->toBe('demande_derogation')
+        ->and($piece->doctorant_id)->toBe($inscription->doctorant_id);
+    Storage::disk(PieceJointe::DISQUE)->assertExists($piece->chemin);
+});
+
+it('replaces the request letter and keeps the previous one among the attachments', function (): void {
+    $inscription = inscriptionD3($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('inscriptions.derogation', $inscription), ['motif' => 'Retard.', 'duree_mois' => 3, 'demande' => demandeDerogation('ancienne.pdf')])->assertOk();
+    $ancienne = $inscription->fresh()->demande_derogation_id;
+
+    $this->actingAs($this->admin)->postJson(route('inscriptions.demande-derogation', $inscription), ['demande' => demandeDerogation('nouvelle.jpg')])
+        ->assertOk()
+        ->assertJsonPath('data.demande_derogation.nom_original', 'nouvelle.jpg')
+        ->assertJsonPath('data.duree_derogation_mois', 3);
+
+    expect($inscription->fresh()->demande_derogation_id)->not->toBe($ancienne)
+        ->and(PieceJointe::query()->whereKey($ancienne)->exists())->toBeTrue();
+});
+
+it('records the period alone, without a letter', function (): void {
+    $inscription = inscriptionD3($this->equipe, ['est_derogation' => true, 'motif_derogation' => 'Retard.']);
+
+    $this->actingAs($this->admin)->postJson(route('inscriptions.demande-derogation', $inscription), ['duree_mois' => 12])
+        ->assertOk()->assertJsonPath('data.duree_derogation_mois', 12)->assertJsonPath('data.demande_derogation', null);
+});
+
+it('completes only a derogation, with a letter or a period', function (): void {
+    $derogation = inscriptionD3($this->equipe, ['est_derogation' => true, 'motif_derogation' => 'Retard.']);
+
+    $this->actingAs($this->admin)->postJson(route('inscriptions.demande-derogation', inscriptionD3($this->equipe)), ['demande' => demandeDerogation()])
+        ->assertUnprocessable()->assertJsonValidationErrors(['inscription' => "n'est pas une dérogation"]);
+    $this->actingAs($this->admin)->postJson(route('inscriptions.demande-derogation', $derogation), [])
+        ->assertUnprocessable()->assertJsonValidationErrors(['demande']);
+    $this->actingAs($this->admin)->postJson(route('inscriptions.demande-derogation', $derogation), ['demande' => UploadedFile::fake()->create('lettre.docx', 50), 'duree_mois' => 5])
+        ->assertUnprocessable()->assertJsonValidationErrors(['demande', 'duree_mois']);
+
+    expect(PieceJointe::count())->toBe(0);
+});
+
+it('forbids students and team members from attaching a derogation letter', function (): void {
+    $inscription = inscriptionD3($this->equipe, ['est_derogation' => true, 'motif_derogation' => 'Retard.']);
+
+    $this->actingAs($inscription->doctorant->user)->postJson(route('inscriptions.demande-derogation', $inscription), ['demande' => demandeDerogation()])->assertForbidden();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson(route('inscriptions.demande-derogation', $inscription), ['demande' => demandeDerogation()])->assertForbidden();
+
+    expect(PieceJointe::count())->toBe(0);
+});

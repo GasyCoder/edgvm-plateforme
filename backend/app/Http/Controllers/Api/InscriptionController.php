@@ -10,6 +10,7 @@ use App\Enums\TypeInscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BasculeDerogationRequest;
 use App\Http\Requests\BasculeDerogationsRequest;
+use App\Http\Requests\DemandeDerogationRequest;
 use App\Http\Requests\InscriptionRequest;
 use App\Http\Resources\InscriptionResource;
 use App\Models\Doctorant;
@@ -61,6 +62,16 @@ class InscriptionController extends Controller
     public function basculerDerogation(BasculeDerogationRequest $request, Inscription $inscription, BasculerEnDerogation $basculer): InscriptionResource
     {
         $basculer($inscription, $request->string('motif')->trim()->toString(), $request->integer('duree_mois'), $request->file('demande'), $request->user());
+
+        return new InscriptionResource($inscription->load(['anneeUniversitaire', 'frais', 'demandeDerogation']));
+    }
+
+    /**
+     * Joint (ou remplace) la lettre de demande d'une dérogation déjà enregistrée, et/ou sa période.
+     */
+    public function completerDerogation(DemandeDerogationRequest $request, Inscription $inscription, BasculerEnDerogation $basculer): InscriptionResource
+    {
+        $basculer->completer($inscription, $request->file('demande'), $request->filled('duree_mois') ? $request->integer('duree_mois') : null, $request->user());
 
         return new InscriptionResource($inscription->load(['anneeUniversitaire', 'frais', 'demandeDerogation']));
     }

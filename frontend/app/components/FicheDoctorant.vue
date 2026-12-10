@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
+import { CalendarPlus, FileUp, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,6 +23,13 @@ const dialogueInscription = ref(false)
 const inscriptionModifiee = ref<Inscription | null>(null)
 const envoiLien = ref(false)
 
+/* Lettre de demande et période d'une dérogation déjà enregistrée */
+const dialogueDemande = ref(false)
+const inscriptionDemande = ref<Inscription | null>(null)
+const ouvrirDemande = (inscription: Inscription) => {
+  inscriptionDemande.value = inscription
+  dialogueDemande.value = true
+}
 const ouvrirInscription = (inscription: Inscription | null = null) => {
   inscriptionModifiee.value = inscription
   dialogueInscription.value = true
@@ -185,11 +192,21 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
                 <BadgeStatut :statut="inscription.statut" :libelle="inscription.statut_libelle" />
                 <span v-if="inscription.frais" class="text-sm tabular-nums text-slate-500">{{ formaterMontant(inscription.frais) }}</span>
                 <span v-if="inscription.decision_derogation" class="w-full text-xs text-muted-foreground sm:w-auto">{{ inscription.decision_derogation }}</span>
-                <span v-if="inscription.duree_derogation_mois" class="flex w-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground sm:w-auto">
-                  Dérogation de {{ inscription.duree_derogation_mois }} mois
+                <span v-if="inscription.est_derogation && (inscription.duree_derogation_mois || inscription.demande_derogation || doctorant.peut.modifier)" class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:w-auto">
+                  <template v-if="inscription.duree_derogation_mois">Dérogation de {{ inscription.duree_derogation_mois }} mois</template>
                   <a v-if="inscription.demande_derogation" :href="`/telechargements/pieces/${inscription.demande_derogation.id}?afficher=1`" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-brand-700 underline-offset-2 hover:underline">
                     <Paperclip class="size-3.5" /> Demande
                   </a>
+                  <button
+                    v-if="doctorant.peut.modifier && inscription.statut !== 'annulee'"
+                    type="button"
+                    class="inline-flex items-center gap-1 font-medium underline-offset-2 hover:underline"
+                    :class="inscription.demande_derogation ? 'text-slate-500' : 'text-brand-700'"
+                    @click="ouvrirDemande(inscription)"
+                  >
+                    <FileUp v-if="!inscription.demande_derogation" class="size-3.5" />
+                    {{ inscription.demande_derogation ? 'Remplacer' : 'Joindre la lettre' }}
+                  </button>
                 </span>
                 <Button v-if="doctorant.peut.modifier" variant="ghost" size="icon-sm" class="ml-auto" aria-label="Modifier l'inscription" @click="ouvrirInscription(inscription)">
                   <Pencil />
@@ -246,6 +263,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
       </div>
     </div>
 
+    <DialogueDemandeDerogation v-if="doctorant.peut.modifier" v-model:open="dialogueDemande" :inscription="inscriptionDemande" @enregistre="refresh()" />
     <DialogueInscription v-if="doctorant.peut.modifier" v-model:open="dialogueInscription" :doctorant="doctorant" :inscription="inscriptionModifiee" @enregistree="refresh()" />
   </div>
 </template>

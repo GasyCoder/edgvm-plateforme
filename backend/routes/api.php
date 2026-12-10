@@ -107,6 +107,7 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::put('/inscriptions/{inscription}', [InscriptionController::class, 'update'])->name('inscriptions.update');
     Route::post('/inscriptions/derogations', [InscriptionController::class, 'basculerDerogations'])->name('inscriptions.derogations');
     Route::post('/inscriptions/{inscription}/derogation', [InscriptionController::class, 'basculerDerogation'])->name('inscriptions.derogation');
+    Route::post('/inscriptions/{inscription}/demande-derogation', [InscriptionController::class, 'completerDerogation'])->name('inscriptions.demande-derogation');
     Route::delete('/inscriptions/{inscription}', [InscriptionController::class, 'destroy'])->name('inscriptions.destroy');
 
     Route::apiResource('equipes', EquipeAccueilController::class)
