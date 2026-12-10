@@ -2,14 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\DelivrerActe;
+use App\Enums\FormatDemande;
 use App\Enums\StatutDemande;
+use App\Exceptions\ActeImpossible;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DemandeDocumentRequest;
 use App\Http\Resources\DemandeDocumentResource;
 use App\Models\Acte;
+use App\Models\AnneeUniversitaire;
 use App\Models\DemandeDocument;
 use App\Models\ModeleActe;
 use App\Models\User;
+use App\Notifications\DemandeDocumentTraitee;
 use App\Notifications\NouvelleDemandeDocument;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -91,6 +96,74 @@ class DemandeDocumentController extends Controller
         $this->authorize('annuler', $demande);
         $this->exiger($demande, [StatutDemande::EnAttente], 'Seule une demande en attente peut être annulée.');
         $demande->update(['statut' => StatutDemande::Annulee, 'traitee_le' => now()]);
+
+        return new DemandeDocumentResource($demande->load(['modele', 'doctorant']));
+    }
+
+    /**
+     * Demande PDF : délivre l'acte tout de suite si le modèle n'attend aucun champ à saisir (la délivrance satisfait la
+     * demande) ; sinon, la scolarité le délivre depuis la fiche du doctorant.
+     */
+    public function delivrer(Request $request, DemandeDocument $demande, DelivrerActe $delivrer): DemandeDocumentResource
+    {
+        $this->authorize('traiter', $demande);
+        $this->exiger($demande, [StatutDemande::EnAttente], 'Cette demande n\'est plus en attente.');
+        $modele = $demande->modele;
+
+        if ($demande->format !== FormatDemande::Pdf || $modele === null) {
+            throw ValidationException::withMessages(['demande' => 'Seule une demande de version électronique se délivre ici.']);
+        }
+
+        if (collect($modele->champs ?? [])->contains(fn (array $champ) => (bool) ($champ['obligatoire'] ?? false))) {
+            throw ValidationException::withMessages(['demande' => 'Ce document demande des informations à saisir : délivrez-le depuis la fiche du doctorant.']);
+        }
+
+        try {
+            $delivrer($modele, $demande->doctorant, AnneeUniversitaire::courante(), [], $request->user());
+        } catch (ActeImpossible $erreur) {
+            throw ValidationException::withMessages(['demande' => $erreur->getMessage()]);
+        }
+
+        return new DemandeDocumentResource($demande->refresh()->load(['modele', 'doctorant']));
+    }
+
+    /**
+     * Original papier préparé et tamponné : le doctorant est prévenu qu'il peut le retirer.
+     */
+    public function prete(Request $request, DemandeDocument $demande): DemandeDocumentResource
+    {
+        $this->authorize('traiter', $demande);
+        $this->exiger($demande, [StatutDemande::EnAttente], 'Cette demande n\'est plus en attente.');
+        if ($demande->format !== FormatDemande::Papier) {
+            throw ValidationException::withMessages(['demande' => 'Une version électronique se délivre, elle ne se retire pas.']);
+        }
+
+        $demande->update(['statut' => StatutDemande::Prete, 'prete_le' => now(), 'traitee_par' => $request->user()->id]);
+        $demande->doctorant->user?->notify(new DemandeDocumentTraitee($demande));
+
+        return new DemandeDocumentResource($demande->load(['modele', 'doctorant']));
+    }
+
+    /**
+     * Original papier retiré par le doctorant.
+     */
+    public function remise(Request $request, DemandeDocument $demande): DemandeDocumentResource
+    {
+        $this->authorize('traiter', $demande);
+        $this->exiger($demande, [StatutDemande::Prete], 'Le document doit d\'abord être prêt à retirer.');
+        $demande->update(['statut' => StatutDemande::Remise, 'remise_le' => now(), 'traitee_le' => now(), 'traitee_par' => $request->user()->id]);
+
+        return new DemandeDocumentResource($demande->load(['modele', 'doctorant']));
+    }
+
+    public function refuser(Request $request, DemandeDocument $demande): DemandeDocumentResource
+    {
+        $this->authorize('traiter', $demande);
+        $request->validate(['motif' => ['required', 'string', 'max:500']], ['motif.required' => 'Indiquez le motif du refus.']);
+        $this->exiger($demande, StatutDemande::ouvertes(), 'Cette demande est déjà traitée.');
+
+        $demande->update(['statut' => StatutDemande::Refusee, 'motif_refus' => trim($request->string('motif')->toString()), 'traitee_le' => now(), 'traitee_par' => $request->user()->id]);
+        $demande->doctorant->user?->notify(new DemandeDocumentTraitee($demande));
 
         return new DemandeDocumentResource($demande->load(['modele', 'doctorant']));
     }

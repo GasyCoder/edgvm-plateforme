@@ -164,6 +164,10 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/demandes-documents', [DemandeDocumentController::class, 'index'])->name('demandes-documents.index');
     Route::post('/demandes-documents', [DemandeDocumentController::class, 'store'])->name('demandes-documents.store');
     Route::post('/demandes-documents/{demande}/annuler', [DemandeDocumentController::class, 'annuler'])->name('demandes-documents.annuler');
+    Route::post('/demandes-documents/{demande}/delivrer', [DemandeDocumentController::class, 'delivrer'])->name('demandes-documents.delivrer');
+    Route::post('/demandes-documents/{demande}/prete', [DemandeDocumentController::class, 'prete'])->name('demandes-documents.prete');
+    Route::post('/demandes-documents/{demande}/remise', [DemandeDocumentController::class, 'remise'])->name('demandes-documents.remise');
+    Route::post('/demandes-documents/{demande}/refuser', [DemandeDocumentController::class, 'refuser'])->name('demandes-documents.refuser');
     Route::get('/documents-ecole', [DocumentEcoleController::class, 'index'])->name('documents-ecole.index');
     Route::post('/documents-ecole', [DocumentEcoleController::class, 'store'])->name('documents-ecole.store');
     Route::put('/documents-ecole/{document}', [DocumentEcoleController::class, 'update'])->name('documents-ecole.update');

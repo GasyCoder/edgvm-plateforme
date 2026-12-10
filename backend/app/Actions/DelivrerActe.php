@@ -2,13 +2,17 @@
 
 namespace App\Actions;
 
+use App\Enums\FormatDemande;
+use App\Enums\StatutDemande;
 use App\Enums\StatutInscription;
 use App\Exceptions\ActeImpossible;
 use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
+use App\Models\DemandeDocument;
 use App\Models\Doctorant;
 use App\Models\ModeleActe;
 use App\Models\User;
+use App\Notifications\DemandeDocumentTraitee;
 use App\Support\GabaritActe;
 use App\Support\NettoyeurHtml;
 use App\Support\ReglagesActes;
@@ -64,7 +68,7 @@ class DelivrerActe
         /* Relations lues par GabaritActe::valeurs() : chargées ici, car en lot le doctorant fait partie d'une collection (chargement paresseux interdit). */
         $doctorant->loadMissing(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire']);
 
-        return DB::transaction(function () use ($modele, $doctorant, $annee, $inscription, $champs, $par): Acte {
+        $acte = DB::transaction(function () use ($modele, $doctorant, $annee, $inscription, $champs, $par): Acte {
             $date = now();
             $numero = Acte::prochainNumero($date->year);
             $signataire = ReglagesActes::instantane($modele->inclure_signature);
@@ -85,5 +89,23 @@ class DelivrerActe
                 'delivre_le' => $date,
             ]);
         });
+
+        $this->satisfaireDemandes($acte, $doctorant, $par);
+
+        return $acte;
+    }
+
+    /**
+     * Les demandes de version électronique de ce document, en cours pour ce doctorant, sont délivrées par cet acte.
+     */
+    private function satisfaireDemandes(Acte $acte, Doctorant $doctorant, User $par): void
+    {
+        DemandeDocument::query()->ouvertes()
+            ->where('doctorant_id', $doctorant->id)->where('modele_acte_id', $acte->modele_acte_id)->where('format', FormatDemande::Pdf)
+            ->get()
+            ->each(function (DemandeDocument $demande) use ($acte, $doctorant, $par): void {
+                $demande->update(['statut' => StatutDemande::Delivree, 'acte_id' => $acte->id, 'traitee_le' => now(), 'traitee_par' => $par->id]);
+                $doctorant->user?->notify(new DemandeDocumentTraitee($demande));
+            });
     }
 }

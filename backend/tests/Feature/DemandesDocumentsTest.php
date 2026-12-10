@@ -5,8 +5,10 @@ use App\Models\Acte;
 use App\Models\DemandeDocument;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
+use App\Models\Inscription;
 use App\Models\ModeleActe;
 use App\Models\User;
+use App\Notifications\DemandeDocumentTraitee;
 use App\Notifications\NouvelleDemandeDocument;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Support\Facades\Notification;
@@ -88,4 +90,63 @@ it('lists the requests of the student to him only, and all of them to the school
     $this->actingAs($this->admin)->getJson(route('demandes-documents.compte'))->assertExactJson(['data' => ['en_attente' => 1]]);
     $this->actingAs(User::factory()->membreEad(EquipeAccueil::factory()->create())->create())->getJson(route('demandes-documents.index'))->assertForbidden();
     $this->actingAs($this->doctorant->user)->getJson(route('demandes-documents.compte'))->assertForbidden();
+});
+
+it('accepts a free document only as a stamped paper original', function (): void {
+    demander(['libelle_libre' => 'Relevé des crédits', 'format' => 'pdf'])->assertUnprocessable()->assertJsonValidationErrors(['format' => 'original papier']);
+});
+
+it('prepares a paper original: ready to collect, the student told, then handed over', function (): void {
+    $id = demander(['modele_acte_id' => $this->inscription->id, 'format' => 'papier', 'exemplaires' => 2])->json('data.id');
+
+    $this->actingAs($this->doctorant->user)->postJson(route('demandes-documents.prete', $id))->assertForbidden();
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.remise', $id))->assertUnprocessable()->assertJsonValidationErrors('demande');
+
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.prete', $id))->assertOk()->assertJsonPath('data.statut', 'prete');
+    Notification::assertSentTo($this->doctorant->user, DemandeDocumentTraitee::class, function (DemandeDocumentTraitee $n, array $canaux) {
+        return $canaux === ['database', 'mail'] && str_contains($n->toArray($this->doctorant->user)['message'], 'à retirer à la scolarité');
+    });
+
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.remise', $id))->assertOk()->assertJsonPath('data.statut', 'remise');
+    expect(DemandeDocument::query()->find($id))->remise_le->not->toBeNull()->traitee_par->toBe($this->admin->id);
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.refuser', $id), ['motif' => 'Trop tard'])->assertUnprocessable();
+});
+
+it('refuses a request with a reason the student receives', function (): void {
+    $id = demander(['modele_acte_id' => $this->inscription->id, 'format' => 'papier'])->json('data.id');
+
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.refuser', $id), [])->assertUnprocessable()->assertJsonValidationErrors('motif');
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.refuser', $id), ['motif' => 'Inscription 2025-2026 non réglée.'])
+        ->assertOk()->assertJsonPath('data.statut', 'refusee')->assertJsonPath('data.motif_refus', 'Inscription 2025-2026 non réglée.');
+    Notification::assertSentTo($this->doctorant->user, DemandeDocumentTraitee::class, fn (DemandeDocumentTraitee $n) => str_contains($n->toArray($this->doctorant->user)['message'], 'non réglée'));
+});
+
+it('delivers a PDF request directly when the document needs nothing to type, otherwise sends to the student file', function (): void {
+    Inscription::factory()->for($this->doctorant)->for($this->annee, 'anneeUniversitaire')->create();
+    $pdf = demander(['modele_acte_id' => $this->inscription->id, 'format' => 'pdf'])->json('data.id');
+    $avecChamps = demander(['modele_acte_id' => $this->admission->id, 'format' => 'pdf'])->json('data.id');
+    $papier = demander(['modele_acte_id' => $this->inscription->id, 'format' => 'papier'])->json('data.id');
+
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.delivrer', $avecChamps))->assertUnprocessable()->assertJsonValidationErrors(['demande' => 'fiche du doctorant']);
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.prete', $pdf))->assertUnprocessable();
+    $this->actingAs($this->admin)->postJson(route('demandes-documents.delivrer', $papier))->assertUnprocessable();
+
+    $reponse = $this->actingAs($this->admin)->postJson(route('demandes-documents.delivrer', $pdf))->assertOk()->assertJsonPath('data.statut', 'delivree');
+    $acte = Acte::query()->where('doctorant_id', $this->doctorant->id)->where('modele_acte_id', $this->inscription->id)->sole();
+    $reponse->assertJsonPath('data.acte.id', $acte->id);
+    Notification::assertSentTo($this->doctorant->user, DemandeDocumentTraitee::class, fn (DemandeDocumentTraitee $n) => str_contains($n->toArray($this->doctorant->user)['titre'], 'disponible'));
+    expect(DemandeDocument::query()->find($papier)->statut->value)->toBe('en_attente');
+});
+
+it('satisfies the open PDF requests of the same document when the school delivers it from anywhere', function (): void {
+    $pdf = demander(['modele_acte_id' => $this->admission->id, 'format' => 'pdf'])->json('data.id');
+    $papier = demander(['modele_acte_id' => $this->admission->id, 'format' => 'papier'])->json('data.id');
+    $autre = Doctorant::factory()->create();
+    $autreDemande = DemandeDocument::query()->create(['doctorant_id' => $autre->id, 'modele_acte_id' => $this->admission->id, 'format' => 'pdf', 'exemplaires' => 1, 'statut' => 'en_attente']);
+
+    $acte = acteDelivre($this->doctorant, $this->admission);
+
+    expect(DemandeDocument::query()->find($pdf))->statut->value->toBe('delivree')->acte_id->toBe($acte->id)
+        ->and(DemandeDocument::query()->find($papier)->statut->value)->toBe('en_attente')
+        ->and($autreDemande->fresh()->statut->value)->toBe('en_attente');
 });

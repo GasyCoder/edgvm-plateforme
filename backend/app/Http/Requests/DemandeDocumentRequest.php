@@ -40,7 +40,15 @@ class DemandeDocumentRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
-            if ($validator->errors()->isNotEmpty() || ! $this->filled('modele_acte_id')) {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            if (! $this->filled('modele_acte_id')) {
+                if ($this->input('format') !== FormatDemande::Papier->value) {
+                    $validator->errors()->add('format', 'Un autre document se demande en original papier : la plateforme ne le produit pas.');
+                }
+
                 return;
             }
 
