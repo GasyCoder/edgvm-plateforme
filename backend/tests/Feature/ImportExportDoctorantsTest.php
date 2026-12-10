@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
@@ -181,4 +182,34 @@ it('reads the scholarship column of an import and writes it in the export', func
         ->and(Doctorant::query()->where('nom', 'Bema')->sole()->est_boursier)->toBeFalse();
     expect($this->actingAs($admin)->get(route('doctorants.export', ['boursier' => 1]))->streamedContent())
         ->toContain(';Boursier;')->toContain('RASOA')->not->toContain('BEMA');
+});
+
+it('imports a past year list on that year, without creating fees', function (): void {
+    Notification::fake();
+    anneeCourante();
+    tarifsInscription();
+    $passee = AnneeUniversitaire::factory()->rentree(2025)->create();
+    $csv = "Nom;Prénoms;E-mail;Équipe;Niveau\nRasoa;Mialy;mialy@exemple.mg;EAD 1;D2\nBema;Paul;paul@exemple.mg;EAD 2;D3\n";
+
+    $this->actingAs(superAdmin())->post(route('doctorants.import'), [
+        'fichier' => fichierCsv($csv), 'annee_universitaire_id' => $passee->id, 'sans_frais' => true, 'envoyer_invitation' => false,
+    ])->assertOk()->assertJsonPath('data.crees', 2);
+
+    expect(Inscription::query()->pluck('annee_universitaire_id')->unique()->all())->toBe([$passee->id])
+        ->and(Inscription::query()->where('niveau', 'D3')->exists())->toBeTrue()
+        ->and(FraisDoctorant::query()->count())->toBe(0);
+    Notification::assertNothingSent();
+
+    $this->actingAs(superAdmin())->post(route('doctorants.import'), ['fichier' => fichierCsv($csv), 'annee_universitaire_id' => 999])
+        ->assertJsonValidationErrors(['annee_universitaire_id']);
+});
+
+it('still creates the fees of the current year by default', function (): void {
+    anneeCourante();
+    tarifsInscription();
+
+    $this->actingAs(superAdmin())->post(route('doctorants.import'), ['fichier' => fichierCsv("Nom;E-mail;Équipe;Niveau\nRasoa;mialy@exemple.mg;EAD 1;D1\n"), 'envoyer_invitation' => false])
+        ->assertOk()->assertJsonPath('data.crees', 1);
+
+    expect(FraisDoctorant::query()->count())->toBeGreaterThan(0);
 });

@@ -4,6 +4,7 @@ import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 
 interface Rapport {
@@ -27,6 +28,15 @@ const emit = defineEmits<{ importe: [] }>()
 const api = useApi()
 const fichier = ref<File | null>(null)
 const invitation = ref(true)
+/* Année des inscriptions (colonne Niveau) : l'année en cours par défaut, ou une année passée pour reprendre une ancienne liste */
+const { annees, anneeCourante } = useReferentiels()
+const anneeChoisie = ref<string>('')
+const sansFrais = ref(false)
+const anneePassee = computed(() => {
+  const choisie = annees.value.find(a => String(a.id) === anneeChoisie.value)
+  return !!choisie && !!anneeCourante.value && choisie.debut < anneeCourante.value.debut
+})
+watch(anneePassee, (passee) => { sansFrais.value = passee })
 const rapport = ref<Rapport | null>(null)
 const erreur = ref('')
 const envoi = ref(false)
@@ -38,6 +48,8 @@ watch(ouvert, (estOuvert) => {
     fichier.value = null
     rapport.value = null
     erreur.value = ''
+    anneeChoisie.value = anneeCourante.value ? String(anneeCourante.value.id) : ''
+    sansFrais.value = false
   }
 })
 
@@ -58,6 +70,8 @@ async function envoyer(simulation: boolean) {
   donnees.append('simulation', simulation ? '1' : '0')
   donnees.append('envoyer_invitation', invitation.value && !props.candidats ? '1' : '0')
   donnees.append('candidats', props.candidats ? '1' : '0')
+  if (!props.candidats && anneeChoisie.value) donnees.append('annee_universitaire_id', anneeChoisie.value)
+  donnees.append('sans_frais', !props.candidats && sansFrais.value ? '1' : '0')
   try {
     const reponse = await api<{ data: Rapport }>('/api/doctorants/import', { method: 'POST', body: donnees })
     if (simulation) {
@@ -111,6 +125,25 @@ async function envoyer(simulation: boolean) {
         <input ref="champFichier" type="file" accept=".csv,text/csv" class="hidden" @change="choisir(($event.target as HTMLInputElement).files)">
 
         <p v-if="erreur" class="flex gap-2 rounded-md bg-red-50 p-3 text-sm text-destructive"><TriangleAlert class="size-4 flex-none" />{{ erreur }}</p>
+
+        <div v-if="!candidats" class="grid gap-4 rounded-md border p-4 sm:grid-cols-2">
+          <div class="grid content-start gap-2">
+            <Label for="import-annee">Année des inscriptions (colonne Niveau)</Label>
+            <Select v-model="anneeChoisie" @update:model-value="rapport = null">
+              <SelectTrigger id="import-annee" class="w-full"><SelectValue placeholder="Année en cours" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem v-for="a in annees" :key="a.id" :value="String(a.id)">{{ a.libelle }}{{ a.est_courante ? ' (en cours)' : '' }}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <Label for="import-sans-frais">Ne pas créer les frais</Label>
+              <p class="mt-1 text-xs text-slate-400">Pour une liste d'une année passée, déjà réglée hors plateforme. Coché d'office pour une année passée.</p>
+            </div>
+            <Switch id="import-sans-frais" v-model="sansFrais" />
+          </div>
+        </div>
 
         <div v-if="!candidats" class="flex items-start justify-between gap-4 rounded-md border p-4">
           <div>

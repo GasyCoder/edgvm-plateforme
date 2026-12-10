@@ -39,7 +39,7 @@ class GabaritActe
         'annee_debut' => ['Année de début de la formation', '2026'],
         'annee_fin' => ['Année de fin prévue (début + 3 ans)', '2029'],
         'sujet_these' => ['Titre de la thèse', 'Valorisation des plantes médicinales du Boeny'],
-        'equipe' => ["Équipe d'accueil (nom)", 'Sciences des Sociétés et Sciences de l\'homme (3SH)'],
+        'equipe' => ["Équipe d'accueil (nom)", 'Sciences des Sociétés et Sciences de l\'Homme'],
         'equipe_sigle' => ["Équipe d'accueil (sigle)", 'EAD 7'],
         'directeur_these' => ['Directeur de thèse', 'Pr RABE Hery'],
         'co_directeur' => ['Co-directeur', 'Pr RASOA Mialy'],

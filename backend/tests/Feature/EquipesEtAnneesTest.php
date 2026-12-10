@@ -4,6 +4,7 @@ use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\User;
+use Database\Seeders\EquipesAccueilSeeder;
 
 it('lists every team for the school and only their own for a team member', function (): void {
     $equipe = EquipeAccueil::factory()->create(['sigle' => 'EAD 2']);
@@ -64,4 +65,22 @@ it('keeps a long team name on a single line, without extra spaces', function ():
         ->assertJsonPath('data.sigle', 'EAD 1')
         ->assertJsonPath('data.nom', "Biotechnologies analytiques et impacts physiopathologiques des déchets, de l'environnement et de l'eau")
         ->assertJsonPath('data.description', "Axe 1\nAxe 2");
+});
+
+it('renames the teams after the 2025-2026 canevas and keeps their doctoral students', function (): void {
+    $equipe = EquipeAccueil::factory()->create(['sigle' => 'EAD 4', 'nom' => 'Géosciences et Développement Durable']);
+    $doctorant = Doctorant::factory()->create(['equipe_accueil_id' => $equipe->id]);
+    $autre = EquipeAccueil::factory()->create(['sigle' => 'EAD 8', 'nom' => 'Science de la Structure de la Société et de la Matière']);
+
+    $migration = require database_path('migrations/2026_12_10_031914_renommer_equipes_accueil_selon_canevas_2025_2026.php');
+    $migration->up();
+
+    expect($equipe->fresh()->nom)->toBe('Géoressources et Développement Durable')
+        ->and($equipe->fresh()->nom)->toBe(EquipesAccueilSeeder::EQUIPES['EAD 4'])
+        ->and($doctorant->fresh()->equipe_accueil_id)->toBe($equipe->id)
+        ->and($autre->fresh()->nom)->toBe('Science de la Structure de la Société et de la Matière');
+
+    $migration->down();
+
+    expect($equipe->fresh()->nom)->toBe('Géosciences et Développement Durable');
 });

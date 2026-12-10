@@ -13,6 +13,7 @@ use App\Support\SituationFinanciere;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -129,14 +130,20 @@ class ImportExportDoctorantsController extends Controller
     public function importer(Request $request, AnalyserImportDoctorants $analyser, CreerDoctorant $creerDoctorant): JsonResponse
     {
         $this->authorize('create', Doctorant::class);
+        /* Environ 0,2 s par doctorant (compte, mot de passe haché, dossier, inscription) : 1000 lignes dépassent les 30 s par défaut. */
+        @set_time_limit(600);
         $request->validate(
-            ['fichier' => ['required', 'file', 'mimes:csv,txt', 'max:2048'], 'simulation' => ['boolean'], 'envoyer_invitation' => ['boolean'], 'candidats' => ['boolean']],
+            [
+                'fichier' => ['required', 'file', 'mimes:csv,txt', 'max:2048'], 'simulation' => ['boolean'], 'envoyer_invitation' => ['boolean'], 'candidats' => ['boolean'],
+                'annee_universitaire_id' => ['nullable', 'integer', Rule::exists('annees_universitaires', 'id')], 'sans_frais' => ['boolean'],
+            ],
             ['fichier.mimes' => 'Le fichier doit être au format CSV (Excel : Enregistrer sous, CSV UTF-8).', 'fichier.max' => 'Le fichier ne doit pas dépasser 2 Mo.'],
             ['fichier' => 'fichier'],
         );
 
         $candidats = $request->boolean('candidats');
-        $analyse = $analyser($request->file('fichier')->getRealPath(), $candidats);
+        $annee = $request->filled('annee_universitaire_id') ? AnneeUniversitaire::query()->find($request->integer('annee_universitaire_id')) : null;
+        $analyse = $analyser($request->file('fichier')->getRealPath(), $candidats, $annee);
 
         if ($analyse['erreur_fichier']) {
             return response()->json(['message' => $analyse['erreur_fichier'], 'errors' => ['fichier' => [$analyse['erreur_fichier']]]], 422);
@@ -148,7 +155,7 @@ class ImportExportDoctorantsController extends Controller
 
         if (! $request->boolean('simulation')) {
             foreach ($valides as $ligne) {
-                $creerDoctorant($ligne['donnees'], ! $candidats && $request->boolean('envoyer_invitation'));
+                $creerDoctorant($ligne['donnees'], ! $candidats && $request->boolean('envoyer_invitation'), avecFrais: ! $request->boolean('sans_frais'));
                 $crees++;
             }
         }

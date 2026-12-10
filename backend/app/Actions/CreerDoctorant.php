@@ -23,13 +23,14 @@ class CreerDoctorant
 
     /**
      * @param  array<string, mixed>  $donnees  données validées (DoctorantRequest ou ligne d'import)
+     * @param  bool  $avecFrais  créer les frais obligatoires de l'inscription (non pour l'import d'une année passée, déjà réglée hors plateforme)
      */
-    public function __invoke(array $donnees, bool $envoyerInvitation = true): Doctorant
+    public function __invoke(array $donnees, bool $envoyerInvitation = true, bool $avecFrais = true): Doctorant
     {
         $candidat = ($donnees['statut'] ?? null) === StatutDoctorant::Candidat->value;
         $envoyerInvitation = $envoyerInvitation && ! $candidat;
 
-        $doctorant = DB::transaction(function () use ($donnees, $candidat): Doctorant {
+        $doctorant = DB::transaction(function () use ($donnees, $candidat, $avecFrais): Doctorant {
             /* Un candidat n'a pas encore accès à la plateforme : son compte s'active à l'admission. */
             $user = User::query()->create([
                 'name' => trim(mb_strtoupper($donnees['nom']).' '.($donnees['prenoms'] ?? '')),
@@ -58,7 +59,9 @@ class CreerDoctorant
                     'statut' => StatutInscription::Validee,
                     'date_inscription' => now()->toDateString(),
                 ]);
-                ($this->appliquerFrais)($inscription, auth()->user());
+                if ($avecFrais) {
+                    ($this->appliquerFrais)($inscription, auth()->user());
+                }
             }
 
             return $doctorant;

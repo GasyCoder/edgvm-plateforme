@@ -10,9 +10,10 @@ Thumbs.db
 /frontend/.output
 /frontend/.data
 /frontend/dist
-
+/.xlsx
 # Application mobile : APK construit (déposé sur le serveur à part)
 /backend/public/application/
 
 # Fiches papier remplies (données réelles de doctorants)
 /modèle-PV-doctorants/
+/data-doctorant-caneva/

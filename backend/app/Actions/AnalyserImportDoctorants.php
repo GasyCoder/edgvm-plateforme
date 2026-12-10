@@ -46,8 +46,9 @@ class AnalyserImportDoctorants
      */
     /**
      * Avec « $candidats », chaque ligne devient un candidat : ni niveau ni matricule (numéro provisoire, inscription à l'admission).
+     * Avec « $annee », la colonne Niveau inscrit sur cette année (par exemple une liste d'une année passée) ; sinon l'année en cours.
      */
-    public function __invoke(string $chemin, bool $candidats = false): array
+    public function __invoke(string $chemin, bool $candidats = false, ?AnneeUniversitaire $annee = null): array
     {
         $lignes = FichierCsv::lire($chemin);
 
@@ -68,7 +69,7 @@ class AnalyserImportDoctorants
         }
 
         $equipes = EquipeAccueil::query()->get(['id', 'sigle'])->mapWithKeys(fn (EquipeAccueil $equipe) => [self::cleSigle($equipe->sigle) => $equipe->id]);
-        $annee = AnneeUniversitaire::courante();
+        $annee ??= AnneeUniversitaire::courante();
         $vus = ['email' => [], 'matricule' => []];
         $resultat = [];
 
