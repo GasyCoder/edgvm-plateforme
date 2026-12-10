@@ -6,8 +6,10 @@ use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\Inscription;
+use App\Models\MembreEquipe;
 use App\Models\ProcesVerbal;
 use App\Models\User;
+use App\Support\DirecteurThese;
 
 beforeEach(function (): void {
     $this->travelTo('2026-12-15 10:00');
@@ -90,4 +92,40 @@ it('keeps the evaluations page for the school', function (): void {
 
     $this->actingAs($pv->doctorant->user)->getJson(route('evaluations.index'))->assertForbidden();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('evaluations.index'))->assertForbidden();
+});
+
+it('finds the thesis director among the team members whatever the titles written on the file', function (string $directeur, ?string $email): void {
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOANANDRASANA Emilienne', 'email' => 'emilienne@exemple.mg']);
+
+    expect(DirecteurThese::trouver($directeur)?->email)->toBe($email);
+})->with([
+    'titres longs' => ['Professeur Tit RASOANANDRASANA Emilienne', 'emilienne@exemple.mg'],
+    'abrégé et accents' => ['Pr. Rasoanandrasana Émilienne', 'emilienne@exemple.mg'],
+    'docteur HDR' => ['Docteur HDR RASOANANDRASANA Emilienne', 'emilienne@exemple.mg'],
+    'autre personne' => ['Professeur RAKOTO Jean', null],
+    'vide' => ['', null],
+]);
+
+it('splits a director written on the file into a title and a name', function (): void {
+    expect(DirecteurThese::decouper('Professeur Titulaire RASOANARIVO Rivoharinala'))->toBe(['titre' => 'Professeur Titulaire', 'nom' => 'RASOANARIVO Rivoharinala'])
+        ->and(DirecteurThese::decouper('RAKOTO Jean'))->toBe(['titre' => null, 'nom' => 'RAKOTO Jean']);
+});
+
+it('lists the recipients of the chosen reports, with the director e-mail when known', function (): void {
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOANANDRASANA Emilienne', 'email' => 'emilienne@exemple.mg']);
+    $connu = pvEvalue($this->equipe, 'RABE');
+    $inconnu = pvEvalue($this->equipe, 'ZAFY');
+    $inconnu->doctorant->update(['directeur_these' => 'Docteur INCONNU Paul']);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.destinataires', ['ids' => [$connu->id, $inconnu->id]]))
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.id', $connu->id)
+        ->assertJsonPath('data.0.email', $connu->doctorant->user->email)
+        ->assertJsonPath('data.0.directeur', 'Professeur Tit RASOANANDRASANA Emilienne')
+        ->assertJsonPath('data.0.directeur_email', 'emilienne@exemple.mg')
+        ->assertJsonPath('data.1.directeur_email', null);
+
+    $this->actingAs($connu->doctorant->user)->getJson(route('evaluations.destinataires', ['ids' => [$connu->id]]))->assertForbidden();
+    $this->actingAs($this->admin)->getJson(route('evaluations.destinataires', ['ids' => [999]]))->assertUnprocessable();
 });

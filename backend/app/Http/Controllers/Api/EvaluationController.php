@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\EvaluationResource;
 use App\Models\ProcesVerbal;
+use App\Support\DirecteurThese;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,26 @@ class EvaluationController extends Controller
             'notifies' => (clone $filtree)->notifies()->count(),
             'suites' => (clone $filtree)->avecSuites()->count(),
         ]])->response();
+    }
+
+    /**
+     * Pour le dialogue d'envoi : chaque doctorant choisi, son adresse, et l'e-mail de son directeur s'il est connu.
+     */
+    public function destinataires(Request $request): JsonResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:200'], 'ids.*' => ['integer', 'exists:proces_verbaux,id']]);
+
+        $pvs = ProcesVerbal::query()->with('doctorant.user')->whereKey($request->input('ids'))->orderBy('id')->get();
+
+        return response()->json(['data' => $pvs->map(fn (ProcesVerbal $pv): array => [
+            'id' => $pv->id,
+            'doctorant' => $pv->doctorant->nomComplet(),
+            'email' => $pv->doctorant->user?->email,
+            'compte_actif' => (bool) $pv->doctorant->user?->actif,
+            'directeur' => $pv->doctorant->directeur_these,
+            'directeur_email' => DirecteurThese::trouver($pv->doctorant->directeur_these)?->email,
+        ])->values()]);
     }
 
     /**
