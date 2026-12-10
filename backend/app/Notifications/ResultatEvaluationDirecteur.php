@@ -28,7 +28,7 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? ($notifiable->actif ? ['database', 'mail'] : ['database']) : ['mail'];
+        return $notifiable instanceof User ? ['database', 'mail'] : ['mail'];
     }
 
     /**
@@ -70,7 +70,7 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
             )))
             ->attachData(GenerateurFichesEvaluation::pdf($resultat->htmlPv()), 'pv-evaluation-'.$this->pv->evalue_le->toDateString().'.pdf', ['mime' => 'application/pdf']);
 
-        if ($notifiable instanceof User) {
+        if ($notifiable instanceof User && $notifiable->actif) {
             $courriel->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').'/doctorants/'.$this->pv->doctorant->uuid);
         }
 

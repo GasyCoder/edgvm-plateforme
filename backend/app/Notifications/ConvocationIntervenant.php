@@ -34,7 +34,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? ($notifiable->actif ? ['database', 'mail'] : ['database']) : ['mail'];
+        return $notifiable instanceof User ? ['database', 'mail'] : ['mail'];
     }
 
     /**
@@ -90,7 +90,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
                 $this->role($passage),
             ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']));
 
-        if ($notifiable instanceof User) {
+        if ($notifiable instanceof User && $notifiable->actif) {
             $message->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').'/seances/'.$this->seance->id);
         }
 

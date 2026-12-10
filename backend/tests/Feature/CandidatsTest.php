@@ -9,6 +9,8 @@ use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
+use App\Notifications\ConvocationIntervenant;
+use App\Notifications\ConvocationPassage;
 use App\Notifications\DecisionCandidature;
 use App\Notifications\InvitationPlateforme;
 use App\Support\FichesCandidature;
@@ -338,4 +340,30 @@ it('admits and informs the chosen candidates at once, and says why the others we
     $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => []])->assertUnprocessable();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson(route('candidats.admettre-lot'), ['ids' => $tous])->assertForbidden();
     $this->actingAs(User::factory()->doctorant()->create())->postJson(route('candidats.informer-lot'), ['ids' => $tous])->assertForbidden();
+});
+
+it('e-mails the convocation to a candidate, without the platform button, and to a jury member whose account is inactive', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $jury = MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RABE Hery', 'email' => 'rabe.hery@exemple.mg']);
+    $compteInactif = User::factory()->membreEad($this->equipe)->inactif()->create(['email' => 'rabe.hery@exemple.mg']);
+    Passage::query()->where('doctorant_id', $candidat->id)->sole()->intervenants()->attach($jury->id, ['role' => 'jury']);
+
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance))->assertOk()
+        ->assertJsonPath('message', 'Convocation envoyée à 1 candidat(s) et 1 modérateur(s) ou membre(s) du jury.');
+
+    Notification::assertSentTo($candidat->user, ConvocationPassage::class, function (ConvocationPassage $n, array $canaux) use ($candidat): bool {
+        $courriel = $n->toMail($candidat->user);
+
+        return in_array('mail', $canaux, true) && $courriel->actionUrl === null;
+    });
+    Notification::assertSentTo($compteInactif, ConvocationIntervenant::class, fn ($n, array $canaux): bool => in_array('mail', $canaux, true));
+});
+
+it('still keeps e-mails away from a deactivated student account', function (): void {
+    $doctorant = Doctorant::factory()->create();
+    $doctorant->user->update(['actif' => false]);
+
+    expect((new ConvocationPassage(Passage::factory()->create(['doctorant_id' => $doctorant->id])))->via($doctorant->user))->toBe(['database']);
 });

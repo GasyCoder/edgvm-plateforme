@@ -440,7 +440,7 @@ class SeanceController extends Controller
 
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'message' => "Convocation envoyée à {$passages->count()} doctorant(s) et {$intervenants} modérateur(s) ou membre(s) du jury.",
+            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? 'candidat(s)' : 'doctorant(s)')." et {$intervenants} modérateur(s) ou membre(s) du jury.",
             'envoyes' => $passages->count(),
             'sans_email' => $sansEmail,
         ]);

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Anomalies\ControleAnomalies;
 use App\Enums\RoleUtilisateur;
+use App\Enums\StatutDoctorant;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -49,6 +50,28 @@ class User extends Authenticatable
             'role' => RoleUtilisateur::class,
             'actif' => 'boolean',
         ];
+    }
+
+    /**
+     * Candidat au doctorat : compte inactif (pas d'accès) tant qu'il n'est pas admis, mais joignable par e-mail.
+     */
+    public function estCandidat(): bool
+    {
+        if ($this->role !== RoleUtilisateur::Doctorant) {
+            return false;
+        }
+
+        return $this->relationLoaded('doctorant')
+            ? $this->doctorant?->statut === StatutDoctorant::Candidat
+            : $this->doctorant()->where('statut', StatutDoctorant::Candidat->value)->exists();
+    }
+
+    /**
+     * Les e-mails de la plateforme partent vers les comptes actifs et vers les candidats ; jamais vers un compte désactivé.
+     */
+    public function recoitCourriels(): bool
+    {
+        return $this->actif || $this->estCandidat();
     }
 
     /**

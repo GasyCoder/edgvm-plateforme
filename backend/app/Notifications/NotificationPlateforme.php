@@ -56,7 +56,7 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
      */
     public function via(User $notifiable): array
     {
-        return $this->parEmail && $notifiable->actif ? ['database', 'mail'] : ['database'];
+        return $this->parEmail && $notifiable->recoitCourriels() ? ['database', 'mail'] : ['database'];
     }
 
     /**
@@ -88,7 +88,8 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
             $courriel->line(TableauCourriel::details($details));
         }
 
-        if ($this->avecBouton) {
+        /* Un candidat n'a pas encore accès à la plateforme : pas de bouton vers une page qu'il ne peut pas ouvrir */
+        if ($this->avecBouton && $notifiable->actif) {
             $courriel->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').$this->lien());
         }
 

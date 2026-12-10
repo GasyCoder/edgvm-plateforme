@@ -28,7 +28,7 @@ class TransmissionLivreCommission extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? ($notifiable->actif ? ['database', 'mail'] : ['database']) : ['mail'];
+        return $notifiable instanceof User ? ['database', 'mail'] : ['mail'];
     }
 
     /**
