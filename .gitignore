@@ -20,3 +20,6 @@ Thumbs.db
 
 # Espace de travail des plans (agents)
 /.superpowers/
+
+# Documents réels de doctorants (scans signés) : jamais dans le dépôt public
+/doc-evaluation/
