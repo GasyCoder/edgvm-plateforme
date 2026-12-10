@@ -177,14 +177,14 @@ it('lets only the school print the forms', function (): void {
 });
 
 it('records the report of a passage, then updates it', function (): void {
-    $passage = passagePv($this->equipe);
+    $passage = passagePv($this->equipe, 'D3');
 
     $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())
         ->assertCreated()
         ->assertJsonPath('data.avis_comite', 'valide_sous_reserve')
         ->assertJsonPath('data.avis_comite_libelle', 'Validé sous réserve')
         ->assertJsonPath('data.credits_accordes', 120)
-        ->assertJsonPath('data.niveau', 'D2')
+        ->assertJsonPath('data.niveau', 'D3')
         ->assertJsonPath('data.rappels.0.type', 'corrections')
         ->assertJsonPath('data.rappels.1.type', 'derogation');
 
@@ -484,4 +484,27 @@ it('prints the admission boxes on the form, ticked from the report', function ()
     expect(GenerateurFichesEvaluation::html(collect([$pv])))
         ->toContain('<span class="case"><span class="saisie">X</span></span> Oui')
         ->toContain('<span class="case"></span> Non');
+});
+
+it('keeps the derogation request to file for D3 students only', function (string $niveau, bool $derogation, bool $attendu): void {
+    $passage = passagePv($this->equipe, $niveau, derogation: $derogation);
+
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['derogation_a_deposer' => true]))
+        ->assertCreated()->assertJsonPath('data.derogation_a_deposer', $attendu);
+    $this->actingAs($this->admin)->putJson(route('proces-verbaux.modifier', $passage->procesVerbal()->first()), saisiePv(['derogation_a_deposer' => true]))
+        ->assertOk()->assertJsonPath('data.derogation_a_deposer', $attendu);
+})->with([
+    'D1' => ['D1', false, false],
+    'D2' => ['D2', false, false],
+    'D3' => ['D3', false, true],
+    'dérogation' => ['D3', true, true],
+]);
+
+it('gives the level of the student when a report is entered from the file', function (): void {
+    $passage = passagePv($this->equipe, 'D3');
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.proces-verbaux.nouveau', $passage->doctorant))
+        ->assertOk()
+        ->assertJsonPath('proposition.niveau', 'D3')
+        ->assertJsonPath('passages.0.niveau', 'D3');
 });

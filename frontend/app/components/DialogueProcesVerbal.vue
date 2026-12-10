@@ -32,10 +32,23 @@ const champFichier = ref<HTMLInputElement | null>(null)
 
 /* Dossier, nouveau PV : séances passées du doctorant encore sans PV ; « aucune » = hors séance */
 const HORS_SEANCE = 'aucune'
-const seances = ref<{ id: number, intitule: string, date: string, version: VersionFicheEvaluation }[]>([])
+const seances = ref<{ id: number, intitule: string, date: string, version: VersionFicheEvaluation, niveau: string | null }[]>([])
 const seanceChoisie = ref<string>(HORS_SEANCE)
 const depuisDossier = computed(() => !props.passage && !pv.value)
 const nomDoctorant = computed(() => props.passage?.doctorant.nom_complet ?? props.doctorant?.nom_complet ?? '')
+/* Niveau du doctorant pour ce PV : celui du PV enregistré, de la séance choisie, sinon de son inscription */
+const niveauPropose = ref<string | null>(null)
+const niveau = computed(() => {
+  if (pv.value) return pv.value.niveau
+  if (depuisDossier.value && seanceChoisie.value !== HORS_SEANCE) return seances.value.find(s => String(s.id) === seanceChoisie.value)?.niveau ?? null
+  return niveauPropose.value
+})
+/** « Demande de dérogation à déposer » ne concerne que le D3 */
+const concerneDerogation = computed(() => niveau.value === 'D3')
+watch(concerneDerogation, (concerne) => {
+  if (!concerne) formulaire.derogation_a_deposer = false
+})
+
 watch(seanceChoisie, (id) => {
   const seance = seances.value.find(s => String(s.id) === id)
   if (seance) Object.assign(formulaire, { version: seance.version, evalue_le: seance.date })
@@ -106,6 +119,7 @@ watch(ouvert, async (estOuvert) => {
   pv.value = props.procesVerbal ?? null
   seances.value = []
   seanceChoisie.value = HORS_SEANCE
+  niveauPropose.value = props.passage?.doctorant.niveau ?? null
   if (pv.value) {
     remplir(pv.value)
     return
@@ -113,14 +127,18 @@ watch(ouvert, async (estOuvert) => {
   chargement.value = true
   try {
     if (props.passage) {
-      const reponse = await api<{ data: ProcesVerbal | null, proposition: { version: VersionFicheEvaluation, evalue_le: string } | null }>(`/api/passages/${props.passage.id}/proces-verbal`)
+      const reponse = await api<{ data: ProcesVerbal | null, proposition: { version: VersionFicheEvaluation, niveau: string | null, evalue_le: string } | null }>(`/api/passages/${props.passage.id}/proces-verbal`)
       pv.value = reponse.data
       if (reponse.data) remplir(reponse.data)
-      else if (reponse.proposition) Object.assign(formulaire, { version: reponse.proposition.version, evalue_le: reponse.proposition.evalue_le })
+      else if (reponse.proposition) {
+        Object.assign(formulaire, { version: reponse.proposition.version, evalue_le: reponse.proposition.evalue_le })
+        niveauPropose.value = reponse.proposition.niveau
+      }
     }
     else if (props.doctorant) {
-      const reponse = await api<{ proposition: { version: VersionFicheEvaluation, evalue_le: string }, passages: typeof seances.value }>(`/api/doctorants/${props.doctorant.id}/proces-verbaux/nouveau`)
+      const reponse = await api<{ proposition: { version: VersionFicheEvaluation, niveau: string | null, evalue_le: string }, passages: typeof seances.value }>(`/api/doctorants/${props.doctorant.id}/proces-verbaux/nouveau`)
       seances.value = reponse.passages
+      niveauPropose.value = reponse.proposition.niveau
       Object.assign(formulaire, { version: reponse.proposition.version, evalue_le: reponse.proposition.evalue_le })
       if (reponse.passages[0]) seanceChoisie.value = String(reponse.passages[0].id)
     }
@@ -306,7 +324,7 @@ function choisirFichier(evenement: Event) {
               <ChampFormulaire libelle="Observation" pour="pv-observation" :erreur="erreurs.observation_comite">
                 <Textarea id="pv-observation" v-model="formulaire.observation_comite" rows="2" placeholder="Colonne libre de la fiche, par exemple : D3, dérogation 6 mois" class="min-h-0 resize-y bg-white" />
               </ChampFormulaire>
-              <label class="flex items-center justify-between gap-4 text-sm font-medium" for="pv-derogation">
+              <label v-if="concerneDerogation" class="flex items-center justify-between gap-4 text-sm font-medium" for="pv-derogation">
                 Demande de dérogation à déposer
                 <Switch id="pv-derogation" v-model="formulaire.derogation_a_deposer" />
               </label>

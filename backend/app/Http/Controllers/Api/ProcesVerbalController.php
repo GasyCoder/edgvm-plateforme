@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\AdmettreNiveauSuperieur;
+use App\Enums\NiveauDoctorat;
 use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EnregistrerProcesVerbalRequest;
@@ -120,7 +121,7 @@ class ProcesVerbalController extends Controller
 
         $pv = $passage->procesVerbal;
         if ($pv !== null) {
-            return $this->apresAdmission($request, fn () => tap($pv)->update($this->donnees($request)), 'PV mis à jour.');
+            return $this->apresAdmission($request, fn () => tap($pv)->update($this->donnees($request, $pv->niveau)), 'PV mis à jour.');
         }
 
         return $this->apresAdmission($request, fn () => $this->creerPour($passage->doctorant, $passage, $request), 'PV enregistré.', 201);
@@ -145,6 +146,7 @@ class ProcesVerbalController extends Controller
         return response()->json([
             'proposition' => [
                 'version' => ProcesVerbal::versionPour($inscription)->value,
+                'niveau' => $inscription?->niveau?->value,
                 'evalue_le' => today()->toDateString(),
             ],
             'passages' => $passages->map(fn (Passage $passage) => [
@@ -152,6 +154,7 @@ class ProcesVerbalController extends Controller
                 'intitule' => $passage->seance->intitule(),
                 'date' => $passage->seance->date->toDateString(),
                 'version' => ProcesVerbal::versionPour(ProcesVerbal::inscriptionPour($passage))->value,
+                'niveau' => ProcesVerbal::inscriptionPour($passage)?->niveau?->value,
             ]),
         ]);
     }
@@ -181,7 +184,7 @@ class ProcesVerbalController extends Controller
     {
         $this->authorize('update', $procesVerbal);
 
-        return $this->apresAdmission($request, fn () => tap($procesVerbal)->update($this->donnees($request)), 'PV mis à jour.');
+        return $this->apresAdmission($request, fn () => tap($procesVerbal)->update($this->donnees($request, $procesVerbal->niveau)), 'PV mis à jour.');
     }
 
     /**
@@ -209,7 +212,7 @@ class ProcesVerbalController extends Controller
         $inscription = $passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionCourante;
 
         return ProcesVerbal::query()->create([
-            ...$this->donnees($request),
+            ...$this->donnees($request, $inscription?->niveau?->value),
             'passage_id' => $passage?->id,
             'doctorant_id' => $doctorant->id,
             'niveau' => $inscription?->niveau?->value,
@@ -218,13 +221,15 @@ class ProcesVerbalController extends Controller
     }
 
     /**
+     * « Demande de dérogation à déposer » ne concerne que le D3 (le niveau figé du PV) : ailleurs, elle reste fausse.
+     *
      * @return array<string, mixed>
      */
-    private function donnees(EnregistrerProcesVerbalRequest $request): array
+    private function donnees(EnregistrerProcesVerbalRequest $request, ?string $niveau): array
     {
         return [
             ...$request->safe()->except('passage_id'),
-            'derogation_a_deposer' => $request->boolean('derogation_a_deposer'),
+            'derogation_a_deposer' => $request->boolean('derogation_a_deposer') && $niveau === NiveauDoctorat::D3->value,
             'saisi_par' => $request->user()->id,
         ];
     }
