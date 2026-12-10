@@ -1,0 +1,132 @@
+<script setup lang="ts">
+import { Loader2, Send } from '@lucide/vue'
+import { toast } from 'vue-sonner'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
+import type { DestinataireEvaluation } from '~/types'
+
+/**
+ * Envoi du résultat des évaluations choisies : au doctorant (cloche et e-mail, PV joint),
+ * et au directeur de thèse en copie si la case est cochée (e-mail à saisir s'il n'est pas dans le répertoire).
+ */
+const props = defineProps<{ ids: number[] }>()
+const emit = defineEmits<{ envoye: [] }>()
+const ouvert = defineModel<boolean>('open', { default: false })
+
+const api = useApi()
+const chargement = ref(false)
+const occupe = ref(false)
+const destinataires = ref<DestinataireEvaluation[]>([])
+const copie = ref(false)
+const message = ref('')
+const emails = reactive<Record<string, string>>({})
+const erreurs = ref<Record<string, string>>({})
+
+watch(ouvert, async (valeur) => {
+  if (!valeur || !props.ids.length) return
+  copie.value = false
+  message.value = ''
+  erreurs.value = {}
+  Object.keys(emails).forEach(cle => delete emails[cle])
+  chargement.value = true
+  try {
+    const reponse = await api<{ data: DestinataireEvaluation[] }>('/api/evaluations/destinataires', { query: { 'ids[]': props.ids } })
+    destinataires.value = reponse.data
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+    ouvert.value = false
+  }
+  finally {
+    chargement.value = false
+  }
+})
+
+/** Directeurs sans e-mail connu (une seule fois chacun) : à saisir si la copie est demandée */
+const directeursSansEmail = computed(() => [...new Set(destinataires.value.filter(d => d.directeur && !d.directeur_email).map(d => d.directeur as string))])
+const sansCompte = computed(() => destinataires.value.filter(d => !d.compte_actif).length)
+
+async function envoyer() {
+  occupe.value = true
+  erreurs.value = {}
+  try {
+    const reponse = await api<{ message: string }>('/api/evaluations/notifier', {
+      method: 'POST',
+      body: {
+        ids: props.ids,
+        directeur_en_copie: copie.value,
+        message: message.value.trim() || null,
+        emails_directeurs: copie.value ? Object.fromEntries(Object.entries(emails).filter(([, v]) => v.trim())) : {},
+      },
+    })
+    toast.success(reponse.message)
+    emit('envoye')
+    ouvert.value = false
+  }
+  catch (e) {
+    erreurs.value = erreursDeValidation(e)
+    if (!Object.keys(erreurs.value).length) toast.error(messageErreur(e))
+  }
+  finally {
+    occupe.value = false
+  }
+}
+</script>
+
+<template>
+  <Dialog v-model:open="ouvert">
+    <DialogContent class="max-h-[96dvh] gap-4 overflow-y-auto sm:max-w-xl">
+      <DialogHeader>
+        <DialogTitle>Notifier le résultat</DialogTitle>
+        <DialogDescription>
+          {{ ids.length > 1 ? `${ids.length} doctorants` : destinataires[0]?.doctorant }} : dans la cloche et par e-mail, avec le PV joint (sans les remarques réservées à l'École).
+        </DialogDescription>
+      </DialogHeader>
+
+      <div v-if="chargement" class="grid gap-2">
+        <div v-for="n in 3" :key="n" class="h-9 animate-pulse rounded bg-gray-100" />
+      </div>
+
+      <form v-else id="form-notifier" class="grid gap-4" @submit.prevent="envoyer">
+        <ul class="max-h-48 divide-y overflow-y-auto rounded-md border border-gray-300 text-sm">
+          <li v-for="d in destinataires" :key="d.id" class="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-2">
+            <span class="font-medium text-slate-700">{{ d.doctorant }}</span>
+            <span class="text-xs text-slate-500">{{ d.email || 'Sans e-mail' }}<template v-if="!d.compte_actif"> · cloche seulement (compte non activé)</template></span>
+          </li>
+        </ul>
+        <p v-if="sansCompte" class="text-xs text-slate-500">
+          {{ sansCompte }} doctorant{{ sansCompte > 1 ? 's' : '' }} sans compte activé : le résultat les attendra dans la cloche.
+        </p>
+
+        <label class="flex items-center justify-between gap-4 rounded-md border border-gray-300 px-3 py-2.5 text-sm font-medium" for="copie-directeur">
+          Mettre le directeur de thèse en copie
+          <Switch id="copie-directeur" v-model="copie" />
+        </label>
+
+        <div v-if="copie && directeursSansEmail.length" class="grid gap-2 rounded-md bg-sun-50 p-3">
+          <p class="text-sm text-sun-800">E-mail introuvable dans les membres d'équipe : saisissez-le, il y sera ajouté.</p>
+          <label v-for="directeur in directeursSansEmail" :key="directeur" class="grid gap-1 text-sm">
+            <span class="text-slate-700">{{ directeur }}</span>
+            <Input v-model="emails[directeur]" type="email" placeholder="adresse@exemple.mg" class="bg-white" />
+          </label>
+        </div>
+        <p v-if="erreurs.emails_directeurs" class="text-sm text-destructive">{{ erreurs.emails_directeurs }}</p>
+        <p v-for="(texte, cle) in erreurs" v-show="String(cle).startsWith('emails_directeurs.')" :key="cle" class="text-sm text-destructive">{{ texte }}</p>
+
+        <label class="grid gap-1.5 text-sm font-medium" for="message-resultat">
+          Message de la scolarité (facultatif)
+          <Textarea id="message-resultat" v-model="message" rows="3" maxlength="1000" placeholder="Ex. : passez à la scolarité pour vos droits d'inscription." class="font-normal" />
+        </label>
+        <p v-if="erreurs.message" class="text-sm text-destructive">{{ erreurs.message }}</p>
+      </form>
+
+      <DialogFooter>
+        <Button variant="outline" @click="ouvert = false">Annuler</Button>
+        <Button type="submit" form="form-notifier" :disabled="occupe || chargement"><Loader2 v-if="occupe" class="animate-spin" /><Send v-else /> Envoyer</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+</template>

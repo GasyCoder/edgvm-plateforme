@@ -499,3 +499,32 @@ export interface ComparaisonFusion {
   refus: string | null
   connexion: Record<string, boolean>
 }
+
+/** Une évaluation (PV) dans la page de suivi « Évaluations » */
+export interface Evaluation {
+  id: number
+  doctorant: { id: string, nom_complet: string, matricule: string | null, equipe: string | null }
+  niveau: string | null
+  est_derogation: boolean
+  evalue_le: string
+  seance: string | null
+  avis_comite: AvisEvaluation
+  avis_comite_libelle: string
+  admis: boolean | null
+  credits_accordes: number | null
+  rappels: RappelProcesVerbal[]
+  inscription_suivante: { annee: string, niveau: string, statut_libelle: string } | null
+  directeur: string | null
+  notifie_le: string | null
+  directeur_en_copie: boolean
+  a_renvoyer: boolean
+}
+
+export interface DestinataireEvaluation {
+  id: number
+  doctorant: string
+  email: string | null
+  compte_actif: boolean
+  directeur: string | null
+  directeur_email: string | null
+}
