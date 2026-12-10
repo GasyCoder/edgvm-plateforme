@@ -3,12 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\NotifierEvaluationsRequest;
 use App\Http\Resources\EvaluationResource;
+use App\Models\MembreEquipe;
 use App\Models\ProcesVerbal;
+use App\Models\User;
+use App\Notifications\ResultatEvaluation;
+use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Évaluations saisies (PV) : suivi par la scolarité et envoi du résultat aux doctorants.
@@ -61,6 +67,65 @@ class EvaluationController extends Controller
             'directeur' => $pv->doctorant->directeur_these,
             'directeur_email' => DirecteurThese::trouver($pv->doctorant->directeur_these)?->email,
         ])->values()]);
+    }
+
+    /**
+     * Envoie le résultat à chaque doctorant choisi (cloche et e-mail, PV joint) et, si demandé, au directeur en copie.
+     * Un directeur saisi dans le dialogue rejoint le répertoire des membres d'équipe.
+     */
+    public function notifier(NotifierEvaluationsRequest $request): JsonResponse
+    {
+        $copie = $request->boolean('directeur_en_copie');
+        $message = filled($request->validated('message')) ? trim($request->validated('message')) : null;
+        $directeurs = 0;
+
+        foreach ($request->pvs() as $pv) {
+            $pv->doctorant->user?->notify(new ResultatEvaluation($pv, $message));
+
+            $email = $copie && filled($pv->doctorant->directeur_these) ? $request->emailDirecteur($pv->doctorant->directeur_these) : null;
+            if ($email !== null) {
+                $this->retenirDirecteur($pv->doctorant->directeur_these, $email, $pv->doctorant->equipe_accueil_id);
+                $notification = new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message);
+                ($compte = User::query()->where('email', $email)->first())
+                    ? $compte->notify($notification)
+                    : Notification::route('mail', $email)->notify($notification);
+                $directeurs++;
+            }
+
+            $pv->update([
+                'resultat_notifie_le' => now(),
+                'resultat_notifie_par' => $request->user()->id,
+                'directeur_en_copie' => $email !== null,
+                'resultat_a_renvoyer' => false,
+            ]);
+        }
+
+        $doctorants = $request->pvs()->count();
+
+        return response()->json([
+            'message' => "Résultat envoyé à {$doctorants} doctorant".($doctorants > 1 ? 's' : '')
+                .($directeurs > 0 ? ", avec {$directeurs} directeur".($directeurs > 1 ? 's' : '').' en copie' : '').'.',
+            'envoyes' => $doctorants,
+            'directeurs' => $directeurs,
+        ]);
+    }
+
+    /**
+     * Le directeur reçoit l'e-mail saisi : complété dans le répertoire s'il y est sans adresse, ajouté sinon.
+     */
+    private function retenirDirecteur(string $directeur, string $email, ?int $equipe): void
+    {
+        $membre = DirecteurThese::trouver($directeur);
+
+        if ($membre !== null) {
+            if (blank($membre->email)) {
+                $membre->update(['email' => $email]);
+            }
+
+            return;
+        }
+
+        MembreEquipe::reprendreOuCreer([...DirecteurThese::decouper($directeur), 'email' => $email, 'equipe_accueil_id' => $equipe]);
     }
 
     /**

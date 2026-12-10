@@ -159,6 +159,7 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::put('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'modifier'])->name('proces-verbaux.modifier');
     Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/destinataires', [EvaluationController::class, 'destinataires'])->name('evaluations.destinataires');
+    Route::post('/evaluations/notifier', [EvaluationController::class, 'notifier'])->name('evaluations.notifier');
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');
     Route::post('/reglages-matricule', [ReglagesMatriculeController::class, 'update'])->name('reglages-matricule.update');
     Route::post('/reglages-matricule/apercu', [ReglagesMatriculeController::class, 'apercu'])->name('reglages-matricule.apercu');

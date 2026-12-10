@@ -8,6 +8,7 @@ use App\Enums\StatutInscription;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Enums\VersionFicheEvaluation;
+use App\Support\GabaritActe;
 use Carbon\CarbonImmutable;
 use Database\Factories\ProcesVerbalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -267,6 +268,42 @@ class ProcesVerbal extends Model
         }
 
         return $rappels;
+    }
+
+    /**
+     * Résultat tel qu'il est annoncé au doctorant (et à son directeur) : avis, admission, inscription suivante, suites.
+     *
+     * @return array<string, ?string>
+     */
+    public function detailsResultat(bool $avecFrais = true): array
+    {
+        $suivante = $this->admis ? $this->inscriptionSuivante() : null;
+        $frais = $suivante?->frais->whereNull('annule_le')->sum(fn (FraisDoctorant $f) => $f->montant - $f->montant_paye) ?? 0;
+
+        return [
+            'Évaluation' => GabaritActe::dateLongue($this->evalue_le).($this->passage?->seance ? ', '.$this->passage->seance->intitule() : ''),
+            'Avis du comité de suivi' => $this->avis_comite->libelle(),
+            'Crédits accordés' => $this->credits_accordes !== null ? $this->credits_accordes.' sur '.self::CREDITS_MAX : null,
+            'Admis' => $this->admis === null ? null : ($this->admis ? 'oui' : 'non'),
+            'Inscription' => $suivante ? "{$suivante->niveau->value} pour {$suivante->anneeUniversitaire->libelle} ({$suivante->statut->libelle()})" : null,
+            'Frais à régler' => $avecFrais && $frais > 0 ? number_format($frais, 0, ',', "\u{00A0}")."\u{00A0}Ar, auprès de la scolarité" : null,
+            'À faire' => collect($this->rappels())->pluck('message')->implode(' ') ?: null,
+        ];
+    }
+
+    /**
+     * Le même résultat en une phrase (cloche) : « Avis du comité : Validé. Admis : oui. Inscrit en D2 pour 2027-2028. »
+     */
+    public function phraseResultat(): string
+    {
+        $suivante = $this->admis ? $this->inscriptionSuivante() : null;
+
+        return collect([
+            'Avis du comité : '.$this->avis_comite->libelle().'.',
+            $this->admis === null ? null : 'Admis : '.($this->admis ? 'oui' : 'non').'.',
+            $suivante ? "Inscrit en {$suivante->niveau->value} pour {$suivante->anneeUniversitaire->libelle}." : null,
+            ...collect($this->rappels())->pluck('message')->all(),
+        ])->filter()->implode(' ');
     }
 
     public function aFicheSignee(): bool

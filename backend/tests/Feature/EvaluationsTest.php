@@ -5,11 +5,16 @@ use App\Enums\NiveauDoctorat;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
+use App\Models\FraisDoctorant;
 use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\ProcesVerbal;
 use App\Models\User;
+use App\Notifications\ResultatEvaluation;
+use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
     $this->travelTo('2026-12-15 10:00');
@@ -128,4 +133,107 @@ it('lists the recipients of the chosen reports, with the director e-mail when kn
 
     $this->actingAs($connu->doctorant->user)->getJson(route('evaluations.destinataires', ['ids' => [$connu->id]]))->assertForbidden();
     $this->actingAs($this->admin)->getJson(route('evaluations.destinataires', ['ids' => [999]]))->assertUnprocessable();
+});
+
+it('sends the result to the student, in the bell and by e-mail, and marks the report as notified', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => false, 'message' => 'Félicitations.'])
+        ->assertOk()->assertJsonPath('message', 'Résultat envoyé à 1 doctorant.');
+
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux) => $canaux === ['database', 'mail']);
+    Notification::assertSentOnDemandTimes(ResultatEvaluationDirecteur::class, 0);
+    expect($pv->fresh())
+        ->resultat_notifie_le->not->toBeNull()
+        ->resultat_notifie_par->toBe($this->admin->id)
+        ->directeur_en_copie->toBeFalse()
+        ->resultat_a_renvoyer->toBeFalse();
+});
+
+it('writes the committee opinion, the admission and the follow-ups, and attaches the report without the school remarks', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE', 'D3', [
+        'avis_comite' => AvisEvaluation::ValideSousReserve, 'admis' => false, 'derogation_a_deposer' => true,
+        'remarques_ecole' => 'Note interne de la scolarité', 'evalue_le' => '2026-12-10',
+    ]);
+    $notification = new ResultatEvaluation($pv, 'Passez à la scolarité.');
+    $donnees = $notification->toArray($pv->doctorant->user);
+    $courriel = $notification->toMail($pv->doctorant->user);
+
+    expect($donnees['message'])->toContain('Validé sous réserve')->toContain('Admis : non')->toContain('Déposer la demande de dérogation')
+        ->and(collect($courriel->introLines)->map(fn ($ligne) => (string) $ligne)->implode(' '))->toContain('Passez à la scolarité.')
+        ->and($courriel->rawAttachments[0]['name'])->toBe('pv-evaluation-2026-12-10.pdf')
+        ->and($notification->htmlPv())->not->toContain('Note interne de la scolarité')
+        ->and((string) $courriel->render())->toContain('Validé sous réserve')->toContain('Déposer la demande de dérogation');
+    expect((string) (new ResultatEvaluationDirecteur($pv, 'Professeur Tit RASOANANDRASANA Emilienne'))->toMail(new AnonymousNotifiable)->render())
+        ->toContain('Bonjour Professeur Tit RASOANANDRASANA Emilienne')->toContain('dont vous dirigez la thèse')->not->toContain('Frais à régler');
+});
+
+it('tells an admitted student the enrolment of the next year and the fees to pay', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE', 'D1', ['admis' => true]);
+    $suivante = Inscription::factory()->for($pv->doctorant)->for(AnneeUniversitaire::factory()->rentree(2027)->create(), 'anneeUniversitaire')
+        ->niveau(NiveauDoctorat::D2)->create(['statut' => 'en_attente']);
+    FraisDoctorant::factory()->create(['doctorant_id' => $pv->doctorant_id, 'inscription_id' => $suivante->id, 'montant' => 1_200_000]);
+
+    $notification = new ResultatEvaluation($pv->fresh(), null);
+
+    expect($notification->toArray($pv->doctorant->user)['message'])->toContain('Admis : oui')->toContain('Inscrit en D2 pour 2027-2028')
+        ->and(collect($notification->toMail($pv->doctorant->user)->introLines)->map(fn ($ligne) => (string) $ligne)->implode(' '))->toContain("1\u{00A0}200\u{00A0}000");
+});
+
+it('sends a copy to the director found among the team members', function (): void {
+    Notification::fake();
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOANANDRASANA Emilienne', 'email' => 'emilienne@exemple.mg']);
+    $pv = pvEvalue($this->equipe, 'RABE');
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => true])
+        ->assertOk()->assertJsonPath('message', 'Résultat envoyé à 1 doctorant, avec 1 directeur en copie.');
+
+    Notification::assertSentOnDemand(ResultatEvaluationDirecteur::class, fn ($n, array $canaux, $destinataire) => $destinataire->routes['mail'] === 'emilienne@exemple.mg');
+    expect($pv->fresh()->directeur_en_copie)->toBeTrue();
+});
+
+it('adds a director typed in the dialog to the team members, then sends the copy', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $pv->doctorant->update(['directeur_these' => 'Docteur INCONNU Paul']);
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), [
+        'ids' => [$pv->id], 'directeur_en_copie' => true, 'emails_directeurs' => ['Docteur INCONNU Paul' => 'paul@exemple.mg'],
+    ])->assertOk();
+
+    expect(MembreEquipe::query()->where('email', 'paul@exemple.mg')->sole())->titre->toBe('Docteur')->nom->toBe('INCONNU Paul')->equipe_accueil_id->toBe($this->equipe->id);
+    Notification::assertSentOnDemand(ResultatEvaluationDirecteur::class, fn ($n, array $canaux, $destinataire) => $destinataire->routes['mail'] === 'paul@exemple.mg');
+});
+
+it('sends nothing when a director in copy has no e-mail', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => true])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['emails_directeurs' => 'Professeur Tit RASOANANDRASANA Emilienne']);
+
+    Notification::assertNothingSent();
+    expect($pv->fresh()->resultat_notifie_le)->toBeNull();
+});
+
+it('notifies a student whose account is not activated yet in the bell only', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $pv->doctorant->user->update(['actif' => false]);
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn ($n, array $canaux) => $canaux === ['database']);
+    expect($pv->fresh()->resultat_notifie_le)->not->toBeNull();
+});
+
+it('keeps the sending of results for the school and checks the chosen reports', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE');
+
+    $this->actingAs($pv->doctorant->user)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertForbidden();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertForbidden();
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [999], 'message' => str_repeat('a', 1001)])
+        ->assertUnprocessable()->assertJsonValidationErrors(['ids.0', 'message']);
 });

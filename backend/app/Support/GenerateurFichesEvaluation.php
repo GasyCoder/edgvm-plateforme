@@ -28,7 +28,15 @@ class GenerateurFichesEvaluation
      */
     public static function generer(Collection $sources, bool $remarquesEcole = true): string
     {
-        return Pdf::loadHTML(self::html($sources, $remarquesEcole))
+        return self::pdf(self::html($sources, $remarquesEcole));
+    }
+
+    /**
+     * PDF A4 des fiches déjà mises en page (voir html()).
+     */
+    public static function pdf(string $html): string
+    {
+        return Pdf::loadHTML($html)
             ->setPaper('a4')
             ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Times-Roman'])
             ->output();
