@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, CircleCheck, CircleX, Hourglass, Loader2, Presentation, RotateCcw, UserCheck } from '@lucide/vue'
+import { CalendarClock, CircleCheck, CircleX, Hourglass, Loader2, Presentation, Printer, RotateCcw, UserCheck } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -31,6 +31,10 @@ const etat = computed(() => {
   } as Record<string, { libelle: string, icone: typeof CircleCheck, classe: string }>)[c?.decision ?? '']
     ?? { libelle: 'En attente de présentation', icone: Hourglass, classe: 'border-sun-300 bg-sun-50 text-sun-700' }
 })
+/* Fiche d'évaluation vierge pour le jury de cette présentation */
+function imprimerFiche(p: { seance_id: number, passage_id: number }) {
+  window.open(`/telechargements/seances/${p.seance_id}/fiches-candidature.pdf?passages[]=${p.passage_id}`, '_blank', 'noopener')
+}
 const couleur = (decision: string | null) => ({ admis: 'bg-leaf-50 text-leaf-600', ajourne: 'bg-sun-100 text-sun-700', non_admis: 'bg-red-50 text-destructive' } as Record<string, string>)[decision ?? ''] ?? 'bg-gray-100 text-slate-500'
 
 async function admettre() {
@@ -73,7 +77,10 @@ async function admettre() {
               <p class="flex items-center gap-1 text-xs text-slate-500"><CalendarClock class="size-3.5" aria-hidden="true" />{{ formaterDateHeure(p.date) }}</p>
               <p v-if="p.observation" class="mt-1 text-xs text-slate-500">« {{ p.observation }} »</p>
             </div>
-            <span class="rounded px-2 py-0.5 text-xs font-semibold" :class="couleur(p.decision)">{{ p.decision_libelle ?? 'Décision à venir' }}</span>
+            <div class="flex items-center gap-2">
+              <Button v-if="estSuperAdmin && !p.decision" size="sm" variant="outline" @click="imprimerFiche(p)"><Printer /> Fiche d'évaluation</Button>
+              <span class="rounded px-2 py-0.5 text-xs font-semibold" :class="couleur(p.decision)">{{ p.decision_libelle ?? 'Décision à venir' }}</span>
+            </div>
           </li>
         </ul>
         <p v-else class="text-muted-foreground">

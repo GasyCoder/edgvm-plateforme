@@ -69,6 +69,7 @@ class DoctorantResource extends JsonResource
                     ->filter(fn ($passage) => $passage->seance?->pourCandidats())
                     ->sortByDesc('debut')
                     ->map(fn ($passage) => [
+                        'passage_id' => $passage->id,
                         'seance_id' => $passage->seance_id,
                         'seance' => $passage->seance->titre,
                         'date' => $passage->debut->format('Y-m-d\TH:i'),
