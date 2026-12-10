@@ -19,7 +19,6 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\ConvocationIntervenant;
 use App\Notifications\ConvocationPassage;
-use App\Notifications\DecisionCandidature as DecisionCandidatureNotification;
 use App\Support\Disponibilites;
 use App\Support\SituationFinanciere;
 use Carbon\CarbonImmutable;
@@ -516,8 +515,7 @@ class SeanceController extends Controller
             ->get();
 
         foreach ($passages as $passage) {
-            $passage->doctorant->user?->notify(new DecisionCandidatureNotification($passage->setRelation('seance', $seance)));
-            $passage->update(['decision_notifiee_le' => now()]);
+            $passage->setRelation('seance', $seance)->informerDecision();
         }
 
         return response()->json([

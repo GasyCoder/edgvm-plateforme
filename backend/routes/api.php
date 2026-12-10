@@ -134,6 +134,7 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/candidats/compteurs', [CandidatController::class, 'compteurs'])->name('candidats.compteurs');
     Route::post('/doctorants/{doctorant}/admettre', [CandidatController::class, 'admettre'])->name('candidats.admettre');
     Route::put('/passages/{passage}/decision', [SeanceController::class, 'decider'])->name('passages.decision');
+    Route::post('/passages/{passage}/informer', [CandidatController::class, 'informer'])->name('passages.informer');
     Route::post('/seances/{seance}/admettre', [SeanceController::class, 'admettre'])->name('seances.admettre');
     Route::post('/seances/{seance}/informer', [SeanceController::class, 'informer'])->name('seances.informer');
     Route::apiResource('seances', SeanceController::class);
@@ -174,6 +175,7 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::delete('/documents-ecole/{document}', [DocumentEcoleController::class, 'destroy'])->name('documents-ecole.destroy');
     Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/compte', [EvaluationController::class, 'compte'])->name('evaluations.compte');
+    Route::get('/evaluations/candidatures', [EvaluationController::class, 'candidatures'])->name('evaluations.candidatures');
     Route::get('/evaluations/destinataires', [EvaluationController::class, 'destinataires'])->name('evaluations.destinataires');
     Route::post('/evaluations/notifier', [EvaluationController::class, 'notifier'])->name('evaluations.notifier');
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');

@@ -7,6 +7,7 @@ use App\Enums\DecisionCandidature;
 use App\Enums\StatutDoctorant;
 use App\Exceptions\AdmissionImpossible;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\CandidatureResource;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
 use App\Models\Passage;
@@ -140,6 +141,33 @@ class CandidatController extends Controller
             'message' => "{$resultat['doctorant']->nomComplet()} est admis : matricule {$resultat['doctorant']->matricule}, inscrit en D1"
                 .($resultat['acte'] ? ", attestation n° {$resultat['acte']->numero} délivrée" : '').'.',
             'acte' => $resultat['acte'] ? ['id' => $resultat['acte']->id, 'numero' => $resultat['acte']->numero] : null,
+        ]);
+    }
+
+    /**
+     * Annonce sa décision à un candidat ajourné ou non admis (e-mail), depuis le suivi des candidatures.
+     */
+    public function informer(Passage $passage): JsonResponse
+    {
+        $passage->load(['seance', 'doctorant.user', 'doctorant.equipeAccueil', 'intervenants']);
+        $this->authorize('update', $passage->seance);
+
+        $refus = match (true) {
+            ! $passage->seance->pourCandidats() => 'Seules les présentations de projet de thèse ont des décisions.',
+            $passage->decision === null => 'Saisissez d\'abord la décision du jury.',
+            $passage->decision === DecisionCandidature::Admis => 'Un candidat admis ne s\'informe pas : admettez-le.',
+            $passage->decision_notifiee_le !== null => 'Ce candidat a déjà été informé.',
+            default => null,
+        };
+        if ($refus !== null) {
+            return response()->json(['message' => $refus], 422);
+        }
+
+        $passage->informerDecision();
+
+        return response()->json([
+            'message' => "{$passage->doctorant->nomComplet()} est informé de la décision par e-mail.",
+            'data' => new CandidatureResource($passage),
         ]);
     }
 

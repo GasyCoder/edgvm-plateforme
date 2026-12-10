@@ -5,9 +5,14 @@ namespace App\Models;
 use App\Enums\DecisionCandidature;
 use App\Enums\MentionSoutenance;
 use App\Enums\RoleIntervenant;
+use App\Enums\StatutDoctorant;
+use App\Enums\StatutSeance;
+use App\Enums\TypeSeance;
+use App\Notifications\DecisionCandidature as DecisionCandidatureNotification;
 use Database\Factories\PassageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -90,6 +95,66 @@ class Passage extends Model
     public function estSoutenue(): bool
     {
         return $this->mention !== null;
+    }
+
+    /**
+     * Passages des présentations de projet déjà tenues (séance non annulée, aujourd'hui ou avant).
+     *
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeCandidatures(Builder $requete): void
+    {
+        $requete->whereHas('seance', fn (Builder $seance) => $seance
+            ->where('type', TypeSeance::PresentationProjet->value)
+            ->where('statut', '!=', StatutSeance::Annulee->value)
+            ->whereDate('date', '<=', today()));
+    }
+
+    /**
+     * Candidature encore à suivre : le candidat n'est pas admis et la décision du jury est à saisir,
+     * à appliquer (admission) ou à lui annoncer (ajourné ou non admis pas encore informé).
+     *
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeCandidaturesASuivre(Builder $requete): void
+    {
+        $requete->candidatures()
+            ->whereHas('doctorant', fn (Builder $doctorant) => $doctorant->where('statut', StatutDoctorant::Candidat->value))
+            ->where(fn (Builder $q) => $q
+                ->whereNull('decision')
+                ->orWhere('decision', DecisionCandidature::Admis->value)
+                ->orWhereNull('decision_notifiee_le'));
+    }
+
+    /**
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeCandidaturesSuivies(Builder $requete): void
+    {
+        $requete->candidatures()->whereNotIn('passages.id', self::query()->candidaturesASuivre()->select('passages.id'));
+    }
+
+    /**
+     * Où en est la candidature : decision_a_saisir, a_admettre, a_informer, informe ou admis (devenu doctorant).
+     */
+    public function etatCandidature(): string
+    {
+        return match (true) {
+            $this->doctorant->statut !== StatutDoctorant::Candidat => 'admis',
+            $this->decision === null => 'decision_a_saisir',
+            $this->decision === DecisionCandidature::Admis => 'a_admettre',
+            $this->decision_notifiee_le === null => 'a_informer',
+            default => 'informe',
+        };
+    }
+
+    /**
+     * Annonce par e-mail sa décision à un candidat ajourné ou non admis, et note la date d'envoi.
+     */
+    public function informerDecision(): void
+    {
+        $this->doctorant->user?->notify(new DecisionCandidatureNotification($this));
+        $this->update(['decision_notifiee_le' => now()]);
     }
 
     /**

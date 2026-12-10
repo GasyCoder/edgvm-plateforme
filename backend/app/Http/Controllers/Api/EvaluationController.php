@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NotifierEvaluationsRequest;
+use App\Http\Resources\CandidatureResource;
 use App\Http\Resources\EvaluationResource;
 use App\Models\MembreEquipe;
+use App\Models\Passage;
 use App\Models\ProcesVerbal;
+use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
@@ -46,6 +49,7 @@ class EvaluationController extends Controller
             'a_notifier' => (clone $filtree)->aNotifier()->count(),
             'notifies' => (clone $filtree)->notifies()->count(),
             'suites' => (clone $filtree)->avecSuites()->count(),
+            'candidatures' => Passage::query()->candidaturesASuivre()->count(),
         ]])->response();
     }
 
@@ -56,7 +60,38 @@ class EvaluationController extends Controller
     {
         $this->authorize('create', ProcesVerbal::class);
 
-        return response()->json(['data' => ['a_notifier' => ProcesVerbal::query()->aNotifier()->count()]]);
+        return response()->json(['data' => [
+            'a_notifier' => ProcesVerbal::query()->aNotifier()->count(),
+            'candidatures' => Passage::query()->candidaturesASuivre()->count(),
+        ]]);
+    }
+
+    /**
+     * Candidats passés devant le jury d'une présentation de projet : à suivre (décision à saisir, à appliquer
+     * ou à annoncer) ou suivies. Les plus récentes séances d'abord, dans l'ordre du programme.
+     */
+    public function candidatures(Request $request): JsonResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $suivies = $request->string('suivi')->toString() === 'suivies';
+        $terme = trim($request->string('recherche')->toString());
+        $recherche = fn (Builder $q) => $q->when($terme !== '', fn (Builder $q) => $q->whereHas('doctorant', fn (Builder $d) => $d->where(fn (Builder $w) => $w
+            ->where('nom', 'like', "%{$terme}%")->orWhere('prenoms', 'like', "%{$terme}%")->orWhere('matricule', 'like', "%{$terme}%"))));
+
+        $page = Passage::query()
+            ->tap($recherche)
+            ->tap(fn (Builder $q) => $suivies ? $q->candidaturesSuivies() : $q->candidaturesASuivre())
+            ->with(['seance', 'doctorant.equipeAccueil', 'intervenants'])
+            ->orderByDesc(Seance::query()->select('date')->whereColumn('seances.id', 'passages.seance_id'))
+            ->orderBy('debut')
+            ->orderBy('id')
+            ->paginate(min(max($request->integer('par_page', 20), 5), 100))
+            ->withQueryString();
+
+        return CandidatureResource::collection($page)->additional(['compteurs' => [
+            'a_suivre' => Passage::query()->tap($recherche)->candidaturesASuivre()->count(),
+            'suivies' => Passage::query()->tap($recherche)->candidaturesSuivies()->count(),
+        ]])->response();
     }
 
     /**

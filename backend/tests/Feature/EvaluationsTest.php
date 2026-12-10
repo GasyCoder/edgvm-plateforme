@@ -8,8 +8,11 @@ use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
 use App\Models\Inscription;
 use App\Models\MembreEquipe;
+use App\Models\Passage;
 use App\Models\ProcesVerbal;
+use App\Models\Seance;
 use App\Models\User;
+use App\Notifications\DecisionCandidature;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
@@ -39,7 +42,7 @@ it('lists the reports to notify, the notified ones and the follow-ups, with thei
 
     $this->actingAs($this->admin)->getJson(route('evaluations.index'))
         ->assertOk()
-        ->assertJsonPath('compteurs', ['a_notifier' => 1, 'notifies' => 2, 'suites' => 1])
+        ->assertJsonPath('compteurs', ['a_notifier' => 1, 'notifies' => 2, 'suites' => 1, 'candidatures' => 0])
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $aNotifier->id)
         ->assertJsonPath('data.0.doctorant.nom_complet', $aNotifier->doctorant->nomComplet())
@@ -243,7 +246,96 @@ it('counts the reports to notify for the menu badge', function (): void {
     pvEvalue($this->equipe, 'ZAFY', 'D2', ['resultat_notifie_le' => now(), 'resultat_a_renvoyer' => true]);
     $notifie = pvEvalue($this->equipe, 'KOTO', 'D2', ['resultat_notifie_le' => now()]);
 
-    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertOk()->assertExactJson(['data' => ['a_notifier' => 2]]);
+    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertOk()->assertExactJson(['data' => ['a_notifier' => 2, 'candidatures' => 0]]);
     $this->actingAs($notifie->doctorant->user)->getJson(route('evaluations.compte'))->assertForbidden();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('evaluations.compte'))->assertForbidden();
+});
+
+/** Passage d'un candidat à une présentation de projet (tenue le 10 décembre par défaut). */
+function candidature(EquipeAccueil $equipe, string $nom, ?string $decision, array $passage = [], array $seance = [], string $statut = 'candidat'): Passage
+{
+    $presentation = Seance::factory()->create(['type' => 'presentation_projet', 'titre' => 'Présentation de projet', 'date' => '2026-12-10', 'heure_debut' => '08:00', ...$seance]);
+    $date = $presentation->date->toDateString();
+
+    return Passage::factory()->for($presentation)
+        ->for(Doctorant::factory()->dansEquipe($equipe)->create(['nom' => $nom, 'statut' => $statut, 'sujet_these' => 'Plantes du Boeny']))
+        ->entre("{$date} 08:00", "{$date} 08:30")
+        ->create(['decision' => $decision, ...$passage]);
+}
+
+it('lists the candidacies to follow up and the followed ones, with their state', function (): void {
+    $aSaisir = candidature($this->equipe, 'ANDRY', null);
+    $aAdmettre = candidature($this->equipe, 'BAKO', 'admis', ['decision_observation' => 'Bon projet.']);
+    $aInformer = candidature($this->equipe, 'CELA', 'ajourne');
+    candidature($this->equipe, 'DERA', 'non_admis', ['decision_notifiee_le' => now()]);
+    candidature($this->equipe, 'ENA', 'admis', statut: 'actif');
+    candidature($this->equipe, 'FUTUR', null, seance: ['date' => '2026-12-20']);
+    candidature($this->equipe, 'ANNULE', null, seance: ['statut' => 'annulee']);
+    pvEvalue($this->equipe, 'RABE', 'D2');
+    $aAdmettre->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RABE Hery'])->id, ['role' => 'jury']);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures'))
+        ->assertOk()
+        ->assertJsonPath('compteurs', ['a_suivre' => 3, 'suivies' => 2])
+        ->assertJsonCount(3, 'data')
+        ->assertJsonPath('data.*.etat', ['decision_a_saisir', 'a_admettre', 'a_informer'])
+        ->assertJsonPath('data.0.id', $aSaisir->id)
+        ->assertJsonPath('data.1.doctorant.id', $aAdmettre->doctorant->uuid)
+        ->assertJsonPath('data.1.doctorant.nom_complet', $aAdmettre->doctorant->nomComplet())
+        ->assertJsonPath('data.1.doctorant.equipe', 'EAD 1')
+        ->assertJsonPath('data.1.doctorant.sujet_these', 'Plantes du Boeny')
+        ->assertJsonPath('data.1.seance.id', $aAdmettre->seance->id)
+        ->assertJsonPath('data.1.seance.date', '2026-12-10')
+        ->assertJsonPath('data.1.decision', 'admis')
+        ->assertJsonPath('data.1.decision_libelle', 'Admis')
+        ->assertJsonPath('data.1.observation', 'Bon projet.')
+        ->assertJsonPath('data.1.jury', ['Pr RABE Hery'])
+        ->assertJsonPath('data.2.id', $aInformer->id);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'suivies']))
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.*.etat', ['informe', 'admis']);
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['recherche' => 'bako']))
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aAdmettre->id);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.index'))->assertJsonPath('compteurs.candidatures', 3);
+    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertExactJson(['data' => ['a_notifier' => 1, 'candidatures' => 3]]);
+});
+
+it('informs one adjourned candidate of the decision, once', function (): void {
+    Notification::fake();
+    $passage = candidature($this->equipe, 'CELA', 'ajourne', ['decision_observation' => 'Préciser la méthodologie.']);
+
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $passage))
+        ->assertOk()
+        ->assertJsonPath('message', fn (string $m) => str_contains($m, 'informé'))
+        ->assertJsonPath('data.etat', 'informe');
+
+    Notification::assertSentTo($passage->doctorant->user, DecisionCandidature::class);
+    expect($passage->fresh()->decision_notifiee_le)->not->toBeNull();
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $passage))->assertUnprocessable()->assertJsonPath('message', 'Ce candidat a déjà été informé.');
+});
+
+it('refuses to inform an admitted candidate, one without decision, or a passage outside a presentation', function (): void {
+    Notification::fake();
+    $admis = candidature($this->equipe, 'BAKO', 'admis');
+    $sansDecision = candidature($this->equipe, 'ANDRY', null);
+    $seminaire = Passage::factory()->for(Seance::factory()->create(['date' => '2026-12-10']))->create();
+
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $admis))->assertUnprocessable()->assertJsonPath('message', 'Un candidat admis ne s\'informe pas : admettez-le.');
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $sansDecision))->assertUnprocessable()->assertJsonPath('message', 'Saisissez d\'abord la décision du jury.');
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $seminaire))->assertUnprocessable();
+    Notification::assertNothingSent();
+});
+
+it('keeps the candidacies away from the other roles', function (): void {
+    $passage = candidature($this->equipe, 'CELA', 'ajourne');
+    $membre = User::factory()->membreEad($this->equipe)->create();
+    $doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create()->user;
+
+    foreach ([$membre, $doctorant, $passage->doctorant->user] as $utilisateur) {
+        $this->actingAs($utilisateur)->getJson(route('evaluations.candidatures'))->assertForbidden();
+        $this->actingAs($utilisateur)->postJson(route('passages.informer', $passage))->assertForbidden();
+    }
+    expect($passage->fresh()->decision_notifiee_le)->toBeNull();
 });
