@@ -55,7 +55,7 @@ class CandidatController extends Controller
     }
 
     /**
-     * Fiches d'évaluation de candidature vierges pour le jury d'une présentation de projet :
+     * Fiches d'évaluation vierges pour le jury d'une présentation de projet (même fiche que les doctorants) :
      * passages choisis (tous si aucun), dans l'ordre du programme.
      */
     public function fiches(Request $request, Seance $seance): Response
@@ -65,7 +65,7 @@ class CandidatController extends Controller
 
         $ids = array_map('intval', (array) $request->input('passages', []));
         $passages = $seance->passages()
-            ->with(['seance', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante'])
+            ->with(['seance', 'doctorant.equipeAccueil', 'intervenants'])
             ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
             ->get();
         abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');

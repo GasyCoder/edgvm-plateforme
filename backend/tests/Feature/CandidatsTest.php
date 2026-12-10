@@ -227,23 +227,25 @@ it('prints blank candidacy evaluation sheets for the jury of a project presentat
     $this->actingAs($this->admin)->get(route('seances.fiches-candidature', [$seance, 'passages' => [$passage->id]]))
         ->assertOk()->assertHeader('Content-Type', 'application/pdf');
 
-    $html = FichesCandidature::html(collect([$passage]));
-    expect($html)->toContain(e("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT"))
-        ->toContain(e($candidat->nomComplet()))
-        ->toContain('Plantes du Boeny')
-        ->toContain(e($this->equipe->nom))
-        ->toContain('Date d\'audition : 10 décembre 2026')
-        ->toContain('Heure d\'audition : 08h00')
-        ->toContain('Examinateur 1 : Pr RABE Hery')
-        ->toContain('Examinateur 2 : '.FichesCandidature::POINTILLES)
-        ->toContain('Décision des examinateurs : <strong>'.FichesCandidature::POINTILLES)
-        ->toContain('Décision du Conseil de l\'École Doctorale : <strong>'.FichesCandidature::POINTILLES)
-        ->toContain('déroulée en PRESENTIEL')
-        ->not->toContain('SOA Lala')
-        ->not->toContain('N° ')
-        ->not->toContain('Authenticité')
-        ->not->toContain('APERÇU')
-        ->not->toContain('<img class="image-signature"');
+    $html = FichesCandidature::html(collect([$passage->load(['seance', 'doctorant.equipeAccueil', 'intervenants'])]));
+    expect($html)->toContain("FICHE D'ÉVALUATION")
+        ->toContain('Nom du candidat : <strong>'.e($candidat->nomComplet()).'</strong>')
+        ->toContain('Candidature en première année (D1)')
+        ->toContain('EAD 1 : <strong>'.e($this->equipe->nom).'</strong>')
+        ->toContain('Titre de la thèse : <strong>Plantes du Boeny</strong>')
+        ->toContain('Évaluation du projet de thèse')
+        ->toContain('Avis du jury sur le projet :')
+        ->toContain('<th class="comite-valide">Admis</th>')
+        ->toContain('<th class="non-valide">Ajourné</th>')
+        ->toContain('<th class="reserve">Non admis</th>')
+        ->toContain('Nom et signatures des membres du jury :')
+        ->toContain('Pr RABE Hery (Jury)')
+        ->toContain('Authenticité')
+        ->not->toContain('Nom du doctorant')
+        ->not->toContain('formation doctorale')
+        ->not->toContain('/150')
+        ->not->toContain('ADMIS :')
+        ->not->toContain('comité de suivi');
     expect(Acte::query()->count())->toBe(0);
 });
 

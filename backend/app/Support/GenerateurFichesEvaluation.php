@@ -19,6 +19,7 @@ use Illuminate\Support\Collection;
  * vierges (seuls le doctorant, son niveau, son équipe, le titre de la thèse, le directeur et le co-directeur sont imprimés) pour que le comité
  * les remplisse et les signe à la main ; ou remplies d'après un PV saisi, pour imprimer le PV.
  * Chaque fiche porte en bas un QR code vers la plateforme, pour l'authenticité.
+ * Un candidat (présentation de projet de thèse) a la même fiche, avec la décision du jury (admis, ajourné, non admis).
  */
 class GenerateurFichesEvaluation
 {
@@ -63,7 +64,7 @@ class GenerateurFichesEvaluation
      * Ce que la fiche papier demande et que la plateforme connaît déjà.
      * Depuis une séance, les modérateurs et le jury du passage sont imprimés avant leurs signatures.
      *
-     * @return array{doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
+     * @return array{candidature: bool, doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
      */
     public static function fiche(Passage|Doctorant|ProcesVerbal $source, bool $remarquesEcole = true): array
     {
@@ -73,12 +74,14 @@ class GenerateurFichesEvaluation
         $inscription = $pv ? null : ($passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionCourante);
         $version = $pv?->version ?? ProcesVerbal::versionPour($inscription);
         $equipe = $doctorant->equipeAccueil;
+        $candidature = ! $pv && (bool) $passage?->seance?->pourCandidats();
 
         return [
+            'candidature' => $candidature,
             'doctorant' => $doctorant->nomComplet(),
-            'niveau' => $pv
+            'niveau' => $candidature ? 'Candidature en première année (D1)' : ($pv
                 ? self::niveau(NiveauDoctorat::tryFrom((string) $pv->niveau), $pv->est_derogation)
-                : self::niveau($inscription?->niveau, (bool) $inscription?->est_derogation),
+                : self::niveau($inscription?->niveau, (bool) $inscription?->est_derogation)),
             'equipe' => $equipe ? ['sigle' => $equipe->sigle, 'nom' => $equipe->nom] : null,
             'these' => $doctorant->sujet_these ?: $passage?->sujet,
             'directeur' => $doctorant->directeur_these,

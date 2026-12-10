@@ -64,13 +64,14 @@
 <body>
 @foreach ($fiches as $fiche)
     @php($pv = $fiche['pv'])
+    @php($candidature = $fiche['candidature'])
     <div class="page{{ $loop->last ? ' derniere' : '' }}">
         @include('pdf.entete', ['logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite])
 
         <h1>FICHE D'ÉVALUATION</h1>
 
         <div class="infos">
-            <p>Nom du doctorant : <strong>{{ $fiche['doctorant'] }}</strong></p>
+            <p>Nom du {{ $candidature ? 'candidat' : 'doctorant' }} : <strong>{{ $fiche['doctorant'] }}</strong></p>
             <p>Niveau : <strong>{{ $fiche['niveau'] ?? '' }}</strong></p>
             @if ($fiche['equipe'])
                 <p>{{ $fiche['equipe']['sigle'] }} : <strong>{{ $fiche['equipe']['nom'] }}</strong></p>
@@ -84,14 +85,18 @@
 
         <table class="grille">
             <tr>
-                <th class="critere">{{ $fiche['libelles']['tableau_rapport'] }}</th>
+                <th class="critere">{{ $candidature ? 'Évaluation du projet de thèse' : $fiche['libelles']['tableau_rapport'] }}</th>
                 <th class="valide">Validé</th>
                 <th class="non-valide">Non validé</th>
                 <th class="reserve">Validé sous réserve</th>
+                @if ($candidature)
+                <th class="remarques"><span class="une-ligne">Remarques et Recommandations</span></th>
+                @else
                 <th class="remarques"><span class="une-ligne">Remarques et Recommandations</span><br><span class="une-ligne">(Crédits accordés @if ($pv && $pv['credits'] !== null)<span class="saisie">{{ $pv['credits'] }}</span>@else&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;@endif/150)</span></th>
+                @endif
             </tr>
             <tr class="ligne">
-                <td>{{ $fiche['libelles']['critere_rapport'] }}</td>
+                <td>{{ $candidature ? 'Pertinence, originalité et faisabilité du projet présenté' : $fiche['libelles']['critere_rapport'] }}</td>
                 @foreach (['valide', 'non_valide', 'valide_sous_reserve'] as $avis)
                     <td class="coche">@if ($pv && $pv['avis_rapport'] === $avis)<span class="saisie">X</span>@endif</td>
                 @endforeach
@@ -99,6 +104,7 @@
             </tr>
         </table>
 
+        @unless ($candidature)
         <table class="grille">
             <tr>
                 <th class="critere">{{ $fiche['libelles']['tableau_document'] }}</th>
@@ -115,7 +121,27 @@
                 <td class="saisie">@if ($pv && $pv['remarques_ecole']){!! nl2br(e($pv['remarques_ecole'])) !!}@endif</td>
             </tr>
         </table>
+        @endunless
 
+        @if ($candidature)
+        <div class="comite-titre">Avis du jury sur le projet :</div>
+        <table class="grille">
+            <tr>
+                <th class="comite-valide">Admis</th>
+                <th class="non-valide">Ajourné</th>
+                <th class="reserve">Non admis</th>
+                <th class="remarques-generales"><span class="une-ligne">Remarques et Recommandations</span><br>Générales</th>
+                <th class="libre"></th>
+            </tr>
+            <tr class="ligne-comite"><td></td><td></td><td></td><td></td><td></td></tr>
+        </table>
+
+        <ul class="regles">
+            <li>Admis : le candidat est inscrit en première année de doctorat (D1)</li>
+            <li>Ajourné : le candidat présente de nouveau son projet, corrigé, lors d'une prochaine séance</li>
+            <li>Non admis : la candidature est close.</li>
+        </ul>
+        @else
         <div class="comite-titre">Avis du comité de suivi sur le projet :</div>
         <table class="grille">
             <tr>
@@ -145,6 +171,7 @@
             <li>La validation sous réserve implique une acceptation suite aux modifications demandées par le jury</li>
             <li>La non validation implique une présentation du document modifié et éventuellement d'un exposé dans un délai de deux semaines après la première évaluation.</li>
         </ul>
+        @endif
 
         @if ($pv)
             <div class="date">Date : <span class="saisie" style="font-size: 10pt">{{ $pv['date'][0] }} / {{ $pv['date'][1] }} / {{ $pv['date'][2] }}</span></div>
@@ -155,7 +182,7 @@
         <table class="pied"><tr><td class="pied-signatures">
         <div class="signatures">
             <p class="directeur">Nom et signature du directeur de thèse : @if ($fiche['directeur'])<strong>{{ $fiche['directeur'] }}</strong>@endif</p>
-            <p>Nom et signatures des autres membres du comité de suivi du doctorant (en cas de création) :</p>
+            <p>{{ $candidature ? 'Nom et signatures des membres du jury :' : 'Nom et signatures des autres membres du comité de suivi du doctorant (en cas de création) :' }}</p>
             @if ($fiche['comite'])
                 <table class="membres">
                     @foreach (array_chunk($fiche['comite'], 2) as $rangee)

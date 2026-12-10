@@ -15,9 +15,9 @@ const props = defineProps<{ seance?: Seance | null }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ enregistre: [seance: Seance] }>()
 
-/* Types proposés à la création ; une séance plus ancienne garde son type (séminaire, soutenance) à la modification */
-const TYPES_PROPOSES: [TypeSeance, string][] = [['etat_avancement', "État d'avancement"], ['presentation_projet', 'Présentation de projet de thèse (candidats)'], ['autre', 'Autres']]
-const ANCIENS_TYPES: [TypeSeance, string][] = [['seminaire', 'Séminaire doctoral'], ['soutenance', 'Soutenance de thèse']]
+/* Types proposés à la création ; un ancien séminaire garde son type à la modification */
+const TYPES_PROPOSES: [TypeSeance, string][] = [['etat_avancement', "État d'avancement"], ['presentation_projet', 'Présentation de projet de thèse (candidats)'], ['soutenance', 'Soutenance de thèse'], ['autre', 'Autres']]
+const ANCIENS_TYPES: [TypeSeance, string][] = [['seminaire', 'Séminaire doctoral']]
 const TYPES = computed(() => [...TYPES_PROPOSES, ...ANCIENS_TYPES.filter(([v]) => v === props.seance?.type)])
 
 const api = useApi()
