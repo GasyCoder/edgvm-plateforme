@@ -2,6 +2,8 @@
 
 namespace App\Actions;
 
+use App\Enums\CodeRedoublement;
+use App\Enums\NiveauDoctorat;
 use App\Enums\RoleUtilisateur;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
@@ -55,7 +57,9 @@ class CreerDoctorant
             if (filled($donnees['inscription'] ?? null) && ! $candidat) {
                 $inscription = $doctorant->inscriptions()->create([
                     ...$donnees['inscription'],
-                    'type' => TypeInscription::Premiere,
+                    /* Un dossier créé directement en D2, D3 ou en dérogation a déjà été inscrit les années précédentes. */
+                    'type' => ($donnees['inscription']['niveau'] ?? null) === NiveauDoctorat::D1->value ? TypeInscription::Premiere : TypeInscription::Reinscription,
+                    'code_redoublement' => $donnees['inscription']['code_redoublement'] ?? (($donnees['inscription']['niveau'] ?? null) === NiveauDoctorat::D1->value ? CodeRedoublement::Nouveau : null),
                     'statut' => StatutInscription::Validee,
                     'date_inscription' => now()->toDateString(),
                 ]);

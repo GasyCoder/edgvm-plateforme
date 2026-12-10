@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Route;
  */
 Route::middleware([AutoriserLienTelechargement::class, 'auth'])->prefix('telechargements')->group(function (): void {
     Route::get('/doctorants.xlsx', [ImportExportDoctorantsController::class, 'exporterExcel'])->name('doctorants.export-excel');
+    Route::get('/liste-ministere.xlsx', [ImportExportDoctorantsController::class, 'exporterMinistere'])->name('doctorants.export-ministere');
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');
     Route::get('/candidats.{format}', [CandidatController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('candidats.export');
     Route::get('/modele-import-candidats.csv', [ImportExportDoctorantsController::class, 'modeleCandidats'])->name('candidats.modele-import');

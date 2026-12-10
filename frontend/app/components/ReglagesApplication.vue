@@ -21,6 +21,10 @@ interface Reglages {
   ecole_ministere: string
   ecole_arrete: string
   ecole_description: string
+  ministere_localisation: string
+  ministere_domaine: string
+  ministere_mention: string
+  ministere_type_formation: string
   maintenance_message: string
   signataire_nom: string
   signataire_grade: string
@@ -36,6 +40,7 @@ const api = useApi()
 const { application, charger } = useApplication()
 const formulaire = reactive<Omit<Reglages, 'logos'>>({
   app_nom: '', app_sous_titre: '', ecole_nom: '', ecole_universite: '', ecole_ministere: '', ecole_arrete: '', ecole_description: '',
+  ministere_localisation: '', ministere_domaine: '', ministere_mention: '', ministere_type_formation: '',
   maintenance_message: '', signataire_nom: '', signataire_grade: '', signataire_titre: '', indexation: false, maintenance_active: false, theme: 'clair', couleur: 'vert',
 })
 const logos = ref<Reglages['logos'] | null>(null)
@@ -210,6 +215,27 @@ const enTete = 'border-b border-gray-200 px-5 py-4'
     </div>
 
     <!-- Accès et visibilité -->
+    <section :class="section" aria-labelledby="titre-ministere">
+      <div :class="enTete">
+        <h2 id="titre-ministere" class="font-bold text-slate-700">Liste du Ministère</h2>
+        <p class="text-sm text-slate-400">En-tête de chaque feuille du canevas exporté. Le parcours est le nom de l'équipe d'accueil.</p>
+      </div>
+      <div class="grid gap-4 p-5 sm:grid-cols-2">
+        <ChampFormulaire libelle="Localisation" pour="ministere-localisation" :erreur="erreurs.ministere_localisation">
+          <Input id="ministere-localisation" v-model="formulaire.ministere_localisation" maxlength="120" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Type de formation" pour="ministere-type" :erreur="erreurs.ministere_type_formation">
+          <Input id="ministere-type" v-model="formulaire.ministere_type_formation" maxlength="60" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Domaine" pour="ministere-domaine" :erreur="erreurs.ministere_domaine" class="sm:col-span-2">
+          <Input id="ministere-domaine" v-model="formulaire.ministere_domaine" maxlength="255" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Mention" pour="ministere-mention" :erreur="erreurs.ministere_mention" class="sm:col-span-2">
+          <Input id="ministere-mention" v-model="formulaire.ministere_mention" maxlength="190" />
+        </ChampFormulaire>
+      </div>
+    </section>
+
     <section :class="section" aria-labelledby="titre-acces">
       <div :class="enTete">
         <h2 id="titre-acces" class="font-bold text-slate-700">Accès et visibilité</h2>

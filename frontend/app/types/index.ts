@@ -84,6 +84,9 @@ export interface AnneeUniversitaire {
   inscriptions_count?: number
 }
 
+/** Code de redoublement de la liste du Ministère */
+export type CodeRedoublement = 'nouveau' | 'redoublant' | 'triplant'
+
 export interface Inscription {
   id: number
   annee?: AnneeUniversitaire
@@ -91,9 +94,14 @@ export interface Inscription {
   niveau_aff: string
   type: 'premiere' | 'reinscription'
   type_libelle: string
+  code_redoublement: CodeRedoublement | null
+  code_redoublement_libelle: string | null
   est_derogation: boolean
   derogation_en_attente: boolean
   motif_derogation?: string | null
+  /** Période demandée lors de la bascule en dérogation (3, 6, 9 ou 12 mois) */
+  duree_derogation_mois?: number | null
+  demande_derogation?: PieceJointe | null
   decision_derogation: string | null
   date_decision_derogation: string | null
   statut: 'en_attente' | 'validee' | 'annulee'
@@ -115,6 +123,15 @@ export interface Doctorant {
   lieu_naissance?: string | null
   nationalite?: string | null
   numero_piece?: string | null
+  /** Colonnes du canevas du Ministère (scolarité et doctorant lui-même) */
+  nom_mere?: string | null
+  piece_delivree_le?: string | null
+  piece_delivree_a?: string | null
+  bac_annee?: number | null
+  bac_serie?: string | null
+  taux_bourse?: number | null
+  bourse_demandee_le?: string | null
+  bourse_reference?: string | null
   adresse?: string | null
   observation?: string | null
   equipe?: Equipe
@@ -170,7 +187,7 @@ export interface Ressource<T> {
   data: T
 }
 
-export type CategoriePiece = 'diplome' | 'piece_identite' | 'attestation' | 'publication' | 'autre'
+export type CategoriePiece = 'diplome' | 'piece_identite' | 'attestation' | 'publication' | 'demande_derogation' | 'autre'
 
 export interface PieceJointe {
   id: number
@@ -438,4 +455,45 @@ export interface ProcesVerbal {
   rappels: RappelProcesVerbal[]
   saisi_par?: string | null
   modifie_le: string | null
+}
+
+export type TypeAnomalie =
+  | 'valeur_tableur' | 'mise_en_forme' | 'type_inscription' | 'prenom_manquant' | 'these_incomplete'
+  | 'doublon_probable' | 'derogation_probable' | 'ecart_import' | 'carte_en_double_import' | 'introuvable_import'
+
+export type StatutAnomalie = 'a_traiter' | 'ignoree' | 'reparee'
+
+export interface DossierAnomalie {
+  uuid: string
+  nom: string
+  prenoms: string | null
+  matricule: string | null
+}
+
+/** Problème détecté dans un dossier ; « details » dépend du type (champ, valeurs, fichier, candidats...). */
+export interface Anomalie {
+  id: number
+  type: TypeAnomalie
+  type_libelle: string
+  automatique: boolean
+  statut: StatutAnomalie
+  origine: 'controle' | 'import'
+  details: Record<string, any>
+  motif: string | null
+  action: string | null
+  avant: Record<string, any> | null
+  doctorant: DossierAnomalie | null
+  doctorant_lie: DossierAnomalie | null
+  traitee_par: string | null
+  traitee_le: string | null
+  detectee_le: string | null
+}
+
+export interface ComparaisonFusion {
+  a: { uuid: string, libelle: string, matricule: string | null }
+  b: { uuid: string, libelle: string, matricule: string | null }
+  champs: { champ: string, libelle: string, a: string | null, b: string | null }[]
+  gardable: string[]
+  refus: string | null
+  connexion: Record<string, boolean>
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, GraduationCap, IdCard, Mail, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
+import { CalendarPlus, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -70,9 +70,24 @@ const identite = computed(() => {
     ['Genre', d.genre === 'F' ? 'Féminin' : d.genre === 'M' ? 'Masculin' : ''],
     ['Date de naissance', [formaterDate(d.date_naissance), d.lieu_naissance].filter(Boolean).join(' à ')],
     ['Nationalité', d.nationalite],
-    ["Pièce d'identité", d.numero_piece],
+    ['Mère', d.nom_mere],
+    ["Pièce d'identité", [d.numero_piece, [d.piece_delivree_le && `délivrée le ${formaterDate(d.piece_delivree_le)}`, d.piece_delivree_a && `à ${d.piece_delivree_a}`].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
+    ['Baccalauréat', [d.bac_serie && `Série ${d.bac_serie}`, d.bac_annee && String(d.bac_annee)].filter(Boolean).join(', ')],
+    ['Bourse', d.est_boursier ? [d.taux_bourse !== null && d.taux_bourse !== undefined && `${d.taux_bourse} %`, d.bourse_demandee_le && `demandée le ${formaterDate(d.bourse_demandee_le)}`, d.bourse_reference && `réf. ${d.bourse_reference}`].filter(Boolean).join(', ') : ''],
     ['Adresse', d.adresse],
   ].filter(([, valeur]) => valeur) as [string, string][]
+})
+
+/*
+ * Parcours de la thèse (livre, commission de lecture, soutenance) : à partir de la D3, dérogation comprise.
+ * Reste affiché si une étape est déjà enregistrée, pour ne pas cacher un dossier en cours.
+ */
+const parcoursVisible = computed(() => {
+  const d = doctorant.value
+  if (!d?.these) return false
+  const t = d.these
+  const enD3 = d.inscriptions?.some(i => i.niveau === 'D3' && i.statut !== 'annulee') ?? false
+  return enD3 || !!(t.livre_depose_le || t.lecture_le || t.corrections_validees_le || t.livre_final_depose_le || t.soutenance || t.commission?.length)
 })
 
 useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier doctorant' }))
@@ -110,6 +125,8 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
         <Button v-if="!doctorant.est_candidat" @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
       </div>
     </div>
+
+    <AnomaliesDossier v-if="estSuperAdmin" :doctorant-id="doctorant.id" @change="refresh()" />
 
     <div
       v-if="doctorant.inscription_courante?.derogation_en_attente"
@@ -162,12 +179,18 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
               <li v-for="inscription in doctorant.inscriptions" :key="inscription.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
                 <div class="min-w-28">
                   <p class="font-medium">{{ inscription.annee?.libelle }}</p>
-                  <p class="text-xs text-muted-foreground">{{ inscription.type_libelle }}</p>
+                  <p class="text-xs text-muted-foreground">{{ inscription.type_libelle }}<template v-if="inscription.code_redoublement_libelle"> · {{ inscription.code_redoublement_libelle }}</template></p>
                 </div>
                 <BadgeNiveau :inscription="inscription" />
                 <BadgeStatut :statut="inscription.statut" :libelle="inscription.statut_libelle" />
                 <span v-if="inscription.frais" class="text-sm tabular-nums text-slate-500">{{ formaterMontant(inscription.frais) }}</span>
                 <span v-if="inscription.decision_derogation" class="w-full text-xs text-muted-foreground sm:w-auto">{{ inscription.decision_derogation }}</span>
+                <span v-if="inscription.duree_derogation_mois" class="flex w-full flex-wrap items-center gap-x-2 text-xs text-muted-foreground sm:w-auto">
+                  Dérogation de {{ inscription.duree_derogation_mois }} mois
+                  <a v-if="inscription.demande_derogation" :href="`/telechargements/pieces/${inscription.demande_derogation.id}?afficher=1`" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-brand-700 underline-offset-2 hover:underline">
+                    <Paperclip class="size-3.5" /> Demande
+                  </a>
+                </span>
                 <Button v-if="doctorant.peut.modifier" variant="ghost" size="icon-sm" class="ml-auto" aria-label="Modifier l'inscription" @click="ouvrirInscription(inscription)">
                   <Pencil />
                 </Button>
@@ -182,7 +205,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
       </div>
 
       <div class="grid content-start gap-6">
-        <CarteThese v-if="doctorant.these" :doctorant="doctorant" @change="refresh()" />
+        <CarteThese v-if="doctorant.these && parcoursVisible" :doctorant="doctorant" @change="refresh()" />
         <EvaluationsDoctorant v-if="!doctorant.est_candidat" :doctorant="doctorant" />
         <ActesDoctorant v-if="!doctorant.est_candidat" ref="actes" :doctorant="doctorant" />
 

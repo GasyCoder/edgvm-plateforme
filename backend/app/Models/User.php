@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Anomalies\ControleAnomalies;
 use App\Enums\RoleUtilisateur;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -18,6 +19,19 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * Un e-mail ou un téléphone modifié relance les contrôles du dossier doctorant (doublons).
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (User $user): void {
+            if ($user->wasRecentlyCreated || ! $user->wasChanged(['email', 'telephone', 'name'])) {
+                return;
+            }
+            ControleAnomalies::apresEnregistrement(Doctorant::query()->where('user_id', $user->id)->first());
+        });
+    }
 
     /**
      * @return array<string, string>

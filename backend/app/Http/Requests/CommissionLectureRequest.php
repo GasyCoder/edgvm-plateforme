@@ -6,6 +6,7 @@ use App\Models\Doctorant;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * Composition de la commission de lecture : personnes du répertoire (`membres`, liste complète)
@@ -53,6 +54,18 @@ class CommissionLectureRequest extends FormRequest
             'nouveau.email' => ['required_with:nouveau', 'email', 'max:190'],
             'nouveau.equipe_accueil_id' => ['nullable', 'integer', Rule::exists('equipes_accueil', 'id')],
         ];
+    }
+
+    /**
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            if (! $this->doctorant()->parcoursTheseOuvert()) {
+                $validator->errors()->add('parcours', 'Le parcours de la thèse s\'ouvre à partir du D3.');
+            }
+        }];
     }
 
     /**

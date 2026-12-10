@@ -54,10 +54,10 @@ class DoctorantRequest extends FormRequest
      * Étapes de l'assistant (création et modification) : « etape » ne vérifie que les champs de l'étape, sans rien enregistrer.
      */
     public const ETAPES = [
-        'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'adresse'],
+        'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'adresse'],
         'contact' => ['email', 'telephone', 'envoyer_invitation'],
         'these' => ['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'],
-        'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'visible_annuaire', 'observation'],
+        'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
     ];
 
     public function estVerificationEtape(): bool
@@ -82,6 +82,11 @@ class DoctorantRequest extends FormRequest
             'lieu_naissance' => ['nullable', 'string', 'max:120'],
             'nationalite' => ['nullable', 'string', 'max:60'],
             'numero_piece' => ['nullable', 'string', 'max:40'],
+            'nom_mere' => ['nullable', 'string', 'max:190'],
+            'piece_delivree_le' => ['nullable', 'date', 'before_or_equal:today'],
+            'piece_delivree_a' => ['nullable', 'string', 'max:120'],
+            'bac_annee' => ['nullable', 'integer', 'between:1950,'.now()->year],
+            'bac_serie' => ['nullable', 'string', 'max:40'],
             'adresse' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($doctorant?->user_id)],
             'telephone' => ['nullable', 'string', 'regex:'.Telephone::FORMAT],
@@ -93,6 +98,9 @@ class DoctorantRequest extends FormRequest
             'co_encadrant' => ['nullable', 'string', 'max:190'],
             'statut' => [$creation ? 'nullable' : 'required', Rule::enum(StatutDoctorant::class)],
             'est_boursier' => ['boolean'],
+            'taux_bourse' => ['nullable', 'integer', 'between:0,100'],
+            'bourse_demandee_le' => ['nullable', 'date', 'before_or_equal:today'],
+            'bourse_reference' => ['nullable', 'string', 'max:60'],
             'visible_annuaire' => ['boolean'],
             'observation' => ['nullable', 'string', 'max:2000'],
             'envoyer_invitation' => ['boolean'],
@@ -153,6 +161,14 @@ class DoctorantRequest extends FormRequest
             'co_directeur' => 'co-directeur',
             'co_encadrant' => 'co-encadrant',
             'est_boursier' => 'boursier',
+            'nom_mere' => 'nom et prénom de la mère',
+            'piece_delivree_le' => 'date de délivrance',
+            'piece_delivree_a' => 'lieu de délivrance',
+            'bac_annee' => "année d'obtention du bac",
+            'bac_serie' => 'série du bac',
+            'taux_bourse' => 'taux de bourse',
+            'bourse_demandee_le' => 'date de la demande de bourse',
+            'bourse_reference' => 'référence de la demande de bourse',
             'inscription.annee_universitaire_id' => 'année universitaire',
             'inscription.niveau' => 'niveau',
         ];

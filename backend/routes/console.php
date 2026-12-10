@@ -13,3 +13,6 @@ Schedule::command('paiements:rappels')->dailyAt('08:00')->withoutOverlapping();
 
 // Rappel du dépôt du livre de thèse aux doctorants en dérogation (une fois par semaine au plus chacun)
 Schedule::command('theses:rappels-livre')->dailyAt('08:15')->withoutOverlapping();
+
+// Contrôle de tous les dossiers doctorants (liste des anomalies), chaque nuit
+Schedule::command('anomalies:controler')->dailyAt('02:00')->withoutOverlapping();

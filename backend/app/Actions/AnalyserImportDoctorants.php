@@ -8,7 +8,7 @@ use App\Models\AnneeUniversitaire;
 use App\Models\EquipeAccueil;
 use App\Support\FichierCsv;
 use App\Support\Telephone;
-use Carbon\CarbonImmutable;
+use App\Support\ValeursCanevas;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
@@ -28,9 +28,9 @@ class AnalyserImportDoctorants
         'lieu_de_naissance' => 'lieu_naissance', 'lieu_naissance' => 'lieu_naissance',
         'nationalite' => 'nationalite',
         'cin_ou_passeport' => 'numero_piece', 'cin' => 'numero_piece', 'passeport' => 'numero_piece', 'numero_piece' => 'numero_piece',
-        'adresse' => 'adresse',
-        'e_mail' => 'email', 'email' => 'email', 'mail' => 'email', 'adresse_e_mail' => 'email',
-        'telephone' => 'telephone', 'tel' => 'telephone', 'contact' => 'telephone',
+        'adresse' => 'adresse', 'adresse_exacte' => 'adresse',
+        'e_mail' => 'email', 'email' => 'email', 'mail' => 'email', 'adresse_e_mail' => 'email', 'adresse_mail' => 'email',
+        'telephone' => 'telephone', 'tel' => 'telephone', 'contact' => 'telephone', 'numero_telephone' => 'telephone',
         'equipe' => 'equipe', 'equipe_d_accueil' => 'equipe', 'ead' => 'equipe',
         'sujet_de_these' => 'sujet_these', 'sujet' => 'sujet_these', 'sujet_these' => 'sujet_these',
         'directeur_de_these' => 'directeur_these', 'directeur' => 'directeur_these', 'directeur_these' => 'directeur_these',
@@ -39,6 +39,15 @@ class AnalyserImportDoctorants
         'matricule' => 'matricule',
         'niveau' => 'niveau',
         'boursier' => 'est_boursier', 'bourse' => 'est_boursier', 'est_boursier' => 'est_boursier',
+        /* Colonnes du canevas du Ministère */
+        'nom_et_prenom_de_mere' => 'nom_mere', 'nom_de_la_mere' => 'nom_mere', 'mere' => 'nom_mere',
+        'date_de_delivrance' => 'piece_delivree_le', 'lieu_de_delivrance' => 'piece_delivree_a',
+        'annee_d_obtention_du_bacc' => 'bac_annee', 'annee_d_obtention_du_bac' => 'bac_annee', 'annee_du_bac' => 'bac_annee',
+        'serie_du_bacc' => 'bac_serie', 'serie_du_bac' => 'bac_serie',
+        'code_de_redoublement' => 'code_redoublement',
+        'taux_de_bourse' => 'taux_bourse',
+        'date_de_depot_du_demande_de_bourse' => 'bourse_demandee_le', 'date_de_depot_de_la_demande_de_bourse' => 'bourse_demandee_le',
+        'reference_demande_de_bourse' => 'bourse_reference', 'reference_de_la_demande_de_bourse' => 'bourse_reference',
     ];
 
     /**
@@ -128,6 +137,8 @@ class AnalyserImportDoctorants
         $erreurs = [];
         $signales = [];
         $donnees = collect($valeurs)->only(['nom', 'prenoms', 'lieu_naissance', 'nationalite', 'numero_piece', 'adresse', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'matricule'])->all();
+        [$canevas, $erreurs, $signales] = ValeursCanevas::convertir($valeurs);
+        $donnees = [...$donnees, ...$canevas];
         $donnees['email'] = isset($valeurs['email']) ? mb_strtolower($valeurs['email']) : null;
         $donnees['telephone'] = Telephone::normaliser($valeurs['telephone'] ?? null);
 
@@ -150,7 +161,7 @@ class AnalyserImportDoctorants
         }
 
         if (isset($valeurs['date_naissance'])) {
-            $date = $this->lireDate($valeurs['date_naissance']);
+            $date = ValeursCanevas::date($valeurs['date_naissance']);
             if ($date) {
                 $donnees['date_naissance'] = $date;
             } else {
@@ -175,25 +186,16 @@ class AnalyserImportDoctorants
                 'annee_universitaire_id' => $annee?->id,
                 'niveau' => mb_strtoupper(str_replace(' ', '', $valeurs['niveau'])),
             ];
+
+            if (isset($valeurs['code_redoublement'])) {
+                $donnees['inscription']['code_redoublement'] = ValeursCanevas::codeRedoublement($valeurs['code_redoublement']);
+                if ($donnees['inscription']['code_redoublement'] === null) {
+                    $erreurs[] = "Code de redoublement inconnu : « {$valeurs['code_redoublement']} » (N, R ou T+).";
+                }
+            }
         }
 
         return [$donnees, $erreurs, $signales];
-    }
-
-    private function lireDate(string $valeur): ?string
-    {
-        foreach (['d/m/Y', 'j/n/Y', 'd-m-Y', 'Y-m-d', 'd.m.Y'] as $format) {
-            try {
-                $date = CarbonImmutable::createFromFormat('!'.$format, $valeur);
-            } catch (\Throwable) {
-                continue;
-            }
-            if ($date && $date->format($format) === $valeur) {
-                return $date->toDateString();
-            }
-        }
-
-        return null;
     }
 
     /** « EAD 1 », « ead1 » et « EAD-1 » désignent la même équipe. */

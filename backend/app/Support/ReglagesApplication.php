@@ -19,6 +19,11 @@ class ReglagesApplication
         'ecole.ministere' => "MINISTERE DE L'ENSEIGNEMENT SUPERIEUR ET DE LA RECHERCHE SCIENTIFIQUE",
         'ecole.arrete' => "Arrêté d'habilitation N° 12259-2022-MESupRES du 29 Avril 2022.",
         'ecole.description' => '',
+        /* En-tête de la liste du Ministère (canevas annuel) */
+        'ministere.localisation' => 'Mahajanga',
+        'ministere.domaine' => "(STECH) Science et Technologie, Sciences Sociales et Sciences de l'Homme",
+        'ministere.mention' => 'Génie du Vivant et Modelisation',
+        'ministere.type_formation' => 'Académique',
         'maintenance.message' => 'La plateforme est en maintenance. Elle sera de nouveau disponible très bientôt.',
     ];
 

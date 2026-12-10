@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, IdCard, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -115,6 +115,7 @@ function exporter(seulementSelection = false, format: 'xlsx' | 'csv' = 'xlsx') {
 }
 
 const importOuvert = ref(false)
+const ministereOuvert = ref(false)
 const delivrance = ref(false)
 const fraisSelection = ref(false)
 /* Ajouter une évaluation (PV) depuis la liste */
@@ -123,6 +124,23 @@ const doctorantEvalue = ref<{ id: string, nom_complet: string } | null>(null)
 function evaluer(doctorant: Doctorant) {
   doctorantEvalue.value = { id: doctorant.id, nom_complet: doctorant.nom_complet }
   evaluation.value = true
+}
+
+/* Bascule en dérogation : seulement une inscription D3 de l'année en cours, pas encore en dérogation (une ligne ou la sélection) */
+type PourDerogation = { id: string, nom_complet: string, inscription: NonNullable<Doctorant['inscription_courante']> }
+const derogation = ref(false)
+const pourDerogation = ref<PourDerogation[]>([])
+const derogationIgnores = ref(0)
+function peutPasserEnDerogation(doctorant: Doctorant): boolean {
+  const i = doctorant.inscription_courante
+  return !!i && i.niveau === 'D3' && !i.est_derogation && i.statut !== 'annulee'
+}
+const selectionDerogeable = computed(() => lignes.value.filter(d => selection.value.includes(d.id) && peutPasserEnDerogation(d)))
+function passerEnDerogation(doctorants: Doctorant[]) {
+  const retenus = doctorants.filter(peutPasserEnDerogation)
+  pourDerogation.value = retenus.map(d => ({ id: d.id, nom_complet: d.nom_complet, inscription: d.inscription_courante! }))
+  derogationIgnores.value = doctorants.length - retenus.length
+  derogation.value = true
 }
 
 async function renvoyerLien(doctorant: Doctorant) {
@@ -166,6 +184,10 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
             <DropdownMenuItem :disabled="!selection.length" @select="exporter(true)"><FileSpreadsheet /> La sélection ({{ selection.length }})</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem @select="exporter(false, 'csv')"><FileDown /> {{ filtresActifs ? 'La liste filtrée' : 'Toute la liste' }} en CSV</DropdownMenuItem>
+            <template v-if="estSuperAdmin">
+              <DropdownMenuSeparator />
+              <DropdownMenuItem @select="ministereOuvert = true"><Landmark /> Liste du Ministère (canevas)</DropdownMenuItem>
+            </template>
             <DropdownMenuSeparator />
             <DropdownMenuLabel class="text-xs font-normal text-slate-400">Pour importer</DropdownMenuLabel>
             <DropdownMenuItem as-child>
@@ -220,6 +242,7 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
           <span class="text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
           <Button v-if="estSuperAdmin" size="sm" @click="delivrance = true"><Stamp /> Délivrer un acte</Button>
           <Button v-if="estSuperAdmin" size="sm" variant="outline" @click="fraisSelection = true"><ReceiptText /> Ajouter un frais</Button>
+          <Button v-if="estSuperAdmin && selectionDerogeable.length" size="sm" variant="outline" @click="passerEnDerogation(lignes.filter(d => selection.includes(d.id)))"><Hourglass /> Passer en dérogation ({{ selectionDerogeable.length }})</Button>
           <Button size="sm" variant="outline" @click="exporter(true)"><FileSpreadsheet /> Exporter en Excel</Button>
           <Button v-if="estSuperAdmin" size="sm" variant="outline" as-child>
             <a :href="`/telechargements/cartes-doctorat.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><IdCard /> Cartes de doctorat</a>
@@ -369,6 +392,7 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
                         <DropdownMenuItem as-child><NuxtLink :to="`/doctorants/${doctorant.id}/modifier`"><Pencil /> Modifier</NuxtLink></DropdownMenuItem>
                         <DropdownMenuItem as-child><NuxtLink :to="`/doctorants/${doctorant.id}?inscrire=1`"><CalendarPlus /> Inscrire ou réinscrire</NuxtLink></DropdownMenuItem>
                         <DropdownMenuItem v-if="estSuperAdmin && doctorant.statut !== 'candidat'" @select="evaluer(doctorant)"><ClipboardCheck /> Ajouter une évaluation</DropdownMenuItem>
+                        <DropdownMenuItem v-if="estSuperAdmin && peutPasserEnDerogation(doctorant)" @select="passerEnDerogation([doctorant])"><Hourglass /> Passer en dérogation</DropdownMenuItem>
                         <DropdownMenuItem v-if="estSuperAdmin && doctorant.dernier_pv_id" as-child><a :href="`/telechargements/proces-verbaux/${doctorant.dernier_pv_id}.pdf`" target="_blank" rel="noopener"><Printer /> Imprimer le dernier PV</a></DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem @select="renvoyerLien(doctorant)"><Send /> Renvoyer le lien d'accès</DropdownMenuItem>
@@ -414,6 +438,8 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
     </div>
 
     <DialogueImport v-if="estSuperAdmin" v-model:open="importOuvert" @importe="actualiser()" />
+    <DialogueListeMinistere v-if="estSuperAdmin" v-model:open="ministereOuvert" />
+    <DialogueDerogation v-if="estSuperAdmin" v-model:open="derogation" :doctorants="pourDerogation" :ignores="derogationIgnores" @basculee="actualiser()" />
     <DialogueFrais v-if="estSuperAdmin" v-model:open="fraisSelection" :doctorants="lignes.filter(d => selection.includes(d.id)).map(d => ({ id: d.id, nom_complet: d.nom_complet }))" @ajoute="actualiser()" />
     <DialogueProcesVerbal v-if="estSuperAdmin" v-model:open="evaluation" :doctorant="doctorantEvalue" @enregistre="() => { clearNuxtData(`proces-verbaux-${doctorantEvalue?.id}`); actualiser() }" />
     <DialogueDelivrance v-if="estSuperAdmin" v-model:open="delivrance" :doctorants="lignes.filter(d => selection.includes(d.id)).map(d => ({ id: d.id, nom_complet: d.nom_complet }))" />

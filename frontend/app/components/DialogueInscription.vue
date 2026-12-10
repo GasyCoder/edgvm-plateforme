@@ -31,6 +31,8 @@ const vide = () => ({
   decision_derogation: '',
   date_decision_derogation: '',
   statut: 'validee' as string,
+  /* « aucun » : non précisé (une première inscription reçoit « N (Nouveau) ») */
+  code_redoublement: 'aucun' as string,
 })
 const formulaire = reactive(vide())
 
@@ -47,6 +49,7 @@ watch(ouvert, (estOuvert) => {
         decision_derogation: inscription.decision_derogation ?? '',
         date_decision_derogation: inscription.date_decision_derogation ?? '',
         statut: inscription.statut,
+        code_redoublement: inscription.code_redoublement ?? 'aucun',
       }
     : {
         ...vide(),
@@ -68,6 +71,7 @@ async function enregistrer() {
     decision_derogation: formulaire.decision_derogation || null,
     date_decision_derogation: formulaire.date_decision_derogation || null,
     motif_derogation: formulaire.motif_derogation || null,
+    code_redoublement: formulaire.code_redoublement === 'aucun' ? null : formulaire.code_redoublement,
   }
   try {
     await (props.inscription
@@ -155,7 +159,17 @@ async function supprimer() {
         </div>
 
         <div class="grid gap-4 sm:grid-cols-2">
-
+          <ChampFormulaire libelle="Code de redoublement" pour="code-redoublement" :erreur="erreurs.code_redoublement" aide="Liste du Ministère.">
+            <Select v-model="formulaire.code_redoublement">
+              <SelectTrigger id="code-redoublement" class="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="aucun">{{ inscription ? 'Non précisé' : 'Automatique (N si première inscription)' }}</SelectItem>
+                <SelectItem value="nouveau">N (Nouveau)</SelectItem>
+                <SelectItem value="redoublant">R (Redoublant)</SelectItem>
+                <SelectItem value="triplant">T+ (Triplant ou plus)</SelectItem>
+              </SelectContent>
+            </Select>
+          </ChampFormulaire>
           <ChampFormulaire libelle="Statut" pour="statut" :erreur="erreurs.statut" requis>
             <Select v-model="formulaire.statut">
               <SelectTrigger id="statut" class="w-full"><SelectValue /></SelectTrigger>

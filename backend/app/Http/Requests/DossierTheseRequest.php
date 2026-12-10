@@ -50,6 +50,12 @@ class DossierTheseRequest extends FormRequest
                 return;
             }
 
+            if (! $this->doctorant()->parcoursTheseOuvert()) {
+                $validator->errors()->add('parcours', 'Le parcours de la thèse s\'ouvre à partir du D3.');
+
+                return;
+            }
+
             $d = $this->etatFinal();
             $avant = fn (?string $a, ?string $b): bool => $a !== null && $b !== null && $a < $b;
 

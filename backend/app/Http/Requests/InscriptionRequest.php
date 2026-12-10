@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\CodeRedoublement;
 use App\Enums\NiveauDoctorat;
 use App\Enums\StatutInscription;
 use App\Models\Doctorant;
@@ -51,6 +52,7 @@ class InscriptionRequest extends FormRequest
             'date_decision_derogation' => ['nullable', 'required_with:decision_derogation', 'date'],
             'statut' => ['required', Rule::enum(StatutInscription::class)],
             'date_inscription' => ['nullable', 'date'],
+            'code_redoublement' => ['nullable', Rule::enum(CodeRedoublement::class)],
         ];
     }
 

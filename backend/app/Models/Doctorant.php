@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Anomalies\ControleAnomalies;
 use App\Enums\CorrectionsThese;
 use App\Enums\DecisionCandidature;
+use App\Enums\NiveauDoctorat;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
 use App\Enums\StatutSeance;
@@ -22,12 +24,20 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable([
     'user_id', 'matricule', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
-    'numero_piece', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
+    'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
 ])]
 class Doctorant extends Model
 {
     /** @use HasFactory<DoctorantFactory> */
     use HasFactory, HasUuids;
+
+    /**
+     * Chaque enregistrement du dossier relance ses contrôles d'anomalies.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn (Doctorant $doctorant) => ControleAnomalies::apresEnregistrement($doctorant));
+    }
 
     /**
      * L'UUID sert d'identifiant public ; l'id reste la clé interne.
@@ -46,6 +56,10 @@ class Doctorant extends Model
     {
         return [
             'date_naissance' => 'date',
+            'piece_delivree_le' => 'date',
+            'bac_annee' => 'integer',
+            'taux_bourse' => 'integer',
+            'bourse_demandee_le' => 'date',
             'statut' => StatutDoctorant::class,
             'candidature_le' => 'date',
             'decision_candidature' => DecisionCandidature::class,
@@ -168,6 +182,20 @@ class Doctorant extends Model
     }
 
     /**
+     * Le parcours de la thèse (livre, commission de lecture, corrections, livre final) s'ouvre en D3 :
+     * une inscription D3 non annulée, ou une étape déjà enregistrée (dossier antérieur).
+     */
+    public function parcoursTheseOuvert(): bool
+    {
+        $etapeEnregistree = $this->livre_depose_le !== null || $this->lecture_le !== null
+            || $this->corrections_validees_le !== null || $this->livre_final_depose_le !== null;
+
+        return $etapeEnregistree
+            || $this->commissionLecture()->exists()
+            || $this->inscriptions()->where('niveau', NiveauDoctorat::D3)->where('statut', '!=', StatutInscription::Annulee)->exists();
+    }
+
+    /**
      * PV d'évaluation (séminaires, états d'avancement), du plus récent au plus ancien.
      *
      * @return HasMany<ProcesVerbal, $this>
@@ -175,6 +203,16 @@ class Doctorant extends Model
     public function procesVerbaux(): HasMany
     {
         return $this->hasMany(ProcesVerbal::class)->latest('evalue_le')->latest('id');
+    }
+
+    /**
+     * Anomalies dont ce dossier est le sujet principal.
+     *
+     * @return HasMany<Anomalie, $this>
+     */
+    public function anomalies(): HasMany
+    {
+        return $this->hasMany(Anomalie::class);
     }
 
     public function passagesSoutenance(): HasMany

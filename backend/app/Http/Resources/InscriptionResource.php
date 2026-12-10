@@ -35,9 +35,15 @@ class InscriptionResource extends JsonResource
             'niveau_aff' => $this->niveauAffiche($this->rangDerogation),
             'type' => $this->type->value,
             'type_libelle' => $this->type->libelle(),
+            'code_redoublement' => $this->code_redoublement?->value,
+            'code_redoublement_libelle' => $this->code_redoublement?->libelle(),
             'est_derogation' => $this->est_derogation,
             'derogation_en_attente' => $this->derogationEnAttenteDeDecision(),
             'motif_derogation' => $this->when($voitMontants, $this->motif_derogation),
+            'duree_derogation_mois' => $this->duree_derogation_mois,
+            'demande_derogation' => $this->when($voitMontants && $this->relationLoaded('demandeDerogation'), fn () => $this->demandeDerogation
+                ? new PieceJointeResource($this->demandeDerogation)
+                : null),
             'decision_derogation' => $this->decision_derogation,
             'date_decision_derogation' => $this->date_decision_derogation?->toDateString(),
             'statut' => $this->statut->value,

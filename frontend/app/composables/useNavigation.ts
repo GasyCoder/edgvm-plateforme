@@ -1,4 +1,4 @@
-import { CalendarRange, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
+import { CalendarRange, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { Role } from '~/types'
 
@@ -11,6 +11,8 @@ export interface LienNavigation {
   section: string
   /** Affiché dans le menu du bas sur mobile */
   enBas?: boolean
+  /** Pastille à côté du libellé */
+  badge?: 'anomalies'
 }
 
 const LIENS: LienNavigation[] = [
@@ -27,6 +29,7 @@ const LIENS: LienNavigation[] = [
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
   { libelle: "Modèles d'actes", court: 'Modèles', vers: '/actes/modeles', icone: FilePen, roles: ['super_admin'], section: 'Actes administratifs' },
   { libelle: 'Mes actes', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['doctorant'], section: 'Mon espace', enBas: true },
+  { libelle: 'Anomalies', vers: '/anomalies', icone: TriangleAlert, roles: ['super_admin'], section: 'Administration', badge: 'anomalies' },
   { libelle: 'Utilisateurs', vers: '/utilisateurs', icone: UserCog, roles: ['super_admin'], section: 'Administration' },
   { libelle: 'Paramètres', vers: '/parametres', icone: Settings2, roles: ['super_admin'], section: 'Administration' },
   { libelle: 'Années universitaires', court: 'Années', vers: '/annees', icone: CalendarRange, roles: ['super_admin'], section: 'Administration' },

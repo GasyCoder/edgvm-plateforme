@@ -14,6 +14,10 @@ interface Rapport {
   crees: number
   apercu: Array<{ ligne: number, libelle: string, email: string | null, niveau: string | null }>
   erreurs: Array<{ ligne: number, libelle: string, erreurs: string[] }>
+  /* Anomalies créées par l'import (écarts, cartes en double, personnes introuvables, contrôles des dossiers) */
+  anomalies?: number
+  /* Mise à jour : lignes sans dossier correspondant, notées comme anomalies à l'enregistrement */
+  introuvables?: Array<{ ligne: number, libelle: string }>
 }
 
 /**
@@ -26,12 +30,19 @@ const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ importe: [] }>()
 
 const api = useApi()
+const { rafraichir: rafraichirAnomalies } = useAnomalies()
 const fichier = ref<File | null>(null)
 const invitation = ref(true)
 /* Année des inscriptions (colonne Niveau) : l'année en cours par défaut, ou une année passée pour reprendre une ancienne liste */
 const { annees, anneeCourante } = useReferentiels()
 const anneeChoisie = ref<string>('')
 const sansFrais = ref(false)
+/* Mise à jour : compléter des dossiers existants (retrouvés par e-mail) au lieu d'en créer */
+const miseAJour = ref(false)
+watch(miseAJour, () => { rapport.value = null; erreur.value = '' })
+const libelleAction = (nombre: number) => miseAJour.value
+  ? `Mettre à jour ${nombre} dossier${nombre > 1 ? 's' : ''}`
+  : `Importer ${nombre} ${nom(nombre)}`
 const anneePassee = computed(() => {
   const choisie = annees.value.find(a => String(a.id) === anneeChoisie.value)
   return !!choisie && !!anneeCourante.value && choisie.debut < anneeCourante.value.debut
@@ -50,6 +61,7 @@ watch(ouvert, (estOuvert) => {
     erreur.value = ''
     anneeChoisie.value = anneeCourante.value ? String(anneeCourante.value.id) : ''
     sansFrais.value = false
+    miseAJour.value = false
   }
 })
 
@@ -72,13 +84,27 @@ async function envoyer(simulation: boolean) {
   donnees.append('candidats', props.candidats ? '1' : '0')
   if (!props.candidats && anneeChoisie.value) donnees.append('annee_universitaire_id', anneeChoisie.value)
   donnees.append('sans_frais', !props.candidats && sansFrais.value ? '1' : '0')
+  donnees.append('mise_a_jour', !props.candidats && miseAJour.value ? '1' : '0')
   try {
     const reponse = await api<{ data: Rapport }>('/api/doctorants/import', { method: 'POST', body: donnees })
     if (simulation) {
       rapport.value = reponse.data
     }
     else {
-      toast.success(`${reponse.data.crees} ${nom(reponse.data.crees)} importé${reponse.data.crees > 1 ? 's' : ''}.`)
+      const n = reponse.data.crees
+      const message = miseAJour.value ? `${n} dossier${n > 1 ? 's' : ''} mis à jour.` : `${n} ${nom(n)} importé${n > 1 ? 's' : ''}.`
+      const anomalies = reponse.data.anomalies ?? 0
+      if (anomalies > 0) {
+        toast.success(message, {
+          description: `${anomalies} anomalie${anomalies > 1 ? 's' : ''} à vérifier.`,
+          action: { label: 'Voir', onClick: () => navigateTo('/anomalies') },
+          duration: 10000,
+        })
+        rafraichirAnomalies()
+      }
+      else {
+        toast.success(message)
+      }
       ouvert.value = false
       emit('importe')
     }
@@ -97,14 +123,26 @@ async function envoyer(simulation: boolean) {
     <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{{ candidats ? 'Importer des candidats' : 'Importer des doctorants' }}</DialogTitle>
-        <DialogDescription>
+        <DialogDescription v-if="miseAJour">
+          Fichier CSV. Chaque ligne est retrouvée par l'E-mail du doctorant ; seules les colonnes remplies sont modifiées :
+          Matricule, Lieu de naissance, Sujet de thèse, Directeur de thèse, Co-directeur, Co-encadrant.
+        </DialogDescription>
+        <DialogDescription v-else>
           Fichier CSV (dans Excel : Fichier, Enregistrer sous, « CSV UTF-8 »). Colonnes obligatoires : Nom, E-mail, Équipe.
           <template v-if="candidats"> Les colonnes Niveau et Matricule sont ignorées : un candidat reçoit un numéro provisoire, et son matricule à l'admission.</template>
         </DialogDescription>
       </DialogHeader>
 
       <div class="grid gap-4">
-        <a :href="candidats ? '/telechargements/modele-import-candidats.csv' : '/telechargements/modele-import-doctorants.csv'" class="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700">
+        <div v-if="!candidats" class="flex items-start justify-between gap-4 rounded-md border p-4">
+          <div>
+            <Label for="import-mise-a-jour">Compléter des dossiers existants</Label>
+            <p class="mt-1 text-xs text-slate-400">Aucun dossier créé : ajoute la thèse, les encadrants ou le matricule aux doctorants déjà enregistrés.</p>
+          </div>
+          <Switch id="import-mise-a-jour" v-model="miseAJour" />
+        </div>
+
+        <a v-if="!miseAJour" :href="candidats ? '/telechargements/modele-import-candidats.csv' : '/telechargements/modele-import-doctorants.csv'" class="inline-flex w-fit items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700">
           <Download class="size-4" /> Télécharger le modèle à remplir
         </a>
 
@@ -126,7 +164,7 @@ async function envoyer(simulation: boolean) {
 
         <p v-if="erreur" class="flex gap-2 rounded-md bg-red-50 p-3 text-sm text-destructive"><TriangleAlert class="size-4 flex-none" />{{ erreur }}</p>
 
-        <div v-if="!candidats" class="grid gap-4 rounded-md border p-4 sm:grid-cols-2">
+        <div v-if="!candidats && !miseAJour" class="grid gap-4 rounded-md border p-4 sm:grid-cols-2">
           <div class="grid content-start gap-2">
             <Label for="import-annee">Année des inscriptions (colonne Niveau)</Label>
             <Select v-model="anneeChoisie" @update:model-value="rapport = null">
@@ -145,7 +183,7 @@ async function envoyer(simulation: boolean) {
           </div>
         </div>
 
-        <div v-if="!candidats" class="flex items-start justify-between gap-4 rounded-md border p-4">
+        <div v-if="!candidats && !miseAJour" class="flex items-start justify-between gap-4 rounded-md border p-4">
           <div>
             <Label for="import-invitation">Envoyer le lien d'accès</Label>
             <p class="mt-1 text-xs text-slate-400">Chaque doctorant importé reçoit un e-mail pour choisir son mot de passe.</p>
@@ -156,12 +194,12 @@ async function envoyer(simulation: boolean) {
         <div v-if="rapport" class="grid gap-3">
           <div class="grid grid-cols-3 gap-3 text-center">
             <div class="rounded-md border p-3"><p class="text-2xl font-bold text-slate-700">{{ rapport.total }}</p><p class="text-xs text-slate-400">lignes lues</p></div>
-            <div class="rounded-md border border-leaf-400/50 bg-leaf-50 p-3"><p class="text-2xl font-bold text-leaf-600">{{ rapport.valides }}</p><p class="text-xs text-slate-500">prêtes à importer</p></div>
+            <div class="rounded-md border border-leaf-400/50 bg-leaf-50 p-3"><p class="text-2xl font-bold text-leaf-600">{{ rapport.valides }}</p><p class="text-xs text-slate-500">{{ miseAJour ? 'dossiers retrouvés' : 'prêtes à importer' }}</p></div>
             <div class="rounded-md border p-3" :class="rapport.erreurs.length ? 'border-red-200 bg-red-50' : ''"><p class="text-2xl font-bold" :class="rapport.erreurs.length ? 'text-destructive' : 'text-slate-700'">{{ rapport.erreurs.length }}</p><p class="text-xs text-slate-500">avec erreurs</p></div>
           </div>
 
           <div v-if="rapport.erreurs.length" class="max-h-56 overflow-y-auto rounded-md border">
-            <p class="sticky top-0 border-b bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Lignes à corriger (non importées)</p>
+            <p class="sticky top-0 border-b bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Lignes à corriger ({{ miseAJour ? 'ignorées' : 'non importées' }})</p>
             <div v-for="ligne in rapport.erreurs" :key="ligne.ligne" class="border-b px-4 py-2.5 text-sm last:border-b-0">
               <p class="font-medium text-slate-700">Ligne {{ ligne.ligne }} : {{ ligne.libelle }}</p>
               <ul class="mt-1 list-disc ps-5 text-destructive">
@@ -170,8 +208,16 @@ async function envoyer(simulation: boolean) {
             </div>
           </div>
 
+          <div v-if="rapport.introuvables?.length" class="max-h-44 overflow-y-auto rounded-md border border-sun-300">
+            <p class="sticky top-0 border-b border-sun-300 bg-sun-50 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-sun-700">Sans dossier correspondant ({{ rapport.introuvables.length }})</p>
+            <p class="border-b px-4 py-2 text-xs text-slate-500">Aucun doctorant avec cet e-mail. Elles iront dans les anomalies : vous pourrez créer le dossier ou les rattacher.</p>
+            <div v-for="ligne in rapport.introuvables" :key="ligne.ligne" class="border-b px-4 py-2 text-sm last:border-b-0">
+              Ligne {{ ligne.ligne }} : {{ ligne.libelle }}
+            </div>
+          </div>
+
           <div v-if="rapport.apercu.length" class="max-h-44 overflow-y-auto rounded-md border">
-            <p class="sticky top-0 border-b bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">Prêtes à importer</p>
+            <p class="sticky top-0 border-b bg-white px-4 py-2 text-xs font-semibold uppercase tracking-wider text-slate-400">{{ miseAJour ? 'Dossiers à compléter' : 'Prêtes à importer' }}</p>
             <div v-for="ligne in rapport.apercu" :key="ligne.ligne" class="flex items-center gap-3 border-b px-4 py-2 text-sm last:border-b-0">
               <CircleCheck class="size-4 flex-none text-leaf-600" />
               <span class="min-w-0 flex-1 truncate">{{ ligne.libelle }} <span class="text-slate-400">{{ ligne.email }}</span></span>
@@ -186,9 +232,9 @@ async function envoyer(simulation: boolean) {
         <Button v-if="!rapport" :disabled="!fichier || envoi" @click="envoyer(true)">
           <Loader2 v-if="envoi" class="animate-spin" /> Vérifier le fichier
         </Button>
-        <Button v-else :disabled="!rapport.valides || envoi" @click="envoyer(false)">
+        <Button v-else :disabled="(!rapport.valides && !rapport.introuvables?.length) || envoi" @click="envoyer(false)">
           <Loader2 v-if="envoi" class="animate-spin" />
-          Importer {{ rapport.valides }} {{ nom(rapport.valides) }}
+          {{ libelleAction(rapport.valides) }}
         </Button>
       </DialogFooter>
     </DialogContent>

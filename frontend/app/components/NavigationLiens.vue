@@ -6,6 +6,8 @@
 defineProps<{ compact?: boolean }>()
 const emit = defineEmits<{ choisi: [] }>()
 const { sections, estActif } = useNavigation()
+const { compte: anomalies, rafraichir } = useAnomalies()
+onMounted(rafraichir)
 </script>
 
 <template>
@@ -38,6 +40,12 @@ const { sections, estActif } = useNavigation()
               class="whitespace-nowrap text-[15px] tracking-tight transition-all"
               :class="[estActif(lien.vers) ? 'text-brand-800' : 'text-slate-600 group-hover:text-slate-800', compact ? 'opacity-0' : '']"
             >{{ lien.libelle }}</span>
+            <span
+              v-if="lien.badge === 'anomalies' && anomalies > 0"
+              class="ms-auto rounded-full bg-sun-300 px-1.5 text-xs font-bold tabular-nums text-slate-800 transition-opacity"
+              :class="compact ? 'absolute end-1 top-1 opacity-100' : ''"
+              :aria-label="`${anomalies} à traiter`"
+            >{{ anomalies }}</span>
           </NuxtLink>
         </li>
       </ul>

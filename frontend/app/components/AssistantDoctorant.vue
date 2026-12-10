@@ -38,6 +38,8 @@ const { equipes, annees, anneeCourante } = useReferentiels()
 const vide = () => ({
   nom: '', prenoms: '', genre: null as string | null, date_naissance: '', lieu_naissance: '', nationalite: 'Malagasy',
   numero_piece: '', adresse: '', email: '', telephone: '', envoyer_invitation: true,
+  nom_mere: '', piece_delivree_le: '', piece_delivree_a: '', bac_annee: '' as string | number, bac_serie: '',
+  taux_bourse: '' as string | number, bourse_demandee_le: '', bourse_reference: '',
   equipe_accueil_id: null as number | null, sujet_these: '', directeur_these: '', co_directeur: '', co_encadrant: '',
   inscrire: true, inscription: { annee_universitaire_id: null as number | null, niveau: 'D1' },
   matricule: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, visible_annuaire: false, observation: '',
@@ -46,6 +48,9 @@ const depuisDossier = (d: Doctorant) => ({
   ...vide(),
   nom: d.nom, prenoms: d.prenoms ?? '', genre: d.genre ?? null, date_naissance: d.date_naissance ?? '', lieu_naissance: d.lieu_naissance ?? '',
   nationalite: d.nationalite ?? '', numero_piece: d.numero_piece ?? '', adresse: d.adresse ?? '', email: d.email ?? '', telephone: d.telephone ?? '',
+  nom_mere: d.nom_mere ?? '', piece_delivree_le: d.piece_delivree_le ?? '', piece_delivree_a: d.piece_delivree_a ?? '',
+  bac_annee: d.bac_annee ?? '', bac_serie: d.bac_serie ?? '',
+  taux_bourse: d.taux_bourse ?? '', bourse_demandee_le: d.bourse_demandee_le ?? '', bourse_reference: d.bourse_reference ?? '',
   equipe_accueil_id: d.equipe?.id ?? null, sujet_these: d.sujet_these ?? '', directeur_these: d.directeur_these ?? '', co_directeur: d.co_directeur ?? '', co_encadrant: d.co_encadrant ?? '',
   inscrire: false, matricule: d.matricule, statut: d.statut, est_boursier: d.est_boursier, visible_annuaire: d.visible_annuaire, observation: d.observation ?? '',
 })
@@ -91,7 +96,7 @@ const etapeDuChamp = (champ: string) => {
   const racine = champ.split('.')[0]!
   if (['email', 'telephone', 'envoyer_invitation'].includes(racine)) return 1
   if (['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'].includes(racine)) return 2
-  if (['inscription', 'matricule', 'statut', 'est_boursier', 'visible_annuaire', 'observation'].includes(racine)) return 3
+  if (['inscription', 'matricule', 'statut', 'est_boursier', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'].includes(racine)) return 3
   return 0
 }
 
@@ -179,7 +184,10 @@ const recapitulatif = computed(() => [
     ['Genre', formulaire.genre === 'F' ? 'Féminin' : formulaire.genre === 'M' ? 'Masculin' : ''],
     ['Naissance', [formaterDate(formulaire.date_naissance), formulaire.lieu_naissance].filter(Boolean).join(' à ')],
     ['Nationalité', formulaire.nationalite],
+    ['Mère', formulaire.nom_mere],
     ['CIN ou passeport', formulaire.numero_piece],
+    ['Délivrance', [formaterDate(formulaire.piece_delivree_le), formulaire.piece_delivree_a].filter(Boolean).join(' à ')],
+    ['Baccalauréat', [formulaire.bac_serie && `Série ${formulaire.bac_serie}`, formulaire.bac_annee && String(formulaire.bac_annee)].filter(Boolean).join(', ')],
     ['Adresse', formulaire.adresse],
   ] },
   { etape: 1, titre: 'Contact et accès', lignes: [
@@ -198,7 +206,9 @@ const recapitulatif = computed(() => [
     ['Inscription', modification.value || candidat.value ? '' : formulaire.inscrire ? `${anneeChoisie.value?.libelle ?? ''}, ${formulaire.inscription.niveau} (droits selon les tarifs)` : 'Pas pour le moment'],
     ['Statut', modification.value && !candidat.value ? STATUTS.find(([v]) => v === formulaire.statut)?.[1] ?? '' : ''],
     ['Matricule', candidat.value ? (formulaire.matricule || 'Numéro provisoire, matricule à l\'admission') : (formulaire.matricule || 'Attribué automatiquement')],
-    ['Bourse', formulaire.est_boursier ? 'Boursier' : 'Non boursier'],
+    ['Bourse', formulaire.est_boursier
+      ? ['Boursier', formulaire.taux_bourse !== '' && `${formulaire.taux_bourse} %`, formulaire.bourse_reference && `réf. ${formulaire.bourse_reference}`].filter(Boolean).join(', ')
+      : 'Non boursier'],
     ['Annuaire du site', formulaire.visible_annuaire ? 'Visible' : 'Non visible'],
     ['Observation', formulaire.observation],
   ] },
@@ -284,8 +294,26 @@ const recapitulatif = computed(() => [
             <ChampFormulaire libelle="Nationalité" pour="nationalite" :erreur="erreurs.nationalite">
               <Input id="nationalite" v-model="formulaire.nationalite" />
             </ChampFormulaire>
+            <ChampFormulaire libelle="Nom et prénom de la mère" pour="mere" :erreur="erreurs.nom_mere">
+              <Input id="mere" v-model="formulaire.nom_mere" />
+            </ChampFormulaire>
             <ChampFormulaire libelle="CIN ou passeport" pour="piece" :erreur="erreurs.numero_piece">
               <Input id="piece" v-model="formulaire.numero_piece" />
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Délivrée le" pour="delivrance" :erreur="erreurs.piece_delivree_le">
+              <Input id="delivrance" v-model="formulaire.piece_delivree_le" type="date" :aria-invalid="!!erreurs.piece_delivree_le" />
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Délivrée à" pour="lieu-delivrance" :erreur="erreurs.piece_delivree_a">
+              <Input id="lieu-delivrance" v-model="formulaire.piece_delivree_a" />
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Année du bac" pour="bac-annee" :erreur="erreurs.bac_annee">
+              <Input id="bac-annee" v-model="formulaire.bac_annee" type="number" inputmode="numeric" min="1950" :max="new Date().getFullYear()" :aria-invalid="!!erreurs.bac_annee" />
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Série du bac" pour="bac-serie" :erreur="erreurs.bac_serie" aide="D, A1, A2, C, S, L, OSE, Technique...">
+              <Input id="bac-serie" v-model="formulaire.bac_serie" list="series-bac" />
+              <datalist id="series-bac">
+                <option v-for="serie in ['A1', 'A2', 'C', 'D', 'L', 'S', 'OSE', 'Tech. Génie civil', 'Tech. Industriel', 'Tech. Tertiaire']" :key="serie" :value="serie" />
+              </datalist>
             </ChampFormulaire>
             <ChampFormulaire libelle="Adresse" pour="adresse" :erreur="erreurs.adresse">
               <Input id="adresse" v-model="formulaire.adresse" autocomplete="street-address" />
@@ -387,6 +415,17 @@ const recapitulatif = computed(() => [
                 </div>
                 <Switch id="boursier" v-model="formulaire.est_boursier" />
               </div>
+              <template v-if="formulaire.est_boursier">
+                <ChampFormulaire libelle="Taux de bourse (%)" pour="taux-bourse" :erreur="erreurs.taux_bourse">
+                  <Input id="taux-bourse" v-model="formulaire.taux_bourse" type="number" inputmode="numeric" min="0" max="100" :aria-invalid="!!erreurs.taux_bourse" />
+                </ChampFormulaire>
+                <ChampFormulaire libelle="Demande de bourse déposée le" pour="bourse-date" :erreur="erreurs.bourse_demandee_le">
+                  <Input id="bourse-date" v-model="formulaire.bourse_demandee_le" type="date" />
+                </ChampFormulaire>
+                <ChampFormulaire libelle="Référence de la demande" pour="bourse-reference" :erreur="erreurs.bourse_reference">
+                  <Input id="bourse-reference" v-model="formulaire.bourse_reference" />
+                </ChampFormulaire>
+              </template>
               <div class="flex items-start justify-between gap-4 rounded-md border p-4">
                 <div>
                   <Label for="annuaire">Visible dans l'annuaire du site</Label>

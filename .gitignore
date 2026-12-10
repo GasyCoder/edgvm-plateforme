@@ -17,3 +17,6 @@ Thumbs.db
 # Fiches papier remplies (données réelles de doctorants)
 /modèle-PV-doctorants/
 /data-doctorant-caneva/
+
+# Espace de travail des plans (agents)
+/.superpowers/

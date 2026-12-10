@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\ActeController;
 use App\Http\Controllers\Api\ActivationCompteController;
 use App\Http\Controllers\Api\AnneeUniversitaireController;
+use App\Http\Controllers\Api\AnomalieController;
 use App\Http\Controllers\Api\ApiPubliqueController;
 use App\Http\Controllers\Api\AuthentificationController;
 use App\Http\Controllers\Api\CandidatController;
@@ -81,6 +82,15 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
 
     Route::get('/tableau-de-bord', TableauDeBordController::class)->name('tableau-de-bord');
 
+    Route::get('/anomalies', [AnomalieController::class, 'index'])->name('anomalies.index');
+    Route::get('/anomalies/compte', [AnomalieController::class, 'compte'])->name('anomalies.compte');
+    Route::post('/anomalies/reparer-tout', [AnomalieController::class, 'reparerTout'])->name('anomalies.reparer-tout');
+    Route::post('/anomalies/{anomalie}/reparer', [AnomalieController::class, 'reparer'])->name('anomalies.reparer');
+    Route::post('/anomalies/{anomalie}/choisir', [AnomalieController::class, 'choisir'])->name('anomalies.choisir');
+    Route::post('/anomalies/{anomalie}/ignorer', [AnomalieController::class, 'ignorer'])->name('anomalies.ignorer');
+    Route::get('/anomalies/{anomalie}/fusion', [AnomalieController::class, 'fusion'])->name('anomalies.fusion');
+    Route::post('/anomalies/{anomalie}/fusionner', [AnomalieController::class, 'fusionner'])->name('anomalies.fusionner');
+
     Route::post('/doctorants/import', [ImportExportDoctorantsController::class, 'importer'])->name('doctorants.import');
     Route::get('/doctorants/compteurs', [DoctorantController::class, 'compteurs'])->name('doctorants.compteurs');
     Route::apiResource('doctorants', DoctorantController::class)->except('destroy');
@@ -95,6 +105,8 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::post('/doctorants/{doctorant}/pieces', [PieceJointeController::class, 'store'])->name('pieces.store');
     Route::delete('/pieces/{piece}', [PieceJointeController::class, 'destroy'])->name('pieces.destroy');
     Route::put('/inscriptions/{inscription}', [InscriptionController::class, 'update'])->name('inscriptions.update');
+    Route::post('/inscriptions/derogations', [InscriptionController::class, 'basculerDerogations'])->name('inscriptions.derogations');
+    Route::post('/inscriptions/{inscription}/derogation', [InscriptionController::class, 'basculerDerogation'])->name('inscriptions.derogation');
     Route::delete('/inscriptions/{inscription}', [InscriptionController::class, 'destroy'])->name('inscriptions.destroy');
 
     Route::apiResource('equipes', EquipeAccueilController::class)

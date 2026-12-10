@@ -324,3 +324,29 @@ it('sends the deposited book to the reading committee members who were not infor
 
     $this->actingAs($doctorant->user)->postJson(route('doctorants.commission.informer', $doctorant))->assertForbidden();
 });
+
+it('opens the thesis path only from D3, on the server too', function (): void {
+    $d2 = Doctorant::factory()->dansEquipe($this->equipe)->create();
+    Inscription::factory()->for($d2)->for(AnneeUniversitaire::courante(), 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
+    $membre = MembreEquipe::factory()->for($this->equipe)->create();
+
+    $this->actingAs($this->admin)->putJson(route('doctorants.these', $d2), ['livre_depose_le' => '2026-11-20'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['parcours' => 'à partir du D3']);
+    $this->actingAs($this->admin)->putJson(route('doctorants.commission', $d2), ['membres' => [$membre->id]])
+        ->assertUnprocessable()->assertJsonValidationErrors(['parcours' => 'à partir du D3']);
+    expect($d2->fresh()->livre_depose_le)->toBeNull()
+        ->and($d2->commissionLecture()->count())->toBe(0);
+
+    $annulee = Doctorant::factory()->dansEquipe($this->equipe)->create();
+    Inscription::factory()->for($annulee)->for(AnneeUniversitaire::courante(), 'anneeUniversitaire')->niveau(NiveauDoctorat::D3)->create(['statut' => 'annulee']);
+    $this->actingAs($this->admin)->putJson(route('doctorants.these', $annulee), ['livre_depose_le' => '2026-11-20'])
+        ->assertUnprocessable()->assertJsonValidationErrors('parcours');
+});
+
+it('keeps a thesis path already started editable, whatever the level', function (): void {
+    $d2 = Doctorant::factory()->dansEquipe($this->equipe)->create(['livre_depose_le' => '2026-11-20']);
+    Inscription::factory()->for($d2)->for(AnneeUniversitaire::courante(), 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
+
+    $this->actingAs($this->admin)->putJson(route('doctorants.these', $d2), ['lecture_le' => '2026-11-25', 'lecture_corrections' => 'aucune'])
+        ->assertOk();
+});
