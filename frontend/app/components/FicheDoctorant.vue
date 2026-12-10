@@ -220,6 +220,8 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
         <PiecesJointes :doctorant-id="doctorant.id" :peut-ajouter="estSuperAdmin || utilisateur?.doctorant_id === doctorant.id" />
 
+        <DemandesDocumentsDoctorant v-if="utilisateur?.doctorant_id === doctorant.id" />
+
         <DocumentsEcoleDoctorant v-if="utilisateur?.doctorant_id === doctorant.id" />
       </div>
 

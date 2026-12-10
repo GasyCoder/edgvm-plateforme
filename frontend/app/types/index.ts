@@ -544,3 +544,34 @@ export interface DocumentEcole {
   url: string
   ajoute_le: string | null
 }
+
+export type StatutDemande = 'en_attente' | 'prete' | 'delivree' | 'remise' | 'refusee' | 'annulee'
+
+/** Demande d'un document par un doctorant (PDF ou original papier avec cachet) */
+export interface DemandeDocument {
+  id: number
+  document: string
+  modele_acte_id: number | null
+  format: 'pdf' | 'papier'
+  format_libelle: string
+  exemplaires: number
+  message: string | null
+  statut: StatutDemande
+  statut_libelle: string
+  motif_refus: string | null
+  acte: { id: number, pdf_url: string } | null
+  /** Présent pour la scolarité */
+  doctorant?: { id: string, nom_complet: string, matricule: string | null }
+  demandee_le: string | null
+  prete_le: string | null
+  remise_le: string | null
+  traitee_le: string | null
+}
+
+/** Document demandable : modèle d'acte actif, avec l'acte déjà délivré s'il existe */
+export interface DocumentDemandable {
+  id: number
+  code: string
+  nom: string
+  acte: { id: number, numero: string, pdf_url: string } | null
+}

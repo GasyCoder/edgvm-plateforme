@@ -8,15 +8,18 @@ const emit = defineEmits<{ choisi: [] }>()
 const { sections, estActif } = useNavigation()
 const { compte: anomalies, rafraichir } = useAnomalies()
 const { compte: evaluations, rafraichir: rafraichirEvaluations } = useEvaluations()
+const { compte: demandes, rafraichir: rafraichirDemandes } = useDemandes()
 onMounted(() => {
   rafraichir()
   rafraichirEvaluations()
+  rafraichirDemandes()
 })
 
 /** Pastilles du menu : anomalies à traiter, résultats d'évaluation à envoyer */
 const pastilles = computed<Record<string, { nombre: number, libelle: string }>>(() => ({
   anomalies: { nombre: anomalies.value, libelle: 'à traiter' },
   evaluations: { nombre: evaluations.value, libelle: 'à notifier' },
+  demandes: { nombre: demandes.value, libelle: 'en attente' },
 }))
 </script>
 
