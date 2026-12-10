@@ -254,6 +254,8 @@ it('prints every passage of the presentation when none is chosen, and flags the 
 
     $this->actingAs($this->admin)->getJson(route('doctorants.show', $candidat->uuid))
         ->assertJsonPath('data.candidature.presentations.0.passage_id', Passage::query()->where('doctorant_id', $candidat->id)->value('id'));
+    $this->actingAs($this->admin)->getJson(route('candidats.index'))
+        ->assertJsonPath('data.0.candidature.presentations.0.passage_id', Passage::query()->where('doctorant_id', $candidat->id)->value('id'));
 
     $this->actingAs($this->admin)->get(route('seances.fiches-candidature', $seance))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $this->actingAs($this->admin)->getJson(route('seances.show', $seance))->assertJsonPath('data.fiches_candidature', true);

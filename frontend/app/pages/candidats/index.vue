@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Plus, Presentation, Search, Upload, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Plus, Presentation, Printer, Search, Upload, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useDebounceFn } from '@vueuse/core'
@@ -76,6 +76,11 @@ const etat = (d: Doctorant) => d.candidature?.admis_le
       non_admis: { libelle: 'Non admis', classe: 'bg-red-50 text-destructive' },
     } as Record<string, { libelle: string, classe: string }>)[d.candidature?.decision ?? ''] ?? { libelle: 'En attente', classe: 'bg-gray-100 text-slate-600' }
 const derniere = (d: Doctorant) => d.candidature?.presentations?.[0]
+/* Fiche d'évaluation vierge pour le jury de la présentation à venir (pas encore de décision) */
+const aImprimer = (d: Doctorant) => { const p = derniere(d); return p && !p.decision ? p : undefined }
+function imprimerFiche(p: { seance_id: number, passage_id: number }) {
+  window.open(`/telechargements/seances/${p.seance_id}/fiches-candidature.pdf?passages[]=${p.passage_id}`, '_blank', 'noopener')
+}
 const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6'
 const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm:first:ps-6 sm:last:pe-6'
 </script>
@@ -159,6 +164,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               <th :class="th" class="hidden lg:table-cell">Projet de thèse</th>
               <th :class="th" class="hidden sm:table-cell">Dernière présentation</th>
               <th :class="th">État</th>
+              <th :class="th"><span class="sr-only">Fiche d'évaluation</span></th>
             </tr>
           </thead>
           <tbody v-if="data?.data.length">
@@ -180,6 +186,9 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <span v-else class="text-slate-400">Pas encore programmé</span>
               </td>
               <td :class="td"><span class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold" :class="etat(d).classe">{{ etat(d).libelle }}</span></td>
+              <td :class="td" class="text-right">
+                <Button v-if="aImprimer(d)" size="sm" variant="outline" title="Fiche d'évaluation pour le jury" @click="imprimerFiche(aImprimer(d)!)"><Printer /><span class="hidden xl:inline">Fiche</span></Button>
+              </td>
             </tr>
           </tbody>
         </table>

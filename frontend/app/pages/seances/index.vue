@@ -24,7 +24,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
 
 <template>
   <div>
-    <EnTetePage :titre="estDoctorant ? 'Mes séances' : 'Séances'" :description="estDoctorant ? 'Vos passages et les soutenances annoncées.' : 'Séminaires, états d\'avancement, présentations de projet et soutenances : programme, jury, convocations.'">
+    <EnTetePage :titre="estDoctorant ? 'Mes séances' : 'Séances'" :description="estDoctorant ? 'Vos passages et les soutenances annoncées.' : 'États d\'avancement, présentations de projet et autres séances : programme, jury, convocations.'">
       <template v-if="estSuperAdmin" #actions>
         <Button @click="dialogue = true"><Plus /> Nouvelle séance</Button>
       </template>
@@ -38,7 +38,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
     </Tabs>
 
     <SqueletteListe v-if="status === 'pending' && !data" :lignes="4" />
-    <EtatVide v-else-if="data && !data.data.length" :icone="Presentation" :titre="periode === 'a_venir' ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="estSuperAdmin && periode === 'a_venir' ? 'Créez un séminaire doctoral ou un état d\'avancement.' : undefined" />
+    <EtatVide v-else-if="data && !data.data.length" :icone="Presentation" :titre="periode === 'a_venir' ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="estSuperAdmin && periode === 'a_venir' ? 'Créez un état d\'avancement ou une présentation de projet.' : undefined" />
 
     <div v-else-if="data" class="grid gap-3">
       <NuxtLink

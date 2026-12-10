@@ -15,11 +15,14 @@ const props = defineProps<{ seance?: Seance | null }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ enregistre: [seance: Seance] }>()
 
-const TYPES: [TypeSeance, string][] = [['seminaire', 'Séminaire doctoral'], ['etat_avancement', "État d'avancement"], ['presentation_projet', 'Présentation de projet de thèse (candidats)'], ['soutenance', 'Soutenance de thèse'], ['autre', 'Autre communication']]
+/* Types proposés à la création ; une séance plus ancienne garde son type (séminaire, soutenance) à la modification */
+const TYPES_PROPOSES: [TypeSeance, string][] = [['etat_avancement', "État d'avancement"], ['presentation_projet', 'Présentation de projet de thèse (candidats)'], ['autre', 'Autres']]
+const ANCIENS_TYPES: [TypeSeance, string][] = [['seminaire', 'Séminaire doctoral'], ['soutenance', 'Soutenance de thèse']]
+const TYPES = computed(() => [...TYPES_PROPOSES, ...ANCIENS_TYPES.filter(([v]) => v === props.seance?.type)])
 
 const api = useApi()
 const { anneeCourante } = useReferentiels()
-const vide = () => ({ type: 'seminaire' as TypeSeance, titre: '', description: '', lieu: '', date: '', heure_debut: '08:00', duree_passage: 30, pause: 0, annee_universitaire_id: anneeCourante.value?.id ?? null as number | null, exige_paiement_solde: true })
+const vide = () => ({ type: 'etat_avancement' as TypeSeance, titre: '', description: '', lieu: '', date: '', heure_debut: '08:00', duree_passage: 30, pause: 0, annee_universitaire_id: anneeCourante.value?.id ?? null as number | null, exige_paiement_solde: true })
 const formulaire = reactive(vide())
 const erreurs = ref<Record<string, string>>({})
 const conflits = ref<string[]>([])
@@ -37,7 +40,7 @@ watch(ouvert, (estOuvert) => {
 
 /* Titre proposé d'après le type, tant qu'il n'a pas été écrit à la main */
 watch(() => formulaire.type, (type, avant) => {
-  const libelle = (t?: TypeSeance) => (TYPES.find(([v]) => v === t)?.[1] ?? '').replace(' (candidats)', '')
+  const libelle = (t?: TypeSeance) => t === 'autre' ? '' : ([...TYPES_PROPOSES, ...ANCIENS_TYPES].find(([v]) => v === t)?.[1] ?? '').replace(' (candidats)', '')
   if (!formulaire.titre || formulaire.titre === libelle(avant)) formulaire.titre = libelle(type)
   /* Une soutenance dure trois heures par défaut, sans règle de paiement */
   if (!props.seance && type === 'soutenance' && formulaire.duree_passage === 30) Object.assign(formulaire, { duree_passage: 180, exige_paiement_solde: false })
@@ -73,7 +76,7 @@ async function enregistrer() {
     <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{{ seance ? 'Modifier la séance' : 'Nouvelle séance' }}</DialogTitle>
-        <DialogDescription>Séminaire doctoral, état d'avancement... Les passages se placent ensuite à la suite, à partir de l'heure de début.</DialogDescription>
+        <DialogDescription>État d'avancement, présentation de projet de thèse... Les passages se placent ensuite à la suite, à partir de l'heure de début.</DialogDescription>
       </DialogHeader>
       <form id="form-seance" class="grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="enregistrer">
         <ChampFormulaire libelle="Type" pour="seance-type" :erreur="erreurs.type" requis>
