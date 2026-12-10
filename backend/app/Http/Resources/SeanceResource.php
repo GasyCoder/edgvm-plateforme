@@ -40,6 +40,7 @@ class SeanceResource extends JsonResource
             'pour_candidats' => $this->pourCandidats(),
             'est_soutenance' => $this->estSoutenance(),
             'fiches_evaluation' => ProcesVerbal::seanceConcernee($this->resource),
+            'fiches_candidature' => $this->pourCandidats(),
             'saisie_pv_ouverte' => ProcesVerbal::seanceConcernee($this->resource) && ! $this->date->isFuture(),
             'roles' => array_map(fn (RoleIntervenant $role) => ['valeur' => $role->value, 'libelle' => $role->libelle()], RoleIntervenant::pour($this->type)),
             'annoncee_le' => $this->annoncee_le?->toIso8601String(),

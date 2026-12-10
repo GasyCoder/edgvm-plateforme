@@ -4,7 +4,6 @@ namespace App\Actions;
 
 use App\Enums\DecisionCandidature;
 use App\Enums\NiveauDoctorat;
-use App\Enums\RoleIntervenant;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
 use App\Enums\TypeInscription;
@@ -13,14 +12,13 @@ use App\Exceptions\AdmissionImpossible;
 use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
-use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\Passage;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
+use App\Support\FichesCandidature;
 use App\Support\NumeroMatricule;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Le candidat admis par le jury devient doctorant, en une seule opération :
@@ -117,14 +115,11 @@ class AdmettreCandidat
     private function delivrerFiche(Doctorant $doctorant, AnneeUniversitaire $annee, Passage $passage, User $par): ?Acte
     {
         $modele = ModeleActe::query()->where('code', self::MODELE_FICHE)->where('actif', true)->first();
-        $jury = $passage->intervenants()->wherePivot('role', RoleIntervenant::Jury->value)->orderBy('intervenants_passage.id')->get()
-            ->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre())->take(3)->values();
+        $jury = FichesCandidature::examinateurs($passage);
 
         if ($modele === null || $jury->isEmpty()) {
             return null;
         }
-
-        $lieu = Str::lower(Str::ascii((string) $passage->seance?->lieu));
 
         try {
             return ($this->delivrerActe)($modele, $doctorant, $annee, [
@@ -135,7 +130,7 @@ class AdmettreCandidat
                 'examinateur_3' => $jury[2] ?? null,
                 'decision_examinateurs' => filled($passage->decision_observation) ? trim($passage->decision_observation) : 'Projet de recherche validé',
                 'decision_conseil' => 'Admission',
-                'modalite_audition' => Str::contains($lieu, ['en ligne', 'visio', 'distance']) ? 'EN LIGNE' : 'PRESENTIEL',
+                'modalite_audition' => FichesCandidature::modalite($passage->seance),
             ], $par);
         } catch (ActeImpossible) {
             return null;

@@ -73,6 +73,7 @@
             </tr>
         </table>
 
+        @unless ($vierge ?? false)
         <table class="pied">
             <tr>
                 @if ($page['qr'])
@@ -88,6 +89,7 @@
                 </td>
             </tr>
         </table>
+        @endunless
 
         @if ($apercu)
             <div class="filigrane apercu">APERÇU</div>

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
 use App\Notifications\DecisionCandidature;
 use App\Notifications\InvitationPlateforme;
+use App\Support\FichesCandidature;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -212,4 +213,56 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'modalite_audition' => 'PRESENTIEL',
         ]);
     Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => count($n->toMail($admis->fresh()->user)->rawAttachments) === 2);
+});
+
+it('prints blank candidacy evaluation sheets for the jury of a project presentation', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $autre = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+    $seance = presentation(['lieu' => 'Salle EDGVM']);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid, $autre->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RABE Hery'])->id, ['role' => 'jury']);
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Dr', 'nom' => 'SOA Lala'])->id, ['role' => 'moderateur']);
+
+    $this->actingAs($this->admin)->get(route('seances.fiches-candidature', [$seance, 'passages' => [$passage->id]]))
+        ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+    $html = FichesCandidature::html(collect([$passage]));
+    expect($html)->toContain(e("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT"))
+        ->toContain(e($candidat->nomComplet()))
+        ->toContain('Plantes du Boeny')
+        ->toContain(e($this->equipe->nom))
+        ->toContain('Date d\'audition : 10 décembre 2026')
+        ->toContain('Heure d\'audition : 08h00')
+        ->toContain('Examinateur 1 : Pr RABE Hery')
+        ->toContain('Examinateur 2 : '.FichesCandidature::POINTILLES)
+        ->toContain('Décision des examinateurs : <strong>'.FichesCandidature::POINTILLES)
+        ->toContain('Décision du Conseil de l\'École Doctorale : <strong>'.FichesCandidature::POINTILLES)
+        ->toContain('déroulée en PRESENTIEL')
+        ->not->toContain('SOA Lala')
+        ->not->toContain('N° ')
+        ->not->toContain('Authenticité')
+        ->not->toContain('APERÇU')
+        ->not->toContain('<img class="image-signature"');
+    expect(Acte::query()->count())->toBe(0);
+});
+
+it('prints every passage of the presentation when none is chosen, and flags the session', function (): void {
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [nouveauCandidat($this->equipe)->uuid]])->assertOk();
+
+    $this->actingAs($this->admin)->get(route('seances.fiches-candidature', $seance))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->actingAs($this->admin)->getJson(route('seances.show', $seance))->assertJsonPath('data.fiches_candidature', true);
+    $this->actingAs($this->admin)->getJson(route('seances.show', Seance::factory()->create()))->assertJsonPath('data.fiches_candidature', false);
+});
+
+it('refuses candidacy sheets outside a project presentation, without passage, or to other roles', function (): void {
+    $seminaire = Seance::factory()->create();
+    Passage::factory()->for($seminaire)->create();
+    $vide = presentation();
+
+    $this->actingAs($this->admin)->get(route('seances.fiches-candidature', $seminaire))->assertStatus(422);
+    $this->actingAs($this->admin)->get(route('seances.fiches-candidature', $vide))->assertNotFound();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('seances.fiches-candidature', $vide))->assertForbidden();
+    $this->actingAs(Doctorant::factory()->create()->user)->get(route('seances.fiches-candidature', $vide))->assertForbidden();
 });

@@ -10,12 +10,15 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
 use App\Models\Passage;
+use App\Models\Seance;
+use App\Support\FichesCandidature;
 use App\Support\FichierCsv;
 use App\Support\FichierExcel;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -48,6 +51,29 @@ class CandidatController extends Controller
         return collect(['tous' => null, ...array_combine(self::ETATS, self::ETATS)])
             ->map(fn (?string $etat) => $this->requete($request, $etat ?? 'tous')->count())
             ->all();
+    }
+
+    /**
+     * Fiches d'évaluation de candidature vierges pour le jury d'une présentation de projet :
+     * passages choisis (tous si aucun), dans l'ordre du programme.
+     */
+    public function fiches(Request $request, Seance $seance): Response
+    {
+        $this->authorize('update', $seance);
+        abort_unless($seance->pourCandidats(), 422, 'Les fiches de candidature concernent les présentations de projet de thèse.');
+
+        $ids = array_map('intval', (array) $request->input('passages', []));
+        $passages = $seance->passages()
+            ->with(['seance', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante'])
+            ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
+            ->get();
+        abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');
+
+        return response(FichesCandidature::generer($passages), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="fiches-candidature-'.$seance->date->toDateString().'.pdf"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**
