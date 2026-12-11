@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\AdmettreCandidat;
+use App\Enums\AvisEvaluation;
 use App\Enums\DecisionCandidature;
 use App\Enums\FonctionMembre;
 use App\Enums\StatutDoctorant;
@@ -458,10 +459,22 @@ class SeanceController extends Controller
         abort_unless($passage->doctorant->estCandidat(), 422, 'Ce candidat est déjà admis : la décision ne change plus.');
         $donnees = $request->validate([
             'decision' => ['nullable', Rule::enum(DecisionCandidature::class)],
+            'avis_projet' => ['nullable', Rule::enum(AvisEvaluation::class)],
+            'remarques_projet' => ['nullable', 'string', 'max:2000'],
             'observation' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'avis_projet.enum' => 'Choisissez « Validé », « Non validé » ou « Validé sous réserve ».',
+            'remarques_projet.max' => 'Les remarques ne doivent pas dépasser 2000 caractères.',
         ]);
+        $decidee = filled($donnees['decision'] ?? null);
 
-        $passage->update(['decision' => $donnees['decision'] ?? null, 'decision_observation' => $donnees['observation'] ?? null, 'decision_notifiee_le' => null]);
+        $passage->update([
+            'decision' => $donnees['decision'] ?? null,
+            'avis_projet' => $decidee ? ($donnees['avis_projet'] ?? null) : null,
+            'remarques_projet' => $decidee ? ($donnees['remarques_projet'] ?? null) : null,
+            'decision_observation' => $donnees['observation'] ?? null,
+            'decision_notifiee_le' => null,
+        ]);
         $passage->doctorant->update(['decision_candidature' => $donnees['decision'] ?? null]);
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Décision enregistrée.']);

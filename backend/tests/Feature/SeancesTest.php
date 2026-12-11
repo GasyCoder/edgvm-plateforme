@@ -237,6 +237,7 @@ it('sends the convocations to students and to moderators and jury, by e-mail and
 });
 
 it('shows a student only their own passage, and a team member those of their students', function (): void {
+    $this->travelTo('2026-12-01 09:00');
     $seance = seanceLe();
     $rabe = doctorantSeance($this->equipe, 'Rabe');
     $zafy = doctorantSeance(EquipeAccueil::factory()->create(), 'Zafy');

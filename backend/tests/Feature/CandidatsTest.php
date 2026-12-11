@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\AvisEvaluation;
 use App\Models\Acte;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
@@ -387,6 +388,48 @@ it('clears a jury decision so it can be entered again, but not once the candidat
     $this->actingAs($this->admin)->postJson(route('candidats.admettre', $candidat->uuid))->assertOk();
     $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => null])->assertUnprocessable();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->putJson(route('passages.decision', $passage), ['decision' => null])->assertForbidden();
+});
+
+it('records the evaluation of the thesis project with the jury decision and prints it on the admission sheet', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $seance = presentation();
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOA Lalao'])->id, ['role' => 'jury']);
+
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'admis', 'avis_projet' => 'excellent'])->assertJsonValidationErrors('avis_projet');
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), [
+        'decision' => 'admis',
+        'avis_projet' => 'valide_sous_reserve',
+        'remarques_projet' => 'Projet original, faisabilité à confirmer.',
+        'observation' => 'Admis sous réserve de préciser le terrain.',
+    ])->assertOk();
+
+    expect($passage->fresh())->avis_projet->toBe(AvisEvaluation::ValideSousReserve)->remarques_projet->toBe('Projet original, faisabilité à confirmer.');
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures'))
+        ->assertJsonPath('data.0.avis_projet', 'valide_sous_reserve')
+        ->assertJsonPath('data.0.remarques_projet', 'Projet original, faisabilité à confirmer.');
+    $this->actingAs($this->admin)->getJson(route('doctorants.show', $candidat->uuid))
+        ->assertJsonPath('data.candidature.presentations.0.avis_projet', 'valide_sous_reserve')
+        ->assertJsonPath('data.candidature.presentations.0.remarques_projet', 'Projet original, faisabilité à confirmer.');
+
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $candidat->uuid))->assertOk();
+    $fiche = Acte::query()->where('doctorant_id', $candidat->id)->whereHas('modele', fn ($q) => $q->where('code', 'fiche-evaluation-candidature'))->sole();
+    expect(GenerateurPdfActes::html(collect([$fiche])))
+        ->toMatch('#Pertinence, originalité et faisabilité du projet présenté</td>\s*<td class="coche"></td>\s*<td class="coche"></td>\s*<td class="coche"><span class="saisie">X</span></td>#u')
+        ->toContain('Projet original, faisabilité à confirmer.')
+        ->toContain('Admis sous réserve de préciser le terrain.');
+});
+
+it('clears the project evaluation together with the jury decision', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', presentation()), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'ajourne', 'avis_projet' => 'non_valide', 'remarques_projet' => 'Hypothèses floues.'])->assertOk();
+
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => null])->assertOk();
+
+    expect($passage->fresh())->avis_projet->toBeNull()->remarques_projet->toBeNull();
 });
 
 it('deletes a candidate file with its account, presentations and attachments, but never an admitted student', function (): void {

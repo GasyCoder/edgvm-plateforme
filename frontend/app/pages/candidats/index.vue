@@ -90,7 +90,7 @@ function evaluer(d: Doctorant) {
     sansPresentation.value = d
     return
   }
-  aDecider.value = { id: p.passage_id, nom: d.nom_complet, date: p.date, decision: p.decision, observation: p.observation }
+  aDecider.value = { id: p.passage_id, nom: d.nom_complet, date: p.date, decision: p.decision, avis_projet: p.avis_projet, remarques_projet: p.remarques_projet, observation: p.observation }
   decision.value = true
 }
 function apresDecision() {

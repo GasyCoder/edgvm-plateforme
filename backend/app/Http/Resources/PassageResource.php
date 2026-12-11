@@ -37,6 +37,8 @@ class PassageResource extends JsonResource
             'convocation' => $this->etatConvocation(),
             'decision' => $this->decision?->value,
             'decision_libelle' => $this->decision?->libelle(),
+            'avis_projet' => $admin ? $this->avis_projet?->value : null,
+            'remarques_projet' => $admin ? $this->remarques_projet : null,
             'decision_observation' => $admin ? $this->decision_observation : null,
             'decision_notifiee_le' => $this->decision_notifiee_le?->toIso8601String(),
             'mention' => $this->mention?->value,

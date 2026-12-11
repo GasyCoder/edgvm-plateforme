@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AvisEvaluation;
 use App\Enums\DecisionCandidature;
 use App\Enums\MentionSoutenance;
 use App\Enums\RoleIntervenant;
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
  */
 #[Table('passages')]
-#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'decision', 'decision_observation', 'decision_notifiee_le', 'mention', 'ordre', 'convoque_le', 'convocation_empreinte'])]
+#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'ordre', 'convoque_le', 'convocation_empreinte'])]
 class Passage extends Model
 {
     /** @use HasFactory<PassageFactory> */
@@ -196,6 +197,7 @@ class Passage extends Model
             'ordre' => 'integer',
             'convoque_le' => 'datetime',
             'decision' => DecisionCandidature::class,
+            'avis_projet' => AvisEvaluation::class,
             'decision_notifiee_le' => 'datetime',
             'mention' => MentionSoutenance::class,
         ];

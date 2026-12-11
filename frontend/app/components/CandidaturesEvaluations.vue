@@ -1,15 +1,12 @@
 <script setup lang="ts">
-import { FolderOpen, Gavel, Loader2, Mail, Pencil, Printer, Search, Trash2, UserCheck, X } from '@lucide/vue'
+import { FolderOpen, Loader2, Mail, Pencil, Plus, Printer, Search, Trash2, UserCheck, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
-import type { Candidature, Pagine } from '~/types'
+import type { Candidature, Pagine, PassageADecider } from '~/types'
 
 /**
  * Candidats passés devant le jury d'une présentation de projet : décision à saisir (sur la séance),
@@ -109,27 +106,21 @@ function apresChangement() {
   emit('change')
 }
 
-/* Décision du jury : saisir ou modifier, ou l'effacer (le candidat revient « décision à saisir ») ; plus possible après l'admission */
-const DECISIONS = [
-  { valeur: 'admis', libelle: 'Admis' },
-  { valeur: 'ajourne', libelle: 'Ajourné' },
-  { valeur: 'non_admis', libelle: 'Non admis' },
-] as const
-const edition = ref<Candidature | null>(null)
-const formulaire = reactive({ decision: '' as string, observation: '' })
-const enregistrement = ref(false)
+/* Évaluation (projet de thèse et avis du jury) : saisir ou modifier, ou l'effacer (le candidat revient « décision à saisir ») ; plus possible après l'admission */
+const evaluation = ref(false)
+const aDecider = ref<PassageADecider | null>(null)
 function modifier(c: Candidature) {
-  edition.value = c
-  Object.assign(formulaire, { decision: c.decision ?? '', observation: c.observation ?? '' })
+  aDecider.value = { id: c.id, nom: c.doctorant.nom_complet, date: c.seance.date, decision: c.decision, avis_projet: c.avis_projet, remarques_projet: c.remarques_projet, observation: c.observation }
+  evaluation.value = true
 }
-async function enregistrerDecision(decision: string | null, observation: string | null) {
-  const c = edition.value ?? aEffacer.value
+const enregistrement = ref(false)
+async function effacerDecision() {
+  const c = aEffacer.value
   if (!c) return
   enregistrement.value = true
   try {
-    await api(`/api/passages/${c.id}/decision`, { method: 'PUT', body: { decision, observation } })
-    toast.success(decision ? 'Décision enregistrée.' : 'Décision supprimée : à saisir de nouveau.')
-    edition.value = null
+    await api(`/api/passages/${c.id}/decision`, { method: 'PUT', body: { decision: null, observation: null } })
+    toast.success('Évaluation supprimée : à saisir de nouveau.')
     aEffacer.value = null
     apresChangement()
   }
@@ -214,10 +205,10 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
                   <NuxtLink :to="`/candidats/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                 </Button>
                 <template v-if="c.etat !== 'admis' && c.decision">
-                  <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Modifier la décision de ${c.doctorant.nom_complet}`" title="Modifier la décision" @click="modifier(c)"><Pencil /></Button>
-                  <Button variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer la décision de ${c.doctorant.nom_complet}`" title="Supprimer la décision" @click="aEffacer = c"><Trash2 /></Button>
+                  <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Modifier la décision de ${c.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(c)"><Pencil /></Button>
+                  <Button variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer la décision de ${c.doctorant.nom_complet}`" title="Supprimer l'évaluation" @click="aEffacer = c"><Trash2 /></Button>
                 </template>
-                <Button v-if="c.etat === 'decision_a_saisir'" size="sm" variant="outline" @click="modifier(c)"><Gavel /> Saisir la décision</Button>
+                <Button v-if="c.etat === 'decision_a_saisir'" size="sm" :aria-label="`Saisir l'évaluation de ${c.doctorant.nom_complet}`" @click="modifier(c)"><Plus /> Saisir l'évaluation</Button>
                 <Button v-else-if="c.etat === 'a_admettre'" size="sm" :disabled="enCours !== null" @click="demanderAdmission(c)"><UserCheck /> Admettre</Button>
                 <Button v-else-if="c.etat === 'a_informer'" size="sm" :disabled="enCours !== null" @click="informer(c)">
                   <Loader2 v-if="enCours === c.id" class="animate-spin" /><Mail v-else /> Informer
@@ -242,40 +233,17 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
 
     <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
 
-    <Dialog :open="edition !== null" @update:open="o => { if (!o) edition = null }">
-      <DialogContent class="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Décision du jury</DialogTitle>
-          <DialogDescription>{{ edition?.doctorant.nom_complet }}, {{ edition ? formaterDate(edition.seance.date) : '' }}. Une décision modifiée est à annoncer de nouveau.</DialogDescription>
-        </DialogHeader>
-        <form id="form-decision" class="grid gap-4" @submit.prevent="enregistrerDecision(formulaire.decision || null, formulaire.observation.trim() || null)">
-          <div class="grid gap-2">
-            <Label>Décision</Label>
-            <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Décision">
-              <Button v-for="d in DECISIONS" :key="d.valeur" type="button" size="sm" :variant="formulaire.decision === d.valeur ? 'default' : 'outline'" role="radio" :aria-checked="formulaire.decision === d.valeur" @click="formulaire.decision = d.valeur">{{ d.libelle }}</Button>
-            </div>
-          </div>
-          <div class="grid gap-2">
-            <Label for="decision-observation">Observation du jury</Label>
-            <Textarea id="decision-observation" v-model="formulaire.observation" rows="3" maxlength="2000" placeholder="Facultatif" />
-          </div>
-        </form>
-        <DialogFooter>
-          <Button variant="outline" :disabled="enregistrement" @click="edition = null">Annuler</Button>
-          <Button type="submit" form="form-decision" :disabled="enregistrement || !formulaire.decision"><Loader2 v-if="enregistrement" class="animate-spin" /> Enregistrer</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <DialogueDecisionCandidat v-model:open="evaluation" :passage="aDecider" @enregistre="apresChangement" />
 
     <AlertDialog :open="aEffacer !== null" @update:open="o => { if (!o) aEffacer = null }">
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Supprimer la décision de {{ aEffacer?.doctorant.nom_complet }} ?</AlertDialogTitle>
-          <AlertDialogDescription>La décision « {{ aEffacer?.decision_libelle }} » et l'observation sont effacées ; le candidat revient « décision à saisir ». Le dossier et la présentation sont gardés.</AlertDialogDescription>
+          <AlertDialogTitle>Supprimer l'évaluation de {{ aEffacer?.doctorant.nom_complet }} ?</AlertDialogTitle>
+          <AlertDialogDescription>L'évaluation du projet, la décision « {{ aEffacer?.decision_libelle }} » et les remarques sont effacées ; le candidat revient « décision à saisir ». Le dossier et la présentation sont gardés.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="enregistrement">Annuler</AlertDialogCancel>
-          <Button variant="destructive" :disabled="enregistrement" @click="enregistrerDecision(null, null)"><Loader2 v-if="enregistrement" class="animate-spin" /><Trash2 v-else /> Supprimer</Button>
+          <Button variant="destructive" :disabled="enregistrement" @click="effacerDecision"><Loader2 v-if="enregistrement" class="animate-spin" /><Trash2 v-else /> Supprimer</Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

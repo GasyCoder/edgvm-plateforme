@@ -342,7 +342,7 @@ export interface Candidature {
   decision: DecisionCandidature | null
   decision_libelle: string | null
   admis_le: string | null
-  presentations?: { passage_id: number, seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, observation: string | null, informe_le: string | null }[]
+  presentations?: { passage_id: number, seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, avis_projet: AvisProjet | null, remarques_projet: string | null, observation: string | null, informe_le: string | null }[]
 }
 
 export type TypeSeance = 'seminaire' | 'etat_avancement' | 'presentation_projet' | 'soutenance' | 'autre'
@@ -373,6 +373,8 @@ export interface PassageSeance {
   convocation: 'jamais' | 'a_jour' | 'modifiee'
   decision: DecisionCandidature | null
   decision_libelle: string | null
+  avis_projet: AvisProjet | null
+  remarques_projet: string | null
   decision_observation: string | null
   decision_notifiee_le: string | null
   /** Soutenance : résultat du jury */
@@ -586,6 +588,8 @@ export interface Candidature {
   jury: string[]
   decision: 'admis' | 'ajourne' | 'non_admis' | null
   decision_libelle: string | null
+  avis_projet: AvisProjet | null
+  remarques_projet: string | null
   observation: string | null
   decision_notifiee_le: string | null
   etat: 'decision_a_saisir' | 'a_admettre' | 'a_informer' | 'informe' | 'admis'
@@ -598,5 +602,10 @@ export interface PassageADecider {
   nom: string
   date: string
   decision: string | null
+  avis_projet: string | null
+  remarques_projet: string | null
   observation: string | null
 }
+
+/** Évaluation du projet de thèse d'un candidat (pertinence, originalité, faisabilité) */
+export type AvisProjet = 'valide' | 'non_valide' | 'valide_sous_reserve'

@@ -66,8 +66,8 @@ class FichesCandidature
         $fiche = GenerateurFichesEvaluation::fiche($passage);
 
         return [...$fiche, 'candidature' => true, 'pv' => [
-            'avis_rapport' => $passage->decision === DecisionCandidature::Admis ? 'valide' : null,
-            'remarques_rapport' => [],
+            'avis_rapport' => $passage->avis_projet?->value ?? ($passage->decision === DecisionCandidature::Admis ? 'valide' : null),
+            'remarques_rapport' => array_values(array_filter([trim((string) $passage->remarques_projet)])),
             'decision' => $passage->decision?->value,
             'remarques_generales' => array_values(array_filter([trim((string) $passage->decision_observation)])),
             'date' => [$passage->debut->format('d'), $passage->debut->format('m'), $passage->debut->format('Y')],

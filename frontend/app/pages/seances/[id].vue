@@ -9,7 +9,7 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { IntervenantPassage, PassageSeance, RoleIntervenant, Seance } from '~/types'
+import type { IntervenantPassage, PassageSeance, RoleIntervenant, Seance, PassageADecider } from '~/types'
 
 /*
  * Une séance : programme des passages (créneaux), modérateurs et jury par passage (sélection multiple,
@@ -192,16 +192,17 @@ const DECISIONS = [
   { valeur: 'non_admis', libelle: 'Non admis', aide: 'Candidature close.', classe: 'bg-red-50 text-destructive' },
 ] as const
 const classeDecision = (decision: string | null) => DECISIONS.find(d => d.valeur === decision)?.classe ?? 'bg-gray-100 text-slate-500'
-const passageDecide = ref<PassageSeance | null>(null)
-const formulaireDecision = reactive({ decision: '' as string, observation: '' })
+/* Évaluation d'un candidat (projet de thèse et avis du jury) : fenêtre partagée avec les candidats et les évaluations */
+const evaluation = ref(false)
+const aDecider = ref<PassageADecider | null>(null)
 function ouvrirDecision(passage: PassageSeance) {
-  passageDecide.value = passage
-  Object.assign(formulaireDecision, { decision: passage.decision ?? '', observation: passage.decision_observation ?? '' })
+  if (!seance.value) return
+  aDecider.value = { id: passage.id, nom: passage.doctorant.nom_complet, date: seance.value.date, decision: passage.decision, avis_projet: passage.avis_projet, remarques_projet: passage.remarques_projet, observation: passage.decision_observation }
+  evaluation.value = true
 }
-async function enregistrerDecision() {
-  if (!passageDecide.value) return
-  const reponse = await appeler(`/api/passages/${passageDecide.value.id}/decision`, { method: 'PUT', body: { decision: formulaireDecision.decision || null, observation: formulaireDecision.observation || null } })
-  if (reponse) passageDecide.value = null
+async function apresEvaluation() {
+  await refreshNuxtData(`seance-${route.params.id}`)
+  rafraichirEvaluations()
 }
 const aAdmettre = computed(() => passages.value.filter(p => p.decision === 'admis' && p.doctorant.statut === 'candidat'))
 const aInformer = computed(() => passages.value.filter(p => (p.decision === 'ajourne' || p.decision === 'non_admis') && !p.decision_notifiee_le))
@@ -389,7 +390,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 </td>
                 <td v-if="seance.pour_candidats" :class="td">
                   <span v-if="passage.doctorant.admis_le" class="inline-block rounded bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-800">Admis, inscrit en D1</span>
-                  <button v-else-if="gerer" type="button" class="rounded px-2 py-0.5 text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeDecision(passage.decision)" @click="ouvrirDecision(passage)">{{ passage.decision_libelle ?? 'Décider' }}</button>
+                  <button v-else-if="gerer" type="button" class="rounded px-2 py-0.5 text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeDecision(passage.decision)" @click="ouvrirDecision(passage)">{{ passage.decision_libelle ?? 'Évaluer' }}</button>
                   <span v-else class="inline-block rounded px-2 py-0.5 text-xs font-semibold" :class="classeDecision(passage.decision)">{{ passage.decision_libelle ?? 'À venir' }}</span>
                   <p v-if="passage.decision_notifiee_le && passage.decision !== 'admis'" class="mt-1 text-[11px] text-slate-400">Informé {{ depuis(passage.decision_notifiee_le) }}</p>
                   <p v-if="gerer && passage.decision_observation" class="mt-1 line-clamp-2 max-w-[12rem] text-[11px] text-slate-500">« {{ passage.decision_observation }} »</p>
@@ -401,7 +402,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                     <DropdownMenu>
                       <DropdownMenuTrigger as-child><Button variant="ghost" size="icon-sm" class="text-slate-400" :aria-label="`Actions pour ${passage.doctorant.nom_complet}`"><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem v-if="seance.pour_candidats && !passage.doctorant.admis_le" @select="ouvrirDecision(passage)"><Gavel /> Décision du jury</DropdownMenuItem>
+                        <DropdownMenuItem v-if="seance.pour_candidats && !passage.doctorant.admis_le" @select="ouvrirDecision(passage)"><Gavel /> Évaluation du candidat</DropdownMenuItem>
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirResultat(passage)"><Award /> Résultat de la soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
@@ -452,32 +453,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         </DialogContent>
       </Dialog>
 
-      <!-- Décision du jury pour un candidat -->
-      <Dialog :open="passageDecide !== null" @update:open="o => { if (!o) passageDecide = null }">
-        <DialogContent class="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Décision du jury</DialogTitle>
-            <DialogDescription>{{ passageDecide?.doctorant.nom_complet }}, présentation de {{ passageDecide?.heure_debut }}</DialogDescription>
-          </DialogHeader>
-          <form id="form-decision" class="grid gap-4" novalidate @submit.prevent="enregistrerDecision">
-            <fieldset class="grid gap-2">
-              <legend class="sr-only">Décision</legend>
-              <label v-for="d in DECISIONS" :key="d.valeur" class="flex cursor-pointer gap-3 rounded-md border p-3 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500" :class="formulaireDecision.decision === d.valeur ? 'border-brand-500 bg-brand-50' : 'border-gray-300'">
-                <input v-model="formulaireDecision.decision" type="radio" :value="d.valeur" class="mt-1 accent-brand-700">
-                <span><span class="block font-semibold text-slate-700">{{ d.libelle }}</span><span class="text-slate-500">{{ d.aide }}</span></span>
-              </label>
-              <button v-if="formulaireDecision.decision" type="button" class="justify-self-start text-xs text-slate-400 hover:text-brand-700 hover:underline" @click="formulaireDecision.decision = ''">Retirer la décision</button>
-            </fieldset>
-            <ChampFormulaire libelle="Observation du jury" pour="decision-observation" aide="Communiquée au candidat ajourné ou non admis.">
-              <Textarea id="decision-observation" v-model="formulaireDecision.observation" rows="3" class="resize-y" />
-            </ChampFormulaire>
-          </form>
-          <DialogFooter>
-            <Button variant="outline" @click="passageDecide = null">Annuler</Button>
-            <Button type="submit" form="form-decision" :disabled="occupe"><Loader2 v-if="occupe" class="animate-spin" /> Enregistrer</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <!-- Évaluation d'un candidat -->
+      <DialogueDecisionCandidat v-model:open="evaluation" :passage="aDecider" @enregistre="apresEvaluation" />
 
       <!-- Résultat d'une soutenance -->
       <Dialog :open="passageResultat !== null" @update:open="o => { if (!o) passageResultat = null }">

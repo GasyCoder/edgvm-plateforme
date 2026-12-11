@@ -75,6 +75,8 @@ class DoctorantResource extends JsonResource
                         'date' => $passage->debut->format('Y-m-d\TH:i'),
                         'decision' => $passage->decision?->value,
                         'decision_libelle' => $passage->decision?->libelle(),
+                        'avis_projet' => $passage->avis_projet?->value,
+                        'remarques_projet' => $passage->remarques_projet,
                         'observation' => $passage->decision_observation,
                         'informe_le' => $passage->decision_notifiee_le?->toIso8601String(),
                     ])->values()),
