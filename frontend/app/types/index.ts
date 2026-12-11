@@ -591,3 +591,12 @@ export interface Candidature {
   etat: 'decision_a_saisir' | 'a_admettre' | 'a_informer' | 'informe' | 'admis'
   etat_libelle: string
 }
+
+/** Présentation d'un candidat dont le jury rend (ou a rendu) la décision */
+export interface PassageADecider {
+  id: number
+  nom: string
+  date: string
+  decision: string | null
+  observation: string | null
+}

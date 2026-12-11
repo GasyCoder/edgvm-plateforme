@@ -148,7 +148,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
     <div class="grid gap-6 lg:grid-cols-3">
       <div class="grid content-start gap-6 lg:col-span-2">
-        <CarteCandidature v-if="doctorant.candidature && (doctorant.est_candidat || estSuperAdmin)" :doctorant="doctorant" @admis="refresh()" />
+        <CarteCandidature v-if="doctorant.candidature && (doctorant.est_candidat || estSuperAdmin)" :doctorant="doctorant" @admis="refresh()" @change="refresh()" />
 
         <Card>
           <CardHeader><CardTitle>{{ doctorant.est_candidat ? 'Projet de thèse' : 'Thèse' }}</CardTitle></CardHeader>

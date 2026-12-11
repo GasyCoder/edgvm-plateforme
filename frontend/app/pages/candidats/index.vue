@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, Pencil, Plus, Presentation, Printer, Search, Trash2, Upload, UserCheck, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, Gavel, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, Pencil, Plus, Presentation, Printer, Search, Trash2, Upload, UserCheck, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -8,7 +8,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { Doctorant, Pagine } from '~/types'
+import type { Doctorant, Pagine, PassageADecider } from '~/types'
 
 /*
  * Candidats à l'École doctorale : en attente de présentation, ajournés, non admis, admis par le jury,
@@ -80,6 +80,25 @@ const etat = (d: Doctorant) => d.candidature?.admis_le
 const derniere = (d: Doctorant) => d.candidature?.presentations?.[0]
 /* Fiche d'évaluation vierge pour le jury de la présentation à venir (pas encore de décision) */
 const aImprimer = (d: Doctorant) => { const p = derniere(d); return p && !p.decision ? p : undefined }
+/* Évaluation (décision du jury) de la dernière présentation ; sans présentation, il faut d'abord programmer le candidat */
+const decision = ref(false)
+const aDecider = ref<PassageADecider | null>(null)
+const sansPresentation = ref<Doctorant | null>(null)
+function evaluer(d: Doctorant) {
+  const p = derniere(d)
+  if (!p) {
+    sansPresentation.value = d
+    return
+  }
+  aDecider.value = { id: p.passage_id, nom: d.nom_complet, date: p.date, decision: p.decision, observation: p.observation }
+  decision.value = true
+}
+function apresDecision() {
+  clearNuxtData(cle => cle.startsWith('doctorant'))
+  refresh()
+  actualiserCompteurs()
+  rafraichirEvaluations()
+}
 function imprimerFiche(p: { seance_id: number, passage_id: number }) {
   window.open(`/telechargements/seances/${p.seance_id}/fiches-candidature.pdf?passages[]=${p.passage_id}`, '_blank', 'noopener')
 }
@@ -239,7 +258,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   <img v-if="d.photo_url" :src="d.photo_url" alt="" class="size-9 flex-none rounded-full object-cover object-top sm:size-10">
                   <span v-else class="flex size-9 flex-none items-center justify-center rounded-full text-sm font-semibold text-white sm:size-10" :class="couleurAvatar(d.nom_complet)">{{ initiales(d.nom_complet) }}</span>
                   <span class="min-w-0">
-                    <span class="block max-w-[12rem] truncate text-sm font-semibold text-slate-700 group-hover:text-brand-700 sm:max-w-xs">{{ d.nom_complet }}</span>
+                    <span class="block max-w-[8rem] truncate text-sm font-semibold text-slate-700 group-hover:text-brand-700 sm:max-w-xs">{{ d.nom_complet }}</span>
                     <span class="block text-xs text-slate-400">{{ d.matricule }}<template v-if="d.candidature?.depose_le">, déposée le {{ formaterDate(d.candidature.depose_le) }}</template></span>
                   </span>
                 </NuxtLink>
@@ -250,14 +269,17 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <NuxtLink v-if="derniere(d)" :to="`/seances/${derniere(d)!.seance_id}`" class="text-slate-600 hover:text-brand-700">{{ formaterDate(derniere(d)!.date) }}</NuxtLink>
                 <span v-else class="text-slate-400">Pas encore programmé</span>
               </td>
-              <td :class="td"><span class="whitespace-nowrap rounded px-2 py-0.5 text-xs font-semibold" :class="etat(d).classe">{{ etat(d).libelle }}</span></td>
+              <td :class="td"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold sm:whitespace-nowrap" :class="etat(d).classe">{{ etat(d).libelle }}</span></td>
               <td :class="td" class="text-right">
                 <div class="flex items-center justify-end gap-1">
                   <Button v-if="aImprimer(d)" size="sm" variant="outline" title="Fiche d'évaluation pour le jury" @click="imprimerFiche(aImprimer(d)!)"><Printer /><span class="hidden xl:inline">Fiche</span></Button>
-                  <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
+                  <Button v-if="d.est_candidat" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-brand-700" :aria-label="`${derniere(d)?.decision ? 'Modifier l\'évaluation' : 'Saisir l\'évaluation'} de ${d.nom_complet}`" :title="derniere(d)?.decision ? 'Modifier la décision du jury' : 'Saisir la décision du jury'" @click="evaluer(d)">
+                    <Gavel v-if="derniere(d)?.decision" /><Plus v-else />
+                  </Button>
+                  <Button variant="ghost" size="icon-sm" class="hidden text-slate-500 sm:inline-flex" as-child>
                     <NuxtLink :to="`/candidats/${d.id}/modifier`" :aria-label="`Modifier le dossier de ${d.nom_complet}`" title="Modifier le dossier"><Pencil /></NuxtLink>
                   </Button>
-                  <Button v-if="d.est_candidat" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer le dossier de ${d.nom_complet}`" title="Supprimer le dossier" @click="supprimer([d])"><Trash2 /></Button>
+                  <Button v-if="d.est_candidat" variant="ghost" size="icon-sm" class="hidden text-slate-500 hover:text-destructive sm:inline-flex" :aria-label="`Supprimer le dossier de ${d.nom_complet}`" title="Supprimer le dossier" @click="supprimer([d])"><Trash2 /></Button>
                 </div>
               </td>
             </tr>
@@ -275,6 +297,20 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
     </div>
 
     <DialogueSuppressionCandidats v-model:open="suppression" :candidats="aSupprimer" @supprime="apresSuppression" />
+    <DialogueDecisionCandidat v-model:open="decision" :passage="aDecider" @enregistre="apresDecision" />
+
+    <AlertDialog :open="sansPresentation !== null" @update:open="o => { if (!o) sansPresentation = null }">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ sansPresentation?.nom_complet }} n'est pas encore programmé</AlertDialogTitle>
+          <AlertDialogDescription>Le jury évalue le candidat lors de la présentation de son projet de thèse. Programmez-le d'abord dans une séance « Présentation de projet de thèse » ; la décision se saisit ensuite ici.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Fermer</AlertDialogCancel>
+          <Button as-child><NuxtLink to="/seances"><CalendarPlus /> Aller aux séances</NuxtLink></Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog v-model:open="confirmationAdmission">
       <AlertDialogContent>

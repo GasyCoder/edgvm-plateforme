@@ -1,21 +1,34 @@
 <script setup lang="ts">
-import { CalendarClock, CircleCheck, CircleX, Hourglass, Loader2, Presentation, Printer, RotateCcw, UserCheck } from '@lucide/vue'
+import { CalendarClock, CircleCheck, CircleX, Gavel, Hourglass, Loader2, Plus, Presentation, Printer, RotateCcw, UserCheck } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
-import type { Doctorant } from '~/types'
+import type { Doctorant, PassageADecider } from '~/types'
 
 /**
  * Candidature : dépôt, présentations du projet de thèse et décisions du jury, admission.
  */
 const props = defineProps<{ doctorant: Doctorant }>()
-const emit = defineEmits<{ admis: [] }>()
+const emit = defineEmits<{ admis: [], change: [] }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
 const { rafraichir: rafraichirEvaluations } = useEvaluations()
 const confirmation = ref(false)
+
+/* Évaluation : décision du jury pour une présentation, tant que le candidat n'est pas admis */
+type PresentationCandidat = NonNullable<NonNullable<Doctorant['candidature']>['presentations']>[number]
+const decision = ref(false)
+const aDecider = ref<PassageADecider | null>(null)
+function evaluer(p: PresentationCandidat) {
+  aDecider.value = { id: p.passage_id, nom: props.doctorant.nom_complet, date: p.date, decision: p.decision, observation: p.observation }
+  decision.value = true
+}
+function apresDecision() {
+  rafraichirEvaluations()
+  emit('change')
+}
 const envoi = ref(false)
 
 const candidature = computed(() => props.doctorant.candidature)
@@ -80,6 +93,8 @@ async function admettre() {
             <div class="flex items-center gap-2">
               <Button v-if="estSuperAdmin && !p.decision" size="sm" variant="outline" @click="imprimerFiche(p)"><Printer /> Fiche d'évaluation</Button>
               <span class="rounded px-2 py-0.5 text-xs font-semibold" :class="couleur(p.decision)">{{ p.decision_libelle ?? 'Décision à venir' }}</span>
+              <Button v-if="estSuperAdmin && doctorant.est_candidat && !p.decision" size="sm" @click="evaluer(p)"><Plus /> Saisir la décision</Button>
+              <Button v-else-if="estSuperAdmin && doctorant.est_candidat" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-brand-700" aria-label="Modifier la décision du jury" title="Modifier la décision du jury" @click="evaluer(p)"><Gavel /></Button>
             </div>
           </li>
         </ul>
@@ -94,6 +109,8 @@ async function admettre() {
         <Button size="sm" @click="confirmation = true"><UserCheck /> Admettre en doctorat</Button>
       </div>
     </CardContent>
+
+    <DialogueDecisionCandidat v-if="estSuperAdmin" v-model:open="decision" :passage="aDecider" @enregistre="apresDecision" />
 
     <AlertDialog v-model:open="confirmation">
       <AlertDialogContent>
