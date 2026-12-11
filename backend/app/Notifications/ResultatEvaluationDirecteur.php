@@ -19,6 +19,9 @@ use Illuminate\Notifications\Notification;
  */
 class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
 {
+    /** Pièces jointes lourdes : le temps de les envoyer même sur une connexion lente (secondes). */
+    public int $timeout = 300;
+
     use Queueable;
 
     public function __construct(public ProcesVerbal $pv, public string $directeur, public ?string $messageScolarite = null) {}

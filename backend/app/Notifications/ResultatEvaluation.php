@@ -16,6 +16,9 @@ use Illuminate\Support\HtmlString;
  */
 class ResultatEvaluation extends NotificationPlateforme
 {
+    /** Pièces jointes lourdes : le temps de les envoyer même sur une connexion lente (secondes). */
+    public int $timeout = 300;
+
     protected bool $parEmail = true;
 
     public function __construct(public ProcesVerbal $pv, public ?string $messageScolarite = null) {}

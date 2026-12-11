@@ -16,6 +16,9 @@ use Illuminate\Support\HtmlString;
 /** Au candidat admis : il devient doctorant ; l'attestation d'admission est jointe à l'e-mail. */
 class AdmissionPrononcee extends NotificationPlateforme
 {
+    /** Pièces jointes lourdes : le temps de les envoyer même sur une connexion lente (secondes). */
+    public int $timeout = 300;
+
     protected bool $parEmail = true;
 
     /** @var Collection<int, DocumentEcole>|null */

@@ -2,8 +2,11 @@
 
 use App\Models\Doctorant;
 use App\Models\FraisDoctorant;
+use App\Notifications\AdmissionPrononcee;
 use App\Notifications\RappelPaiement;
 use App\Notifications\RecapitulatifRetards;
+use App\Notifications\ResultatEvaluation;
+use App\Notifications\ResultatEvaluationDirecteur;
 
 it('lists notifications with the unread count and the number of late students', function (): void {
     $admin = superAdmin();
@@ -47,3 +50,10 @@ it('marks everything as read and keeps notifications private', function (): void
     $this->actingAs($doctorant->user)->postJson(route('notifications.tout-lu'))->assertNoContent();
     $this->actingAs($doctorant->user)->getJson(route('notifications.index'))->assertJsonPath('non_lues', 0);
 });
+
+it('gives e-mails with attachments time to leave over a slow connection, without being sent twice', function (string $notification): void {
+    $timeout = (new ReflectionClass($notification))->getProperty('timeout')->getDefaultValue();
+
+    expect($timeout)->toBeGreaterThanOrEqual(300)
+        ->and(config('queue.connections.database.retry_after'))->toBeGreaterThan($timeout);
+})->with([AdmissionPrononcee::class, ResultatEvaluation::class, ResultatEvaluationDirecteur::class]);
