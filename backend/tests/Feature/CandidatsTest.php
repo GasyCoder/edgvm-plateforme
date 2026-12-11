@@ -87,7 +87,7 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
     $this->actingAs($this->admin)->putJson(route('passages.decision', $pAdmis), ['decision' => 'reçu'])->assertJsonValidationErrors('decision');
     $this->actingAs($this->admin)->getJson(route('candidats.compteurs'))->assertJsonPath('admis_jury', 1)->assertJsonPath('ajourne', 1);
 
-    $this->actingAs($this->admin)->postJson(route('seances.admettre', $seance))->assertOk()->assertJsonCount(1, 'admis')->assertJsonPath('admis.0.matricule', 'EDGVM-'.now()->year.'-0001');
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => [$admis->uuid, $ajourne->uuid]])->assertOk()->assertJsonCount(1, 'admis')->assertJsonPath('admis.0.matricule', 'EDGVM-'.now()->year.'-0001');
 
     $admis->refresh();
     $inscription = $admis->inscriptions()->sole();
@@ -109,7 +109,7 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
     expect($ajourne->fresh()->statut->value)->toBe('candidat');
 
     $this->actingAs($this->admin)->putJson(route('passages.decision', $pAdmis), ['decision' => 'non_admis'])->assertUnprocessable();
-    $this->actingAs($this->admin)->postJson(route('seances.admettre', $seance))->assertUnprocessable();
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => [$admis->uuid]])->assertUnprocessable();
     $this->actingAs($this->admin)->getJson(route('candidats.compteurs'))->assertJsonPath('admis', 1)->assertJsonPath('tous', 1);
 });
 
@@ -121,10 +121,10 @@ it('informs the postponed and refused candidates by e-mail only, once', function
     $this->actingAs($this->admin)->putJson(route('passages.decision', Passage::query()->where('doctorant_id', $ajourne->id)->sole()), ['decision' => 'ajourne']);
     $this->actingAs($this->admin)->putJson(route('passages.decision', Passage::query()->where('doctorant_id', $refuse->id)->sole()), ['decision' => 'non_admis']);
 
-    $this->actingAs($this->admin)->postJson(route('seances.informer', $seance))->assertOk();
+    $this->actingAs($this->admin)->postJson(route('candidats.informer-lot'), ['ids' => [$ajourne->uuid, $refuse->uuid]])->assertOk();
     Notification::assertSentTo($ajourne->user, DecisionCandidature::class, fn (DecisionCandidature $n, array $canaux) => $canaux === ['mail']);
     Notification::assertSentTo($refuse->user, DecisionCandidature::class);
-    $this->actingAs($this->admin)->postJson(route('seances.informer', $seance))->assertUnprocessable();
+    $this->actingAs($this->admin)->postJson(route('candidats.informer-lot'), ['ids' => [$ajourne->uuid, $refuse->uuid]])->assertUnprocessable();
 
     $suivante = presentation(['date' => '2027-01-15']);
     $this->actingAs($this->admin)->postJson(route('seances.passages', $suivante), ['doctorants' => [$ajourne->uuid, $refuse->uuid]])
@@ -205,7 +205,7 @@ it('delivers the candidature evaluation form with the admission letter, filled f
     ]);
     $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'admis', 'observation' => 'Bon projet de thèse, ambitieux'])->assertOk();
 
-    $this->actingAs($this->admin)->postJson(route('seances.admettre', $seance))->assertOk();
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $admis->uuid))->assertOk();
 
     $actes = Acte::query()->where('doctorant_id', $admis->id)->with('modele')->get()->keyBy(fn (Acte $a) => $a->modele->code);
     expect($actes->keys()->sort()->values()->all())->toBe(['admission-doctorat', 'fiche-evaluation-candidature'])
@@ -523,7 +523,7 @@ it('resends the admission e-mail with its letter, and a new access link only if 
     $this->travelTo('2026-12-11 09:00');
     $seance = presentation();
     $passage = candidatDecide($this->equipe, 'Rabe', 'admis', $seance);
-    $this->actingAs($this->admin)->postJson(route('seances.admettre', $seance))->assertOk();
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $passage->doctorant->uuid))->assertOk();
     $doctorant = $passage->doctorant->refresh();
     $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'envoyees']))
         ->assertJsonPath('data.0.etat', 'admis')->assertJsonPath('data.0.renvoi', 'admission');
@@ -568,5 +568,14 @@ it('refuses to resend what was never sent, and keeps resending to the school', f
     $doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create()->user;
     foreach ([$membre, $doctorant, $aInformer->doctorant->user] as $utilisateur) {
         $this->actingAs($utilisateur)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$aInformer->id]])->assertForbidden();
+    }
+});
+
+it('no longer admits or informs from a session: that is done from the candidates', function (): void {
+    $seance = presentation();
+
+    /* Plus de route : 404, ou 405 quand l'adresse tombe sur la page de l'interface (GET seulement). */
+    foreach (['admettre', 'informer'] as $action) {
+        expect($this->actingAs($this->admin)->postJson("/api/seances/{$seance->id}/{$action}")->status())->toBeIn([404, 405]);
     }
 });

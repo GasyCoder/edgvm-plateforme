@@ -139,8 +139,6 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::post('/doctorants/{doctorant}/admettre', [CandidatController::class, 'admettre'])->name('candidats.admettre');
     Route::put('/passages/{passage}/decision', [SeanceController::class, 'decider'])->name('passages.decision');
     Route::post('/passages/{passage}/informer', [CandidatController::class, 'informer'])->name('passages.informer');
-    Route::post('/seances/{seance}/admettre', [SeanceController::class, 'admettre'])->name('seances.admettre');
-    Route::post('/seances/{seance}/informer', [SeanceController::class, 'informer'])->name('seances.informer');
     Route::apiResource('seances', SeanceController::class);
     Route::post('/seances/{seance}/annuler', [SeanceController::class, 'annuler'])->name('seances.annuler');
     Route::get('/seances/{seance}/candidats', [SeanceController::class, 'candidats'])->name('seances.candidats');

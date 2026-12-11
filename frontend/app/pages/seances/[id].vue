@@ -187,12 +187,11 @@ async function enregistrerResultat(vider = false) {
 
 /*
  * Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV.
- * Présentation de projet : fiches d'évaluation de candidature vierges pour le jury.
+ * Présentation de projet : rien ici, la fiche de candidature se trouve sur la fiche du candidat.
  */
-const fichesImprimables = computed(() => !!seance.value && (seance.value.fiches_evaluation || seance.value.fiches_candidature))
+const fichesImprimables = computed(() => !!seance.value?.fiches_evaluation)
 function imprimerFiches(ids: number[] = []) {
-  const fichier = seance.value!.fiches_candidature ? 'fiches-candidature.pdf' : 'fiches-evaluation.pdf'
-  window.open(`/telechargements/seances/${seance.value!.id}/${fichier}${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
+  window.open(`/telechargements/seances/${seance.value!.id}/fiches-evaluation.pdf${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
 }
 const dialoguePv = ref(false)
 const passagePv = ref<PassageSeance | null>(null)

@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Actions\AdmettreCandidat;
 use App\Enums\AvisEvaluation;
 use App\Enums\DecisionCandidature;
 use App\Enums\FonctionMembre;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutSeance;
-use App\Exceptions\AdmissionImpossible;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\SeanceRequest;
@@ -478,63 +476,6 @@ class SeanceController extends Controller
         $passage->doctorant->update(['decision_candidature' => $donnees['decision'] ?? null]);
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Décision enregistrée.']);
-    }
-
-    /**
-     * Admet d'un coup tous les candidats déclarés admis dans cette séance (et pas encore admis).
-     */
-    public function admettre(Request $request, Seance $seance, AdmettreCandidat $admettre): JsonResponse
-    {
-        $this->authorize('update', $seance);
-        abort_unless($seance->pourCandidats(), 422, 'Seules les présentations de projet de thèse admettent des candidats.');
-        $request->validate(['passages' => ['nullable', 'array'], 'passages.*' => ['integer']]);
-
-        $passages = $seance->passages()->with('doctorant.user')
-            ->where('decision', DecisionCandidature::Admis->value)
-            ->whereHas('doctorant', fn (Builder $q) => $q->where('statut', StatutDoctorant::Candidat->value))
-            ->when($request->filled('passages'), fn (Builder $q) => $q->whereIn('id', $request->input('passages')))
-            ->get();
-
-        $admis = [];
-        $refus = [];
-        foreach ($passages as $passage) {
-            try {
-                $resultat = $admettre($passage->doctorant, $request->user(), $passage->setRelation('seance', $seance));
-                $admis[] = ['doctorant' => $resultat['doctorant']->nomComplet(), 'matricule' => $resultat['doctorant']->matricule, 'acte' => $resultat['acte']?->numero];
-            } catch (AdmissionImpossible $exception) {
-                $refus[] = ['doctorant' => $passage->doctorant->nomComplet(), 'raison' => $exception->getMessage()];
-            }
-        }
-
-        return response()->json([
-            'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'admis' => $admis,
-            'refus' => $refus,
-            'message' => $admis ? count($admis).' candidat(s) admis : inscrits en D1, attestation délivrée et notifiés.' : 'Aucun candidat à admettre.',
-        ], $admis || $refus ? 200 : 422);
-    }
-
-    /**
-     * Informe par e-mail les candidats ajournés ou non admis, pas encore informés.
-     */
-    public function informer(Seance $seance): JsonResponse
-    {
-        $this->authorize('update', $seance);
-        abort_unless($seance->pourCandidats(), 422, 'Seules les présentations de projet de thèse ont des décisions.');
-
-        $passages = $seance->passages()->with('doctorant.user')
-            ->whereIn('decision', [DecisionCandidature::Ajourne->value, DecisionCandidature::NonAdmis->value])
-            ->whereNull('decision_notifiee_le')
-            ->get();
-
-        foreach ($passages as $passage) {
-            $passage->setRelation('seance', $seance)->informerDecision();
-        }
-
-        return response()->json([
-            'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'message' => $passages->isEmpty() ? 'Aucun candidat à informer.' : $passages->count().' candidat(s) informé(s) par e-mail.',
-        ], $passages->isEmpty() ? 422 : 200);
     }
 
     /**
