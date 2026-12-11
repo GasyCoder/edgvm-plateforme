@@ -66,6 +66,7 @@ class AffecterIntervenantsRequest extends FormRequest
     {
         return [
             'passages.required' => 'Choisissez au moins un passage.',
+            'passages.*.exists' => 'Ce passage n\'est plus dans la séance (retiré entre-temps) : la page est rechargée.',
             'role.in' => 'Rôle non prévu pour ce type de séance.',
             'membres.required_without' => 'Choisissez au moins une personne.',
             'nouveau.titre.required_with' => 'Choisissez le grade.',

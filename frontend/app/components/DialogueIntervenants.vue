@@ -18,7 +18,7 @@ interface Personne { id: number, nom_avec_titre: string, fonction_libelle: strin
 
 const props = defineProps<{ seance: Seance, passages: PassageSeance[] }>()
 const ouvert = defineModel<boolean>('open', { default: false })
-const emit = defineEmits<{ affecte: [seance: Seance] }>()
+const emit = defineEmits<{ affecte: [seance: Seance], perime: [] }>()
 
 const api = useApi()
 const { equipes } = useReferentiels()
@@ -113,6 +113,13 @@ async function affecter() {
     ouvert.value = false
   }
   catch (e) {
+    /* Passage retiré entre-temps (autre onglet, autre personne) : on recharge la séance au lieu d'insister */
+    if (Object.keys(erreursDeValidation(e)).some(champ => champ.startsWith('passages'))) {
+      toast.error(messageErreur(e))
+      ouvert.value = false
+      emit('perime')
+      return
+    }
     conflits.value = (e as { data?: { conflits?: string[] } }).data?.conflits ?? []
     erreurs.value = Object.fromEntries(Object.entries(erreursDeValidation(e)).filter(([champ]) => champ.startsWith('nouveau.')).map(([champ, message]) => [champ.slice(8), message]))
     if (!conflits.value.length && !Object.keys(erreurs.value).length) toast.error(messageErreur(e))

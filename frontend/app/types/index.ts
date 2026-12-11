@@ -377,6 +377,8 @@ export interface PassageSeance {
   remarques_projet: string | null
   decision_observation: string | null
   decision_notifiee_le: string | null
+  /** E-mail que la scolarité peut renvoyer : décision (ajourné, non admis) ou admission */
+  renvoi?: 'decision' | 'admission' | null
   /** Soutenance : résultat du jury */
   mention: MentionSoutenance | null
   mention_libelle: string | null

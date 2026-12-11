@@ -215,6 +215,34 @@ async function admettreTous() {
 }
 const informer = () => appeler(`/api/seances/${seance.value!.id}/informer`, { method: 'POST' })
 
+/* Renvoi, à tout moment, de l'e-mail déjà envoyé : décision (ajourné, non admis) ou admission avec ses pièces */
+const aRenvoyer = ref<PassageSeance[]>([])
+const renvoi = ref(false)
+const renvoiEnCours = ref(false)
+const lotRenvoyer = computed(() => passages.value.filter(p => selection.value.includes(p.id) && p.renvoi))
+function demanderRenvoi(liste: PassageSeance[]) {
+  aRenvoyer.value = liste
+  renvoi.value = true
+}
+async function renvoyer() {
+  renvoiEnCours.value = true
+  try {
+    const reponse = await api<{ message: string, refus: { doctorant: string, raison: string }[] }>('/api/evaluations/candidatures/renvoyer', { method: 'POST', body: { passages: aRenvoyer.value.map(p => p.id) } })
+    toast.success(reponse.message)
+    if (reponse.refus.length) toast.warning(reponse.refus.map(r => `${r.doctorant} : ${r.raison}`).join(' '))
+    renvoi.value = false
+    selection.value = []
+    clearNuxtData(cle => cle.startsWith('evaluations') || cle.startsWith('doctorant') || cle.startsWith('candidats'))
+    await refreshNuxtData(`seance-${route.params.id}`)
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    renvoiEnCours.value = false
+  }
+}
+
 /*
  * Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV.
  * Présentation de projet : fiches d'évaluation de candidature vierges pour le jury.
@@ -314,6 +342,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
             <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="lotRenvoyer.length" size="sm" variant="outline" @click="demanderRenvoi(lotRenvoyer)"><Mail /> Renvoyer la décision ({{ lotRenvoyer.length }})</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
           </template>
           <template v-else>
@@ -393,6 +422,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   <button v-else-if="gerer" type="button" class="rounded px-2 py-0.5 text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeDecision(passage.decision)" @click="ouvrirDecision(passage)">{{ passage.decision_libelle ?? 'Évaluer' }}</button>
                   <span v-else class="inline-block rounded px-2 py-0.5 text-xs font-semibold" :class="classeDecision(passage.decision)">{{ passage.decision_libelle ?? 'À venir' }}</span>
                   <p v-if="passage.decision_notifiee_le && passage.decision !== 'admis'" class="mt-1 text-[11px] text-slate-400">Informé {{ depuis(passage.decision_notifiee_le) }}</p>
+                  <p v-else-if="gerer && passage.renvoi === 'admission' && passage.decision_notifiee_le" class="mt-1 text-[11px] text-slate-400">E-mail envoyé {{ depuis(passage.decision_notifiee_le) }}</p>
+                  <button v-if="gerer && passage.renvoi" type="button" class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline" :aria-label="`Renvoyer l'e-mail à ${passage.doctorant.nom_complet}`" @click="demanderRenvoi([passage])"><Send class="size-3" /> Renvoyer</button>
                   <p v-if="gerer && passage.decision_observation" class="mt-1 line-clamp-2 max-w-[12rem] text-[11px] text-slate-500">« {{ passage.decision_observation }} »</p>
                 </td>
                 <td v-if="gerer" :class="td" class="text-end">
@@ -403,6 +434,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <DropdownMenuTrigger as-child><Button variant="ghost" size="icon-sm" class="text-slate-400" :aria-label="`Actions pour ${passage.doctorant.nom_complet}`"><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem v-if="seance.pour_candidats && !passage.doctorant.admis_le" @select="ouvrirDecision(passage)"><Gavel /> Évaluation du candidat</DropdownMenuItem>
+                        <DropdownMenuItem v-if="passage.renvoi" @select="demanderRenvoi([passage])"><Mail /> {{ passage.renvoi === 'admission' ? 'Renvoyer l\'e-mail d\'admission' : 'Renvoyer la décision' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirResultat(passage)"><Award /> Résultat de la soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
@@ -424,7 +456,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
       <template v-if="gerer">
         <DialogueSeance v-model:open="dialogueSeance" :seance="seance" @enregistre="mettreAJour" />
         <DialogueCandidatsSeance v-model:open="dialogueCandidats" :seance="seance" @ajoute="mettreAJour" />
-        <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" />
+        <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" @perime="selection = []; refreshNuxtData(`seance-${route.params.id}`)" />
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
 
@@ -502,6 +534,26 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
       </AlertDialog>
 
       <!-- Admission des candidats admis -->
+      <AlertDialog v-model:open="renvoi">
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Renvoyer l'e-mail {{ aRenvoyer.length > 1 ? `à ${aRenvoyer.length} candidats` : `à ${aRenvoyer[0]?.doctorant.nom_complet}` }} ?</AlertDialogTitle>
+            <AlertDialogDescription>Le même e-mail repart, à jour :</AlertDialogDescription>
+          </AlertDialogHeader>
+          <ul class="grid list-disc gap-1 ps-5 text-sm text-slate-600">
+            <li v-if="aRenvoyer.some(p => p.renvoi === 'decision')">ajourné ou non admis : la décision du jury, l'évaluation du projet et les remarques ;</li>
+            <li v-if="aRenvoyer.some(p => p.renvoi === 'admission')">admis : l'attestation d'admission, la fiche d'évaluation et les documents de l'École, avec un nouveau lien d'accès s'il ne s'est jamais connecté.</li>
+          </ul>
+          <ul v-if="aRenvoyer.length > 1" class="max-h-40 overflow-y-auto text-sm text-slate-600">
+            <li v-for="p in aRenvoyer" :key="p.id">{{ p.doctorant.nom_complet }} <span class="text-xs text-slate-400">({{ p.renvoi === 'admission' ? 'admission' : p.decision_libelle?.toLowerCase() }})</span></li>
+          </ul>
+          <AlertDialogFooter>
+            <AlertDialogCancel :disabled="renvoiEnCours">Annuler</AlertDialogCancel>
+            <Button :disabled="renvoiEnCours" @click="renvoyer"><Loader2 v-if="renvoiEnCours" class="animate-spin" /><Send v-else /> Renvoyer</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <AlertDialog v-model:open="confirmationAdmission">
         <AlertDialogContent>
           <AlertDialogHeader>

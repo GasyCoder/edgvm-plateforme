@@ -41,6 +41,8 @@ class PassageResource extends JsonResource
             'remarques_projet' => $admin ? $this->remarques_projet : null,
             'decision_observation' => $admin ? $this->decision_observation : null,
             'decision_notifiee_le' => $this->decision_notifiee_le?->toIso8601String(),
+            /* E-mail que la scolarité peut renvoyer (decision, admission) : présentations de projet seulement */
+            'renvoi' => $admin && $this->decision !== null ? $this->renvoi() : null,
             'mention' => $this->mention?->value,
             'mention_libelle' => $this->mention?->libelle(),
             'proces_verbal' => $this->when(

@@ -86,6 +86,19 @@ it('schedules passages one after another with the pause, then recalculates them'
         ->assertOk()->assertJsonPath('data.passages.*.debut', ['2026-12-11T14:00', '2026-12-11T14:20', '2026-12-11T14:40']);
 });
 
+it('says plainly that a chosen passage no longer exists, and assigns nobody', function (): void {
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $membre = MembreEquipe::factory()->for($this->equipe)->create();
+    $supprime = $passage->id;
+    $passage->delete();
+
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$supprime], 'membres' => [$membre->id], 'role' => 'moderateur'])
+        ->assertUnprocessable()
+        ->assertJsonPath('message', 'Ce passage n\'est plus dans la séance (retiré entre-temps) : la page est rechargée.');
+    expect($membre->passages()->count())->toBe(0);
+});
+
 it('adds a moderator typed freely to the team members and assigns them', function (): void {
     $seance = seanceLe();
     $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
