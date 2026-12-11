@@ -133,7 +133,7 @@ async function enregistrer() {
     if (props.doctorant) {
       toast.success('Dossier enregistré.')
       clearNuxtData(cle => cle.startsWith('doctorant') || cle === 'tableau-de-bord')
-      await navigateTo(`/doctorants/${reponse.data.id}`)
+      await navigateTo(cheminDossier(reponse.data))
       return
     }
     if (photo.value) {
@@ -148,7 +148,7 @@ async function enregistrer() {
     brouillon.value = vide()
     photo.value = null
     clearNuxtData(cle => cle.startsWith('doctorant') || cle === 'tableau-de-bord')
-    await navigateTo(`/doctorants/${reponse.data.id}?pieces=1`)
+    await navigateTo(cheminDossier(reponse.data, '?pieces=1'))
   }
   catch (e) {
     erreurs.value = erreursDeValidation(e)
@@ -458,7 +458,7 @@ const recapitulatif = computed(() => [
 
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-5 py-4 sm:px-7">
           <Button v-if="courante > 0" type="button" variant="outline" @click="allerA(courante - 1)"><ArrowLeft /> Précédent</Button>
-          <Button v-else-if="modification" type="button" variant="ghost" class="text-slate-500" as-child><NuxtLink :to="`/doctorants/${doctorant!.id}`">Annuler</NuxtLink></Button>
+          <Button v-else-if="modification" type="button" variant="ghost" class="text-slate-500" as-child><NuxtLink :to="cheminDossier(doctorant!)">Annuler</NuxtLink></Button>
           <Button v-else type="button" variant="ghost" class="text-slate-500" @click="recommencer">Vider le formulaire</Button>
           <div class="flex flex-wrap gap-2">
             <Button v-if="modification && courante < ETAPES.length - 1" type="button" variant="outline" :disabled="envoi" @click="enregistrer()">

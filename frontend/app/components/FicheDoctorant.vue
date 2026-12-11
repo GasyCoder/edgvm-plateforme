@@ -125,7 +125,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
       </div>
       <div v-if="doctorant.peut.modifier" class="flex flex-wrap gap-2">
         <Button variant="outline" as-child>
-          <NuxtLink :to="`/doctorants/${doctorant.id}/modifier`"><Pencil /> Modifier</NuxtLink>
+          <NuxtLink :to="cheminDossier(doctorant, '/modifier')"><Pencil /> Modifier</NuxtLink>
         </Button>
         <Button v-if="!doctorant.est_candidat" variant="outline" @click="actes?.ouvrir()"><Stamp /> Délivrer un acte</Button>
         <Button v-if="doctorant.url_carte && !doctorant.est_candidat" variant="outline" as-child :title="doctorant.photo_url ? undefined : 'Sans photo : ajoutez-la depuis « Modifier »'">

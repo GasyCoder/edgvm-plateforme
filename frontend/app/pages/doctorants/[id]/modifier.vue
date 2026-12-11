@@ -11,6 +11,10 @@ const { data: doctorant, status, error } = useAsyncData(
   () => api<Ressource<Doctorant>>(`/api/doctorants/${route.params.id}`).then(r => r.data),
   { lazy: true },
 )
+/* Un candidat se modifie sous « Candidats ». */
+watch(doctorant, (d) => {
+  if (d?.est_candidat) navigateTo(cheminDossier(d, '/modifier'), { replace: true })
+}, { immediate: true })
 useHead(() => ({ title: doctorant.value ? `Modifier ${doctorant.value.nom_complet}` : 'Modifier le dossier' }))
 </script>
 

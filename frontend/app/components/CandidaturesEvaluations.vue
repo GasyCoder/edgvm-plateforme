@@ -191,7 +191,7 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
             <Checkbox class="mt-1" :model-value="selection.includes(c.id)" :aria-label="`Sélectionner ${c.doctorant.nom_complet}`" @update:model-value="coche => basculer(c.id, coche)" />
             <div class="min-w-0">
               <p class="flex flex-wrap items-baseline gap-x-2">
-                <NuxtLink :to="`/doctorants/${c.doctorant.id}`" class="font-semibold text-slate-800 hover:text-brand-700 hover:underline">{{ c.doctorant.nom_complet }}</NuxtLink>
+                <NuxtLink :to="`/candidats/${c.doctorant.id}`" class="font-semibold text-slate-800 hover:text-brand-700 hover:underline">{{ c.doctorant.nom_complet }}</NuxtLink>
                 <span class="text-xs text-slate-500">{{ [c.doctorant.equipe, c.doctorant.matricule].filter(Boolean).join(' · ') }}</span>
               </p>
               <p v-if="c.doctorant.sujet_these" class="mt-0.5 line-clamp-2 text-sm text-slate-600">{{ c.doctorant.sujet_these }}</p>
@@ -211,7 +211,7 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
               </p>
               <div class="flex items-center gap-1">
                 <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
-                  <NuxtLink :to="`/doctorants/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
+                  <NuxtLink :to="`/candidats/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                 </Button>
                 <template v-if="c.etat !== 'admis' && c.decision">
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Modifier la décision de ${c.doctorant.nom_complet}`" title="Modifier la décision" @click="modifier(c)"><Pencil /></Button>

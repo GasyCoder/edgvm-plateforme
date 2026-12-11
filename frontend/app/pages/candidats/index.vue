@@ -235,7 +235,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <Checkbox :model-value="selection.includes(d.id)" :aria-label="`Sélectionner ${d.nom_complet}`" @update:model-value="coche => basculer(d.id, coche)" />
               </td>
               <td :class="td">
-                <NuxtLink :to="`/doctorants/${d.id}`" class="flex min-w-0 items-center gap-3">
+                <NuxtLink :to="`/candidats/${d.id}`" class="flex min-w-0 items-center gap-3">
                   <img v-if="d.photo_url" :src="d.photo_url" alt="" class="size-9 flex-none rounded-full object-cover object-top sm:size-10">
                   <span v-else class="flex size-9 flex-none items-center justify-center rounded-full text-sm font-semibold text-white sm:size-10" :class="couleurAvatar(d.nom_complet)">{{ initiales(d.nom_complet) }}</span>
                   <span class="min-w-0">
@@ -255,7 +255,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <div class="flex items-center justify-end gap-1">
                   <Button v-if="aImprimer(d)" size="sm" variant="outline" title="Fiche d'évaluation pour le jury" @click="imprimerFiche(aImprimer(d)!)"><Printer /><span class="hidden xl:inline">Fiche</span></Button>
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
-                    <NuxtLink :to="`/doctorants/${d.id}/modifier`" :aria-label="`Modifier le dossier de ${d.nom_complet}`" title="Modifier le dossier"><Pencil /></NuxtLink>
+                    <NuxtLink :to="`/candidats/${d.id}/modifier`" :aria-label="`Modifier le dossier de ${d.nom_complet}`" title="Modifier le dossier"><Pencil /></NuxtLink>
                   </Button>
                   <Button v-if="d.est_candidat" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer le dossier de ${d.nom_complet}`" title="Supprimer le dossier" @click="supprimer([d])"><Trash2 /></Button>
                 </div>
