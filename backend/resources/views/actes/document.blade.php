@@ -27,8 +27,8 @@
     .bloc-signature .vide { width: 50%; }
     .bloc-signature .contenu { text-align: center; }
     .fait { text-align: right; margin-bottom: 6pt; }
-    .image-signature { height: 3.3cm; margin: 2pt 0; }
-    .espace-signature { height: 3.4cm; }
+    .image-signature { height: 4.4cm; margin: 2pt 0; }
+    .espace-signature { height: 4.4cm; }
     .nom-signataire { font-weight: bold; }
     .titre-signataire { font-style: italic; font-size: 11pt; }
     .pied { position: absolute; bottom: 0; left: 0; width: 100%; border-top: 0.6pt solid #999; padding-top: 5pt; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; }
@@ -38,8 +38,8 @@
     .compact .corps { line-height: 1.38; font-size: 12pt; }
     .compact .corps p { margin: 0 0 5.5pt; }
     .compact .bloc-signature { margin-top: 12pt; }
-    .compact .image-signature { height: 2.8cm; }
-    .compact .espace-signature { height: 2.8cm; }
+    .compact .image-signature { height: 3.9cm; }
+    .compact .espace-signature { height: 3.9cm; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
 </style>
