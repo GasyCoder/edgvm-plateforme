@@ -109,11 +109,11 @@ class AdmettreCandidat
     }
 
     /**
-     * Fiche d'évaluation de candidature, remplie d'après le passage de présentation : date et heure, jury (trois
-     * examinateurs au plus), évaluation du projet et remarques du jury. Sans jury (champ obligatoire) ou modèle
+     * Fiche d'évaluation de candidature, remplie d'après le passage de présentation : date et heure, examinateurs
+     * (jury, ou à défaut modérateurs, trois au plus), évaluation du projet et remarques du jury. Sans jury (champ obligatoire) ou modèle
      * désactivé, pas de fiche. Signée par le directeur (signature et cachet des réglages des actes).
      */
-    private function delivrerFiche(Doctorant $doctorant, AnneeUniversitaire $annee, Passage $passage, User $par): ?Acte
+    public function delivrerFiche(Doctorant $doctorant, AnneeUniversitaire $annee, Passage $passage, User $par): ?Acte
     {
         $modele = ModeleActe::query()->where('code', self::MODELE_FICHE)->where('actif', true)->first();
         $jury = FichesCandidature::examinateurs($passage);

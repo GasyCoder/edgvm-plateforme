@@ -123,7 +123,7 @@ class EvaluationController extends Controller
 
                 continue;
             }
-            $renvoi === 'admission' ? $renvoyerAdmission($passage) : $passage->informerDecision();
+            $renvoi === 'admission' ? $renvoyerAdmission($passage, $request->user()) : $passage->informerDecision();
             $renvoyes++;
         }
 

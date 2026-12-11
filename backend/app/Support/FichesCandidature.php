@@ -83,13 +83,17 @@ class FichesCandidature
     }
 
     /**
-     * Les trois premiers membres du jury du passage, dans l'ordre d'affectation, nom précédé du grade.
+     * Les examinateurs du passage, trois au plus, dans l'ordre d'affectation, nom précédé du grade :
+     * les membres du jury, ou à défaut les modérateurs (séances où le jury n'est pas saisi à part).
      *
      * @return Collection<int, string>
      */
     public static function examinateurs(Passage $passage): Collection
     {
-        return $passage->intervenants()->wherePivot('role', RoleIntervenant::Jury->value)->orderBy('intervenants_passage.id')->get()
+        $membres = fn (RoleIntervenant $role) => $passage->intervenants()->wherePivot('role', $role->value)->orderBy('intervenants_passage.id')->get();
+        $jury = $membres(RoleIntervenant::Jury);
+
+        return ($jury->isNotEmpty() ? $jury : $membres(RoleIntervenant::Moderateur))
             ->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre())->take(3)->values();
     }
 }

@@ -579,3 +579,32 @@ it('no longer admits or informs from a session: that is done from the candidates
         expect($this->actingAs($this->admin)->postJson("/api/seances/{$seance->id}/{$action}")->status())->toBeIn([404, 405]);
     }
 });
+
+it('takes the moderators as examiners on the evaluation sheet when the jury is empty', function (): void {
+    $this->travelTo('2026-12-11 09:00');
+    $passage = candidatDecide($this->equipe, 'Rabe', 'admis', presentation());
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Professeur Titulaire', 'nom' => 'RANDRIANARIVELO Hery'])->id, ['role' => 'moderateur']);
+
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $passage->doctorant->uuid))->assertOk();
+
+    $fiche = Acte::query()->where('doctorant_id', $passage->doctorant_id)->whereHas('modele', fn ($q) => $q->where('code', 'fiche-evaluation-candidature'))->sole();
+    expect($fiche->donnees['examinateur_1'])->toBe('Professeur Titulaire RANDRIANARIVELO Hery');
+    Notification::assertSentTo($passage->doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche?->is($fiche) === true);
+});
+
+it('delivers the missing evaluation sheet when the admission e-mail is resent', function (): void {
+    $this->travelTo('2026-12-11 09:00');
+    $passage = candidatDecide($this->equipe, 'Rabe', 'admis', presentation());
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $passage->doctorant->uuid))->assertOk();
+    $fiches = fn (): int => Acte::query()->where('doctorant_id', $passage->doctorant_id)->whereHas('modele', fn ($q) => $q->where('code', 'fiche-evaluation-candidature'))->count();
+    expect($fiches())->toBe(0);
+
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOA Lalao'])->id, ['role' => 'jury']);
+    Notification::fake();
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
+
+    expect($fiches())->toBe(1);
+    $doctorant = $passage->doctorant->refresh();
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche !== null && count($n->toMail($doctorant->user)->rawAttachments) === 2);
+});
