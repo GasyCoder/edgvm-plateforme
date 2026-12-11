@@ -56,6 +56,8 @@ class CandidatureResource extends JsonResource
             'decision_notifiee_le' => $this->decision_notifiee_le?->toIso8601String(),
             'etat' => $etat,
             'etat_libelle' => self::ETATS[$etat],
+            'renvoi' => $this->renvoi(),
+            'admis_le' => $this->doctorant->admis_le?->toIso8601String(),
         ];
     }
 }

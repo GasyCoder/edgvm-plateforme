@@ -594,6 +594,9 @@ export interface Candidature {
   decision_notifiee_le: string | null
   etat: 'decision_a_saisir' | 'a_admettre' | 'a_informer' | 'informe' | 'admis'
   etat_libelle: string
+  /** E-mail déjà envoyé, que la scolarité peut renvoyer : décision (ajourné, non admis) ou admission */
+  renvoi: 'decision' | 'admission' | null
+  admis_le: string | null
 }
 
 /** Présentation d'un candidat dont le jury rend (ou a rendu) la décision */

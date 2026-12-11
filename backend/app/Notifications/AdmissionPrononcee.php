@@ -21,7 +21,7 @@ class AdmissionPrononcee extends NotificationPlateforme
     /** @var Collection<int, DocumentEcole>|null */
     private ?Collection $documentsJoints = null;
 
-    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null) {}
+    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null, public bool $avecInvitation = true) {}
 
     protected function titre(): string
     {
@@ -59,8 +59,9 @@ class AdmissionPrononcee extends NotificationPlateforme
 
     public function toMail(User $notifiable): MailMessage
     {
-        $courriel = parent::toMail($notifiable)
-            ->line('Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements et vos actes.');
+        $courriel = parent::toMail($notifiable)->line($this->avecInvitation
+            ? 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements et vos actes.'
+            : 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements et vos actes.');
 
         if ($this->acte) {
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'attestation-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);

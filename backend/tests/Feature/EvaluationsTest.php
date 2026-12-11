@@ -276,27 +276,34 @@ it('lists the candidacies to follow up and the followed ones, with their state',
 
     $this->actingAs($this->admin)->getJson(route('evaluations.candidatures'))
         ->assertOk()
-        ->assertJsonPath('compteurs', ['a_suivre' => 3, 'suivies' => 2])
-        ->assertJsonCount(3, 'data')
-        ->assertJsonPath('data.*.etat', ['decision_a_saisir', 'a_admettre', 'a_informer'])
+        ->assertJsonPath('compteurs', ['a_evaluer' => 1, 'a_traiter' => 2, 'envoyees' => 2])
+        ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $aSaisir->id)
-        ->assertJsonPath('data.1.doctorant.id', $aAdmettre->doctorant->uuid)
-        ->assertJsonPath('data.1.doctorant.nom_complet', $aAdmettre->doctorant->nomComplet())
-        ->assertJsonPath('data.1.doctorant.equipe', 'EAD 1')
-        ->assertJsonPath('data.1.doctorant.sujet_these', 'Plantes du Boeny')
-        ->assertJsonPath('data.1.seance.id', $aAdmettre->seance->id)
-        ->assertJsonPath('data.1.seance.date', '2026-12-10')
-        ->assertJsonPath('data.1.decision', 'admis')
-        ->assertJsonPath('data.1.decision_libelle', 'Admis')
-        ->assertJsonPath('data.1.observation', 'Bon projet.')
-        ->assertJsonPath('data.1.jury', ['Pr RABE Hery'])
-        ->assertJsonPath('data.2.id', $aInformer->id);
+        ->assertJsonPath('data.0.etat', 'decision_a_saisir')
+        ->assertJsonPath('data.0.renvoi', null);
 
-    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'suivies']))
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'a_traiter']))
         ->assertJsonCount(2, 'data')
-        ->assertJsonPath('data.*.etat', ['informe', 'admis']);
-    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['recherche' => 'bako']))
-        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aAdmettre->id);
+        ->assertJsonPath('data.*.etat', ['a_admettre', 'a_informer'])
+        ->assertJsonPath('data.0.doctorant.id', $aAdmettre->doctorant->uuid)
+        ->assertJsonPath('data.0.doctorant.nom_complet', $aAdmettre->doctorant->nomComplet())
+        ->assertJsonPath('data.0.doctorant.equipe', 'EAD 1')
+        ->assertJsonPath('data.0.doctorant.sujet_these', 'Plantes du Boeny')
+        ->assertJsonPath('data.0.seance.id', $aAdmettre->seance->id)
+        ->assertJsonPath('data.0.seance.date', '2026-12-10')
+        ->assertJsonPath('data.0.decision', 'admis')
+        ->assertJsonPath('data.0.decision_libelle', 'Admis')
+        ->assertJsonPath('data.0.observation', 'Bon projet.')
+        ->assertJsonPath('data.0.jury', ['Pr RABE Hery'])
+        ->assertJsonPath('data.1.id', $aInformer->id);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'envoyees']))
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.*.etat', ['informe', 'admis'])
+        ->assertJsonPath('data.*.renvoi', ['decision', null]);
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'a_traiter', 'recherche' => 'bako']))
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aAdmettre->id)
+        ->assertJsonPath('compteurs', ['a_evaluer' => 0, 'a_traiter' => 1, 'envoyees' => 0]);
 
     $this->actingAs($this->admin)->getJson(route('evaluations.index'))->assertJsonPath('compteurs.candidatures', 3);
     $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertExactJson(['data' => ['a_notifier' => 1, 'candidatures' => 3]]);

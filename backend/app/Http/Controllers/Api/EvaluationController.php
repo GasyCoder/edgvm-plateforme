@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\RenvoyerAdmission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NotifierEvaluationsRequest;
+use App\Http\Requests\RenvoyerCandidaturesRequest;
 use App\Http\Resources\CandidatureResource;
 use App\Http\Resources\EvaluationResource;
 use App\Models\MembreEquipe;
@@ -73,14 +75,18 @@ class EvaluationController extends Controller
     public function candidatures(Request $request): JsonResponse
     {
         $this->authorize('create', ProcesVerbal::class);
-        $suivies = $request->string('suivi')->toString() === 'suivies';
+        $suivi = in_array($suivi = $request->string('suivi')->toString(), ['a_traiter', 'envoyees'], true) ? $suivi : 'a_evaluer';
         $terme = trim($request->string('recherche')->toString());
         $recherche = fn (Builder $q) => $q->when($terme !== '', fn (Builder $q) => $q->whereHas('doctorant', fn (Builder $d) => $d->where(fn (Builder $w) => $w
             ->where('nom', 'like', "%{$terme}%")->orWhere('prenoms', 'like', "%{$terme}%")->orWhere('matricule', 'like', "%{$terme}%"))));
 
         $page = Passage::query()
             ->tap($recherche)
-            ->tap(fn (Builder $q) => $suivies ? $q->candidaturesSuivies() : $q->candidaturesASuivre())
+            ->tap(fn (Builder $q) => match ($suivi) {
+                'a_traiter' => $q->candidaturesATraiter(),
+                'envoyees' => $q->candidaturesSuivies(),
+                default => $q->candidaturesAEvaluer(),
+            })
             ->with(['seance', 'doctorant.equipeAccueil', 'intervenants'])
             ->orderByDesc(Seance::query()->select('date')->whereColumn('seances.id', 'passages.seance_id'))
             ->orderBy('debut')
@@ -89,9 +95,47 @@ class EvaluationController extends Controller
             ->withQueryString();
 
         return CandidatureResource::collection($page)->additional(['compteurs' => [
-            'a_suivre' => Passage::query()->tap($recherche)->candidaturesASuivre()->count(),
-            'suivies' => Passage::query()->tap($recherche)->candidaturesSuivies()->count(),
+            'a_evaluer' => Passage::query()->tap($recherche)->candidaturesAEvaluer()->count(),
+            'a_traiter' => Passage::query()->tap($recherche)->candidaturesATraiter()->count(),
+            'envoyees' => Passage::query()->tap($recherche)->candidaturesSuivies()->count(),
         ]])->response();
+    }
+
+    /**
+     * Renvoie, à tout moment, l'e-mail déjà envoyé aux candidats choisis : décision aux ajournés et non admis
+     * informés, e-mail d'admission (attestation, fiche, documents) aux admis devenus doctorants.
+     */
+    public function renvoyerCandidatures(RenvoyerCandidaturesRequest $request, RenvoyerAdmission $renvoyerAdmission): JsonResponse
+    {
+        $passages = Passage::query()->candidatures()
+            ->whereIn('id', $request->validated('passages'))
+            ->with(['seance', 'doctorant.user', 'doctorant.equipeAccueil', 'intervenants'])
+            ->get()
+            ->sortBy(fn (Passage $p) => mb_strtolower($p->doctorant->nom.' '.$p->doctorant->prenoms))
+            ->values();
+
+        $renvoyes = 0;
+        $refus = [];
+        foreach ($passages as $passage) {
+            $renvoi = $passage->renvoi();
+            if ($renvoi === null) {
+                $refus[] = ['doctorant' => $passage->doctorant->nomComplet(), 'raison' => $passage->raisonSansRenvoi()];
+
+                continue;
+            }
+            $renvoi === 'admission' ? $renvoyerAdmission($passage) : $passage->informerDecision();
+            $renvoyes++;
+        }
+
+        return response()->json([
+            'renvoyes' => $renvoyes,
+            'refus' => $refus,
+            'message' => match (true) {
+                $renvoyes === 0 => 'Rien à renvoyer : aucun e-mail n\'a encore été envoyé à ces candidats.',
+                $renvoyes === 1 => 'E-mail renvoyé à 1 candidat.',
+                default => "E-mails renvoyés à {$renvoyes} candidats.",
+            },
+        ], $renvoyes > 0 ? 200 : 422);
     }
 
     /**

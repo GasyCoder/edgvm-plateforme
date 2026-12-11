@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FolderOpen, Loader2, Mail, Pencil, Plus, Printer, Search, Trash2, UserCheck, X } from '@lucide/vue'
+import { FolderOpen, Loader2, Mail, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -9,8 +9,9 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import type { Candidature, Pagine, PassageADecider } from '~/types'
 
 /**
- * Candidats passés devant le jury d'une présentation de projet : décision à saisir (sur la séance),
- * à appliquer (admission) ou à annoncer (ajourné, non admis), puis candidatures suivies.
+ * Candidats passés devant le jury d'une présentation de projet, en trois temps :
+ * évaluation à saisir, décision à appliquer (admettre, ou informer l'ajourné et le non admis),
+ * puis décision envoyée, dont l'e-mail se renvoie à tout moment.
  */
 const emit = defineEmits<{ change: [] }>()
 
@@ -18,8 +19,9 @@ const route = useRoute()
 const router = useRouter()
 const api = useApi()
 
-const suivi = computed(() => route.query.suivi === 'suivies' ? 'suivies' : 'a_suivre')
-const { data, status, refresh } = useAsyncData('evaluations-candidatures', () => api<Pagine<Candidature> & { compteurs: { a_suivre: number, suivies: number } }>('/api/evaluations/candidatures', {
+type Suivi = 'a_evaluer' | 'a_traiter' | 'envoyees'
+const suivi = computed<Suivi>(() => ['a_traiter', 'envoyees'].includes(route.query.suivi as string) ? route.query.suivi as Suivi : 'a_evaluer')
+const { data, status, refresh } = useAsyncData('evaluations-candidatures', () => api<Pagine<Candidature> & { compteurs: Record<Suivi, number> }>('/api/evaluations/candidatures', {
   query: {
     suivi: suivi.value,
     recherche: (route.query.recherche as string) || undefined,
@@ -36,9 +38,20 @@ const recherche = ref((route.query.recherche as string) || '')
 watch(recherche, useDebounceFn((terme: string) => filtrer({ recherche: terme.trim() || undefined }), 350))
 
 const SUIVIS = [
-  { valeur: 'a_suivre', libelle: 'À suivre' },
-  { valeur: 'suivies', libelle: 'Suivies' },
+  { valeur: 'a_evaluer', libelle: 'À évaluer', vide: 'Toutes les présentations passées sont évaluées.' },
+  { valeur: 'a_traiter', libelle: 'À admettre ou informer', vide: 'Toutes les décisions du jury ont été appliquées.' },
+  { valeur: 'envoyees', libelle: 'Décision envoyée', vide: 'Aucune décision envoyée pour le moment.' },
 ] as const
+/* Sur mobile, l'onglet actif reste visible dans la barre qui défile */
+const barreOnglets = ref<HTMLElement | null>(null)
+const montrerOngletActif = () => barreOnglets.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+onMounted(montrerOngletActif)
+watch([suivi, () => data.value?.compteurs], () => nextTick(montrerOngletActif))
+
+function choisirSuivi(valeur: Suivi) {
+  recherche.value = ''
+  router.replace({ query: { onglet: 'candidatures', ...(valeur === 'a_evaluer' ? {} : { suivi: valeur }) } })
+}
 
 const enCours = ref<number | null>(null)
 const aAdmettre = ref<Candidature | null>(null)
@@ -81,7 +94,7 @@ const confirmationLot = ref(false)
 /* Dossiers de candidats jamais admis, supprimables */
 const lotSupprimable = computed(() => [...new Map(choisies.value.filter(c => c.etat !== 'admis').map(c => [c.doctorant.id, { id: c.doctorant.id, nom_complet: c.doctorant.nom_complet }])).values()])
 const suppression = ref(false)
-const envoiLot = ref<'admettre' | 'informer' | null>(null)
+const envoiLot = ref<'admettre' | 'informer' | 'renvoyer' | null>(null)
 async function agirLot(action: 'admettre' | 'informer') {
   envoiLot.value = action
   try {
@@ -100,6 +113,32 @@ async function agirLot(action: 'admettre' | 'informer') {
     envoiLot.value = null
   }
 }
+/* Renvoi de l'e-mail déjà envoyé : décision (ajourné, non admis) ou admission (avec ses pièces) */
+const lotRenvoyer = computed(() => choisies.value.filter(c => c.renvoi !== null))
+const aRenvoyer = ref<Candidature[]>([])
+const renvoi = ref(false)
+function demanderRenvoi(cibles: Candidature[]) {
+  aRenvoyer.value = cibles
+  renvoi.value = true
+}
+async function renvoyer() {
+  envoiLot.value = 'renvoyer'
+  try {
+    const reponse = await api<{ message: string, refus: { doctorant: string, raison: string }[] }>('/api/evaluations/candidatures/renvoyer', { method: 'POST', body: { passages: aRenvoyer.value.map(c => c.id) } })
+    toast.success(reponse.message)
+    if (reponse.refus.length) toast.warning(reponse.refus.map(r => `${r.doctorant} : ${r.raison}`).join(' '))
+    renvoi.value = false
+    selection.value = []
+    apresChangement()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    envoiLot.value = null
+  }
+}
+
 function apresChangement() {
   clearNuxtData(cle => cle.startsWith('doctorant') || cle.startsWith('candidats'))
   refresh()
@@ -134,11 +173,29 @@ async function effacerDecision() {
 const aEffacer = ref<Candidature | null>(null)
 
 const classeDecision = (decision: Candidature['decision']) => ({ admis: 'bg-leaf-50 text-leaf-600', ajourne: 'bg-sun-100 text-sun-700', non_admis: 'bg-red-50 text-destructive' } as Record<string, string>)[decision ?? ''] ?? 'bg-gray-100 text-slate-500'
+const libelleAvis = (avis: string) => AVIS_EVALUATION.find(a => a.valeur === avis)?.libelle ?? avis
 const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(etat) ? 'text-slate-500' : 'font-medium text-sun-800'
 </script>
 
 <template>
   <div>
+    <!-- Onglets des candidats -->
+    <div ref="barreOnglets" class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Décisions des candidats">
+      <button
+        v-for="o in SUIVIS"
+        :key="o.valeur"
+        type="button"
+        role="tab"
+        class="flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
+        :class="suivi === o.valeur ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
+        :aria-selected="suivi === o.valeur"
+        @click="choisirSuivi(o.valeur)"
+      >
+        {{ o.libelle }}
+        <span v-if="data" class="rounded-full px-1.5 text-xs tabular-nums" :class="suivi === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ data.compteurs[o.valeur] }}</span>
+      </button>
+    </div>
+
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <div v-if="selection.length" class="flex flex-wrap items-center gap-3 border-b p-4 sm:p-5">
         <span class="text-sm font-semibold text-slate-700">{{ selection.length }} sélectionnée{{ selection.length > 1 ? 's' : '' }}</span>
@@ -149,25 +206,12 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
         <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="agirLot('informer')">
           <Loader2 v-if="envoiLot === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ lotInformer.length }})
         </Button>
+        <Button v-if="lotRenvoyer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderRenvoi(lotRenvoyer)"><Send /> Renvoyer l'e-mail ({{ lotRenvoyer.length }})</Button>
         <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer les dossiers ({{ lotSupprimable.length }})</Button>
         <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
       </div>
-      <div v-else class="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:p-5">
-        <div class="flex gap-1 rounded-md bg-gray-100 p-1" role="group" aria-label="Suivi des candidatures">
-          <button
-            v-for="s in SUIVIS"
-            :key="s.valeur"
-            type="button"
-            class="flex items-center gap-2 rounded px-3 py-1.5 text-sm font-medium"
-            :class="suivi === s.valeur ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
-            :aria-pressed="suivi === s.valeur"
-            @click="filtrer({ suivi: s.valeur === 'a_suivre' ? undefined : s.valeur })"
-          >
-            {{ s.libelle }}
-            <span v-if="data" class="text-xs tabular-nums text-slate-400">{{ data.compteurs[s.valeur] }}</span>
-          </button>
-        </div>
-        <div class="relative flex-1 sm:ms-auto sm:max-w-xs">
+      <div v-else class="border-b p-4 sm:p-5">
+        <div class="relative sm:max-w-xs">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input v-model="recherche" type="search" placeholder="Nom ou numéro" class="pl-9" aria-label="Rechercher un candidat" />
         </div>
@@ -192,13 +236,15 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
               </p>
               <div v-if="c.decision" class="mt-2 flex flex-wrap items-baseline gap-2 text-xs">
                 <span class="rounded px-2 py-0.5 font-semibold" :class="classeDecision(c.decision)">{{ c.decision_libelle }}</span>
+                <span v-if="c.avis_projet" class="rounded bg-gray-100 px-2 py-0.5 text-slate-600">Projet {{ libelleAvis(c.avis_projet).toLowerCase() }}</span>
                 <span v-if="c.observation" class="text-slate-600">{{ c.observation }}</span>
               </div>
             </div>
 
             <div class="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 lg:col-start-3 lg:flex-col lg:items-end lg:justify-between">
               <p class="text-xs" :class="classeEtat(c.etat)">
-                {{ c.etat_libelle }}<template v-if="c.etat === 'informe' && c.decision_notifiee_le"> le {{ formaterDate(c.decision_notifiee_le) }}</template>
+                <template v-if="c.etat === 'admis' && c.admis_le">Admis le {{ formaterDate(c.admis_le) }}<template v-if="c.renvoi && c.decision_notifiee_le">, e-mail du {{ formaterDate(c.decision_notifiee_le) }}</template></template>
+                <template v-else>{{ c.etat_libelle }}<template v-if="c.etat === 'informe' && c.decision_notifiee_le"> le {{ formaterDate(c.decision_notifiee_le) }}</template></template>
               </p>
               <div class="flex items-center gap-1">
                 <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
@@ -213,13 +259,14 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
                 <Button v-else-if="c.etat === 'a_informer'" size="sm" :disabled="enCours !== null" @click="informer(c)">
                   <Loader2 v-if="enCours === c.id" class="animate-spin" /><Mail v-else /> Informer
                 </Button>
+                <Button v-else-if="c.renvoi" size="sm" variant="outline" :aria-label="`Renvoyer l'e-mail à ${c.doctorant.nom_complet}`" @click="demanderRenvoi([c])"><Send /> Renvoyer</Button>
               </div>
             </div>
           </li>
         </ul>
 
         <p v-else-if="data" class="px-4 py-12 text-center text-sm text-slate-400">
-          {{ route.query.recherche ? 'Aucune candidature pour cette recherche.' : suivi === 'a_suivre' ? 'Toutes les décisions du jury ont été suivies.' : 'Aucune candidature suivie pour le moment.' }}
+          {{ route.query.recherche ? 'Aucune candidature pour cette recherche.' : SUIVIS.find(o => o.valeur === suivi)?.vide }}
         </p>
         <div v-else class="divide-y">
           <div v-for="n in 4" :key="n" class="grid gap-2 px-4 py-4 sm:px-6">
@@ -249,6 +296,26 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
     </AlertDialog>
 
     <DialogueSuppressionCandidats v-model:open="suppression" :candidats="lotSupprimable" @supprime="selection = []; apresChangement()" />
+
+    <AlertDialog v-model:open="renvoi">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Renvoyer l'e-mail {{ aRenvoyer.length > 1 ? `à ${aRenvoyer.length} candidats` : `à ${aRenvoyer[0]?.doctorant.nom_complet}` }} ?</AlertDialogTitle>
+          <AlertDialogDescription>Le même e-mail repart, à jour :</AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul class="grid list-disc gap-1 ps-5 text-sm text-slate-600">
+          <li v-if="aRenvoyer.some(c => c.renvoi === 'decision')">ajourné ou non admis : la décision du jury, l'évaluation du projet et les remarques ;</li>
+          <li v-if="aRenvoyer.some(c => c.renvoi === 'admission')">admis : l'attestation d'admission, la fiche d'évaluation et les documents de l'École, avec un nouveau lien d'accès s'il ne s'est jamais connecté.</li>
+        </ul>
+        <ul v-if="aRenvoyer.length > 1" class="max-h-40 overflow-y-auto text-sm text-slate-600">
+          <li v-for="c in aRenvoyer" :key="c.id">{{ c.doctorant.nom_complet }} <span class="text-xs text-slate-400">({{ c.renvoi === 'admission' ? 'admission' : c.decision_libelle?.toLowerCase() }})</span></li>
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="envoiLot !== null">Annuler</AlertDialogCancel>
+          <Button :disabled="envoiLot !== null" @click="renvoyer"><Loader2 v-if="envoiLot === 'renvoyer'" class="animate-spin" /><Send v-else /> Renvoyer</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog v-model:open="confirmationLot">
       <AlertDialogContent>

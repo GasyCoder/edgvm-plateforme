@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, FolderOpen, Search, Send, X } from '@lucide/vue'
+import { FileText, FolderOpen, GraduationCap, Search, Send, UserRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -8,8 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { Evaluation, Pagine } from '~/types'
 
 /*
- * Évaluations saisies (PV) : la scolarité envoie le résultat aux doctorants (cloche et e-mail, PV joint),
- * le directeur de thèse en copie si elle le souhaite, et suit les suites prévues par la fiche.
+ * Deux publics bien séparés :
+ * - Doctorants : résultats des PV d'évaluation (cloche et e-mail, PV joint, directeur en copie), suites prévues par la fiche ;
+ * - Candidats : décisions du jury sur les projets de thèse (évaluation, admission ou information).
+ * Un résultat ou une décision déjà envoyé se renvoie à tout moment.
  */
 definePageMeta({ roles: ['super_admin'] })
 useHead({ title: 'Évaluations' })
@@ -25,7 +27,6 @@ const ONGLETS = [
   { valeur: 'a_notifier', libelle: 'À notifier' },
   { valeur: 'notifies', libelle: 'Notifiés' },
   { valeur: 'suites', libelle: 'Suites en attente' },
-  { valeur: 'candidatures', libelle: 'Candidatures' },
 ] as const
 
 const filtres = computed(() => ({
@@ -78,6 +79,18 @@ function choisirOnglet(onglet: string) {
   router.replace({ query: onglet === 'a_notifier' ? {} : { onglet } })
 }
 
+/* Public affiché : doctorants (PV) ou candidats (décisions du jury), chacun avec ses onglets */
+const PUBLICS = [
+  { valeur: 'doctorants', libelle: 'Doctorants', icone: GraduationCap, aide: 'Résultats des PV d\'évaluation à envoyer, suites prévues par les fiches.' },
+  { valeur: 'candidats', libelle: 'Candidats', icone: UserRound, aide: 'Décisions du jury sur les projets de thèse : évaluer, admettre ou informer.' },
+] as const
+const publicActif = computed(() => pourCandidatures.value ? 'candidats' : 'doctorants')
+const aTraiter = computed(() => ({ doctorants: data.value?.compteurs.a_notifier, candidats: data.value?.compteurs.candidatures }))
+function choisirPublic(valeur: 'doctorants' | 'candidats') {
+  if (valeur === publicActif.value) return
+  choisirOnglet(valeur === 'candidats' ? 'candidatures' : 'a_notifier')
+}
+
 const filtresActifs = computed(() => ['recherche', 'equipe', 'niveau', 'avis', 'admis'].some(cle => route.query[cle]))
 function effacer() {
   recherche.value = ''
@@ -96,6 +109,9 @@ function cocher(id: number, valeur: boolean | 'indeterminate') {
   selection.value = valeur === true ? [...selection.value, id] : selection.value.filter(i => i !== id)
 }
 
+/* Sélection déjà envoyée (et pas modifiée depuis) : le bouton dit « Renvoyer » */
+const dejaEnvoyes = computed(() => lignes.value.filter(e => selection.value.includes(e.id)).every(e => e.notifie_le && !e.a_renvoyer))
+
 const envoi = ref(false)
 const aEnvoyer = ref<number[]>([])
 function notifier(ids: number[]) {
@@ -113,14 +129,37 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
 
 <template>
   <div>
-    <EnTetePage titre="Évaluations" description="Résultats des PV à envoyer aux doctorants, suites prévues par les fiches et décisions sur les candidatures.">
+    <EnTetePage titre="Évaluations" description="Résultats envoyés aux doctorants et décisions annoncées aux candidats.">
       <template #actions>
-        <Button v-if="selection.length" @click="notifier(selection)"><Send /> Notifier la sélection ({{ selection.length }})</Button>
+        <Button v-if="selection.length && !pourCandidatures" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} la sélection ({{ selection.length }})</Button>
       </template>
     </EnTetePage>
 
-    <!-- Onglets -->
-    <div ref="barreOnglets" class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Évaluations">
+    <!-- Public : doctorants ou candidats -->
+    <div class="mb-4">
+      <div class="grid grid-cols-2 gap-1 rounded-lg border border-gray-300 bg-white p-1 sm:inline-grid sm:min-w-96" role="group" aria-label="Public">
+        <button
+          v-for="p in PUBLICS"
+          :key="p.valeur"
+          type="button"
+          class="flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors"
+          :class="publicActif === p.valeur ? 'bg-brand-800 text-white' : 'text-slate-600 hover:bg-gray-100 hover:text-slate-900'"
+          :aria-pressed="publicActif === p.valeur"
+          @click="choisirPublic(p.valeur)"
+        >
+          <component :is="p.icone" class="size-4" />
+          {{ p.libelle }}
+          <span v-if="aTraiter[p.valeur]" class="rounded-full px-1.5 text-xs tabular-nums" :class="publicActif === p.valeur ? 'bg-white/20 text-white' : 'bg-sun-100 text-sun-800'" :title="`${aTraiter[p.valeur]} à traiter`">{{ aTraiter[p.valeur] }}</span>
+        </button>
+      </div>
+      <p class="mt-2 text-sm text-slate-500">{{ PUBLICS.find(p => p.valeur === publicActif)?.aide }}</p>
+    </div>
+
+    <CandidaturesEvaluations v-if="pourCandidatures" @change="apresEnvoi" />
+
+    <template v-else>
+    <!-- Onglets des doctorants -->
+    <div ref="barreOnglets" class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Résultats des doctorants">
       <button
         v-for="o in ONGLETS"
         :key="o.valeur"
@@ -136,9 +175,6 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
       </button>
     </div>
 
-    <CandidaturesEvaluations v-if="filtres.onglet === 'candidatures'" @change="apresEnvoi" />
-
-    <template v-else>
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <!-- Filtres -->
       <div class="flex flex-col gap-3 border-b p-4 sm:p-5 xl:flex-row xl:items-center">

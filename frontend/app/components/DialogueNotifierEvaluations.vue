@@ -80,7 +80,7 @@ async function envoyer() {
   <Dialog v-model:open="ouvert">
     <DialogContent class="max-h-[96dvh] gap-4 overflow-y-auto sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>Notifier le résultat</DialogTitle>
+        <DialogTitle>Envoyer le résultat</DialogTitle>
         <DialogDescription>
           {{ ids.length > 1 ? `${ids.length} doctorants` : destinataires[0]?.doctorant }} : dans la cloche et par e-mail, avec le PV joint (sans les remarques réservées à l'École).
         </DialogDescription>

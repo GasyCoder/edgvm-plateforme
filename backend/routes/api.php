@@ -180,6 +180,7 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/compte', [EvaluationController::class, 'compte'])->name('evaluations.compte');
     Route::get('/evaluations/candidatures', [EvaluationController::class, 'candidatures'])->name('evaluations.candidatures');
+    Route::post('/evaluations/candidatures/renvoyer', [EvaluationController::class, 'renvoyerCandidatures'])->name('evaluations.candidatures.renvoyer');
     Route::get('/evaluations/destinataires', [EvaluationController::class, 'destinataires'])->name('evaluations.destinataires');
     Route::post('/evaluations/notifier', [EvaluationController::class, 'notifier'])->name('evaluations.notifier');
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');

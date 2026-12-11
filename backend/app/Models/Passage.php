@@ -128,6 +128,28 @@ class Passage extends Model
     }
 
     /**
+     * Candidat passé devant le jury dont l'évaluation reste à saisir.
+     *
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeCandidaturesAEvaluer(Builder $requete): void
+    {
+        $requete->candidaturesASuivre()->whereNull('decision');
+    }
+
+    /**
+     * Décision saisie, à appliquer : admission à prononcer, ou ajourné et non admis à informer.
+     *
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeCandidaturesATraiter(Builder $requete): void
+    {
+        $requete->candidaturesASuivre()->whereNotNull('decision');
+    }
+
+    /**
+     * Décision envoyée : candidat informé, ou admis devenu doctorant.
+     *
      * @param  Builder<Passage>  $requete
      */
     public function scopeCandidaturesSuivies(Builder $requete): void
@@ -146,6 +168,34 @@ class Passage extends Model
             $this->decision === DecisionCandidature::Admis => 'a_admettre',
             $this->decision_notifiee_le === null => 'a_informer',
             default => 'informe',
+        };
+    }
+
+    /**
+     * Ce qui peut être renvoyé au candidat : « decision » (ajourné ou non admis déjà informé),
+     * « admission » (admis devenu doctorant par la plateforme), sinon null.
+     */
+    public function renvoi(): ?string
+    {
+        $candidat = $this->doctorant->statut === StatutDoctorant::Candidat;
+
+        return match (true) {
+            $candidat && $this->decision !== null && $this->decision !== DecisionCandidature::Admis && $this->decision_notifiee_le !== null => 'decision',
+            ! $candidat && $this->decision === DecisionCandidature::Admis && $this->doctorant->admis_le !== null => 'admission',
+            default => null,
+        };
+    }
+
+    /**
+     * Pourquoi rien ne peut être renvoyé pour ce passage.
+     */
+    public function raisonSansRenvoi(): string
+    {
+        return match ($this->etatCandidature()) {
+            'decision_a_saisir' => 'Évaluation à saisir.',
+            'a_admettre' => 'Admission à prononcer d\'abord.',
+            'a_informer' => 'Pas encore informé : utilisez « Informer ».',
+            default => 'Devenu doctorant : seul l\'e-mail d\'admission se renvoie.',
         };
     }
 

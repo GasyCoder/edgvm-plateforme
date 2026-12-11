@@ -400,7 +400,7 @@ it('records the evaluation of the thesis project with the jury decision and writ
     ])->assertOk();
 
     expect($passage->fresh())->avis_projet->toBe(AvisEvaluation::ValideSousReserve)->remarques_projet->toBe('Projet original, faisabilité à confirmer.');
-    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures'))
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'a_traiter']))
         ->assertJsonPath('data.0.avis_projet', 'valide_sous_reserve')
         ->assertJsonPath('data.0.remarques_projet', 'Projet original, faisabilité à confirmer.');
     $this->actingAs($this->admin)->getJson(route('doctorants.show', $candidat->uuid))
@@ -483,4 +483,84 @@ it('deletes the chosen candidates at once and keeps the students', function (): 
 
     $this->actingAs($this->admin)->postJson(route('candidats.supprimer-lot'), ['ids' => [$doctorant->uuid]])->assertUnprocessable();
     $this->actingAs(User::factory()->doctorant()->create())->postJson(route('candidats.supprimer-lot'), ['ids' => [$doctorant->uuid]])->assertForbidden();
+});
+
+/** Candidat programmé à une présentation de projet, avec la décision du jury saisie. */
+function candidatDecide(EquipeAccueil $equipe, string $nom, ?string $decision, Seance $seance): Passage
+{
+    $candidat = nouveauCandidat($equipe, $nom, mb_strtolower($nom).'@exemple.mg');
+    test()->actingAs(test()->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    if ($decision !== null) {
+        test()->actingAs(test()->admin)->putJson(route('passages.decision', $passage), ['decision' => $decision, 'observation' => 'Préciser la méthodologie.'])->assertOk();
+    }
+
+    return $passage->refresh();
+}
+
+it('resends the decision to an informed candidate whenever the school wants', function (): void {
+    $this->travelTo('2026-12-11 09:00');
+    $passage = candidatDecide($this->equipe, 'Zafy', 'ajourne', presentation());
+    $this->actingAs($this->admin)->postJson(route('passages.informer', $passage))->assertOk();
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'envoyees']))
+        ->assertJsonPath('data.0.etat', 'informe')->assertJsonPath('data.0.renvoi', 'decision');
+
+    $this->travelTo('2026-12-13 10:00');
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])
+        ->assertOk()
+        ->assertJsonPath('renvoyes', 1)
+        ->assertJsonPath('message', 'E-mail renvoyé à 1 candidat.');
+
+    Notification::assertSentToTimes($passage->doctorant->user, DecisionCandidature::class, 2);
+    expect($passage->fresh()->decision_notifiee_le->toDateString())->toBe('2026-12-13');
+});
+
+it('resends the admission e-mail with its letter, and a new access link only if never connected', function (): void {
+    $this->travelTo('2026-12-11 09:00');
+    $seance = presentation();
+    $passage = candidatDecide($this->equipe, 'Rabe', 'admis', $seance);
+    $this->actingAs($this->admin)->postJson(route('seances.admettre', $seance))->assertOk();
+    $doctorant = $passage->doctorant->refresh();
+    $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'envoyees']))
+        ->assertJsonPath('data.0.etat', 'admis')->assertJsonPath('data.0.renvoi', 'admission');
+
+    Notification::fake();
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
+    Notification::assertSentTo($doctorant->user, InvitationPlateforme::class);
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, function (AdmissionPrononcee $n) use ($doctorant): bool {
+        $courriel = $n->toMail($doctorant->user);
+
+        return $n->acte?->modele->code === 'admission-doctorat'
+            && count($courriel->rawAttachments) === 1
+            && str_contains($n->toArray($doctorant->user)['message'], '700')
+            && str_contains(implode(' ', $courriel->outroLines), 'mot de passe');
+    });
+
+    $doctorant->user->forceFill(['derniere_connexion_le' => now()])->save();
+    Notification::fake();
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
+    Notification::assertNotSentTo($doctorant->user, InvitationPlateforme::class);
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => ! str_contains(implode(' ', $n->toMail($doctorant->user)->outroLines), 'second e-mail'));
+});
+
+it('refuses to resend what was never sent, and keeps resending to the school', function (): void {
+    $this->travelTo('2026-12-11 09:00');
+    $seance = presentation();
+    $aEvaluer = candidatDecide($this->equipe, 'Andry', null, $seance);
+    $aInformer = candidatDecide($this->equipe, 'Cela', 'ajourne', $seance);
+    $aAdmettre = candidatDecide($this->equipe, 'Bako', 'admis', $seance);
+    Notification::fake();
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$aEvaluer->id, $aInformer->id, $aAdmettre->id]])
+        ->assertUnprocessable()
+        ->assertJsonPath('renvoyes', 0)
+        ->assertJsonPath('refus.*.raison', ['Évaluation à saisir.', 'Admission à prononcer d\'abord.', 'Pas encore informé : utilisez « Informer ».']);
+    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => []])->assertJsonValidationErrors('passages');
+    Notification::assertNothingSent();
+
+    $membre = User::factory()->membreEad($this->equipe)->create();
+    $doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create()->user;
+    foreach ([$membre, $doctorant, $aInformer->doctorant->user] as $utilisateur) {
+        $this->actingAs($utilisateur)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$aInformer->id]])->assertForbidden();
+    }
 });
