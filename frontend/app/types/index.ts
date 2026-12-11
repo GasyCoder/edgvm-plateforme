@@ -342,7 +342,7 @@ export interface Candidature {
   decision: DecisionCandidature | null
   decision_libelle: string | null
   admis_le: string | null
-  presentations?: { passage_id: number, seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, avis_projet: AvisProjet | null, remarques_projet: string | null, observation: string | null, informe_le: string | null }[]
+  presentations?: { passage_id: number, seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, avis_projet: AvisProjet | null, remarques_projet: string | null, observation: string | null, informe_le: string | null, renvoi?: 'decision' | 'admission' | null }[]
 }
 
 export type TypeSeance = 'seminaire' | 'etat_avancement' | 'presentation_projet' | 'soutenance' | 'autre'

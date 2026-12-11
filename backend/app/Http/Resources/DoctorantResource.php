@@ -79,6 +79,8 @@ class DoctorantResource extends JsonResource
                         'remarques_projet' => $passage->remarques_projet,
                         'observation' => $passage->decision_observation,
                         'informe_le' => $passage->decision_notifiee_le?->toIso8601String(),
+                        /* E-mail que la scolarité peut renvoyer depuis la fiche : decision, admission ou null */
+                        'renvoi' => $request->user()?->estSuperAdmin() ? $passage->setRelation('doctorant', $this->resource)->renvoi() : null,
                     ])->values()),
             ]),
             'these' => $this->when(! $this->estCandidat() && $this->relationLoaded('passages'), fn () => [

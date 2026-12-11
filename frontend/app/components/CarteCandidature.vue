@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, CircleCheck, CircleX, Gavel, Hourglass, Loader2, Plus, Presentation, Printer, RotateCcw, UserCheck } from '@lucide/vue'
+import { CalendarClock, CircleCheck, CircleX, Gavel, Hourglass, Loader2, Mail, Plus, Presentation, Printer, RotateCcw, Send, UserCheck } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -30,6 +30,29 @@ function apresDecision() {
   emit('change')
 }
 const envoi = ref(false)
+
+/* Informer l'ajourné ou le non admis, puis renvoyer l'e-mail (décision ou admission) à tout moment */
+const enCours = ref<number | null>(null)
+const aRenvoyer = ref<PresentationCandidat | null>(null)
+async function envoyer(p: PresentationCandidat, renvoi: boolean) {
+  enCours.value = p.passage_id
+  try {
+    const reponse = renvoi
+      ? await api<{ message: string }>('/api/evaluations/candidatures/renvoyer', { method: 'POST', body: { passages: [p.passage_id] } })
+      : await api<{ message: string }>(`/api/passages/${p.passage_id}/informer`, { method: 'POST' })
+    toast.success(reponse.message)
+    aRenvoyer.value = null
+    clearNuxtData(cle => cle.startsWith('evaluations'))
+    apresDecision()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    enCours.value = null
+  }
+}
+const aInformer = (p: PresentationCandidat) => props.doctorant.est_candidat && !p.informe_le && (p.decision === 'ajourne' || p.decision === 'non_admis')
 
 const candidature = computed(() => props.doctorant.candidature)
 const admissible = computed(() => props.doctorant.est_candidat && candidature.value?.decision === 'admis')
@@ -89,12 +112,17 @@ async function admettre() {
               <NuxtLink :to="`/seances/${p.seance_id}`" class="font-medium text-slate-700 hover:text-brand-700">{{ p.seance }}</NuxtLink>
               <p class="flex items-center gap-1 text-xs text-slate-500"><CalendarClock class="size-3.5" aria-hidden="true" />{{ formaterDateHeure(p.date) }}</p>
               <p v-if="p.observation" class="mt-1 text-xs text-slate-500">« {{ p.observation }} »</p>
+              <p v-if="estSuperAdmin && p.informe_le && p.decision" class="mt-1 text-xs text-slate-500">E-mail envoyé le {{ formaterDate(p.informe_le) }}</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2 max-sm:basis-full max-sm:ps-8">
               <Button v-if="estSuperAdmin && !p.decision" size="sm" variant="outline" @click="imprimerFiche(p)"><Printer /> Fiche d'évaluation</Button>
               <span class="rounded px-2 py-0.5 text-xs font-semibold" :class="couleur(p.decision)">{{ p.decision_libelle ?? 'Décision à venir' }}</span>
               <Button v-if="estSuperAdmin && doctorant.est_candidat && !p.decision" size="sm" @click="evaluer(p)"><Plus /> Saisir la décision</Button>
               <Button v-else-if="estSuperAdmin && doctorant.est_candidat" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-brand-700" aria-label="Modifier la décision du jury" title="Modifier la décision du jury" @click="evaluer(p)"><Gavel /></Button>
+              <Button v-if="estSuperAdmin && aInformer(p)" size="sm" :disabled="enCours !== null" @click="envoyer(p, false)">
+                <Loader2 v-if="enCours === p.passage_id" class="animate-spin" /><Mail v-else /> Informer
+              </Button>
+              <Button v-if="estSuperAdmin && p.renvoi" size="sm" variant="outline" :disabled="enCours !== null" @click="aRenvoyer = p"><Send /> Renvoyer</Button>
             </div>
           </li>
         </ul>
@@ -111,6 +139,20 @@ async function admettre() {
     </CardContent>
 
     <DialogueDecisionCandidat v-if="estSuperAdmin" v-model:open="decision" :passage="aDecider" @enregistre="apresDecision" />
+
+    <AlertDialog :open="aRenvoyer !== null" @update:open="o => { if (!o) aRenvoyer = null }">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Renvoyer l'e-mail à {{ doctorant.nom_complet }} ?</AlertDialogTitle>
+          <AlertDialogDescription v-if="aRenvoyer?.renvoi === 'admission'">L'e-mail d'admission repart avec l'attestation d'admission, la fiche d'évaluation et les documents de l'École, et un nouveau lien d'accès s'il ne s'est jamais connecté.</AlertDialogDescription>
+          <AlertDialogDescription v-else>La décision du jury « {{ aRenvoyer?.decision_libelle }} » repart avec l'évaluation du projet et les remarques.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="enCours !== null">Annuler</AlertDialogCancel>
+          <Button :disabled="enCours !== null" @click="aRenvoyer && envoyer(aRenvoyer, true)"><Loader2 v-if="enCours !== null" class="animate-spin" /><Send v-else /> Renvoyer</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog v-model:open="confirmation">
       <AlertDialogContent>

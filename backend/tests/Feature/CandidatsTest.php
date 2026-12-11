@@ -504,6 +504,10 @@ it('resends the decision to an informed candidate whenever the school wants', fu
     $this->actingAs($this->admin)->postJson(route('passages.informer', $passage))->assertOk();
     $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'envoyees']))
         ->assertJsonPath('data.0.etat', 'informe')->assertJsonPath('data.0.renvoi', 'decision');
+    $this->actingAs($this->admin)->getJson(route('doctorants.show', $passage->doctorant->uuid))
+        ->assertJsonPath('data.candidature.presentations.0.renvoi', 'decision');
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('doctorants.show', $passage->doctorant->uuid))
+        ->assertJsonPath('data.candidature.presentations.0.renvoi', null);
 
     $this->travelTo('2026-12-13 10:00');
     $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])
@@ -523,6 +527,8 @@ it('resends the admission e-mail with its letter, and a new access link only if 
     $doctorant = $passage->doctorant->refresh();
     $this->actingAs($this->admin)->getJson(route('evaluations.candidatures', ['suivi' => 'envoyees']))
         ->assertJsonPath('data.0.etat', 'admis')->assertJsonPath('data.0.renvoi', 'admission');
+    $this->actingAs($this->admin)->getJson(route('doctorants.show', $doctorant->uuid))
+        ->assertJsonPath('data.candidature.presentations.0.renvoi', 'admission');
 
     Notification::fake();
     $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
