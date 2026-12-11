@@ -214,7 +214,7 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'heure_audition' => $passage->debut->format('H:i'),
             'examinateur_1' => 'Pr ASSOUMACOU Elia Béatrice',
             'examinateur_2' => 'Pr RAKOTOARIVELO Jean Baptiste',
-            'decision_examinateurs' => 'Bon projet de thèse, ambitieux',
+            'decision_examinateurs' => 'Projet de recherche validé, Bon projet de thèse, ambitieux',
             'decision_conseil' => 'Admission',
             'modalite_audition' => 'PRESENTIEL',
         ]);
@@ -222,20 +222,14 @@ it('delivers the candidature evaluation form with the admission letter, filled f
 
     $fiche = $actes['fiche-evaluation-candidature'];
     $html = GenerateurPdfActes::html(collect([$fiche]));
-    expect($html)->toContain("FICHE D'ÉVALUATION")
-        ->toContain('Nom du candidat : <strong>'.e($admis->nomComplet()).'</strong>')
-        ->toContain('Titre de la thèse : <strong>Plantes du Boeny</strong>')
-        ->toContain('Avis du jury sur le projet :')
-        ->toContain('<td class="coche"><span class="saisie">X</span></td><td class="coche"></td><td class="coche"></td>')
-        ->toContain('Bon projet de thèse, ambitieux')
-        ->toContain('Pr ASSOUMACOU Elia Béatrice (Jury)')
-        ->toContain('Date : <span class="saisie" style="font-size: 10pt">10 / 12 / 2026</span>')
-        ->toContain('N° '.$fiche->numero)
-        ->toContain(e($fiche->code_verification))
-        ->not->toContain('<h1 class="titre">');
-
-    $mixte = GenerateurPdfActes::html(collect([$actes['admission-doctorat'], $fiche]));
-    expect($mixte)->toContain('<h1 class="titre">')->toContain('Avis du jury sur le projet :');
+    expect($html)->toContain(e("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT"))
+        ->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
+        ->toContain('Candidat : <strong>'.e($admis->nomComplet()).'</strong>')
+        ->toContain('Examinateur 1 : Pr ASSOUMACOU Elia Béatrice')
+        ->toContain('Décision des examinateurs : <strong>Projet de recherche validé, Bon projet de thèse, ambitieux</strong>')
+        ->toContain("Décision du Conseil de l'École Doctorale : <strong>Admission</strong>")
+        ->toContain('PRESENTIEL')
+        ->not->toContain('Avis du jury sur le projet :');
 });
 
 it('prints blank candidacy evaluation sheets for the jury of a project presentation', function (): void {
@@ -390,7 +384,7 @@ it('clears a jury decision so it can be entered again, but not once the candidat
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->putJson(route('passages.decision', $passage), ['decision' => null])->assertForbidden();
 });
 
-it('records the evaluation of the thesis project with the jury decision and prints it on the admission sheet', function (): void {
+it('records the evaluation of the thesis project with the jury decision and writes it on the admission sheet', function (): void {
     $candidat = nouveauCandidat($this->equipe);
     $seance = presentation();
     $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
@@ -415,10 +409,8 @@ it('records the evaluation of the thesis project with the jury decision and prin
 
     $this->actingAs($this->admin)->postJson(route('candidats.admettre', $candidat->uuid))->assertOk();
     $fiche = Acte::query()->where('doctorant_id', $candidat->id)->whereHas('modele', fn ($q) => $q->where('code', 'fiche-evaluation-candidature'))->sole();
-    expect(GenerateurPdfActes::html(collect([$fiche])))
-        ->toMatch('#Pertinence, originalité et faisabilité du projet présenté</td>\s*<td class="coche"></td>\s*<td class="coche"></td>\s*<td class="coche"><span class="saisie">X</span></td>#u')
-        ->toContain('Projet original, faisabilité à confirmer.')
-        ->toContain('Admis sous réserve de préciser le terrain.');
+    expect($fiche->donnees['decision_examinateurs'])->toBe('Projet de recherche validé sous réserve, Projet original, faisabilité à confirmer, Admis sous réserve de préciser le terrain')
+        ->and(GenerateurPdfActes::html(collect([$fiche])))->toContain('Projet de recherche validé sous réserve, Projet original');
 });
 
 it('tells an adjourned candidate the evaluation of the project and the remarks of the jury by e-mail', function (): void {

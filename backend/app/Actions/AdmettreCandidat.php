@@ -110,8 +110,8 @@ class AdmettreCandidat
 
     /**
      * Fiche d'évaluation de candidature, remplie d'après le passage de présentation : date et heure, jury (trois
-     * examinateurs au plus), observation du jury. Sans jury (champ obligatoire) ou modèle désactivé, pas de fiche.
-     * Le PDF reprend la fiche d'évaluation des doctorants, figée dans l'acte (donnees.fiche).
+     * examinateurs au plus), évaluation du projet et remarques du jury. Sans jury (champ obligatoire) ou modèle
+     * désactivé, pas de fiche. Signée par le directeur (signature et cachet des réglages des actes).
      */
     private function delivrerFiche(Doctorant $doctorant, AnneeUniversitaire $annee, Passage $passage, User $par): ?Acte
     {
@@ -123,19 +123,16 @@ class AdmettreCandidat
         }
 
         try {
-            $acte = ($this->delivrerActe)($modele, $doctorant, $annee, [
+            return ($this->delivrerActe)($modele, $doctorant, $annee, [
                 'date_audition' => $passage->debut->toDateString(),
                 'heure_audition' => $passage->debut->format('H:i'),
                 'examinateur_1' => $jury[0],
                 'examinateur_2' => $jury[1] ?? null,
                 'examinateur_3' => $jury[2] ?? null,
-                'decision_examinateurs' => filled($passage->decision_observation) ? trim($passage->decision_observation) : 'Projet de recherche validé',
+                'decision_examinateurs' => FichesCandidature::decisionExaminateurs($passage),
                 'decision_conseil' => 'Admission',
                 'modalite_audition' => FichesCandidature::modalite($passage->seance),
             ], $par);
-            $acte->update(['donnees' => [...($acte->donnees ?? []), 'fiche' => FichesCandidature::remplie($passage)]]);
-
-            return $acte;
         } catch (ActeImpossible) {
             return null;
         }

@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Enums\DecisionCandidature;
+use App\Enums\AvisEvaluation;
 use App\Enums\RoleIntervenant;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
@@ -55,23 +55,21 @@ class FichesCandidature
     }
 
     /**
-     * Fiche remplie d'après la décision du jury, figée dans l'acte délivré à l'admission (voir GenerateurPdfActes) :
-     * projet validé, décision cochée, observation du jury, date de la présentation.
-     *
-     * @return array<string, mixed>
+     * « Décision des examinateurs » de la fiche d'admission : l'évaluation du projet, puis les remarques du jury.
+     * Exemple : « Projet de recherche validé, Bon projet de thèse, ambitieux ».
      */
-    public static function remplie(Passage $passage): array
+    public static function decisionExaminateurs(Passage $passage): string
     {
-        $passage->loadMissing(['seance', 'doctorant.equipeAccueil', 'intervenants']);
-        $fiche = GenerateurFichesEvaluation::fiche($passage);
+        $avis = match ($passage->avis_projet) {
+            AvisEvaluation::ValideSousReserve => 'Projet de recherche validé sous réserve',
+            AvisEvaluation::NonValide => 'Projet de recherche non validé',
+            default => 'Projet de recherche validé',
+        };
 
-        return [...$fiche, 'candidature' => true, 'pv' => [
-            'avis_rapport' => $passage->avis_projet?->value ?? ($passage->decision === DecisionCandidature::Admis ? 'valide' : null),
-            'remarques_rapport' => array_values(array_filter([trim((string) $passage->remarques_projet)])),
-            'decision' => $passage->decision?->value,
-            'remarques_generales' => array_values(array_filter([trim((string) $passage->decision_observation)])),
-            'date' => [$passage->debut->format('d'), $passage->debut->format('m'), $passage->debut->format('Y')],
-        ]];
+        return collect([$avis, $passage->remarques_projet, $passage->decision_observation])
+            ->map(fn (?string $texte): string => rtrim(trim((string) $texte), ' .'))
+            ->filter()
+            ->implode(', ');
     }
 
     /**
