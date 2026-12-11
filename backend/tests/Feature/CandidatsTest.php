@@ -421,6 +421,27 @@ it('records the evaluation of the thesis project with the jury decision and prin
         ->toContain('Admis sous réserve de préciser le terrain.');
 });
 
+it('tells an adjourned candidate the evaluation of the project and the remarks of the jury by e-mail', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', presentation()), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), [
+        'decision' => 'ajourne',
+        'avis_projet' => 'valide_sous_reserve',
+        'remarques_projet' => 'Originalité réelle, faisabilité à démontrer.',
+        'observation' => 'Revenir avec un terrain précis.',
+    ])->assertOk();
+
+    $html = (string) (new DecisionCandidature($passage->fresh()))->toMail($candidat->fresh()->user)->render();
+
+    expect($html)->toContain('Évaluation du projet de thèse')
+        ->toContain('Validé sous réserve')
+        ->toContain('Remarques et recommandations')
+        ->toContain(e('Originalité réelle, faisabilité à démontrer.'))
+        ->toContain('Remarques générales du jury')
+        ->toContain('Revenir avec un terrain précis.');
+});
+
 it('clears the project evaluation together with the jury decision', function (): void {
     $candidat = nouveauCandidat($this->equipe);
     $this->actingAs($this->admin)->postJson(route('seances.passages', presentation()), ['doctorants' => [$candidat->uuid]])->assertOk();

@@ -53,11 +53,19 @@ class DecisionCandidature extends NotificationPlateforme
     }
 
     /**
+     * Ce que le jury a écrit, comme sur la fiche d'évaluation : le projet de thèse, puis ses remarques générales.
+     *
      * @return array<string, ?string>
      */
     protected function detailsCourriel(): array
     {
-        return ['Observation du jury' => $this->passage->decision_observation];
+        $avis = $this->passage->avis_projet?->libelle();
+
+        return [
+            'Évaluation du projet de thèse' => $avis ? "{$avis} (pertinence, originalité et faisabilité du projet)" : null,
+            'Remarques et recommandations' => $this->passage->remarques_projet,
+            'Remarques générales du jury' => $this->passage->decision_observation,
+        ];
     }
 
     protected function lien(): string
