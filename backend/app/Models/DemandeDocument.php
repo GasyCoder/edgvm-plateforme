@@ -67,6 +67,23 @@ class DemandeDocument extends Model
         return $this->belongsTo(Acte::class);
     }
 
+    /**
+     * Par doctorant (nom, matricule, e-mail) ou par document demandé.
+     *
+     * @param  Builder<DemandeDocument>  $query
+     */
+    public function scopeRecherche(Builder $query, ?string $terme): void
+    {
+        if (blank($terme)) {
+            return;
+        }
+
+        $query->where(fn (Builder $sous) => $sous
+            ->where('libelle_libre', 'like', "%{$terme}%")
+            ->orWhereHas('modele', fn (Builder $modele) => $modele->where('nom', 'like', "%{$terme}%"))
+            ->orWhereHas('doctorant', fn (Builder $doctorant) => $doctorant->recherche($terme)));
+    }
+
     /** Ce qui est demandé : le nom du modèle d'acte, sinon l'intitulé saisi */
     public function document(): string
     {

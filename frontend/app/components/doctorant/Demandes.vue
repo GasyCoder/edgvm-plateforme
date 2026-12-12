@@ -20,9 +20,6 @@ const toutes = ref(false)
 const termineesVisibles = computed(() => toutes.value ? terminees.value : terminees.value.slice(0, 3))
 
 const version = (d: DemandeDocument) => d.format === 'papier' ? (d.exemplaires > 1 ? `Original papier, ${d.exemplaires} exemplaires` : 'Original papier') : 'PDF'
-const etapes = (d: DemandeDocument) => d.format === 'papier'
-  ? [{ libelle: 'Envoyée', faite: true }, { libelle: 'Prête', faite: d.statut === 'prete' }, { libelle: 'Retirée', faite: false }]
-  : [{ libelle: 'Envoyée', faite: true }, { libelle: 'Délivrée', faite: false }]
 
 const aAnnuler = ref<DemandeDocument | null>(null)
 const occupe = ref(false)
@@ -63,9 +60,7 @@ async function annuler() {
               </div>
               <button v-if="d.statut === 'en_attente'" type="button" class="-me-2 -mt-1 flex-none rounded-full px-2.5 py-1.5 text-[0.8rem] font-medium text-destructive outline-none hover:bg-red-50 focus-visible:ring-2 focus-visible:ring-destructive" :aria-label="`Annuler la demande : ${d.document}`" @click="aAnnuler = d">Annuler</button>
             </div>
-            <ol class="mt-3 flex gap-1.5" :aria-label="`Avancement : ${d.statut_libelle}`">
-              <li v-for="e in etapes(d)" :key="e.libelle" class="flex-1 border-t-[3px] pt-1 text-xs" :class="e.faite ? 'border-brand-600 font-medium text-brand-800' : 'border-gray-200 text-slate-500'">{{ e.libelle }}</li>
-            </ol>
+            <EtapesDemande :demande="d" class="mt-3" />
             <p v-if="d.statut === 'prete'" class="mt-2 text-[0.8rem] font-medium text-brand-800">À retirer à la scolarité.</p>
           </li>
         </ul>

@@ -92,6 +92,22 @@ it('lists the requests of the student to him only, and all of them to the school
     $this->actingAs($this->doctorant->user)->getJson(route('demandes-documents.compte'))->assertForbidden();
 });
 
+it('lets the school search the requests by student or by document, counters included', function (): void {
+    $rabe = Doctorant::factory()->create(['nom' => 'RABEMANANTSOA', 'matricule' => '901-26']);
+    $autre = Doctorant::factory()->create(['nom' => 'ZAFY', 'matricule' => '902-26']);
+    DemandeDocument::query()->create(['doctorant_id' => $rabe->id, 'modele_acte_id' => $this->inscription->id, 'format' => 'pdf', 'exemplaires' => 1, 'statut' => 'en_attente']);
+    DemandeDocument::query()->create(['doctorant_id' => $autre->id, 'libelle_libre' => 'Relevé des crédits', 'format' => 'papier', 'exemplaires' => 1, 'statut' => 'en_attente']);
+
+    $chercher = fn (string $terme): TestResponse => $this->actingAs($this->admin)->getJson(route('demandes-documents.index', ['recherche' => $terme]))->assertOk();
+
+    $chercher('rabemanan')->assertJsonCount(1, 'data')->assertJsonPath('data.0.doctorant.matricule', '901-26')->assertJsonPath('compteurs.en_attente', 1);
+    $chercher('902-26')->assertJsonCount(1, 'data')->assertJsonPath('data.0.doctorant.matricule', '902-26');
+    $chercher('crédits')->assertJsonCount(1, 'data')->assertJsonPath('data.0.document', 'Relevé des crédits');
+    $chercher("Attestation d'inscription")->assertJsonCount(1, 'data')->assertJsonPath('data.0.doctorant.matricule', '901-26');
+    $chercher('inconnu')->assertJsonCount(0, 'data')->assertJsonPath('compteurs.en_attente', 0);
+    $chercher('')->assertJsonCount(2, 'data');
+});
+
 it('accepts a free document only as a stamped paper original', function (): void {
     demander(['libelle_libre' => 'Relevé des crédits', 'format' => 'pdf'])->assertUnprocessable()->assertJsonValidationErrors(['format' => 'original papier']);
 });

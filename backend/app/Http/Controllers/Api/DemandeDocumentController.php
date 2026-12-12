@@ -55,10 +55,11 @@ class DemandeDocumentController extends Controller
         }
 
         $onglet = array_key_exists($request->string('onglet')->toString(), self::ONGLETS) ? $request->string('onglet')->toString() : 'en_attente';
+        $requete->recherche($request->string('recherche')->trim()->toString());
         $page = (clone $requete)->whereIn('statut', self::ONGLETS[$onglet])->paginate(20)->withQueryString();
 
         return DemandeDocumentResource::collection($page)->additional(['compteurs' => collect(self::ONGLETS)
-            ->map(fn (array $statuts) => DemandeDocument::query()->whereIn('statut', $statuts)->count())->all()])->response();
+            ->map(fn (array $statuts) => (clone $requete)->whereIn('statut', $statuts)->count())->all()])->response();
     }
 
     /**

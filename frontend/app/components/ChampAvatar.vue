@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 
 /**
  * Photo de profil d'un compte : choisir, prendre (téléphone), retirer. Envoyée tout de suite.
+ * Contenu facultatif au dessus des boutons (nom, rôle).
  * « adresse » : /api/moi/photo pour soi, /api/comptes/{id}/photo pour l'administration.
  */
 const props = defineProps<{ nom: string, photoUrl?: string | null, adresse: string }>()
@@ -68,7 +69,8 @@ async function retirer() {
       <AvatarCompte :nom="nom" :photo-url="url" class="size-20 text-2xl" />
       <span v-if="envoi" class="absolute inset-0 flex items-center justify-center rounded-full bg-white/70"><Loader2 class="size-5 animate-spin text-brand-600" /></span>
     </div>
-    <div class="grid gap-2">
+    <div class="grid min-w-0 gap-2">
+      <slot />
       <div class="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant="outline" :disabled="envoi" @click="entree?.click()"><ImagePlus /> {{ url ? 'Changer la photo' : 'Ajouter une photo' }}</Button>
         <Button type="button" size="sm" variant="outline" class="sm:hidden" :disabled="envoi" @click="camera?.click()"><Camera /> Prendre</Button>
