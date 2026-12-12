@@ -462,3 +462,32 @@ it('does not remove a defense whose result is recorded', function (): void {
     $this->actingAs($this->admin)->deleteJson(route('passages.destroy', $passage))->assertConflict();
     expect($passage->fresh())->not->toBeNull();
 });
+
+it('gives the signed notice in the platform to everyone once the defense is announced', function (): void {
+    Notification::fake();
+    $passage = soutenanceAvecJury(doctorantSoutenance($this->equipe, 'PRET'), $this->equipe);
+    $lecteur = doctorantSoutenance($this->equipe, 'LECTEUR');
+    $membre = User::factory()->membreEad(EquipeAccueil::factory()->create())->create();
+    $adresse = route('soutenances.avis-public', $passage);
+
+    $this->actingAs($lecteur->user)->getJson($adresse)->assertForbidden();
+    $this->actingAs($passage->doctorant->user)->getJson($adresse)->assertNotFound();
+
+    $this->actingAs($this->admin)->postJson(route('seances.annoncer', $passage->seance))->assertOk();
+    foreach ([$lecteur->user, $membre] as $compte) {
+        $url = $this->actingAs($compte)->getJson(route('seances.show', $passage->seance))->assertOk()->json('data.passages.0.avis_url');
+        expect($url)->toBe("/telechargements/soutenances/{$passage->id}/avis.pdf");
+        $pdf = $this->get($url)->assertOk();
+        expect($pdf->headers->get('Content-Type'))->toBe('application/pdf')->and($pdf->getContent())->toStartWith('%PDF');
+    }
+
+    $passage->intervenants()->detach();
+    $this->actingAs($lecteur->user)->getJson(route('seances.show', $passage->seance))->assertJsonPath('data.passages.0.avis_url', null);
+    $this->getJson($adresse)->assertNotFound();
+});
+
+it('tries the announcement e-mail again later when it fails', function (): void {
+    $annonce = new AnnonceSoutenance(Seance::factory()->soutenance()->create());
+
+    expect($annonce->tries)->toBe(3)->and($annonce->backoff)->toBe([120, 600]);
+});

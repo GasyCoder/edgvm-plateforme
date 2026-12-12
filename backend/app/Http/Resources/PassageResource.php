@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Enums\RoleIntervenant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
+use App\Support\AvisSoutenance;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,6 +34,7 @@ class PassageResource extends JsonResource
             'duree' => (int) $this->debut->diffInMinutes($this->fin),
             'sujet' => $this->sujet ?? $this->doctorant->sujet_these,
             'specialite' => $this->specialite,
+            'avis_url' => $this->relationLoaded('seance') && AvisSoutenance::estPublic($this->resource) ? "/telechargements/soutenances/{$this->id}/avis.pdf" : null,
             'ordre' => $this->ordre,
             'convoque_le' => $this->convoque_le?->toIso8601String(),
             'convocation' => $this->etatConvocation(),

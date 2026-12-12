@@ -40,6 +40,12 @@ class AvisSoutenance
         ]));
     }
 
+    /** Soutenance annoncée et avis complet : l'avis signé est ouvert à tous ceux qui voient la séance */
+    public static function estPublic(Passage $passage): bool
+    {
+        return $passage->seance->estSoutenance() && $passage->seance->estModifiable() && $passage->seance->annoncee_le !== null && self::manques($passage) === [];
+    }
+
     /** Tant que la soutenance n'est ni convoquée ni annoncée, l'avis est provisoire et n'est jamais signé. */
     public static function estProvisoire(Passage $passage): bool
     {

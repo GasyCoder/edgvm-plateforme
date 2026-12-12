@@ -374,6 +374,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                     <li v-if="!parRoles(passage, colonne.roles).length" class="text-xs" :class="colonne.cle === 'moderateur' && gerer ? 'text-sun-700' : 'text-slate-300'">Aucun</li>
                   </ul>
                   <button v-if="gerer && colonne === colonnes[0]" type="button" class="mt-1 text-xs font-medium text-brand-700 hover:underline" @click="affecterA([passage])">+ Ajouter</button>
+                  <a v-if="!gerer && passage.avis_url" :href="passage.avis_url" target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"><FileText class="size-3.5" aria-hidden="true" /> Avis de soutenance</a>
                 </td>
                 <td v-if="seance.fiches_evaluation" :class="td">
                   <button v-if="gerer && seance.saisie_pv_ouverte" type="button" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeAvis(passage.proces_verbal?.avis_comite)" @click="ouvrirPv(passage)">

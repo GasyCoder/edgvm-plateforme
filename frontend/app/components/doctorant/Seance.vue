@@ -65,6 +65,10 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
           </ul>
           <p v-else class="mt-0.5 text-[0.95rem] text-slate-500">Pas encore désigné.</p>
         </div>
+        <a v-if="passage.avis_url" :href="passage.avis_url" target="_blank" rel="noopener" class="flex items-center gap-3 border-t border-gray-200 px-4 py-3 outline-none transition-colors hover:bg-gray-50 focus-visible:bg-brand-50 sm:px-5">
+          <AppFichier nom="avis.pdf" class="h-10 w-8" />
+          <span class="min-w-0"><span class="block text-[0.92rem] font-semibold text-slate-800">Avis de soutenance</span><span class="block text-xs text-slate-500">PDF signé par l'École</span></span>
+        </a>
       </article>
       <AppVide v-if="!passages.length" icone="seances" titre="Programme à venir" texte="Aucun passage à afficher pour le moment." />
     </div>

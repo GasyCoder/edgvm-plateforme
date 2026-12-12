@@ -383,6 +383,8 @@ export interface PassageSeance {
   sujet: string | null
   /** Spécialité de la thèse, pour l'avis de soutenance */
   specialite: string | null
+  /** Avis de soutenance signé, une fois la soutenance annoncée */
+  avis_url: string | null
   ordre: number
   convoque_le: string | null
   /** jamais envoyée, à jour, ou modifiée depuis l'envoi (horaire, lieu, sujet, modérateurs, jury) */

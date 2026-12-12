@@ -21,6 +21,11 @@ class AnnonceSoutenance extends NotificationPlateforme
 {
     protected bool $parEmail = true;
 
+    public int $tries = 3;
+
+    /** @var array<int, int> Nouvel essai après 2 puis 10 minutes : un processus d'envoi lancé avant une mise à jour a le temps de redémarrer */
+    public array $backoff = [120, 600];
+
     public function __construct(public Seance $seance) {}
 
     public function toMail(User $notifiable): MailMessage

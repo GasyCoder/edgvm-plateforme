@@ -48,6 +48,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/diffusions/pieces/{piece}', [DiffusionController::class, 'telechargerPiece'])->name('diffusions.piece');
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
     Route::get('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'telechargerPv'])->name('passages.pv-soutenance');
+    Route::get('/soutenances/{passage}/avis.pdf', [AvisSoutenanceController::class, 'public'])->name('soutenances.avis-public');
     Route::get('/avis-soutenance.pdf', [AvisSoutenanceController::class, 'pdf'])->name('soutenances.avis-pdf');
     Route::get('/seances/{seance}/programme.{format}', ProgrammeSeanceController::class)->whereIn('format', ['pdf', 'xlsx'])->name('seances.programme');
     Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');
