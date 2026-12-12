@@ -13,6 +13,7 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
+use App\Support\CodeQr;
 use App\Support\ProgrammeSeance;
 
 beforeEach(function (): void {
@@ -148,4 +149,61 @@ it('refuses students, strangers to the session and guests', function (string $fo
 
 it('answers 404 for a session without any passage', function (): void {
     $this->actingAs($this->admin)->get(route('seances.programme', [$this->seance, 'pdf']))->assertNotFound();
+});
+
+it('prints a QR code that leads anyone to a page confirming the programme, with initials only', function (): void {
+    intervenir($passage = programmer($this->seance, 'Rabe', '08:00', '08:30'), 'RAKOTO Jean', RoleIntervenant::Moderateur, ['email' => 'rakoto@exemple.mg']);
+    $modifiee = $this->seance->fresh()->updated_at;
+
+    $programme = ProgrammeSeance::pour($this->seance, $this->admin);
+    $adresse = $programme->adresseVerification();
+    expect($programme->html())->toContain('src="'.CodeQr::image($adresse).'"')
+        ->and(feuilleExcel(file_get_contents($programme->excel())))->toContain($adresse)
+        ->and($this->seance->fresh()->updated_at->equalTo($modifiee))->toBeTrue()
+        ->and(ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->adresseVerification())->toBe($adresse);
+
+    $this->get($adresse)->assertOk()
+        ->assertSee('Programme authentique et à jour')->assertSee('Séminaire doctoral de décembre')->assertSee('Amphi A')
+        ->assertSee('08:00 à 08:30')->assertSee('R. A.')->assertSee('EAD 1')
+        ->assertDontSee('RABE')->assertDontSee('Aina')->assertDontSee('RAKOTO')->assertDontSee($passage->doctorant->matricule);
+});
+
+it('warns that a printed programme is out of date once anything announced changes', function (Closure $changer): void {
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30', passage: ['sujet' => 'Premier sujet']);
+    $adresse = ProgrammeSeance::pour($this->seance, $this->admin)->adresseVerification();
+
+    $changer($this->seance->fresh(), $passage);
+
+    $this->get($adresse)->assertOk()->assertSee('Programme modifié')->assertDontSee('authentique et à jour');
+    $this->get(ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->adresseVerification())->assertSee('Programme authentique et à jour');
+})->with([
+    'le lieu' => [fn (Seance $seance) => $seance->update(['lieu' => 'Amphi B'])],
+    'un horaire' => [fn (Seance $seance, Passage $passage) => $passage->update(['fin' => '2026-12-10 08:45'])],
+    'un sujet' => [fn (Seance $seance, Passage $passage) => $passage->update(['sujet' => 'Autre sujet'])],
+    'le jury' => [fn (Seance $seance, Passage $passage) => intervenir($passage, 'ZAFY Hery', RoleIntervenant::Jury)],
+    'un passage de plus' => [fn (Seance $seance) => programmer($seance, 'Soa', '09:00', '09:30')],
+]);
+
+it('says when the checked session is a draft, cancelled or unknown, and distrusts a forged link', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $adresse = ProgrammeSeance::pour($this->seance, $this->admin)->adresseVerification();
+    $sansEmpreinte = strtok($adresse, '?');
+
+    $this->get($sansEmpreinte)->assertOk()->assertSee('Programme modifié');
+    $this->get($sansEmpreinte.'?v=000000000000')->assertSee('Programme modifié');
+    $this->get($sansEmpreinte.'?v[]=1')->assertOk()->assertSee('Programme modifié');
+    $this->get(route('programmes.verifier', 'inconnu'))->assertNotFound()->assertSee('Aucun programme ne correspond à ce code');
+    $this->get(route('programmes.verifier', $this->seance->id))->assertNotFound();
+
+    $this->seance->update(['statut' => StatutSeance::Brouillon]);
+    $this->get($adresse)->assertSee('Programme provisoire');
+    $this->seance->update(['statut' => StatutSeance::Annulee]);
+    $this->get($adresse)->assertSee('Séance annulée');
+});
+
+it('keeps the verification code out of the API', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $code = $this->seance->codeVerification();
+
+    expect($this->actingAs($this->admin)->getJson(route('seances.show', $this->seance))->assertOk()->getContent())->not->toContain($code);
 });

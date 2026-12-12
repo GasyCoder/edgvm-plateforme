@@ -9,9 +9,6 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\ProcesVerbal;
 use Barryvdh\DomPDF\Facade\Pdf;
-use chillerlan\QRCode\Output\QRGdImagePNG;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Illuminate\Support\Collection;
 
 /**
@@ -55,7 +52,7 @@ class GenerateurFichesEvaluation
             'fiches' => $sources->map(fn (Passage|Doctorant|ProcesVerbal $source) => self::fiche($source, $remarquesEcole))->values(),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
-            'qr' => self::qr($plateforme),
+            'qr' => CodeQr::image($plateforme),
             'plateforme' => preg_replace('#^https?://#', '', $plateforme),
         ])->render();
     }
@@ -142,19 +139,6 @@ class GenerateurFichesEvaluation
         };
 
         return "Doctorant en {$annee} année ({$niveau->value})";
-    }
-
-    /**
-     * QR code (image PNG en data URI) vers l'adresse de la plateforme.
-     */
-    private static function qr(string $adresse): string
-    {
-        return (new QRCode(new QROptions([
-            'outputInterface' => QRGdImagePNG::class,
-            'outputBase64' => true,
-            'scale' => 4,
-            'quietzoneSize' => 1,
-        ])))->render($adresse);
     }
 
     /**

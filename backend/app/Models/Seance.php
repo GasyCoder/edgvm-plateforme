@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * Séance de communication (séminaire doctoral, état d'avancement...) : des doctorants passent l'un après l'autre,
@@ -146,6 +147,17 @@ class Seance extends Model
         return str_starts_with(mb_strtolower($this->titre), mb_strtolower($this->type->libelle()))
             ? $this->titre
             : $this->type->libelle().', '.$this->titre;
+    }
+
+    /** Code du QR imprimé sur la fiche de programme, créé à la première demande et gardé ensuite. */
+    public function codeVerification(): string
+    {
+        if ($this->code_verification === null) {
+            static::withoutTimestamps(fn () => static::query()->whereKey($this->id)->whereNull('code_verification')->update(['code_verification' => Str::random(24)]));
+            $this->setAttribute('code_verification', static::query()->whereKey($this->id)->value('code_verification'))->syncOriginalAttribute('code_verification');
+        }
+
+        return $this->code_verification;
     }
 
     /** Séance de sélection : les candidats présentent leur projet de thèse devant le jury. */

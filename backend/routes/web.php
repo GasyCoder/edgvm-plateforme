@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
+use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
 use Illuminate\Support\Facades\Route;
@@ -57,9 +58,11 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/reglages-actes/{cle}', [ReglagesActesController::class, 'image'])->name('reglages-actes.image');
 });
 
-// Vérification publique d'un acte (QR code imprimé)
 Route::get('/marque/{cle}', [ReglagesApplicationController::class, 'logo'])->name('marque.logo');
 Route::get('/robots.txt', [ReglagesApplicationController::class, 'robots'])->name('robots');
+
+// Vérification publique d'un document (QR code imprimé)
+Route::get('/verifier/programme/{code}', VerificationProgrammeController::class)->middleware('throttle:30,1')->name('programmes.verifier');
 Route::get('/verifier/{code}', VerificationActeController::class)->middleware('throttle:30,1')->name('actes.verifier');
 
 // L'interface Nuxt gère toutes les pages ; l'API est dans routes/api.php.

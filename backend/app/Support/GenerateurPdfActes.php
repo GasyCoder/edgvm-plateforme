@@ -4,9 +4,6 @@ namespace App\Support;
 
 use App\Models\Acte;
 use Barryvdh\DomPDF\Facade\Pdf;
-use chillerlan\QRCode\Output\QRGdImagePNG;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
 use Illuminate\Support\Collection;
 
 /**
@@ -46,7 +43,7 @@ class GenerateurPdfActes
                 'logo_gauche' => $image($signataire['logo_gauche'] ?? null, 'logo_gauche'),
                 'logo_droite' => $image($signataire['logo_droite'] ?? null, 'logo_droite'),
                 'signature' => ($signataire['signature'] ?? null) ? $image($signataire['signature'], 'signature') : null,
-                'qr' => $apercu ? null : self::qr($acte->urlVerification()),
+                'qr' => $apercu ? null : CodeQr::image($acte->urlVerification()),
                 'date' => GabaritActe::dateLongue($acte->delivre_le),
                 'compact' => self::estLong($acte->contenu),
                 /* Une fiche (« FICHE D'EVALUATION... ») se lit en tableau ; une lettre ou une attestation reste en paragraphes. */
@@ -65,15 +62,5 @@ class GenerateurPdfActes
         $blocs = substr_count($contenu, '<p') + substr_count($contenu, '<li') + substr_count($contenu, '<br');
 
         return $blocs >= 11 || mb_strlen(strip_tags($contenu)) > 1700;
-    }
-
-    private static function qr(string $adresse): string
-    {
-        return (new QRCode(new QROptions([
-            'outputInterface' => QRGdImagePNG::class,
-            'outputBase64' => true,
-            'scale' => 4,
-            'quietzoneSize' => 1,
-        ])))->render($adresse);
     }
 }

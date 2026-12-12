@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\RoleIntervenant;
 use App\Enums\StatutSeance;
+use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
@@ -55,6 +56,59 @@ class ProgrammeSeance
             StatutSeance::Annulee => 'Séance annulée',
             default => null,
         };
+    }
+
+    /**
+     * Adresse du QR code : la page publique de vérification, avec l'empreinte du programme au moment de l'impression.
+     */
+    public function adresseVerification(): string
+    {
+        return rtrim((string) config('app.url'), '/').'/verifier/programme/'.$this->seance->codeVerification().'?v='.self::empreinte($this->seance);
+    }
+
+    /**
+     * Ce que dit la page de vérification d'une fiche imprimée avec cette empreinte.
+     *
+     * @return array{titre: string, classe: string, explication: ?string}
+     */
+    public static function etatFiche(Seance $seance, mixed $empreinte): array
+    {
+        return match (true) {
+            $seance->statut === StatutSeance::Annulee => ['titre' => 'Séance annulée', 'classe' => 'annule', 'explication' => 'Cette séance n\'aura pas lieu.'],
+            ! is_string($empreinte) || ! hash_equals(self::empreinte($seance), $empreinte) => ['titre' => 'Programme modifié', 'classe' => 'attention', 'explication' => 'La fiche présentée ne correspond pas au programme actuel. Demandez la dernière version à la scolarité.'],
+            $seance->statut === StatutSeance::Brouillon => ['titre' => 'Programme provisoire', 'classe' => 'attention', 'explication' => 'La fiche est authentique, mais le programme peut encore changer.'],
+            default => ['titre' => 'Programme authentique et à jour', 'classe' => 'valide', 'explication' => null],
+        };
+    }
+
+    /**
+     * Passages montrés à qui scanne la fiche, sans connexion : horaire, initiales et équipe, jamais le nom.
+     *
+     * @return Collection<int, array{horaire: string, initiales: string, equipe: string}>
+     */
+    public static function passagesPublics(Seance $seance): Collection
+    {
+        return $seance->passages->toBase()->map(fn (Passage $passage): array => [
+            'horaire' => $passage->debut->format('H:i').' à '.$passage->fin->format('H:i'),
+            'initiales' => collect(preg_split('/[\s-]+/u', $passage->doctorant->nomComplet(), -1, PREG_SPLIT_NO_EMPTY))->map(fn (string $mot) => Str::upper(Str::substr($mot, 0, 1)).'.')->implode(' '),
+            'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
+        ]);
+    }
+
+    /**
+     * Empreinte de tout ce que la fiche annonce (date, lieu, passages, modérateurs et jury) : elle change avec le programme.
+     */
+    private static function empreinte(Seance $seance): string
+    {
+        $contenu = [
+            $seance->titre, (string) $seance->lieu, $seance->date->toDateString(),
+            $seance->passages->map(fn (Passage $passage): array => [
+                $passage->doctorant_id, $passage->debut->format('H:i'), $passage->fin->format('H:i'), (string) $passage->sujet,
+                $passage->intervenants->map(fn (MembreEquipe $membre): string => $membre->pivot->role.':'.$membre->id)->sort()->values()->all(),
+            ])->all(),
+        ];
+
+        return substr(hash_hmac('sha256', (string) json_encode($contenu), (string) config('app.key')), 0, 12);
     }
 
     /**
@@ -116,6 +170,7 @@ class ProgrammeSeance
     {
         $lignes = $this->lignes();
         $commun = $this->comiteCommun($lignes);
+        $adresse = $this->adresseVerification();
 
         return view('seances.programme', [
             'seance' => $this->seance,
@@ -132,6 +187,8 @@ class ProgrammeSeance
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'ville' => ReglagesActes::texte('ville'),
             'fait_le' => GabaritActe::dateLongue(now()),
+            'adresse' => $adresse,
+            'qr' => CodeQr::image($adresse),
             'fonction' => ReglagesActes::texte('signataire_fonction'),
             'directeur' => ReglagesApplication::directeurAvecGrade(),
         ])->render();
@@ -168,6 +225,7 @@ class ProgrammeSeance
         foreach ($this->informations() as $libelle => $valeur) {
             $lignes[$numero++] = [$libelle.' : '.$valeur];
         }
+        $lignes[$numero++] = ['Vérifier l\'authenticité : '.$this->adresseVerification()];
 
         $entete = $numero + 1;
         $rangee = fn (array $colonnes): array => array_values(array_filter($colonnes, fn (mixed $valeur) => $valeur !== false));

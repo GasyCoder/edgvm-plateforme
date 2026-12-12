@@ -33,6 +33,9 @@
     .programme .pause td { background: #f2f4f3; color: #444; font-style: italic; }
     .signature { width: 100%; margin-top: 8pt; page-break-inside: avoid; }
     .signature td { vertical-align: top; }
+    .signature .qr { width: 2.6cm; }
+    .signature .qr img { width: 2.4cm; height: 2.4cm; }
+    .signature .legende-qr { width: 45%; vertical-align: middle; font-size: 8pt; color: #444; line-height: 1.35; }
     .signature .place { height: 1.3cm; }
     .pied { position: fixed; bottom: -0.75cm; left: 0; right: 0; border-top: 0.5pt solid #999; padding-top: 3pt; font-size: 7.5pt; color: #555; }
 </style>
@@ -100,7 +103,8 @@
 
 <table class="signature">
     <tr>
-        <td style="width: 60%"></td>
+        <td class="qr"><img src="{{ $qr }}" alt="QR code"></td>
+        <td class="legende-qr"><strong>Authenticité</strong><br>Scannez ce code pour vérifier<br>que le programme est à jour.</td>
         <td style="text-align: center">
             Fait à {{ $ville }}, le {{ $fait_le }}<br>
             {{ $fonction }}
