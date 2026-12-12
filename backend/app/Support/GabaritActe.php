@@ -147,7 +147,7 @@ class GabaritActe
             'lieu_soutenance' => (string) $soutenance->seance->lieu,
             'mention_soutenance' => $soutenance->mention->libelle(),
             'president_jury' => $soutenance->nomsIntervenants([RoleIntervenant::President]),
-            'rapporteurs' => $soutenance->nomsIntervenants([RoleIntervenant::Rapporteur]),
+            'rapporteurs' => $soutenance->nomsIntervenants(RoleIntervenant::rapporteurs()),
             'examinateurs' => $soutenance->nomsIntervenants([RoleIntervenant::Examinateur]),
             'jury_soutenance' => $soutenance->juryDecrit(),
         ];

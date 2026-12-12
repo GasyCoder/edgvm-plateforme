@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BellRing, CircleCheck, CircleDashed, GraduationCap, Loader2, Send, TriangleAlert, Users } from '@lucide/vue'
+import { BellRing, CircleCheck, CircleDashed, FileText, GraduationCap, Loader2, Send, TriangleAlert, Users } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -114,6 +114,8 @@ async function enregistrer() {
   }
 }
 
+const dialogueAvis = ref(false)
+
 /* Commission de lecture : composition et transmission du livre */
 const composition = ref(false)
 const commission = computed(() => these.value?.commission ?? [])
@@ -200,7 +202,10 @@ async function rappeler() {
           </p>
           <p v-if="soutenance.jury" class="mt-1 text-slate-500">Jury : {{ soutenance.jury }}</p>
           <p v-if="soutenance.mention_libelle" class="mt-2"><span class="rounded bg-leaf-50 px-2 py-0.5 text-xs font-semibold text-leaf-600">Mention {{ soutenance.mention_libelle }}</span></p>
-          <NuxtLink :to="`/seances/${soutenance.seance_id}`" class="mt-2 inline-block text-xs font-medium text-brand-700 hover:underline">Voir la séance</NuxtLink>
+          <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <Button v-if="gerer" size="sm" variant="outline" @click="dialogueAvis = true"><FileText /> Avis de soutenance</Button>
+            <NuxtLink :to="`/seances/${soutenance.seance_id}`" class="text-xs font-medium text-brand-700 hover:underline">Voir la séance</NuxtLink>
+          </div>
         </template>
         <p v-else class="text-slate-400">{{ these?.livre_final_depose_le ? 'Prêt à soutenir : aucune soutenance programmée.' : 'Soutenance possible après le dépôt du livre final.' }}</p>
       </div>
@@ -248,6 +253,8 @@ async function rappeler() {
       </DialogFooter>
     </DialogContent>
   </Dialog>
+
+  <DialogueAvisSoutenance v-if="gerer && soutenance" v-model:open="dialogueAvis" :seance="soutenance.seance_id" :passages="[soutenance.passage_id]" />
 
   <DialogueCommissionLecture v-if="gerer" v-model:open="composition" :doctorant="doctorant" @enregistre="emit('change')" />
 

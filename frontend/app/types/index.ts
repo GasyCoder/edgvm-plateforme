@@ -170,6 +170,7 @@ export interface Doctorant {
     commission: Array<{ id: number, nom_avec_titre: string, equipe: string | null, email: string | null, informe_le: string | null }> | null
     soutenance: {
       seance_id: number
+      passage_id: number
       date: string
       lieu: string | null
       jury: string
@@ -359,7 +360,7 @@ export interface Candidature {
 }
 
 export type TypeSeance = 'seminaire' | 'etat_avancement' | 'presentation_projet' | 'soutenance' | 'autre'
-export type RoleIntervenant = 'moderateur' | 'jury' | 'president' | 'rapporteur' | 'examinateur' | 'directeur'
+export type RoleIntervenant = 'moderateur' | 'jury' | 'president' | 'rapporteur_interne' | 'rapporteur_externe' | 'rapporteur' | 'examinateur' | 'directeur' | 'co_directeur' | 'co_encadrant'
 export type MentionSoutenance = 'honorable' | 'tres_honorable' | 'tres_honorable_felicitations'
 export type CorrectionsThese = 'aucune' | 'mineures' | 'majeures'
 
@@ -380,6 +381,8 @@ export interface PassageSeance {
   heure_fin: string
   duree: number
   sujet: string | null
+  /** Spécialité de la thèse, pour l'avis de soutenance */
+  specialite: string | null
   ordre: number
   convoque_le: string | null
   /** jamais envoyée, à jour, ou modifiée depuis l'envoi (horaire, lieu, sujet, modérateurs, jury) */
@@ -678,4 +681,19 @@ export interface CompteDestinataires {
   membres: number
   total: number
   sans_adresse: { doctorants: number, membres: number }
+}
+
+/** Une soutenance dans la fenêtre « Avis de soutenance » : ce qui manque empêche de générer l'avis */
+export interface LigneAvisSoutenance {
+  id: number
+  seance_id: number
+  doctorant: string
+  equipe: string | null
+  titre: string
+  date: string
+  heure: string
+  lieu: string | null
+  specialite: string | null
+  provisoire: boolean
+  manques: string[]
 }

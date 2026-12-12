@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\ActeController;
+use App\Http\Controllers\Api\AvisSoutenanceController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CarteDoctoratController;
 use App\Http\Controllers\Api\DiffusionController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
+use App\Http\Controllers\VerificationAvisController;
 use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
@@ -44,6 +46,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/documents-ecole/{document}', [DocumentEcoleController::class, 'telecharger'])->name('documents-ecole.telecharger');
     Route::get('/diffusions/pieces/{piece}', [DiffusionController::class, 'telechargerPiece'])->name('diffusions.piece');
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
+    Route::get('/avis-soutenance.pdf', [AvisSoutenanceController::class, 'pdf'])->name('soutenances.avis-pdf');
     Route::get('/seances/{seance}/programme.{format}', ProgrammeSeanceController::class)->whereIn('format', ['pdf', 'xlsx'])->name('seances.programme');
     Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');
     Route::get('/seances/{seance}/fiches-candidature.pdf', [CandidatController::class, 'fiches'])->name('seances.fiches-candidature');
@@ -64,6 +67,7 @@ Route::get('/marque/{cle}', [ReglagesApplicationController::class, 'logo'])->nam
 Route::get('/robots.txt', [ReglagesApplicationController::class, 'robots'])->name('robots');
 
 // Vérification publique d'un document (QR code imprimé)
+Route::get('/verifier/soutenance/{code}/{passage}', VerificationAvisController::class)->whereNumber('passage')->middleware('throttle:30,1')->name('soutenances.verifier');
 Route::get('/verifier/programme/{code}', VerificationProgrammeController::class)->middleware('throttle:30,1')->name('programmes.verifier');
 Route::get('/verifier/{code}', VerificationActeController::class)->middleware('throttle:30,1')->name('actes.verifier');
 

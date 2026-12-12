@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
  */
 #[Table('passages')]
-#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'ordre', 'convoque_le', 'convocation_empreinte'])]
+#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'ordre', 'convoque_le', 'convocation_empreinte'])]
 class Passage extends Model
 {
     /** @use HasFactory<PassageFactory> */
@@ -66,7 +66,7 @@ class Passage extends Model
         return $this->belongsToMany(MembreEquipe::class, 'intervenants_passage')
             ->withPivot('role')
             ->withTimestamps()
-            ->orderByRaw("CASE intervenants_passage.role WHEN 'moderateur' THEN 0 WHEN 'president' THEN 1 WHEN 'rapporteur' THEN 2 WHEN 'examinateur' THEN 3 WHEN 'directeur' THEN 4 ELSE 5 END")
+            ->orderByRaw("CASE intervenants_passage.role WHEN 'moderateur' THEN 0 WHEN 'president' THEN 1 WHEN 'rapporteur_interne' THEN 2 WHEN 'rapporteur_externe' THEN 3 WHEN 'rapporteur' THEN 4 WHEN 'examinateur' THEN 5 WHEN 'directeur' THEN 6 WHEN 'co_directeur' THEN 7 WHEN 'co_encadrant' THEN 8 ELSE 9 END")
             ->orderBy('membres_equipe.nom');
     }
 

@@ -32,6 +32,7 @@ class PassageResource extends JsonResource
             'heure_fin' => $this->fin->format('H:i'),
             'duree' => (int) $this->debut->diffInMinutes($this->fin),
             'sujet' => $this->sujet ?? $this->doctorant->sujet_these,
+            'specialite' => $this->specialite,
             'ordre' => $this->ordre,
             'convoque_le' => $this->convoque_le?->toIso8601String(),
             'convocation' => $this->etatConvocation(),

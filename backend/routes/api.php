@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AnneeUniversitaireController;
 use App\Http\Controllers\Api\AnomalieController;
 use App\Http\Controllers\Api\ApiPubliqueController;
 use App\Http\Controllers\Api\AuthentificationController;
+use App\Http\Controllers\Api\AvisSoutenanceController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CommissionLectureController;
 use App\Http\Controllers\Api\CompteController;
@@ -157,6 +158,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/seances/{seance}/disponibilites', [SeanceController::class, 'disponibilites'])->name('seances.disponibilites');
     Route::post('/seances/{seance}/intervenants', [SeanceController::class, 'affecter'])->name('seances.affecter');
     Route::post('/seances/{seance}/convoquer', [SeanceController::class, 'convoquer'])->name('seances.convoquer');
+    Route::get('/soutenances/avis', [AvisSoutenanceController::class, 'index'])->name('soutenances.avis');
     Route::post('/seances/{seance}/annoncer', [SoutenanceController::class, 'annoncer'])->name('seances.annoncer');
     Route::put('/passages/{passage}/resultat', [SoutenanceController::class, 'resultat'])->name('passages.resultat');
     Route::put('/passages/{passage}', [SeanceController::class, 'modifierPassage'])->name('passages.update');

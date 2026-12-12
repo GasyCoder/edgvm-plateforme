@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -83,11 +83,11 @@ function deplacer(index: number, sens: -1 | 1) {
 
 /* Modifier un passage : heure, durée, sujet */
 const passageModifie = ref<PassageSeance | null>(null)
-const formulairePassage = reactive({ heure_debut: '', duree: 30, sujet: '' })
+const formulairePassage = reactive({ heure_debut: '', duree: 30, sujet: '', specialite: '' })
 const erreursPassage = ref<Record<string, string>>({})
 function modifierPassage(passage: PassageSeance) {
   passageModifie.value = passage
-  Object.assign(formulairePassage, { heure_debut: passage.heure_debut, duree: passage.duree, sujet: passage.sujet ?? '' })
+  Object.assign(formulairePassage, { heure_debut: passage.heure_debut, duree: passage.duree, sujet: passage.sujet ?? '', specialite: passage.specialite ?? '' })
   erreursPassage.value = {}
 }
 async function enregistrerPassage() {
@@ -148,10 +148,18 @@ async function terminer() {
 const jour = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 /* Colonnes des intervenants : modération et jury, ou un seul jury de soutenance (président, rapporteurs...) */
 const colonnes = computed<{ cle: string, titre: string, roles: RoleIntervenant[] }[]>(() => seance.value?.est_soutenance
-  ? [{ cle: 'jury', titre: 'Jury', roles: ['president', 'rapporteur', 'examinateur', 'directeur'] }]
+  ? [{ cle: 'jury', titre: 'Jury', roles: ['president', 'rapporteur_interne', 'rapporteur_externe', 'rapporteur', 'examinateur', 'directeur', 'co_directeur', 'co_encadrant'] }]
   : [{ cle: 'moderateur', titre: 'Modération', roles: ['moderateur'] }, { cle: 'jury', titre: 'Jury', roles: ['jury'] }])
 const parRoles = (passage: PassageSeance, roles: RoleIntervenant[]) => passage.intervenants.filter(i => roles.includes(i.role))
-const ROLES_COURTS: Partial<Record<RoleIntervenant, string>> = { president: 'Président', rapporteur: 'Rapporteur', examinateur: 'Examinateur', directeur: 'Directeur' }
+const ROLES_COURTS: Partial<Record<RoleIntervenant, string>> = { president: 'Président', rapporteur_interne: 'Rapporteur interne', rapporteur_externe: 'Rapporteur externe', rapporteur: 'Rapporteur', examinateur: 'Examinateur', directeur: 'Directeur', co_directeur: 'Co-directeur', co_encadrant: 'Co-encadrant' }
+
+/* Avis de soutenance en PDF : toute la séance, les passages cochés ou un seul */
+const dialogueAvis = ref(false)
+const passagesAvis = ref<number[]>([])
+function ouvrirAvis(ids: number[] = []) {
+  passagesAvis.value = ids
+  dialogueAvis.value = true
+}
 
 /* Soutenance : annonce à tous les doctorants, résultat du jury */
 const confirmationAnnonce = ref(false)
@@ -276,6 +284,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <template v-if="gerer">
             <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
             <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length" @click="ouvrirAvis()"><FileText /> Avis de soutenance</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
               <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
             </Button>
@@ -318,6 +327,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
             <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="seance.est_soutenance" size="sm" variant="outline" @click="ouvrirAvis(selection)"><FileText /> Avis de soutenance</Button>
             <Button size="sm" variant="outline" @click="ecrire('tous', selection)"><Mail /> E-mail à la sélection</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
           </template>
@@ -400,6 +410,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <DropdownMenuTrigger as-child><Button variant="ghost" size="icon-sm" class="text-slate-400" :aria-label="`Actions pour ${passage.doctorant.nom_complet}`"><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
+                        <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirResultat(passage)"><Award /> Résultat de la soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
@@ -425,6 +436,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
 
+      <DialogueAvisSoutenance v-if="gerer && seance.est_soutenance" v-model:open="dialogueAvis" :seance="seance.id" :passages="passagesAvis" />
+
       <!-- Modifier un passage -->
       <Dialog :open="passageModifie !== null" @update:open="o => { if (!o) passageModifie = null }">
         <DialogContent class="sm:max-w-md">
@@ -441,6 +454,9 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             </ChampFormulaire>
             <ChampFormulaire libelle="Sujet présenté" pour="passage-sujet" :erreur="erreursPassage.sujet" aide="Par défaut, le sujet de thèse." class="sm:col-span-2">
               <Textarea id="passage-sujet" v-model="formulairePassage.sujet" rows="3" class="resize-y" />
+            </ChampFormulaire>
+            <ChampFormulaire v-if="seance.est_soutenance" libelle="Spécialité" pour="passage-specialite" :erreur="erreursPassage.specialite" aide="Imprimée sur l'avis de soutenance." class="sm:col-span-2">
+              <Input id="passage-specialite" v-model="formulairePassage.specialite" maxlength="190" placeholder="Ex. : Biologie et gestion de ressources marines" />
             </ChampFormulaire>
           </form>
           <DialogFooter>

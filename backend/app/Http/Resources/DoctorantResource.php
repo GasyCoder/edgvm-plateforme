@@ -104,6 +104,7 @@ class DoctorantResource extends JsonResource
                     : null,
                 'soutenance' => ($soutenance = $this->soutenanceChargee()) ? [
                     'seance_id' => $soutenance->seance_id,
+                    'passage_id' => $soutenance->id,
                     'date' => $soutenance->debut->format('Y-m-d\TH:i'),
                     'lieu' => $soutenance->seance->lieu,
                     'jury' => $soutenance->juryDecrit(),

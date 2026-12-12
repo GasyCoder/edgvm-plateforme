@@ -207,7 +207,7 @@ class SeanceController extends Controller
     }
 
     /**
-     * Modifie l'heure, la durée ou le sujet d'un passage ; refusé si le doctorant ou un intervenant est déjà pris.
+     * Modifie l'heure, la durée, le sujet ou la spécialité d'un passage ; refusé si le doctorant ou un intervenant est déjà pris.
      */
     public function modifierPassage(Request $request, Passage $passage): JsonResponse
     {
@@ -218,6 +218,7 @@ class SeanceController extends Controller
             'heure_debut' => ['required', 'date_format:H:i'],
             'duree' => ['required', 'integer', 'min:5', 'max:480'],
             'sujet' => ['nullable', 'string', 'max:500'],
+            'specialite' => ['sometimes', 'nullable', 'string', 'max:190'],
         ], ['heure_debut.date_format' => 'Heure au format 09:30.']);
 
         $debut = CarbonImmutable::parse($seance->date->toDateString().' '.$donnees['heure_debut']);
@@ -228,7 +229,7 @@ class SeanceController extends Controller
             return response()->json(['message' => 'Ce créneau est déjà pris.', 'conflits' => $conflits, 'errors' => ['heure_debut' => [$conflits[0]]]], 422);
         }
 
-        $passage->update(['debut' => $debut, 'fin' => $fin, 'sujet' => $donnees['sujet'] ?? null]);
+        $passage->update(['debut' => $debut, 'fin' => $fin, 'sujet' => $donnees['sujet'] ?? null, ...array_intersect_key($donnees, ['specialite' => true])]);
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Passage modifié.']);
     }

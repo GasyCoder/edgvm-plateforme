@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarCheck, CalendarClock, ChevronRight, MapPin, Plus, Presentation, Users, Wallet } from '@lucide/vue'
+import { CalendarCheck, CalendarClock, ChevronRight, FileText, MapPin, Plus, Presentation, Users, Wallet } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Pagine, Seance } from '~/types'
@@ -13,6 +13,7 @@ const periode = computed(() => route.query.periode === 'passees' ? 'passees' : '
 const { data, status, refresh } = useDonnees('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value } }), { watch: [periode], selon: () => periode.value })
 
 const dialogue = ref(false)
+const dialogueAvis = ref(false)
 async function creee(seance: Seance) {
   await navigateTo(`/seances/${seance.id}`)
 }
@@ -24,6 +25,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
   <div>
     <EnTetePage icone="seances" titre="Séances" description="États d'avancement, présentations de projet et autres séances : programme, jury, convocations.">
       <template v-if="estSuperAdmin" #actions>
+        <Button variant="outline" class="bg-white" @click="dialogueAvis = true"><FileText /> Avis de soutenance</Button>
         <Button @click="dialogue = true"><Plus /> Nouvelle séance</Button>
       </template>
     </EnTetePage>
@@ -67,6 +69,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
       </NuxtLink>
     </div>
 
+    <DialogueAvisSoutenance v-if="estSuperAdmin" v-model:open="dialogueAvis" />
     <DialogueSeance v-if="estSuperAdmin" v-model:open="dialogue" @enregistre="creee" />
   </div>
 </template>
