@@ -36,7 +36,7 @@ class DemandeDocumentTraitee extends NotificationPlateforme
 
     protected function lien(): string
     {
-        return $this->demande->statut === StatutDemande::Delivree ? '/actes' : '/';
+        return $this->demande->statut === StatutDemande::Delivree ? '/actes' : '/actes?onglet=demandes';
     }
 
     protected function categorie(): string

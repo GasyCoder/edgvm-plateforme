@@ -118,7 +118,8 @@ it('refuses a request with a reason the student receives', function (): void {
     $this->actingAs($this->admin)->postJson(route('demandes-documents.refuser', $id), [])->assertUnprocessable()->assertJsonValidationErrors('motif');
     $this->actingAs($this->admin)->postJson(route('demandes-documents.refuser', $id), ['motif' => 'Inscription 2025-2026 non réglée.'])
         ->assertOk()->assertJsonPath('data.statut', 'refusee')->assertJsonPath('data.motif_refus', 'Inscription 2025-2026 non réglée.');
-    Notification::assertSentTo($this->doctorant->user, DemandeDocumentTraitee::class, fn (DemandeDocumentTraitee $n) => str_contains($n->toArray($this->doctorant->user)['message'], 'non réglée'));
+    Notification::assertSentTo($this->doctorant->user, DemandeDocumentTraitee::class, fn (DemandeDocumentTraitee $n) => str_contains($n->toArray($this->doctorant->user)['message'], 'non réglée')
+        && $n->toArray($this->doctorant->user)['lien'] === '/actes?onglet=demandes');
 });
 
 it('delivers a PDF request directly when the document needs nothing to type, otherwise sends to the student file', function (): void {
