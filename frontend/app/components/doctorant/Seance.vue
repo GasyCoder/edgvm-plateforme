@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import { CalendarDays, Clock, MapPin, Wallet } from '@lucide/vue'
+import type { PassageSeance, Seance } from '~/types'
+
+/** Une séance vue par un doctorant : le rendez-vous en grand, puis les passages qu'il peut voir, avec leur jury. */
+const props = defineProps<{ seance: Seance }>()
+const { utilisateur } = useAuth()
+
+const passages = computed(() => props.seance.passages ?? [])
+const estLeMien = (p: PassageSeance) => p.doctorant.id === utilisateur.value?.doctorant_id
+const monPassage = computed(() => passages.value.find(estLeMien))
+const passee = computed(() => props.seance.date < new Date().toLocaleDateString('sv-SE'))
+</script>
+
+<template>
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7">
+    <div class="grid gap-5">
+      <section class="carte-app flex flex-col items-center px-6 pb-6 pt-7 text-center">
+        <AppIcone nom="seances" :date="seance.date" class="size-24" />
+        <p class="mt-4 text-sm font-semibold text-brand-700">{{ seance.type_libelle }}</p>
+        <h1 class="mt-0.5 text-xl font-extrabold leading-snug tracking-tight text-slate-800 sm:text-2xl">{{ seance.titre }}</h1>
+        <span v-if="seance.statut === 'annulee'" class="mt-3 rounded-full bg-red-50 px-3.5 py-1 text-sm font-semibold text-destructive">Séance annulée</span>
+        <span v-else class="mt-3 rounded-full px-3.5 py-1 text-sm font-semibold" :class="passee ? 'bg-gray-100 text-slate-600' : 'bg-brand-50 text-brand-800'">{{ formaterDelai(seance.date) }}</span>
+      </section>
+
+      <AppGroupe>
+        <AppLigne :icone="CalendarDays" teinte="rouge" :titre="formaterJour(seance.date)" :detail="seance.heure_fin ? `De ${seance.heure_debut} à ${seance.heure_fin}` : `À partir de ${seance.heure_debut}`" />
+        <AppLigne v-if="monPassage" :icone="Clock" teinte="vert" :titre="`Votre passage : ${monPassage.heure_debut}`" :detail="`Jusqu'à ${monPassage.heure_fin} (${monPassage.duree} minutes)`" />
+        <AppLigne v-if="seance.lieu" :icone="MapPin" teinte="bleu" :titre="seance.lieu" detail="Lieu" />
+        <AppLigne v-if="seance.exige_paiement_solde" :icone="Wallet" teinte="orange" titre="Paiement soldé exigé" detail="Séance réservée aux doctorants à jour de paiement" />
+      </AppGroupe>
+    </div>
+
+    <div class="grid gap-5">
+      <section v-if="seance.description" class="carte-app p-5">
+        <h2 class="text-[0.95rem] font-bold text-slate-800">Informations</h2>
+        <p class="mt-1.5 whitespace-pre-line text-[0.95rem] leading-relaxed text-slate-600">{{ seance.description }}</p>
+      </section>
+
+      <article v-for="passage in passages" :key="passage.id" class="carte-app overflow-hidden">
+        <div class="flex items-center gap-3.5 p-5">
+          <AvatarCompte :nom="passage.doctorant.nom_complet" :photo-url="passage.doctorant.photo_url" class="size-12 text-sm" />
+          <div class="min-w-0 flex-1">
+            <h2 class="text-base font-bold leading-snug text-slate-800">{{ estLeMien(passage) ? 'Votre passage' : passage.doctorant.nom_complet }}</h2>
+            <p class="text-[0.8rem] text-slate-500">{{ [`${passage.heure_debut} à ${passage.heure_fin}`, passage.doctorant.niveau, passage.doctorant.equipe].filter(Boolean).join(', ') }}</p>
+          </div>
+        </div>
+        <div v-if="passage.mention_libelle || passage.proces_verbal" class="-mt-1 px-5 pb-4">
+          <span v-if="passage.mention_libelle" class="inline-block rounded-full bg-leaf-50 px-3 py-1 text-[0.8rem] font-semibold text-leaf-600">Mention {{ passage.mention_libelle }}</span>
+          <span v-if="passage.proces_verbal" class="inline-block rounded-full px-3 py-1 text-[0.8rem] font-semibold" :class="classeAvis(passage.proces_verbal.avis_comite)">{{ passage.proces_verbal.avis_comite_libelle }}</span>
+        </div>
+        <div v-if="passage.sujet" class="border-t border-gray-200 px-5 py-4">
+          <p class="text-xs text-slate-500">Sujet</p>
+          <p class="mt-0.5 text-[0.95rem] font-medium leading-relaxed text-slate-700">{{ passage.sujet }}</p>
+        </div>
+        <div class="border-t border-gray-200 px-5 py-4">
+          <p class="text-xs text-slate-500">{{ seance.est_soutenance ? 'Jury' : 'Modération et jury' }}</p>
+          <ul v-if="passage.intervenants.length" class="mt-2 grid gap-3">
+            <li v-for="i in passage.intervenants" :key="`${i.role}-${i.id}`" class="flex items-center gap-3">
+              <AvatarCompte :nom="i.nom_avec_titre" class="size-9 text-xs" />
+              <span class="min-w-0"><span class="block text-[0.92rem] font-semibold leading-snug text-slate-800">{{ i.nom_avec_titre }}</span><span class="block text-xs text-slate-500">{{ [i.role_libelle, i.equipe].filter(Boolean).join(', ') }}</span></span>
+            </li>
+          </ul>
+          <p v-else class="mt-0.5 text-[0.95rem] text-slate-500">Pas encore désigné.</p>
+        </div>
+      </article>
+      <AppVide v-if="!passages.length" icone="seances" titre="Programme à venir" texte="Aucun passage à afficher pour le moment." />
+    </div>
+  </div>
+</template>

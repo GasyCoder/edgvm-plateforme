@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Download, ExternalLink, FileText } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { DocumentEcole } from '~/types'
 
 /*
@@ -11,7 +12,8 @@ definePageMeta({ roles: ['doctorant', 'membre_ead'] })
 useHead({ title: 'Documents' })
 
 const api = useApi()
-const { data, status } = useAsyncData('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'), { lazy: true })
+const { estDoctorant } = useAuth()
+const { data, status, error } = useAsyncData('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'), { lazy: true })
 const documents = computed(() => data.value?.data)
 
 /** « PDF, 526 Ko » */
@@ -22,7 +24,14 @@ function format(d: DocumentEcole): string {
 </script>
 
 <template>
-  <div>
+  <div v-if="estDoctorant">
+    <AppTitre icone="documents" titre="Documents" texte="Les documents de l'École, à consulter ou à télécharger." />
+    <div v-if="status === 'pending' && !documents" class="grid gap-3.5 sm:grid-cols-2" aria-busy="true"><Skeleton v-for="n in 4" :key="n" class="h-24 rounded-3xl" /></div>
+    <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
+    <DoctorantDocuments v-else :documents="documents ?? []" />
+  </div>
+
+  <div v-else>
     <EnTetePage titre="Documents" description="Charte de thèse, fiche d'inscription et formulaires de l'École, à télécharger." />
 
     <SqueletteListe v-if="status === 'pending' && !documents" :lignes="3" />

@@ -71,3 +71,25 @@ export function formaterCompact(valeur: number): string {
   if (Math.abs(valeur) >= 1_000) return `${Math.round(valeur / 1_000).toLocaleString('fr-FR')} k`
   return valeur.toLocaleString('fr-FR')
 }
+
+const jourComplet = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+
+/** « Vendredi 15 janvier », avec l'année si ce n'est pas l'année en cours */
+export function formaterJour(valeur: string): string {
+  const jour = new Date(`${valeur.slice(0, 10)}T00:00:00`)
+  const texte = jourComplet.format(jour)
+  const annee = jour.getFullYear() === new Date().getFullYear() ? '' : ` ${jour.getFullYear()}`
+  return texte.charAt(0).toUpperCase() + texte.slice(1) + annee
+}
+
+/** « Aujourd'hui », « Demain », « Dans 5 jours », « Il y a 3 jours » */
+export function formaterDelai(valeur: string): string {
+  const jour = new Date(`${valeur.slice(0, 10)}T00:00:00`)
+  const aujourdhui = new Date()
+  aujourdhui.setHours(0, 0, 0, 0)
+  const jours = Math.round((jour.getTime() - aujourdhui.getTime()) / 86_400_000)
+  if (jours === 0) return "Aujourd'hui"
+  if (jours === 1) return 'Demain'
+  if (jours === -1) return 'Hier'
+  return jours > 0 ? `Dans ${jours} jours` : `Il y a ${-jours} jours`
+}

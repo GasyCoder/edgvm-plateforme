@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { Download, FilePlus2, Loader2 } from '@lucide/vue'
+import { Ban, Check, CircleX, Clock, Download, FilePlus2, Loader2, PackageCheck } from '@lucide/vue'
+import type { Component } from 'vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { DemandeDocument, DocumentDemandable } from '~/types'
+import type { DemandeDocument, DocumentDemandable, StatutDemande } from '~/types'
 
 /**
  * Espace du doctorant : demander un document (version électronique ou original papier avec cachet) et suivre ses demandes.
@@ -82,38 +82,31 @@ async function annuler(demande: DemandeDocument) {
     toast.error(messageErreur(e))
   }
 }
+
+const ICONES: Record<StatutDemande, Component> = { en_attente: Clock, prete: PackageCheck, delivree: Check, remise: Check, refusee: CircleX, annulee: Ban }
+const TEINTES: Record<StatutDemande, 'jaune' | 'vert' | 'gris' | 'rouge'> = { en_attente: 'jaune', prete: 'vert', delivree: 'vert', remise: 'gris', refusee: 'rouge', annulee: 'gris' }
 </script>
 
 <template>
-  <Card>
-    <CardHeader class="flex flex-row items-start justify-between gap-3">
-      <div class="grid gap-1.5">
-        <CardTitle>Demandes de documents</CardTitle>
-        <CardDescription>Attestation en PDF ou original papier avec cachet.</CardDescription>
+  <div class="grid gap-6">
+    <AppGroupe>
+      <AppLigne bouton :icone="FilePlus2" teinte="bleu" titre="Demander un document" detail="Attestation en PDF, ou original papier avec cachet" @click="ouvrir" />
+    </AppGroupe>
+
+    <AppGroupe v-if="demandes.length" titre="Mes demandes">
+      <div v-for="d in demandes" :key="d.id">
+        <AppLigne :href="d.acte?.pdf_url" :icone="ICONES[d.statut]" :teinte="TEINTES[d.statut]">
+          <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800">{{ d.document }}</span>
+          <span class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ d.format_libelle }}{{ d.format === 'papier' && d.exemplaires > 1 ? `, ${d.exemplaires} exemplaires` : '' }}, {{ formaterDate(d.demandee_le) }}</span>
+          <span class="mt-1.5 flex flex-wrap items-center gap-2">
+            <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="classeStatutDemande(d.statut)">{{ d.statut_libelle }}</span>
+            <button v-if="d.statut === 'en_attente'" type="button" class="-my-2 px-2 py-2 text-[0.8rem] font-semibold text-destructive" :aria-label="`Annuler la demande : ${d.document}`" @click="annuler(d)">Annuler</button>
+          </span>
+          <span v-if="d.statut === 'refusee' && d.motif_refus" class="mt-1 block text-[0.8rem] text-destructive">Motif : {{ d.motif_refus }}</span>
+          <span v-if="d.statut === 'prete'" class="mt-1 block text-[0.8rem] text-brand-700">À retirer à la scolarité.</span>
+        </AppLigne>
       </div>
-      <Button variant="outline" size="sm" @click="ouvrir"><FilePlus2 /> Demander</Button>
-    </CardHeader>
-    <CardContent>
-      <p v-if="!demandes.length" class="text-sm text-muted-foreground">Aucune demande pour le moment.</p>
-      <ul v-else class="divide-y">
-        <li v-for="d in demandes" :key="d.id" class="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-          <div class="min-w-0 flex-1">
-            <p class="text-sm font-medium text-slate-800">{{ d.document }}</p>
-            <p class="text-xs text-slate-500">
-              {{ d.format_libelle }}<template v-if="d.format === 'papier' && d.exemplaires > 1">, {{ d.exemplaires }} exemplaires</template>
-              · {{ formaterDate(d.demandee_le) }}
-            </p>
-            <p v-if="d.statut === 'refusee' && d.motif_refus" class="text-xs text-destructive">Motif : {{ d.motif_refus }}</p>
-            <p v-if="d.statut === 'prete'" class="text-xs text-brand-700">À retirer à la scolarité.</p>
-          </div>
-          <span class="rounded px-2 py-0.5 text-xs font-semibold" :class="classeStatutDemande(d.statut)">{{ d.statut_libelle }}</span>
-          <Button v-if="d.acte" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-brand-700" as-child>
-            <a :href="d.acte.pdf_url" target="_blank" rel="noopener" :aria-label="`Télécharger ${d.document}`" title="Télécharger"><Download /></a>
-          </Button>
-          <Button v-if="d.statut === 'en_attente'" variant="ghost" size="sm" class="text-slate-500" @click="annuler(d)">Annuler</Button>
-        </li>
-      </ul>
-    </CardContent>
+    </AppGroupe>
 
     <Dialog v-model:open="ouvert">
       <DialogContent class="gap-4 sm:max-w-lg">
@@ -175,5 +168,5 @@ async function annuler(demande: DemandeDocument) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  </Card>
+  </div>
 </template>

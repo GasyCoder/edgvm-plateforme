@@ -6,12 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Doctorant, Inscription, Ressource } from '~/types'
 
 /**
- * Dossier complet d'un doctorant. Ce qui s'affiche dépend du rôle (l'API ne renvoie que ce qui est permis).
+ * Dossier complet d'un doctorant, pour l'administration et les membres d'équipe (l'API ne renvoie que ce qui est permis).
+ * Le doctorant voit le sien dans DoctorantDossier.
  */
 const props = defineProps<{ id: string }>()
 
 const api = useApi()
-const { estSuperAdmin, estDoctorant, utilisateur } = useAuth()
+const { estSuperAdmin } = useAuth()
 /* Un candidat jamais admis peut être supprimé ; retour à la liste des candidats ensuite */
 const suppression = ref(false)
 const { data: doctorant, status, refresh, error } = useAsyncData(
@@ -219,13 +220,9 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           </CardContent>
         </Card>
 
-        <CartePaiements v-if="!doctorant.est_candidat && (estSuperAdmin || utilisateur?.doctorant_id === doctorant.id)" :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
+        <CartePaiements v-if="!doctorant.est_candidat && estSuperAdmin" :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
 
-        <PiecesJointes :doctorant-id="doctorant.id" :peut-ajouter="estSuperAdmin || utilisateur?.doctorant_id === doctorant.id" />
-
-        <DemandesDocumentsDoctorant v-if="utilisateur?.doctorant_id === doctorant.id" />
-
-        <DocumentsEcoleDoctorant v-if="utilisateur?.doctorant_id === doctorant.id" />
+        <PiecesJointes :doctorant-id="doctorant.id" :peut-ajouter="estSuperAdmin" />
       </div>
 
       <div class="grid content-start gap-6">
@@ -265,8 +262,6 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
             <Button v-if="!doctorant.est_candidat" variant="outline" size="sm" :disabled="envoiLien" @click="renvoyerLien"><Send /> Renvoyer le lien d'accès</Button>
           </CardContent>
         </Card>
-
-        <p v-if="estDoctorant" class="text-xs text-muted-foreground">Une information est inexacte ? Signalez-la à la scolarité de l'École.</p>
       </div>
     </div>
 

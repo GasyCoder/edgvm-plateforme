@@ -1,4 +1,4 @@
-import { CalendarRange, House, ClipboardCheck, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
+import { CalendarDays, CalendarRange, House, ClipboardCheck, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { Role } from '~/types'
 
@@ -25,7 +25,7 @@ const LIENS: LienNavigation[] = [
   { libelle: "Membres d'équipe", court: 'Membres', vers: '/membres-equipe', icone: Contact, roles: ['super_admin'], section: 'Gestion' },
   { libelle: 'Séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['super_admin', 'membre_ead'], section: 'Communication' },
   { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },
-  { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['doctorant'], section: 'Mon espace' },
+  { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true },
   { libelle: 'Mes paiements', court: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
@@ -57,7 +57,9 @@ export function useNavigation() {
   })
   const liensDuBas = computed(() => {
     const enBas = liens.value.filter(lien => lien.enBas)
-    return enBas.length >= 3 ? enBas.slice(0, 4) : [...enBas, ...liens.value.filter(l => !l.enBas)].slice(0, 4)
+    /* Le doctorant n'a pas de menu latéral : une place de plus en bas */
+    const places = utilisateur.value?.role === 'doctorant' ? 5 : 4
+    return enBas.length >= 3 ? enBas.slice(0, places) : [...enBas, ...liens.value.filter(l => !l.enBas)].slice(0, places)
   })
 
   /* Le lien le plus précis gagne : « /actes/modeles » n'allume pas aussi « /actes ». */

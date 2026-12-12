@@ -1,16 +1,15 @@
 <script setup lang="ts">
-import { ChevronRight, CircleHelp, TriangleAlert } from '@lucide/vue'
-import type { Component } from 'vue'
+import { CheckCheck, CircleHelp, Inbox, TriangleAlert } from '@lucide/vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { MonEspace } from '~/types'
+import type { NomIcone } from '~/components/app/Icone.vue'
 
 /**
- * Accueil du doctorant, comme une application : une tuile par menu (même icône que dans le menu),
- * avec l'essentiel en un coup d'œil. Le détail s'ouvre dans la page du menu.
+ * Accueil du doctorant, comme l'écran d'un téléphone : carte de doctorat, ce qui est à suivre,
+ * puis une grande carte par menu avec l'essentiel. Le détail s'ouvre dans la page du menu.
  */
 const api = useApi()
 const { utilisateur } = useAuth()
-const { liens } = useNavigation()
 const { data: espace, status, error } = useAsyncData('mon-espace', () => api<{ data: MonEspace }>('/api/mon-espace').then(r => r.data), { lazy: true })
 
 const guide = ref<{ demarrer: () => void } | null>(null)
@@ -18,8 +17,6 @@ const guide = ref<{ demarrer: () => void } | null>(null)
 /* Squelette seulement si la réponse tarde */
 const lent = ref(false)
 onMounted(() => setTimeout(() => { lent.value = true }, 180))
-
-const icone = (vers: string): Component | undefined => liens.value.find(l => l.vers === vers)?.icone
 
 const prenom = computed(() => {
   const nom = espace.value?.doctorant.nom_complet ?? utilisateur.value?.name ?? ''
@@ -33,9 +30,10 @@ const moment = computed(() => {
 })
 
 const dateCourte = (valeur: string) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(new Date(`${valeur}T00:00:00`))
+const aujourdhui = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`
 
-interface Tuile { cle: string, titre: string, vers: string, valeur: string, detail: string, ton?: 'alerte' | 'ok' }
+interface Tuile { cle: NomIcone, titre: string, vers: string, valeur: string, detail: string, ton?: 'alerte' | 'ok' }
 
 const tuiles = computed<Tuile[]>(() => {
   const e = espace.value
@@ -88,9 +86,21 @@ const tuiles = computed<Tuile[]>(() => {
   ]
 })
 
-/* Le guide se lance seul à la première visite, une fois les tuiles affichées. */
+const reperes = computed(() => {
+  const d = espace.value?.doctorant
+  return d ? [{ libelle: 'Équipe', valeur: d.equipe ?? 'Non précisée' }, { libelle: 'Année', valeur: d.annee ?? 'Non inscrit' }, { libelle: 'Statut', valeur: d.statut_libelle }] : []
+})
+const rienASuivre = computed(() => {
+  const e = espace.value
+  return !!e && !e.paiements.en_retard && !e.seances.prochaine && !e.demandes_en_cours
+})
+
+/* Le guide se lance seul à la première visite, une fois les cartes affichées ; « ?guide=1 » (Mon compte) le relance. */
+const route = useRoute()
 watch(espace, async (valeur) => {
-  if (valeur && utilisateur.value && !utilisateur.value.guide_vu) {
+  const demande = route.query.guide === '1'
+  if (valeur && utilisateur.value && (demande || !utilisateur.value.guide_vu)) {
+    if (demande) await navigateTo({ query: {} }, { replace: true })
     await nextTick()
     guide.value?.demarrer()
   }
@@ -99,75 +109,76 @@ watch(espace, async (valeur) => {
 
 <template>
   <div>
-    <EtatVide v-if="error?.statusCode === 404" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
+    <AppVide v-if="error?.statusCode === 404" icone="dossier" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
 
     <template v-else>
-      <!-- Bonjour -->
-      <section class="mb-5 flex items-center gap-4" data-guide="accueil">
-        <AvatarCompte v-if="utilisateur" :nom="utilisateur.name" :photo-url="utilisateur.photo_url" class="size-14 text-lg sm:size-16" />
-        <div class="min-w-0">
-          <h1 class="truncate text-xl font-bold text-slate-700 sm:text-2xl">{{ moment }}{{ prenom ? `, ${prenom}` : '' }}</h1>
-          <p v-if="espace" class="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
-            <span>{{ espace.doctorant.matricule }}</span>
-            <template v-if="espace.doctorant.niveau"><span aria-hidden="true">·</span><span class="font-semibold text-brand-700">{{ espace.doctorant.niveau }}</span></template>
-            <template v-if="espace.doctorant.equipe"><span aria-hidden="true">·</span><span>{{ espace.doctorant.equipe }}</span></template>
-            <template v-if="espace.doctorant.annee"><span aria-hidden="true">·</span><span>{{ espace.doctorant.annee }}</span></template>
-          </p>
-          <Skeleton v-else-if="lent" class="mt-1.5 h-4 w-52" />
-        </div>
-      </section>
+      <header class="mb-5 px-1 lg:mb-7" data-guide="accueil">
+        <p class="text-sm font-medium text-slate-500 first-letter:uppercase">{{ aujourdhui }}</p>
+        <h1 class="truncate text-[1.9rem] font-extrabold leading-tight tracking-tight text-slate-800 lg:text-4xl">{{ moment }}{{ prenom ? `, ${prenom}` : '' }}</h1>
+      </header>
 
-      <!-- Ce qui demande une action -->
-      <NuxtLink
-        v-if="espace && espace.paiements.en_retard > 0"
-        to="/paiements"
-        class="mb-4 flex items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-      >
-        <TriangleAlert class="size-5 flex-none" aria-hidden="true" />
-        <span class="min-w-0 flex-1"><span class="font-semibold">{{ formaterMontant(espace.paiements.en_retard) }} en retard.</span> Réglez-les auprès de la scolarité.</span>
-        <ChevronRight class="size-4 flex-none" aria-hidden="true" />
-      </NuxtLink>
+      <template v-if="espace">
+        <div class="mb-7 grid gap-5 lg:mb-9 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-6">
+          <NuxtLink to="/mon-dossier" class="flex rounded-3xl transition active:scale-[0.985]" aria-label="Ouvrir mon dossier">
+            <AppCartePass :nom="espace.doctorant.nom_complet" :matricule="espace.doctorant.matricule" :photo-url="utilisateur?.photo_url" :niveau="espace.doctorant.niveau" :reperes="reperes" />
+          </NuxtLink>
 
-      <!-- Tuiles -->
-      <div v-if="espace" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6">
-        <NuxtLink
-          v-for="tuile in tuiles"
-          :key="tuile.cle"
-          :to="tuile.vers"
-          :data-guide="`tuile-${tuile.cle}`"
-          class="group flex min-h-36 flex-col rounded-2xl border border-gray-200 bg-card p-4 shadow-xs transition active:scale-[0.98] hover:border-brand-300 hover:shadow-sm sm:min-h-40 sm:p-5 lg:min-h-52 lg:p-7"
-        >
-          <div class="flex items-start justify-between">
-            <span
-              class="flex size-11 items-center justify-center rounded-xl lg:size-14 lg:rounded-2xl"
-              :class="tuile.ton === 'alerte' ? 'bg-destructive/10 text-destructive' : 'bg-brand-50 text-brand-700'"
+          <AppGroupe class="self-start" titre="À suivre">
+            <AppLigne
+              v-if="espace.paiements.en_retard > 0"
+              vers="/paiements"
+              :icone="TriangleAlert"
+              teinte="rouge"
             >
-              <component :is="icone(tuile.vers)" class="size-5 lg:size-7" aria-hidden="true" />
-            </span>
-            <ChevronRight class="size-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden="true" />
-          </div>
-          <span class="mt-4 text-sm font-semibold text-slate-700 lg:mt-6 lg:text-base">{{ tuile.titre }}</span>
-          <span
-            v-if="tuile.valeur"
-            class="truncate text-lg font-bold leading-tight sm:text-xl lg:text-2xl"
-            :class="tuile.ton === 'alerte' ? 'text-destructive' : tuile.ton === 'ok' ? 'text-leaf-600' : 'text-brand-800'"
-          >{{ tuile.valeur }}</span>
-          <span class="mt-0.5 line-clamp-2 text-xs text-slate-500 lg:text-sm">{{ tuile.detail }}</span>
-        </NuxtLink>
-      </div>
-      <div v-else-if="status === 'pending' && lent" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6" aria-hidden="true">
-        <Skeleton v-for="n in 6" :key="n" class="h-36 rounded-2xl sm:h-40 lg:h-52" />
-      </div>
-      <p v-else-if="error" class="text-sm text-destructive">Impossible de charger votre espace. Réessayez dans un instant.</p>
+              <span class="block text-[0.95rem] font-semibold text-destructive">{{ formaterMontant(espace.paiements.en_retard) }} en retard</span>
+              <span class="block text-[0.8rem] text-slate-500">À régler auprès de la scolarité</span>
+            </AppLigne>
+            <AppLigne v-if="espace.seances.prochaine" :vers="`/seances/${espace.seances.prochaine.id}`">
+              <template #avant><AppIcone nom="seances" :date="espace.seances.prochaine.date" class="size-11" /></template>
+              <span class="line-clamp-2 text-[0.95rem] font-semibold leading-snug text-slate-800">{{ espace.seances.prochaine.intitule }}</span>
+              <span class="mt-0.5 block text-[0.8rem] text-slate-500"><span class="font-semibold text-brand-700">{{ formaterDelai(espace.seances.prochaine.date) }}</span>, {{ espace.seances.prochaine.heure }}{{ espace.seances.prochaine.lieu ? `, ${espace.seances.prochaine.lieu}` : '' }}</span>
+            </AppLigne>
+            <AppLigne v-if="espace.demandes_en_cours" vers="/actes" :icone="Inbox" teinte="bleu" :titre="`${pluriel(espace.demandes_en_cours, 'demande')} de document en cours`" detail="Vous serez prévenu dès qu'un document est prêt" />
+            <AppLigne v-if="rienASuivre" :icone="CheckCheck" teinte="vert" titre="Tout est en ordre" detail="Aucun retard, aucune séance prévue pour le moment" />
+          </AppGroupe>
+        </div>
 
-      <button
-        v-if="espace"
-        type="button"
-        class="mx-auto mt-6 flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-slate-500 hover:bg-gray-100 hover:text-brand-700"
-        @click="guide?.demarrer()"
-      >
-        <CircleHelp class="size-4" aria-hidden="true" /> Revoir le guide
-      </button>
+        <div class="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3 lg:gap-6">
+          <NuxtLink
+            v-for="tuile in tuiles"
+            :key="tuile.cle"
+            :to="tuile.vers"
+            :data-guide="`tuile-${tuile.cle}`"
+            class="carte-app group flex min-h-44 flex-col p-4 transition duration-200 active:scale-[0.97] hover:-translate-y-0.5 sm:p-5 lg:min-h-56 lg:p-7"
+          >
+            <span class="relative w-fit">
+              <AppIcone :nom="tuile.cle" :date="tuile.cle === 'seances' ? espace.seances.prochaine?.date : null" class="size-16 lg:size-20" />
+              <span v-if="tuile.ton === 'alerte'" class="absolute -right-1.5 -top-1.5 flex size-5.5 items-center justify-center rounded-full bg-[#e0352b] text-xs font-extrabold text-[#fff] shadow-[0_0_0_2px_var(--color-white)]" aria-hidden="true">!</span>
+            </span>
+            <span class="mt-4 text-[0.8rem] font-semibold text-slate-500 lg:mt-7 lg:text-sm">{{ tuile.titre }}</span>
+            <span
+              v-if="tuile.valeur"
+              class="truncate text-[1.15rem] font-extrabold leading-tight tracking-tight sm:text-xl lg:text-2xl"
+              :class="tuile.ton === 'alerte' ? 'text-destructive' : tuile.ton === 'ok' ? 'text-leaf-600' : 'text-slate-800'"
+            >{{ tuile.valeur }}</span>
+            <span class="mt-0.5 line-clamp-2 text-xs leading-snug text-slate-500 lg:text-sm">{{ tuile.detail }}</span>
+          </NuxtLink>
+        </div>
+
+        <button
+          type="button"
+          class="mx-auto mt-7 flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-medium text-slate-500 hover:bg-gray-100 hover:text-brand-700"
+          @click="guide?.demarrer()"
+        >
+          <CircleHelp class="size-4" aria-hidden="true" /> Revoir le guide
+        </button>
+      </template>
+
+      <div v-else-if="status === 'pending' && lent" class="grid gap-7" aria-hidden="true">
+        <div class="grid gap-5 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]"><Skeleton class="h-52 rounded-3xl" /><Skeleton class="h-32 rounded-3xl" /></div>
+        <div class="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3 lg:gap-6"><Skeleton v-for="n in 6" :key="n" class="h-44 rounded-3xl lg:h-56" /></div>
+      </div>
+      <p v-else-if="error" class="px-1 text-sm text-destructive">Impossible de charger votre espace. Réessayez dans un instant.</p>
     </template>
 
     <GuideBienvenue ref="guide" />

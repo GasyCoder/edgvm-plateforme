@@ -11,13 +11,13 @@ interface Etape { cibles: string[], titre: string, texte: string }
 
 const ETAPES: Etape[] = [
   { cibles: [], titre: 'Bienvenue sur votre espace', texte: 'Tout votre parcours doctoral au même endroit. Voici l\'essentiel en quelques étapes.' },
-  { cibles: ['tuile-dossier'], titre: 'Mon dossier', texte: 'Votre thèse, vos inscriptions et votre identité.' },
+  { cibles: ['tuile-dossier'], titre: 'Mon dossier', texte: 'Votre thèse, vos inscriptions, vos pièces jointes et votre identité.' },
   { cibles: ['tuile-paiements'], titre: 'Mes paiements', texte: 'Ce qui reste à payer, vos versements et vos reçus. Le paiement se fait auprès de la scolarité.' },
   { cibles: ['tuile-seances'], titre: 'Mes séances', texte: 'Vos passages (date, heure, lieu, jury) et les soutenances annoncées.' },
   { cibles: ['tuile-actes'], titre: 'Mes actes', texte: 'Vos attestations et fiches signées, à télécharger. Vous pouvez aussi demander un document.' },
   { cibles: ['tuile-documents'], titre: 'Documents', texte: 'Les documents de l\'École : charte de thèse, fiche d\'inscription...' },
   { cibles: ['notifications'], titre: 'Notifications', texte: 'Les informations de l\'École arrivent ici, et aussi par e-mail.' },
-  { cibles: ['menu-bas', 'logo'], titre: 'Retour à l\'accueil', texte: 'Depuis n\'importe quelle page, touchez « Accueil » ou le logo pour retrouver vos cartes.' },
+  { cibles: ['menu-bas', 'logo'], titre: 'Retour à l\'accueil', texte: 'Depuis n\'importe quelle page, touchez « Accueil » pour retrouver vos cartes.' },
 ]
 
 const api = useApi()
@@ -130,7 +130,7 @@ defineExpose({ demarrer })
         <!-- Voile, avec la zone concernée découpée -->
         <div
           v-if="zone"
-          class="pointer-events-none fixed rounded-2xl ring-2 ring-sun-300 transition-all duration-300"
+          class="pointer-events-none fixed rounded-[1.75rem] ring-2 ring-sun-300 transition-all duration-300"
           :style="{ top: `${zone.top}px`, left: `${zone.left}px`, width: `${zone.width}px`, height: `${zone.height}px`, boxShadow: '0 0 0 9999px rgb(15 23 42 / 0.6)' }"
         />
         <div v-else class="fixed inset-0 bg-slate-900/60" />
@@ -142,7 +142,7 @@ defineExpose({ demarrer })
           aria-labelledby="titre-guide"
           aria-describedby="texte-guide"
           tabindex="-1"
-          class="fixed rounded-2xl bg-card p-5 text-card-foreground shadow-2xl outline-none transition-[top,left] duration-300"
+          class="fixed rounded-[1.6rem] bg-card p-5 text-card-foreground shadow-2xl outline-none transition-[top,left] duration-300"
           :style="styleBulle"
         >
           <button type="button" class="absolute right-3 top-3 rounded-full p-1.5 text-slate-400 hover:bg-gray-100 hover:text-slate-600" aria-label="Fermer le guide" @click="terminer">

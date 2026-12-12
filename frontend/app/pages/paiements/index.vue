@@ -23,10 +23,8 @@ const apresChangement = () => { rafraichirStats(); refreshNuxtData(['paiements-s
 
 <template>
   <!-- Doctorant : sa propre situation -->
-  <div v-if="!estSuperAdmin">
-    <EnTetePage titre="Mes paiements" description="Vos frais, vos versements et vos reçus. Pour payer, adressez-vous à la scolarité de l'École." />
-    <CartePaiements v-if="utilisateur?.doctorant_id" :doctorant-id="utilisateur.doctorant_id" :nom-complet="utilisateur.name" />
-  </div>
+  <DoctorantPaiements v-if="!estSuperAdmin && utilisateur?.doctorant_id" :doctorant-id="utilisateur.doctorant_id" />
+  <AppVide v-else-if="!estSuperAdmin" icone="paiements" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
 
   <div v-else>
     <EnTetePage titre="Paiements" :description="stats?.annee ? `Année universitaire ${stats.annee} : frais dus, encaissements et retards.` : 'Frais dus, encaissements et retards.'">

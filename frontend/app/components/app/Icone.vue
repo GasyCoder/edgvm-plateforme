@@ -1,0 +1,175 @@
+<script setup lang="ts">
+/**
+ * Icônes d'application de l'espace doctorant, dessinées pour l'École (objets en relief, comme sur un téléphone).
+ * « date » (AAAA-MM-JJ) : jour affiché par le calendrier, aujourd'hui par défaut.
+ */
+export type NomIcone = 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte'
+const props = defineProps<{ nom: NomIcone, date?: string | null }>()
+
+/* Identifiants propres à chaque icône : les dégradés ne se mélangent pas dans la page. */
+const u = `i${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+const url = (cle: string) => `url(#${u}${cle})`
+
+const FONDS: Record<NomIcone, [string, string]> = {
+  dossier: ['#4cc08d', '#0f5f43'],
+  paiements: ['#51647a', '#1a2430'],
+  seances: ['#ffffff', '#e9ecf1'],
+  actes: ['#62b0fb', '#1a58b8'],
+  documents: ['#ffb65c', '#ea6a1e'],
+  compte: ['#f5f7f9', '#bcc5cf'],
+}
+
+const jour = computed(() => props.date ? new Date(`${props.date}T00:00:00`) : new Date())
+const mois = computed(() => jour.value.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '').slice(0, 4).toUpperCase())
+const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
+</script>
+
+<template>
+  <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" class="icone-app block flex-none" aria-hidden="true">
+    <defs>
+      <linearGradient :id="`${u}fond`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" :stop-color="FONDS[nom][0]" /><stop offset="1" :stop-color="FONDS[nom][1]" /></linearGradient>
+      <linearGradient :id="`${u}reflet`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55" /><stop offset=".35" stop-color="#fff" stop-opacity=".08" /><stop offset="1" stop-color="#000" stop-opacity=".16" /></linearGradient>
+      <linearGradient :id="`${u}papier`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" /><stop offset="1" stop-color="#e6ebf1" /></linearGradient>
+      <filter :id="`${u}ombre`" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.5" flood-color="#000" flood-opacity=".32" /></filter>
+      <filter :id="`${u}fine`" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy=".7" stdDeviation=".6" flood-color="#000" flood-opacity=".3" /></filter>
+      <clipPath :id="`${u}forme`"><rect width="64" height="64" rx="15" /></clipPath>
+
+      <template v-if="nom === 'dossier'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8a52c" /><stop offset="1" stop-color="#b87412" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a" /><stop offset=".5" stop-color="#fcc748" /><stop offset="1" stop-color="#eda321" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'paiements'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b87a4b" /><stop offset=".45" stop-color="#94592f" /><stop offset="1" stop-color="#683a1b" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9be3ae" /><stop offset="1" stop-color="#3f9f5f" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a59" /><stop offset="1" stop-color="#84502b" /></linearGradient>
+        <radialGradient :id="`${u}d`" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff6cf" /><stop offset=".5" stop-color="#f1c440" /><stop offset="1" stop-color="#a97908" /></radialGradient>
+      </template>
+      <template v-else-if="nom === 'seances'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6f61" /><stop offset="1" stop-color="#d9302a" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b95a1" /><stop offset=".45" stop-color="#f4f6f8" /><stop offset="1" stop-color="#79838f" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'actes'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffef9" /><stop offset="1" stop-color="#f4e9cc" /></linearGradient>
+        <radialGradient :id="`${u}b`" cx=".35" cy=".28" r=".85"><stop offset="0" stop-color="#ff9184" /><stop offset=".5" stop-color="#dc3a31" /><stop offset="1" stop-color="#93160f" /></radialGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a81d16" /><stop offset="1" stop-color="#e04b41" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'documents'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4bc07f" /><stop offset="1" stop-color="#1b7a4b" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c9d2dc" /><stop offset="1" stop-color="#f7f9fb" /></linearGradient>
+      </template>
+      <template v-else>
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2d9" /><stop offset="1" stop-color="#33648f" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5afba" /><stop offset=".5" stop-color="#6a7582" /><stop offset="1" stop-color="#3e4853" /></linearGradient>
+        <clipPath :id="`${u}rond`"><circle cx="29" cy="29" r="17.5" /></clipPath>
+      </template>
+    </defs>
+
+    <g :clip-path="url('forme')">
+      <rect width="64" height="64" :fill="url('fond')" />
+
+      <!-- Chemise cartonnée et ses feuilles -->
+      <template v-if="nom === 'dossier'">
+        <g :filter="url('ombre')">
+          <path d="M11 20.5a3.5 3.5 0 0 1 3.5-3.5h10.2c1 0 1.9.4 2.6 1.1l2.6 2.6c.4.4.9.6 1.4.6h18.2a3.5 3.5 0 0 1 3.5 3.5V45H11z" :fill="url('a')" />
+        </g>
+        <g :filter="url('fine')">
+          <rect x="17" y="16.5" width="30" height="24" rx="1.6" fill="#f1f4f8" transform="rotate(3 32 28)" />
+          <rect x="16" y="19" width="31" height="24" rx="1.6" :fill="url('papier')" transform="rotate(-2 32 30)" />
+        </g>
+        <path d="M20 23.2l14-.5M20.2 26.2l21-.7" stroke="#9fb0c2" stroke-width="1.3" stroke-linecap="round" />
+        <g :filter="url('ombre')">
+          <path d="M9.6 31.7A3.4 3.4 0 0 1 13 28h38a3.4 3.4 0 0 1 3.4 3.7l-1.3 14.9a3.6 3.6 0 0 1-3.6 3.3h-35a3.6 3.6 0 0 1-3.6-3.3z" :fill="url('b')" />
+        </g>
+        <path d="M12.2 29.4h39.6" stroke="#fff5cf" stroke-width="1" stroke-linecap="round" opacity=".9" />
+        <rect x="22" y="35.5" width="20" height="8" rx="1.6" fill="#fffaf0" />
+        <path d="M25 38.4h14M25 40.8h9" stroke="#c9942e" stroke-width="1.1" stroke-linecap="round" />
+      </template>
+
+      <!-- Portefeuille en cuir, billets et bouton doré -->
+      <template v-else-if="nom === 'paiements'">
+        <g :filter="url('fine')" transform="rotate(-7 32 24)">
+          <rect x="15" y="13" width="31" height="17" rx="2" :fill="url('b')" />
+          <rect x="17" y="15" width="27" height="13" rx="1" fill="none" stroke="#e7fbea" stroke-width=".9" opacity=".8" />
+          <circle cx="30.5" cy="21" r="4" fill="#dff6e4" opacity=".85" />
+        </g>
+        <g :filter="url('fine')" transform="rotate(4 34 25)">
+          <rect x="19" y="16" width="31" height="17" rx="2" fill="#f4d67c" />
+          <rect x="21" y="18" width="27" height="13" rx="1" fill="none" stroke="#fff6d8" stroke-width=".9" />
+          <circle cx="34.5" cy="22.5" r="3.4" fill="#fff6d8" />
+        </g>
+        <g :filter="url('ombre')">
+          <path d="M9.5 28a5 5 0 0 1 5-5h35a5 5 0 0 1 5 5v17.5a5 5 0 0 1-5 5h-35a5 5 0 0 1-5-5z" :fill="url('a')" />
+        </g>
+        <path d="M10.6 27.6a4.4 4.4 0 0 1 4.2-3.6h34.4a4.4 4.4 0 0 1 4.2 3.6" fill="none" stroke="#e7b88d" stroke-width=".9" opacity=".75" />
+        <rect x="12.4" y="25.9" width="39.2" height="21.7" rx="3.2" fill="none" stroke="#e9bf98" stroke-width=".85" stroke-dasharray="1.9 1.5" opacity=".8" />
+        <g :filter="url('fine')"><path d="M42.5 31.5h13.2v11H42.5a5.5 5.5 0 0 1 0-11z" :fill="url('c')" /></g>
+        <circle cx="43.6" cy="37" r="2.7" :fill="url('d')" stroke="#7c5605" stroke-width=".35" />
+      </template>
+
+      <!-- Calendrier à la date du prochain passage -->
+      <template v-else-if="nom === 'seances'">
+        <rect width="64" height="21" :fill="url('a')" />
+        <rect y="20.4" width="64" height="1" fill="#000" opacity=".14" />
+        <g v-for="x in [12.5, 51.5]" :key="x">
+          <circle :cx="x" cy="8" r="2.5" fill="#8f1b15" />
+          <rect :x="x - 1.4" y="-3" width="2.8" height="11.5" rx="1.4" :fill="url('b')" />
+        </g>
+        <text x="32" y="16.4" text-anchor="middle" font-size="9.5" font-weight="800" letter-spacing=".7" fill="#fff">{{ mois }}</text>
+        <text x="32" y="51.5" text-anchor="middle" font-size="31" font-weight="700" letter-spacing="-1" fill="#232a33">{{ jour.getDate() }}</text>
+      </template>
+
+      <!-- Attestation signée et sceau de cire -->
+      <template v-else-if="nom === 'actes'">
+        <g :filter="url('ombre')"><rect x="10" y="12" width="44" height="33" rx="2.2" :fill="url('a')" /></g>
+        <rect x="12.4" y="14.4" width="39.2" height="28.2" rx="1" fill="none" stroke="#c79a3a" stroke-width="1" />
+        <rect x="14" y="16" width="36" height="25" rx=".6" fill="none" stroke="#dfc07c" stroke-width=".5" />
+        <path d="M22 20.8h20" stroke="#1f5d46" stroke-width="2.3" stroke-linecap="round" />
+        <path d="M18.5 26h27M18.5 29.3h27M18.5 32.6h16" stroke="#a7a48f" stroke-width="1.15" stroke-linecap="round" />
+        <path d="M18.6 38c1.6-2.8 2.7-2.4 2.3-.8-.3 1.4.9 1.2 1.9-.1.9-1.2 1.7-.9 1.5.1-.2.8.9.8 2.1.1l2.5-.9" fill="none" stroke="#234f9e" stroke-width="1" stroke-linecap="round" />
+        <g :filter="url('fine')">
+          <path d="M37.6 43.5 35 56.4l4.7-2.7 3.5 3.9 1-12z" :fill="url('c')" />
+          <path d="M47.4 43.5 50 56.4l-4.7-2.7-3.5 3.9-1-12z" :fill="url('c')" />
+        </g>
+        <g :filter="url('ombre')">
+          <circle v-for="a in [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]" :key="a" :cx="42.5 + 7 * Math.cos(a * Math.PI / 180)" :cy="41 + 7 * Math.sin(a * Math.PI / 180)" r="2.1" fill="#c22a22" />
+          <circle cx="42.5" cy="41" r="7.8" :fill="url('b')" />
+        </g>
+        <circle cx="42.5" cy="41" r="5.4" fill="none" stroke="#7d120c" stroke-width=".6" opacity=".7" />
+        <path d="m42.5 37 1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z" fill="#ffd9d3" />
+      </template>
+
+      <!-- Feuilles à télécharger -->
+      <template v-else-if="nom === 'documents'">
+        <g :filter="url('ombre')"><rect x="20" y="10.5" width="27" height="36" rx="2.4" fill="#ffe6cc" transform="rotate(9 33 28)" /></g>
+        <g :filter="url('ombre')">
+          <path d="M14 14.5a2.5 2.5 0 0 1 2.5-2.5h18L43 20.5v28a2.5 2.5 0 0 1-2.5 2.5h-24a2.5 2.5 0 0 1-2.5-2.5z" :fill="url('papier')" />
+        </g>
+        <path d="M34.5 12 43 20.5h-6a2.5 2.5 0 0 1-2.5-2.5z" :fill="url('b')" />
+        <rect x="18" y="18" width="11.5" height="2.8" rx="1.4" fill="#1f7a55" />
+        <path d="M18.8 26h19.4M18.8 30h19.4M18.8 34h19.4M18.8 38h10" stroke="#a9b6c4" stroke-width="1.5" stroke-linecap="round" />
+        <g :filter="url('ombre')"><circle cx="44.5" cy="45" r="9" :fill="url('a')" stroke="#fff" stroke-width="1.6" /></g>
+        <path d="M44.5 40.6v8M41 45.4l3.5 3.5 3.5-3.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </template>
+
+      <!-- Portrait et roue de réglage en métal -->
+      <template v-else>
+        <g :filter="url('ombre')"><circle cx="29" cy="29" r="19" fill="#fff" /></g>
+        <g :clip-path="url('rond')">
+          <rect x="10" y="10" width="38" height="38" :fill="url('a')" />
+          <path d="M13.5 50c0-9.3 6.6-14.3 15.5-14.3S44.5 40.7 44.5 50z" :fill="url('papier')" />
+          <circle cx="29" cy="25.6" r="7.6" :fill="url('papier')" />
+        </g>
+        <g :filter="url('ombre')">
+          <g transform="translate(45.5 45.5)">
+            <rect v-for="a in DENTS" :key="a" x="-2.2" y="-11" width="4.4" height="6" rx="1.1" :fill="url('b')" :transform="`rotate(${a})`" />
+            <circle r="8.2" :fill="url('b')" />
+            <circle r="6.6" fill="none" stroke="#cfd6dd" stroke-width=".6" opacity=".7" />
+            <circle r="3.3" fill="#e9edf1" stroke="#323b45" stroke-width=".7" />
+          </g>
+        </g>
+      </template>
+
+      <rect x=".5" y=".5" width="63" height="63" rx="14.5" fill="none" :stroke="url('reflet')" />
+    </g>
+  </svg>
+</template>

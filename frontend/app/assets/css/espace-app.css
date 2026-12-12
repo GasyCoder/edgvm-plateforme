@@ -1,0 +1,156 @@
+/*
+ * Espace doctorant présenté comme une application de téléphone (classe « espace-app » posée sur <html> par la mise en page).
+ * Les pages de l'administration et des membres d'équipe ne sont pas concernées.
+ */
+.carte-app {
+    background: var(--color-white);
+    border-radius: 1.35rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 10px 28px -16px rgb(15 23 42 / 0.22);
+}
+
+.dark .carte-app {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+/* Filet en retrait entre les lignes, sauf après la dernière */
+.groupe-app > *:not(:last-child) .ligne-corps {
+    border-bottom: 1px solid var(--color-gray-200);
+}
+
+.pastille-segment {
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgb(15 23 42 / 0.2);
+}
+
+.dark .pastille-segment {
+    background: #39433f;
+}
+
+/* Carte de doctorat : couleur principale de l'École, texte blanc dans les deux modes */
+.carte-pass {
+    color: #ffffff;
+    border-radius: 1.5rem;
+    background: linear-gradient(150deg, color-mix(in oklab, var(--primary) 78%, #ffffff), var(--primary) 48%, color-mix(in oklab, var(--primary) 72%, #000000));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 18px 32px -18px color-mix(in oklab, var(--primary) 75%, transparent);
+}
+
+.carte-pass-retard {
+    background: linear-gradient(150deg, #e0655b, #b92a24 50%, #861610);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 18px 32px -18px rgb(150 30 24 / 0.7);
+}
+
+.icone-app {
+    filter: drop-shadow(0 3px 5px rgb(15 23 42 / 0.2));
+}
+
+.espace-app body {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Cartes, champs et boutons des composants communs */
+.espace-app [data-slot='card'] {
+    border: 0;
+    border-radius: 1.35rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 10px 28px -16px rgb(15 23 42 / 0.22);
+}
+
+.espace-app.dark [data-slot='card'] {
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
+.espace-app [data-slot='button'] {
+    border-radius: 999px;
+}
+
+.espace-app [data-slot='input'],
+.espace-app [data-slot='select-trigger'],
+.espace-app [data-slot='textarea'] {
+    border-radius: 0.85rem;
+    min-height: 2.75rem;
+    font-size: 1rem;
+}
+
+.espace-app [data-slot='dialog-content'],
+.espace-app [data-slot='alert-dialog-content'],
+.espace-app [data-slot='dropdown-menu-content'],
+.espace-app [data-slot='select-content'] {
+    border-radius: 1.35rem;
+}
+
+.espace-app [data-slot='dropdown-menu-content'] {
+    overflow: hidden auto;
+}
+
+.espace-app [data-slot='select-item'] {
+    border-radius: 0.75rem;
+    min-height: 2.5rem;
+}
+
+/* Fenêtres en feuille qui monte du bas de l'écran, sur téléphone */
+@media (max-width: 639px) {
+    .espace-app [data-slot='dialog-content'] {
+        top: auto;
+        bottom: 0;
+        left: 0;
+        max-width: 100%;
+        max-height: 92dvh;
+        overflow-y: auto;
+        translate: none;
+        border-width: 0;
+        border-radius: 1.6rem 1.6rem 0 0;
+        padding: 1.75rem 1.25rem calc(1.25rem + var(--bas-securise));
+    }
+
+    .espace-app [data-slot='dialog-content']::before {
+        content: '';
+        position: absolute;
+        top: 0.6rem;
+        left: 50%;
+        width: 2.4rem;
+        height: 0.3rem;
+        translate: -50% 0;
+        border-radius: 999px;
+        background: var(--color-gray-300);
+    }
+
+    .espace-app [data-slot='dialog-content'][data-state='open'] {
+        animation: feuille-monte 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .espace-app [data-slot='dialog-content'][data-state='closed'] {
+        animation: feuille-descend 0.2s ease-in forwards;
+    }
+
+    .espace-app [data-slot='dialog-footer'] [data-slot='button'] {
+        min-height: 2.9rem;
+        font-size: 1rem;
+    }
+}
+
+@keyframes feuille-monte {
+    from {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes feuille-descend {
+    to {
+        transform: translateY(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .espace-app [data-slot='dialog-content'][data-state] {
+        animation: none;
+    }
+}
+
+/* Réglage affiché dans une feuille : la feuille sert déjà de cadre */
+.sans-cadre {
+    border: 0;
+    background: transparent;
+}
+
+.sans-cadre > div {
+    padding-inline: 0;
+}

@@ -25,6 +25,7 @@ const EXTENSIONS = '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx'
 const TAILLE_MAX = 10 * 1024 * 1024
 
 const api = useApi()
+const { estDoctorant } = useAuth()
 const { data: pieces, status, refresh } = useAsyncData(
   () => `pieces-${props.doctorantId}`,
   () => api<Ressource<PieceJointe[]>>(`/api/doctorants/${props.doctorantId}/pieces`).then(r => r.data),
@@ -136,18 +137,20 @@ const icone = (piece: PieceJointe) => piece.type_mime === 'application/pdf' ? Fi
       <p v-else-if="!pieces.length" class="text-sm text-slate-400">Aucun document.</p>
       <ul v-else class="divide-y divide-gray-200">
         <li v-for="piece in pieces" :key="piece.id" class="flex items-center gap-3 py-3">
-          <span class="flex size-10 flex-none items-center justify-center rounded-md bg-brand-50 text-brand-700">
+          <AppFichier v-if="estDoctorant" :nom="piece.nom_original" :type="piece.type_mime" />
+          <span v-else class="flex size-10 flex-none items-center justify-center rounded-md bg-brand-50 text-brand-700">
             <component :is="icone(piece)" class="size-5" />
           </span>
           <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-semibold text-slate-700" :title="piece.nom_original">{{ piece.titre }}</p>
-            <p class="truncate text-xs text-slate-400">
+            <a v-if="estDoctorant" :href="`/telechargements/pieces/${piece.id}${piece.affichable ? '?afficher=1' : ''}`" :target="piece.affichable ? '_blank' : undefined" rel="noopener" class="line-clamp-2 py-0.5 text-[0.95rem] font-semibold leading-snug text-slate-800">{{ piece.titre }}</a>
+            <p v-else class="truncate text-sm font-semibold text-slate-700" :title="piece.nom_original">{{ piece.titre }}</p>
+            <p class="text-xs text-slate-400" :class="estDoctorant ? '' : 'truncate'">
               <span class="font-medium text-slate-500">{{ piece.categorie_libelle }}</span>
               · {{ formaterTaille(piece.taille) }} · {{ formaterDate(piece.ajoute_le) }}<template v-if="piece.ajoute_par"> · {{ piece.ajoute_par }}</template>
             </p>
           </div>
           <div class="flex flex-none items-center">
-            <Button v-if="piece.affichable" variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" as-child>
+            <Button v-if="piece.affichable && !estDoctorant" variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" as-child>
               <a :href="`/telechargements/pieces/${piece.id}?afficher=1`" target="_blank" rel="noopener" :aria-label="`Ouvrir ${piece.titre}`" title="Ouvrir"><ExternalLink /></a>
             </Button>
             <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" as-child>

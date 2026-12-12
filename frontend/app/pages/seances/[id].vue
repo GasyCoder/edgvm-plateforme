@@ -22,6 +22,7 @@ const api = useApi()
 const { data: seance, status, error } = useAsyncData(`seance-${route.params.id}`, () => api<{ data: Seance }>(`/api/seances/${route.params.id}`).then(r => r.data), { lazy: true })
 useHead({ title: () => seance.value?.titre ?? 'Séance' })
 
+const { estDoctorant } = useAuth()
 const gerer = computed(() => !!seance.value?.peut.modifier && seance.value.statut !== 'annulee')
 const passages = computed(() => seance.value?.passages ?? [])
 const mettreAJour = (nouvelle: Seance) => { seance.value = nouvelle }
@@ -214,10 +215,12 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
 
 <template>
   <div>
-    <NuxtLink to="/seances" class="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-700"><ArrowLeft class="size-4" /> Séances</NuxtLink>
+    <NuxtLink v-if="!estDoctorant" to="/seances" class="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-700"><ArrowLeft class="size-4" /> Séances</NuxtLink>
 
     <SqueletteFiche v-if="status === 'pending' && !seance" />
     <EtatVide v-else-if="error" :icone="Presentation" titre="Séance introuvable" texte="Elle a peut-être été supprimée, ou vous n'y avez pas accès." />
+
+    <DoctorantSeance v-else-if="seance && estDoctorant" :seance="seance" />
 
     <div v-else-if="seance" class="grid gap-6">
       <!-- En-tête -->

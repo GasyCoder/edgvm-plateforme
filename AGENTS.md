@@ -121,7 +121,10 @@ Règles métier :
 - Style sobre et « humain » : pas de décor superflu (filets, motifs, dégradés, effets), pas de textes longs. L'utilisateur a déjà refusé un rendu jugé « trop IA ».
 - Mobile d'abord : menu en bas de l'écran sur mobile + menu hamburger toujours présent (administration et membres d'équipe).
 - Notifications toast en **bas à droite**. Squelettes de chargement cohérents avec la page attendue.
-- Espace doctorant, comme une application, **sans menu latéral ni hamburger** (`avecMenu` dans `layouts/default.vue`) : les tuiles servent de menu, plus la barre du bas sur mobile ; accueil en tuiles (`AccueilDoctorant`, un seul appel `GET /api/mon-espace`), une tuile par menu avec la même icône que le menu ; dossier complet sur `/mon-dossier` ; retour « Accueil » en haut des pages (`RetourAccueil` dans `EnTetePage`). Guide de bienvenue en bulles (`GuideBienvenue`, cibles repérées par `data-guide`), lancé seul une fois (`users.guide_vu_le`, `POST /api/moi/guide`), « Revoir le guide » sur l'accueil.
+- Espace doctorant : présenté comme une application mobile (Android, iOS), **sans menu latéral ni hamburger** (`avecMenu` dans `layouts/default.vue`). C'est l'exception voulue au style sobre : icônes réalistes, cartes arrondies, dégradés. Le thème est dans `assets/css/espace-app.css`, actif seulement sous la classe `espace-app` posée sur `<html>` pour un doctorant.
+  - Briques réutilisables dans `components/app/` : `AppIcone` (icônes réalistes), `AppPastille`, `AppGroupe` et `AppLigne` (listes groupées), `AppSegments` (onglets), `AppCartePass`, `AppFichier`, `AppTitre`, `AppVide`. Les écrans sont dans `components/doctorant/` ; les pages choisissent la vue selon le rôle (administration et membres : `ListeSeances`, `ListeActes`, `FicheCompte`, `FicheDoctorant`).
+  - Accueil (`AccueilDoctorant`, un seul appel `GET /api/mon-espace`) : carte de doctorat, « À suivre », une carte par menu. Navigation : barre flottante en bas sur mobile, bouton de retour dans la barre du haut. Dossier complet sur `/mon-dossier` (volet dans `?volet=`). Les dialogues s'ouvrent en feuille depuis le bas sous 640 px.
+  - Guide de bienvenue en bulles (`GuideBienvenue`, cibles repérées par `data-guide`), lancé seul une fois (`users.guide_vu_le`, `POST /api/moi/guide`), « Revoir le guide » sur l'accueil et dans « Mon compte » (`/?guide=1`).
 
 ### Notifications
 

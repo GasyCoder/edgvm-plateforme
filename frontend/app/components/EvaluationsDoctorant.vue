@@ -59,7 +59,7 @@ function saisir(pv: ProcesVerbal | null = null) {
           <li v-for="pv in proces" :key="pv.id" class="py-3">
             <button type="button" class="flex w-full items-center gap-3 text-start" :aria-expanded="deplie === pv.id" @click="basculer(pv.id)">
               <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-semibold text-slate-700">{{ pv.seance?.intitule ?? 'Évaluation hors séance' }}</p>
+                <p class="line-clamp-2 text-sm font-semibold text-slate-700">{{ pv.seance?.intitule ?? 'Évaluation hors séance' }}</p>
                 <p class="text-xs text-slate-400">{{ formaterDate(pv.evalue_le) }}<template v-if="pv.niveau"> · {{ pv.est_derogation ? 'Dérogation' : pv.niveau }}</template></p>
               </div>
               <span class="flex-none rounded px-2 py-0.5 text-xs font-semibold" :class="classeAvis(pv.avis_comite)">{{ pv.avis_comite_libelle }}</span>
