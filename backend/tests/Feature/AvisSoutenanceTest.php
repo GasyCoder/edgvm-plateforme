@@ -60,11 +60,11 @@ it('prints everything the public needs to attend the defence', function (): void
 
     $html = html_entity_decode(AvisSoutenance::html(collect([$passage->fresh()]), signature: true), ENT_QUOTES);
 
-    expect($html)->toContain('Avis de soutenance')->toContain('M. RAVELOSON Rood')->toContain('Modèle de traitement des déchets & effluents')
-        ->toContain('Dimanche 20 décembre 2026')->toContain('14h30')->toContain('Salle de conférence Kakal')
-        ->toContain('Biotechnologie Analytique')->toContain('Environnement et Déchets')
+    expect($html)->toContain("AVIS DE SOUTENANCE D'UNE THÈSE DE DOCTORAT")->toContain('Mr. RAVELOSON Rood,')->toContain('MODÈLE DE TRAITEMENT DES DÉCHETS & EFFLUENTS')
+        ->toContain('aura lieu le 20 décembre 2026 à 14h30 à la Salle de conférence Kakal')->toContain('en « Génie du Vivant et Modélisation »')
+        ->toContain('Biotechnologie Analytique')->toContain('Environnement et Déchets')->toContain('Devant le jury composé de :')
         ->toContain('Rapporteur interne')->toContain('RAVONINJATOVO Achille')->toContain('CNRE Antananarivo')
-        ->toContain('Rapporteur externe')->toContain('Directeur de thèse')->toContain('Co-encadrant')->toContain('Maître de conférences')
+        ->toContain('Rapporteur externe')->toContain('Directeur de Thèse')->toContain('Co-Encadrant')->toContain('Maître de conférences')
         ->not->toContain('PROVISOIRE')->not->toContain('martial@exemple.mg')->not->toContain($passage->doctorant->matricule);
 });
 
@@ -99,7 +99,7 @@ it('takes the supervisors of the file when they are not in the jury, without nam
 
     $jury = collect(AvisSoutenance::jury($passage));
 
-    expect($jury->firstWhere('nom', 'Docteur FAHARANO Marcel')['role'])->toBe('Co-directeur de thèse')
+    expect($jury->firstWhere('nom', 'Docteur FAHARANO Marcel')['role'])->toBe('Co-Directeur')
         ->and($jury->filter(fn (array $m) => str_contains($m['nom'], 'RANARIJAONA')))->toHaveCount(1);
 });
 

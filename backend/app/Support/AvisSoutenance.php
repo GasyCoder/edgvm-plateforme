@@ -7,11 +7,12 @@ use App\Enums\StatutSeance;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DocumentPdf;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Avis de soutenance d'une thèse, à afficher et à distribuer : une page A4 par doctorant, tirée de la séance
+ * Avis de soutenance d'une thèse, selon le modèle officiel de l'École : une page A4 par doctorant, tirée de la séance
  * (titre de la thèse, date, heure, lieu, équipe, spécialité, jury), avec un QR code de vérification.
  * Seulement ce qui s'annonce publiquement : jamais de matricule ni de coordonnées.
  */
@@ -19,6 +20,9 @@ class AvisSoutenance
 {
     /** Avis réunis dans un même PDF, au plus */
     public const LOT_MAX = 50;
+
+    /** Mises en page (styles de la vue), de la plus aérée à la plus serrée : la première qui tient sur une page */
+    private const PRESENTATIONS = ['', 'moyen', 'serre', 'dense', 'dense mini'];
 
     public const RELATIONS = ['seance', 'doctorant.equipeAccueil', 'intervenants'];
 
@@ -52,7 +56,7 @@ class AvisSoutenance
     {
         $membres = $passage->intervenants->filter(fn (MembreEquipe $membre) => RoleIntervenant::from($membre->pivot->role)->estJury());
         $lignes = $membres->toBase()->map(fn (MembreEquipe $membre): array => [
-            'role' => RoleIntervenant::from($membre->pivot->role)->libelle(),
+            'role' => self::role(RoleIntervenant::from($membre->pivot->role)),
             'nom' => $membre->nom,
             'qualite' => collect([$membre->titre, $membre->etablissement])->filter()->implode(', '),
         ]);
@@ -67,7 +71,7 @@ class AvisSoutenance
             $connu = $membres->contains(fn (MembreEquipe $membre) => $membre->pivot->role === $role->value || str_contains(self::normaliser($nom), self::normaliser($membre->nom)));
 
             if ($nom !== '' && ! $connu) {
-                $lignes->push(['role' => $role->libelle(), 'nom' => $nom, 'qualite' => '']);
+                $lignes->push(['role' => self::role($role), 'nom' => $nom, 'qualite' => '']);
             }
         }
 
@@ -107,18 +111,23 @@ class AvisSoutenance
 
     /**
      * @param  Collection<int, Passage>  $passages
+     * @param  array<int, string>  $presentations  Mise en page de chaque passage (par identifiant), la plus aérée par défaut
      */
-    public static function html(Collection $passages, bool $signature): string
+    public static function html(Collection $passages, bool $signature, array $presentations = []): string
     {
         $passages->each(fn (Passage $passage) => $passage->loadMissing(self::RELATIONS));
+        $ecole = ReglagesApplication::texte('ecole.nom');
 
         return view('seances.avis-soutenance', [
-            'pages' => $passages->values()->map(fn (Passage $passage): array => self::page($passage, $signature))->all(),
+            'pages' => $passages->values()->map(fn (Passage $passage): array => self::page($passage, $signature, $presentations[$passage->id] ?? ''))->all(),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            /* Le logo déposé par l'École porte déjà le nom de l'Université ; celui par défaut, non */
+            'legende_logo' => ReglagesActes::image('logo_gauche') === null,
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+            'domaine' => preg_match('/^école doctorale\s+(.+)$/iu', $ecole, $trouve) ? $trouve[1] : '',
             'ville' => ReglagesActes::texte('ville'),
             'fait_le' => GabaritActe::dateLongue(now()),
-            'fonction' => ReglagesActes::texte('signataire_fonction'),
+            'fonction' => rtrim(ReglagesActes::texte('signataire_fonction'), ', '),
             'directeur' => ReglagesActes::texte('signataire_nom'),
             'grade' => ReglagesActes::texte('signataire_titre'),
             'afficher_nom' => ReglagesActes::afficherNom(),
@@ -126,14 +135,32 @@ class AvisSoutenance
     }
 
     /**
+     * Chaque avis tient sur une page : il prend la mise en page la plus aérée qui le permet.
+     *
      * @param  Collection<int, Passage>  $passages
      */
     public static function pdf(Collection $passages, bool $signature): string
     {
-        return Pdf::loadHTML(self::html($passages, $signature))
-            ->setPaper('a4')
-            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica'])
-            ->output();
+        $choix = [];
+        foreach ($passages as $passage) {
+            foreach (self::PRESENTATIONS as $presentation) {
+                $choix[$passage->id] = $presentation;
+                $pdf = self::rendre(self::html(collect([$passage]), $signature, $choix));
+                if ($pdf->getDomPDF()->getCanvas()->get_page_count() === 1) {
+                    break;
+                }
+            }
+        }
+
+        return $passages->count() === 1 ? $pdf->output() : self::rendre(self::html($passages, $signature, $choix))->output();
+    }
+
+    private static function rendre(string $html): DocumentPdf
+    {
+        $pdf = Pdf::loadHTML($html)->setPaper('a4')->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Times-Roman']);
+        $pdf->render();
+
+        return $pdf;
     }
 
     /**
@@ -149,48 +176,48 @@ class AvisSoutenance
     /**
      * @return array<string, mixed>
      */
-    private static function page(Passage $passage, bool $signature): array
+    private static function page(Passage $passage, bool $signature, string $presentation): array
     {
-        $titre = self::titreThese($passage);
-        $jury = self::jury($passage);
         $provisoire = self::estProvisoire($passage);
-        $longueur = mb_strlen($titre);
-        $taille = match (true) {
-            $longueur > 320 => 10, $longueur > 200 => 11.5, $longueur > 110 => 13, default => 15
-        };
 
         return [
+            'presentation' => $presentation,
             'civilite' => match ($passage->doctorant->genre) {
-                'F' => 'Mme', 'M' => 'M.', default => ''
+                'F' => 'Mme', 'M' => 'Mr.', default => ''
             },
             'nom' => $passage->doctorant->nomComplet(),
-            'titre' => $titre,
-            'taille_titre' => $taille,
-            'date' => Courriel::date($passage->debut),
+            'titre' => mb_strtoupper(self::titreThese($passage)),
+            'date' => $passage->debut->locale('fr')->translatedFormat('d F Y'),
             'heure' => self::heure($passage),
-            'lieu' => $passage->seance->lieu,
+            'lieu' => self::lieu((string) $passage->seance->lieu),
             'equipe' => $passage->doctorant->equipeAccueil?->nom,
             'specialite' => $passage->specialite,
-            'jury' => $jury,
-            'densite' => self::densite(count($jury), $longueur, $taille),
+            'jury' => self::jury($passage),
             'provisoire' => $provisoire,
             'signature' => $signature && ! $provisoire ? ReglagesActes::dataUri(ReglagesActes::image('signature'), 'signature') : null,
             'qr' => CodeQr::image(self::adresseVerification($passage)),
         ];
     }
 
-    /**
-     * Mise en page plus serrée quand le titre est long ou le jury nombreux, pour que la signature et le QR code
-     * gardent leur place sur la même page (hauteurs mesurées, en centimètres).
-     */
-    private static function densite(int $membres, int $longueur, float $taille): string
+    /** « à la Salle de conférence Kakal », « à l'Amphithéâtre A » ; sinon « (Campus d'Ambondrona) » : l'article ne se devine pas */
+    private static function lieu(string $lieu): string
     {
-        $titre = ceil($longueur / (640 / $taille)) * $taille;
-
         return match (true) {
-            1.22 * $membres + 0.049 * $titre <= 8 => '',
-            0.98 * $membres + 0.046 * $titre <= 9.6 => 'compact',
-            default => 'compact dense',
+            preg_match('/^(salle|bibliothèque|faculté|maison)\b/iu', $lieu) === 1 => "à la {$lieu}",
+            preg_match('/^(amphi|auditorium|école|institut|université|espace|hôtel)/iu', $lieu) === 1 => "à l'{$lieu}",
+            default => "({$lieu})",
+        };
+    }
+
+    /** Intitulés du modèle officiel */
+    private static function role(RoleIntervenant $role): string
+    {
+        return match ($role) {
+            RoleIntervenant::President => 'Président',
+            RoleIntervenant::Directeur => 'Directeur de Thèse',
+            RoleIntervenant::CoDirecteur => 'Co-Directeur',
+            RoleIntervenant::CoEncadrant => 'Co-Encadrant',
+            default => $role->libelle(),
         };
     }
 

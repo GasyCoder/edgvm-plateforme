@@ -1,132 +1,141 @@
+{{-- Avis de soutenance, à l'identique du modèle officiel de l'École (Times, titre de la thèse en bleu dans un cadre), avec un QR code en plus --}}
 <!doctype html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <style>
-    @page { margin: 1.1cm 1.7cm 1.1cm 1.7cm; }
-    body { font-family: 'Helvetica', sans-serif; font-size: 10pt; color: #1f2a26; margin: 0; }
-    .page { position: relative; height: 27.2cm; page-break-after: always; }
+    @page { margin: 1.2cm 1.6cm 0.7cm 1.9cm; }
+    body { font-family: 'Times-Roman', 'Times New Roman', serif; font-size: 12.5pt; color: #111; margin: 0; }
+    .page { page-break-after: always; }
     .page.derniere { page-break-after: auto; }
-    table { border-collapse: collapse; width: 100%; }
+    table { border-collapse: collapse; }
     td { vertical-align: top; }
+    p { margin: 0; }
 
-    .entete td { vertical-align: middle; padding-bottom: 8pt; border-bottom: 1.2pt solid #14563f; }
-    .entete .cote { width: 2.6cm; }
-    .entete .centre { text-align: center; line-height: 1.35; }
-    .universite { font-size: 9pt; color: #4b5a54; }
-    .ecole { font-size: 11pt; font-weight: bold; color: #14563f; }
+    .entete { width: 100%; }
+    .entete .cote { width: 3.7cm; text-align: center; }
+    .entete .cote img { height: 2.7cm; }
+    .entete .legende { font-family: 'Helvetica', sans-serif; font-size: 7pt; font-weight: bold; }
+    .entete .centre { text-align: center; font-weight: bold; line-height: 1.2; padding: 0.35cm 0 0; font-size: 13pt; }
+    .entete .ecole { margin-top: 13pt; }
 
-    h1 { text-align: center; font-size: 25pt; color: #14563f; margin: 17pt 0 0; line-height: 1.1; }
-    .sous-titre { text-align: center; font-size: 11.5pt; color: #4b5a54; margin: 3pt 0 0; }
-    .provisoire { text-align: center; font-size: 10pt; font-weight: bold; color: #8a5a00; margin: 6pt 0 0; }
-    .invitation { text-align: center; margin: 15pt 0 5pt; line-height: 1.45; }
-    .candidat { text-align: center; font-size: 17pt; font-weight: bold; margin: 0 0 11pt; }
-    .these { background: #edf5f1; color: #14563f; text-align: center; font-weight: bold; line-height: 1.38; padding: 13pt 18pt; }
+    h1 { text-align: center; font-size: 13.5pt; font-weight: bold; text-decoration: underline; margin: 22pt 0 14pt; }
+    .provisoire { text-align: center; font-weight: bold; color: #b3261e; margin: -6pt 0 10pt; }
+    .annonce { line-height: 1.22; }
+    .these { border: 0.9pt solid #333; color: #4472c4; font-weight: bold; text-align: center; font-size: 15pt; line-height: 1.62; padding: 2pt 22pt 10pt; margin: 14pt 0 16pt; }
 
-    .reperes { margin-top: 12pt; }
-    .reperes td { width: 33.3%; text-align: center; padding: 8pt 6pt; border: 0.7pt solid #cfdad5; }
-    .libelle { font-size: 8pt; color: #66756f; }
-    .reperes .valeur { font-size: 11.5pt; font-weight: bold; margin-top: 3pt; line-height: 1.25; }
+    .rattachement { margin-left: 2.6cm; line-height: 1.2; }
+    .rattachement td { padding-bottom: 10pt; }
+    .rattachement .libelle { font-weight: bold; white-space: nowrap; padding-right: 4pt; }
+    .rattachement .valeur { max-width: 10.6cm; }
 
-    .rattachement { margin-top: 10pt; }
-    .rattachement td { padding: 2.5pt 0; line-height: 1.3; }
-    .rattachement .libelle { width: 3.4cm; font-size: 9pt; padding-top: 3.2pt; }
+    .devant { margin: 6pt 0 12pt; }
+    .jury { width: 100%; line-height: 1.16; }
+    .jury td { padding-bottom: 2pt; }
+    .jury .role { width: 4.1cm; font-weight: bold; white-space: nowrap; }
+    .jury .deux-points { width: 0.3cm; font-weight: bold; }
+    .jury .qualite { font-style: italic; }
 
-    h2 { font-size: 11.5pt; color: #14563f; margin: 13pt 0 3pt; }
-    .jury td { padding: 4.6pt 0; border-bottom: 0.5pt solid #dfe6e3; line-height: 1.28; }
-    .jury .role { width: 4.6cm; color: #4b5a54; padding-right: 8pt; }
-    .jury .qualite { font-size: 9pt; color: #4b5a54; }
+    .bas { width: 100%; margin-top: 8pt; page-break-inside: avoid; }
+    .bas .verifier { width: 5.4cm; vertical-align: bottom; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; line-height: 1.3; padding-bottom: 0.5cm; }
+    .bas .verifier img { width: 2.2cm; height: 2.2cm; }
+    .bas .signataire { text-align: center; font-family: 'Helvetica', sans-serif; font-size: 11.5pt; line-height: 1.3; }
+    .signature-image { height: 6.2cm; }
+    .signature-place { height: 3.4cm; }
 
-    .bas { position: absolute; left: 0; right: 0; top: 21.2cm; height: 5.2cm; }
-    .bas .qr { width: 2.6cm; vertical-align: bottom; }
-    .bas .qr img { width: 2.3cm; height: 2.3cm; }
-    .bas .verifier { width: 6.2cm; vertical-align: bottom; font-size: 8pt; color: #4b5a54; line-height: 1.4; padding-bottom: 5pt; }
-    .bas .signataire { text-align: center; line-height: 1.35; }
-    .signature-image { height: 3.1cm; }
-    .signature-place { height: 2.2cm; }
-    .pied { position: absolute; left: 0; right: 0; top: 26.65cm; text-align: center; font-size: 7.5pt; color: #66756f; border-top: 0.5pt solid #cfdad5; padding-top: 4pt; }
+    .moyen .entete .cote img { height: 2.5cm; }
+    .moyen .entete .centre { padding-top: 0.2cm; }
+    .moyen .entete .ecole { margin-top: 9pt; }
+    .moyen h1 { margin: 13pt 0 10pt; }
+    .moyen .these { font-size: 14pt; line-height: 1.5; padding-bottom: 8pt; margin: 10pt 0 12pt; }
+    .moyen .rattachement td { padding-bottom: 7pt; }
+    .moyen .devant { margin: 3pt 0 8pt; }
+    .moyen .jury { line-height: 1.12; }
+    .moyen .bas { margin-top: 2pt; }
+    .moyen .signature-image { height: 6cm; }
 
-    .compact h1 { font-size: 21pt; margin-top: 10pt; }
-    .compact .invitation { margin: 9pt 0 3pt; }
-    .compact .candidat { font-size: 15pt; margin-bottom: 7pt; }
-    .compact .these { padding: 9pt 14pt; line-height: 1.3; }
-    .compact .reperes { margin-top: 8pt; }
-    .compact .reperes td { padding: 5.5pt 6pt; }
-    .compact .rattachement { margin-top: 6pt; }
-    .compact h2 { margin-top: 8pt; }
-    .compact .jury td { padding: 2.6pt 0; line-height: 1.2; font-size: 9.5pt; }
-    .compact .jury .qualite { font-size: 8.5pt; }
-    .dense .jury td { padding: 2.4pt 0; }
-    .dense .these { padding: 7pt 12pt; }
+    /* Titre long ou jury nombreux : tout se resserre par étapes, la signature et le cachet restent grands */
+    .serre { font-size: 12pt; }
+    .serre .entete .cote img { height: 2.4cm; }
+    .serre .entete .centre { padding-top: 0.2cm; font-size: 12.5pt; }
+    .serre .entete .ecole { margin-top: 8pt; }
+    .serre h1 { margin: 12pt 0 9pt; }
+    .serre .these { font-size: 13.5pt; line-height: 1.4; padding-bottom: 7pt; margin: 9pt 0 10pt; }
+    .serre .rattachement td { padding-bottom: 5pt; }
+    .serre .devant { margin: 2pt 0 6pt; }
+    .serre .jury { line-height: 1.08; }
+    .serre .bas { margin-top: 3pt; }
+    .serre .signature-image { height: 5.9cm; }
+    .serre .signature-place { height: 2.8cm; }
+
+    .dense { font-size: 11.5pt; }
+    .dense .entete .cote img { height: 2.1cm; }
+    .dense .entete .ecole { margin-top: 4pt; }
+    .dense h1 { margin: 8pt 0 6pt; }
+    .dense .these { font-size: 12pt; line-height: 1.28; padding: 2pt 14pt 5pt; margin: 6pt 0 7pt; }
+    .dense .rattachement td { padding-bottom: 3pt; }
+    .dense .devant { margin: 1pt 0 4pt; }
+    .dense .jury { line-height: 1.04; }
+    .dense .jury td { padding-bottom: 1pt; }
+    .dense .signature-image { height: 5.6cm; }
+
+    .mini .these { font-size: 11pt; line-height: 1.2; }
+    .mini .signature-image { height: 5.3cm; }
+    .mini .signature-place { height: 2.2cm; }
 </style>
 </head>
 <body>
 @foreach ($pages as $page)
-    <div class="page{{ $loop->last ? ' derniere' : '' }} {{ $page['densite'] }}">
+    <div class="page{{ $loop->last ? ' derniere' : '' }} {{ $page['presentation'] }}">
         <table class="entete">
             <tr>
-                <td class="cote">@if ($logo_gauche)<img src="{{ $logo_gauche }}" style="height: 1.5cm" alt="">@endif</td>
+                <td class="cote">@if ($logo_gauche)<img src="{{ $logo_gauche }}" alt="">@endif @if ($legende_logo)<div class="legende">{{ \App\Support\ReglagesApplication::texte('ecole.universite') }}</div>@endif</td>
                 <td class="centre">
-                    <div class="universite">{{ \App\Support\ReglagesApplication::texte('ecole.universite') }}</div>
-                    <div class="ecole">{{ \App\Support\ReglagesApplication::texte('ecole.nom') }}</div>
+                    {{ mb_strtoupper(\App\Support\ReglagesApplication::texte('ecole.universite')) }}
+                    <div class="ecole">{{ mb_strtoupper(\App\Support\ReglagesApplication::texte('ecole.nom')) }}</div>
                 </td>
-                <td class="cote" style="text-align: right">@if ($logo_droite)<img src="{{ $logo_droite }}" style="height: 1.8cm" alt="">@endif</td>
+                <td class="cote">@if ($logo_droite)<img src="{{ $logo_droite }}" alt="">@endif</td>
             </tr>
         </table>
 
-        <h1>Avis de soutenance</h1>
-        <p class="sous-titre">Thèse de doctorat</p>
+        <h1>AVIS DE SOUTENANCE D'UNE THÈSE DE DOCTORAT</h1>
         @if ($page['provisoire'])<p class="provisoire">PROVISOIRE : soutenance à confirmer par l'École</p>@endif
 
-        <p class="invitation">La Direction de l'École doctorale a le plaisir d'informer le public<br>de la soutenance de thèse de</p>
-        <p class="candidat">{{ trim($page['civilite'].' '.$page['nom']) }}</p>
+        <p class="annonce">{{ $fonction }} de l'{{ \App\Support\ReglagesApplication::texte('ecole.nom') }} a le plaisir d'informer le public qu'une soutenance de thèse de Doctorat{{ $domaine ? " en « {$domaine} »" : '' }} <strong>aura lieu le {{ $page['date'] }} à {{ $page['heure'] }} {{ $page['lieu'] }}</strong>. La thèse sera présentée par <strong>{{ trim($page['civilite'].' '.$page['nom']) }},</strong> sous le thème :</p>
 
-        <div class="these" style="font-size: {{ $page['taille_titre'] }}pt">{{ $page['titre'] }}</div>
+        <div class="these">{{ $page['titre'] }}</div>
 
-        <table class="reperes">
-            <tr>
-                <td><div class="libelle">Date</div><div class="valeur">{{ $page['date'] }}</div></td>
-                <td><div class="libelle">Heure</div><div class="valeur">{{ $page['heure'] }}</div></td>
-                <td><div class="libelle">Lieu</div><div class="valeur">{{ $page['lieu'] }}</div></td>
-            </tr>
-        </table>
+        @foreach (array_filter(['Équipe d\'accueil' => $page['equipe'], 'Spécialité' => $page['specialite']]) as $libelle => $valeur)
+            <table class="rattachement"><tr><td class="libelle">{{ $libelle }} :</td><td class="valeur"><div style="width: {{ mb_strlen($valeur) > 55 ? '10.6cm' : 'auto' }}">{{ $valeur }}</div></td></tr></table>
+        @endforeach
 
-        <table class="rattachement">
-            @if ($page['equipe'])<tr><td class="libelle">Équipe d'accueil</td><td>{{ $page['equipe'] }}</td></tr>@endif
-            @if ($page['specialite'])<tr><td class="libelle">Spécialité</td><td>{{ $page['specialite'] }}</td></tr>@endif
-        </table>
-
-        <h2>Composition du jury</h2>
+        <p class="devant">Devant le jury composé de :</p>
         <table class="jury">
             @foreach ($page['jury'] as $membre)
                 <tr>
                     <td class="role">{{ $membre['role'] }}</td>
-                    <td><strong>{{ $membre['nom'] }}</strong>@if ($membre['qualite']){!! str_contains($page['densite'], 'dense') ? ', ' : '<br>' !!}<span class="qualite">{{ $membre['qualite'] }}</span>@endif</td>
+                    <td class="deux-points">:</td>
+                    <td><strong>{{ $membre['nom'] }}</strong>@if ($membre['qualite']){!! $page['presentation'] === 'dense mini' ? ', ' : '<br>' !!}<span class="qualite">{{ $membre['qualite'] }}</span>@endif</td>
                 </tr>
             @endforeach
         </table>
 
-        <div class="bas">
-        <table>
+        <table class="bas">
             <tr>
-                <td class="qr"><img src="{{ $page['qr'] }}" alt="QR code"></td>
-                <td class="verifier"><strong>Vérifier cet avis</strong><br>Scannez le code pour confirmer<br>la date, l'heure et le lieu.</td>
+                <td class="verifier"><img src="{{ $page['qr'] }}" alt="QR code"><br>Scannez ce code pour vérifier<br>la date, l'heure et le lieu.</td>
                 <td class="signataire">
                     Fait à {{ $ville }}, le {{ $fait_le }}<br>
-                    {{ $fonction }}<br>
+                    <strong>{{ $fonction }},</strong><br>
                     @if ($page['signature'])
                         <img class="signature-image" src="{{ $page['signature'] }}" alt="">
-                        @if ($afficher_nom)<br><strong>{{ $directeur }}</strong><br>{{ $grade }}@endif
+                        @if ($afficher_nom)<br><strong>{{ $directeur }}</strong><br><em>{{ $grade }}</em>@endif
                     @else
                         <div class="signature-place"></div>
-                        <strong>{{ $directeur }}</strong><br>{{ $grade }}
+                        <strong>{{ $directeur }}</strong><br><em>{{ $grade }}</em>
                     @endif
                 </td>
             </tr>
         </table>
-        </div>
-
-        <div class="pied">{{ \App\Support\ReglagesApplication::texte('ecole.nom') }}, {{ \App\Support\ReglagesApplication::texte('ecole.universite') }}. {{ \App\Support\ReglagesApplication::texte('ecole.arrete') }}</div>
     </div>
 @endforeach
 </body>
