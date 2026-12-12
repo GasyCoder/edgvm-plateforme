@@ -44,6 +44,8 @@ export function useAuth() {
     }
     finally {
       utilisateur.value = null
+      /* Les listes chargées (équipes, doctorants...) ne passent pas au compte suivant */
+      clearNuxtData()
       await navigateTo('/connexion')
     }
   }
