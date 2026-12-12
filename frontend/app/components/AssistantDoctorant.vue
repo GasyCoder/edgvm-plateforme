@@ -429,7 +429,7 @@ const recapitulatif = computed(() => [
               <div class="flex items-start justify-between gap-4 rounded-md border p-4">
                 <div>
                   <Label for="annuaire">Visible dans l'annuaire du site</Label>
-                  <p class="mt-1 text-xs text-slate-400">Seulement avec l'accord du doctorant.</p>
+                  <p class="mt-1 text-xs text-slate-400">Visible par défaut. À désactiver si le doctorant demande à ne pas y figurer.</p>
                 </div>
                 <Switch id="annuaire" v-model="formulaire.visible_annuaire" />
               </div>
