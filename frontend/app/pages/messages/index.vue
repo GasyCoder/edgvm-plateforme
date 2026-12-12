@@ -45,7 +45,9 @@ const filtres = (d: Diffusion) => [d.equipe, d.niveau === 'derogation' ? 'dérog
 <template>
   <div class="@container/page">
     <EnTetePage icone="messages" titre="E-mails" description="Informations de l'École aux doctorants et aux membres des équipes d'accueil.">
-      <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un e-mail</NuxtLink></Button>
+      <template #actions>
+        <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un e-mail</NuxtLink></Button>
+      </template>
     </EnTetePage>
 
     <AppSegments v-model="onglet" :options="onglets" libelle="E-mails" class="sans-barre mb-5 overflow-x-auto overflow-y-hidden" />
@@ -94,6 +96,9 @@ const filtres = (d: Diffusion) => [d.equipe, d.niveau === 'derogation' ? 'dérog
           :texte="terme ? 'Essayez un autre mot de l\'objet.' : 'Écrivez aux doctorants, aux membres des équipes, ou aux deux.'"
           class="border-none"
         />
+        <div v-if="!terme" class="-mt-6 flex justify-center pb-4">
+          <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un e-mail</NuxtLink></Button>
+        </div>
       </div>
 
       <div v-else aria-busy="true">
