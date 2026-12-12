@@ -9,7 +9,9 @@ import { useLocalStorage } from '@vueuse/core'
 const { liensDuBas, estActif } = useNavigation()
 const { anneeCourante } = useReferentiels()
 const { application } = useApplication()
-const { estSuperAdmin } = useAuth()
+const { estSuperAdmin, estDoctorant } = useAuth()
+/* Espace doctorant : pas de menu latéral, les cartes de l'accueil servent de menu (barre du bas sur mobile). */
+const avecMenu = computed(() => !estDoctorant.value)
 /* Maintenance : l'administration continue à travailler (avec un bandeau), les autres voient le message. */
 const enMaintenance = computed(() => application.value.maintenance.active)
 const route = useRoute()
@@ -42,9 +44,10 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
 <template>
   <div class="min-h-dvh bg-page">
     <!-- Fond assombri derrière le menu mobile -->
-    <div v-if="menuMobile" class="fixed inset-0 z-40 bg-slate-900/40 xl:hidden" aria-hidden="true" @click="menuMobile = false" />
+    <div v-if="avecMenu && menuMobile" class="fixed inset-0 z-40 bg-slate-900/40 xl:hidden" aria-hidden="true" @click="menuMobile = false" />
 
     <aside
+      v-if="avecMenu"
       class="fixed inset-y-0 start-0 z-50 flex flex-col overflow-hidden border-e pt-[var(--haut-securise)] border-gray-200 bg-white transition-[transform,width] duration-300 xl:translate-x-0"
       :class="[menuMobile ? 'translate-x-0 shadow-xl' : '-translate-x-full', replie ? 'xl:w-[74px]' : 'w-72', compact && survol ? 'xl:shadow-xl' : '']"
       @mouseenter="entrer"
@@ -63,7 +66,7 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
         </button>
       </div>
       <div class="sans-barre flex-1 overflow-y-auto overflow-x-hidden">
-        <NavigationLiens data-guide="menu" :compact="replie" @choisi="menuMobile = false" />
+        <NavigationLiens :compact="replie" @choisi="menuMobile = false" />
       </div>
       <button
         type="button"
@@ -78,16 +81,16 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
       </button>
     </aside>
 
-    <div class="flex min-h-dvh flex-col transition-[padding] duration-300" :class="compact ? 'xl:ps-[74px]' : 'xl:ps-72'">
+    <div class="flex min-h-dvh flex-col transition-[padding] duration-300" :class="!avecMenu ? '' : compact ? 'xl:ps-[74px]' : 'xl:ps-72'">
       <header
         class="fixed inset-x-0 top-0 z-30 h-[calc(4rem+var(--haut-securise))] border-b border-gray-200 bg-white pt-[var(--haut-securise)] transition-[left] duration-300"
-        :class="compact ? 'xl:left-[74px]' : 'xl:left-72'"
+        :class="!avecMenu ? '' : compact ? 'xl:left-[74px]' : 'xl:left-72'"
       >
-        <div class="flex h-full items-center gap-3 px-3 sm:px-6">
-          <button type="button" class="rounded-full p-2 text-slate-600 hover:bg-gray-100 xl:hidden" aria-label="Ouvrir le menu" @click="menuMobile = true">
+        <div class="flex h-full items-center gap-3 px-3 sm:px-6" :class="avecMenu ? '' : 'mx-auto max-w-[90rem]'">
+          <button v-if="avecMenu" type="button" class="rounded-full p-2 text-slate-600 hover:bg-gray-100 xl:hidden" aria-label="Ouvrir le menu" @click="menuMobile = true">
             <Menu class="size-6" />
           </button>
-          <NuxtLink to="/" class="flex items-center gap-2 xl:hidden">
+          <NuxtLink to="/" data-guide="logo" class="flex items-center gap-2" :class="avecMenu ? 'xl:hidden' : 'xl:me-6'">
             <img :src="application.logos.edgvm" alt="" class="size-8 object-contain">
             <span class="font-extrabold text-brand-800">{{ application.nom }}</span>
           </NuxtLink>
@@ -102,7 +105,7 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
         </div>
       </header>
 
-      <main class="flex-1 px-3 pb-[calc(5.5rem+var(--bas-securise))] pt-[calc(5.5rem+var(--haut-securise))] sm:px-6 sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-8">
+      <main class="flex-1 px-3 pb-[calc(5.5rem+var(--bas-securise))] pt-[calc(5.5rem+var(--haut-securise))] sm:px-6 sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-8" :class="avecMenu ? '' : 'mx-auto w-full max-w-[90rem]'">
         <EcranMaintenance v-if="enMaintenance && !estSuperAdmin" />
         <template v-else>
           <div v-if="enMaintenance" class="mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-sun-300 bg-sun-50 px-4 py-3 text-sm text-sun-700" role="status">
@@ -113,9 +116,11 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
         </template>
       </main>
 
-      <footer class="hidden border-t border-gray-200 bg-white px-6 py-4 text-sm text-slate-400 xl:flex xl:justify-between">
-        <p>© {{ new Date().getFullYear() }} {{ application.nom }}, {{ application.universite }}</p>
-        <p>{{ application.ecole }}</p>
+      <footer class="hidden border-t border-gray-200 bg-white text-sm text-slate-400 xl:block">
+        <div class="flex justify-between px-6 py-4" :class="avecMenu ? '' : 'mx-auto max-w-[90rem]'">
+          <p>© {{ new Date().getFullYear() }} {{ application.nom }}, {{ application.universite }}</p>
+          <p>{{ application.ecole }}</p>
+        </div>
       </footer>
     </div>
 

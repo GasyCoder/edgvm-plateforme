@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 /**
  * Guide de bienvenue du doctorant : une bulle par point important, la zone concernée mise en lumière.
  * Lancé seul à la première visite ; « Passer » ou « Terminer » l'enregistre comme vu (sur tous les appareils).
- * Les cibles sont repérées par l'attribut data-guide ; la première visible est retenue (menu du bas ou menu latéral).
+ * Les cibles sont repérées par l'attribut data-guide ; la première visible est retenue (menu du bas sur mobile, logo sur grand écran).
  */
 interface Etape { cibles: string[], titre: string, texte: string }
 
@@ -17,7 +17,7 @@ const ETAPES: Etape[] = [
   { cibles: ['tuile-actes'], titre: 'Mes actes', texte: 'Vos attestations et fiches signées, à télécharger. Vous pouvez aussi demander un document.' },
   { cibles: ['tuile-documents'], titre: 'Documents', texte: 'Les documents de l\'École : charte de thèse, fiche d\'inscription...' },
   { cibles: ['notifications'], titre: 'Notifications', texte: 'Les informations de l\'École arrivent ici, et aussi par e-mail.' },
-  { cibles: ['menu-bas', 'menu'], titre: 'Le menu', texte: 'Toujours à portée de main pour passer d\'une page à l\'autre.' },
+  { cibles: ['menu-bas', 'logo'], titre: 'Retour à l\'accueil', texte: 'Depuis n\'importe quelle page, touchez « Accueil » ou le logo pour retrouver vos cartes.' },
 ]
 
 const api = useApi()
@@ -96,7 +96,7 @@ const styleBulle = computed(() => {
   const h = hauteurBulle.value
   if (hauteurEcran.value - (z.top + z.height) > h + 2 * marge) return { width: `${largeur}px`, left: `${left}px`, top: `${z.top + z.height + 12}px` }
   if (z.top - h - 12 >= marge) return { width: `${largeur}px`, left: `${left}px`, top: `${z.top - h - 12}px` }
-  /* Cible haute (menu latéral) : à côté, sinon en bas de l'écran */
+  /* Cible haute : à côté, sinon en bas de l'écran */
   const haut = Math.min(Math.max(marge, z.top), hauteurEcran.value - h - marge)
   if (largeurEcran.value - (z.left + z.width) > largeur + 2 * marge) return { width: `${largeur}px`, left: `${z.left + z.width + 16}px`, top: `${haut}px` }
   return { width: `${largeur}px`, left: `${left}px`, top: `${hauteurEcran.value - h - marge}px` }

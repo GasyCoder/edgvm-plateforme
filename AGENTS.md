@@ -119,9 +119,9 @@ Règles métier :
 
 - shadcn-vue + Tailwind v4, couleurs du logo EDGVM : vert forêt `#14563F` (`brand-800`), vert `#267058` (`brand-600`), vert clair `#55B66F` (`leaf-400`), jaune or `#C2B24A`, jaune vif `#F6D94C` (`sun-300`). Police unique : Open Sans.
 - Style sobre et « humain » : pas de décor superflu (filets, motifs, dégradés, effets), pas de textes longs. L'utilisateur a déjà refusé un rendu jugé « trop IA ».
-- Mobile d'abord : menu en bas de l'écran sur mobile + menu hamburger toujours présent.
+- Mobile d'abord : menu en bas de l'écran sur mobile + menu hamburger toujours présent (administration et membres d'équipe).
 - Notifications toast en **bas à droite**. Squelettes de chargement cohérents avec la page attendue.
-- Espace doctorant, comme une application : accueil en tuiles (`AccueilDoctorant`, un seul appel `GET /api/mon-espace`), une tuile par menu avec la même icône que le menu ; dossier complet sur `/mon-dossier` ; retour « Accueil » en haut des pages (`RetourAccueil` dans `EnTetePage`). Guide de bienvenue en bulles (`GuideBienvenue`, cibles repérées par `data-guide`), lancé seul une fois (`users.guide_vu_le`, `POST /api/moi/guide`), « Revoir le guide » sur l'accueil.
+- Espace doctorant, comme une application, **sans menu latéral ni hamburger** (`avecMenu` dans `layouts/default.vue`) : les tuiles servent de menu, plus la barre du bas sur mobile ; accueil en tuiles (`AccueilDoctorant`, un seul appel `GET /api/mon-espace`), une tuile par menu avec la même icône que le menu ; dossier complet sur `/mon-dossier` ; retour « Accueil » en haut des pages (`RetourAccueil` dans `EnTetePage`). Guide de bienvenue en bulles (`GuideBienvenue`, cibles repérées par `data-guide`), lancé seul une fois (`users.guide_vu_le`, `POST /api/moi/guide`), « Revoir le guide » sur l'accueil.
 
 ### Notifications
 

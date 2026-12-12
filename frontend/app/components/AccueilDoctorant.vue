@@ -98,7 +98,7 @@ watch(espace, async (valeur) => {
 </script>
 
 <template>
-  <div class="mx-auto max-w-5xl">
+  <div>
     <EtatVide v-if="error?.statusCode === 404" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
 
     <template v-else>
@@ -129,34 +129,34 @@ watch(espace, async (valeur) => {
       </NuxtLink>
 
       <!-- Tuiles -->
-      <div v-if="espace" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+      <div v-if="espace" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6">
         <NuxtLink
           v-for="tuile in tuiles"
           :key="tuile.cle"
           :to="tuile.vers"
           :data-guide="`tuile-${tuile.cle}`"
-          class="group flex min-h-36 flex-col rounded-2xl border border-gray-200 bg-card p-4 shadow-xs transition active:scale-[0.98] hover:border-brand-300 hover:shadow-sm sm:min-h-40 sm:p-5"
+          class="group flex min-h-36 flex-col rounded-2xl border border-gray-200 bg-card p-4 shadow-xs transition active:scale-[0.98] hover:border-brand-300 hover:shadow-sm sm:min-h-40 sm:p-5 lg:min-h-52 lg:p-7"
         >
           <div class="flex items-start justify-between">
             <span
-              class="flex size-11 items-center justify-center rounded-xl"
+              class="flex size-11 items-center justify-center rounded-xl lg:size-14 lg:rounded-2xl"
               :class="tuile.ton === 'alerte' ? 'bg-destructive/10 text-destructive' : 'bg-brand-50 text-brand-700'"
             >
-              <component :is="icone(tuile.vers)" class="size-5" aria-hidden="true" />
+              <component :is="icone(tuile.vers)" class="size-5 lg:size-7" aria-hidden="true" />
             </span>
             <ChevronRight class="size-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600" aria-hidden="true" />
           </div>
-          <span class="mt-4 text-sm font-semibold text-slate-700">{{ tuile.titre }}</span>
+          <span class="mt-4 text-sm font-semibold text-slate-700 lg:mt-6 lg:text-base">{{ tuile.titre }}</span>
           <span
             v-if="tuile.valeur"
-            class="truncate text-lg font-bold leading-tight sm:text-xl"
+            class="truncate text-lg font-bold leading-tight sm:text-xl lg:text-2xl"
             :class="tuile.ton === 'alerte' ? 'text-destructive' : tuile.ton === 'ok' ? 'text-leaf-600' : 'text-brand-800'"
           >{{ tuile.valeur }}</span>
-          <span class="mt-0.5 line-clamp-2 text-xs text-slate-500">{{ tuile.detail }}</span>
+          <span class="mt-0.5 line-clamp-2 text-xs text-slate-500 lg:text-sm">{{ tuile.detail }}</span>
         </NuxtLink>
       </div>
-      <div v-else-if="status === 'pending' && lent" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3" aria-hidden="true">
-        <Skeleton v-for="n in 6" :key="n" class="h-36 rounded-2xl sm:h-40" />
+      <div v-else-if="status === 'pending' && lent" class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 lg:gap-6" aria-hidden="true">
+        <Skeleton v-for="n in 6" :key="n" class="h-36 rounded-2xl sm:h-40 lg:h-52" />
       </div>
       <p v-else-if="error" class="text-sm text-destructive">Impossible de charger votre espace. Réessayez dans un instant.</p>
 
