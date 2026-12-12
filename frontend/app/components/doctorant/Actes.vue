@@ -11,7 +11,7 @@ import type { Acte, DemandeDocument, Pagine } from '~/types'
  */
 const api = useApi()
 const page = ref(1)
-const { data, status, error } = useAsyncData('mes-actes', () => api<Pagine<Acte>>('/api/actes', { query: { page: page.value } }), { lazy: true, watch: [page] })
+const { data, status, error } = useDonnees('mes-actes', () => api<Pagine<Acte>>('/api/actes', { query: { page: page.value } }), { watch: [page], selon: () => page.value })
 
 /* Par année universitaire, dans l'ordre reçu (le plus récent en tête) */
 const groupes = computed(() => {
@@ -25,7 +25,7 @@ const groupes = computed(() => {
 const valides = computed(() => (data.value?.data ?? []).filter(a => !a.annule_le))
 const toutEnUn = computed(() => `/telechargements/actes.pdf?${valides.value.map(a => `ids[]=${a.id}`).join('&')}`)
 
-const { data: demandes, refresh } = useAsyncData('mes-demandes', () => api<{ data: DemandeDocument[] }>('/api/demandes-documents').then(r => r.data), { lazy: true, default: () => [] as DemandeDocument[] })
+const { data: demandes, refresh } = useDonnees('mes-demandes', () => api<{ data: DemandeDocument[] }>('/api/demandes-documents').then(r => r.data), { default: () => [] as DemandeDocument[] })
 const enCours = computed(() => demandes.value.filter(d => d.statut === 'en_attente' || d.statut === 'prete').length)
 const formulaire = ref<{ ouvrir: () => void } | null>(null)
 

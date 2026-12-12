@@ -13,10 +13,9 @@ const props = defineProps<{ id: string }>()
 
 const api = useApi()
 const { utilisateur } = useAuth()
-const { data: doctorant, status, error, refresh } = useAsyncData(
+const { data: doctorant, status, error, refresh } = useDonnees(
   () => `doctorant-${props.id}`,
   () => api<Ressource<Doctorant>>(`/api/doctorants/${props.id}`).then(r => r.data),
-  { lazy: true },
 )
 
 type Volet = 'these' | 'inscriptions' | 'pieces' | 'identite'

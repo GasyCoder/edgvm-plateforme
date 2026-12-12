@@ -20,7 +20,7 @@ const router = useRouter()
 const api = useApi()
 const { estSuperAdmin } = useAuth()
 const { annees } = useReferentiels()
-const { data: modeles } = useAsyncData('modeles-disponibles', () => estSuperAdmin.value ? api<Ressource<ModeleActe[]>>('/api/modeles-actes/disponibles').then(r => r.data) : Promise.resolve([] as ModeleActe[]), { lazy: true, default: () => [] as ModeleActe[] })
+const { data: modeles } = useDonnees('modeles-disponibles', () => estSuperAdmin.value ? api<Ressource<ModeleActe[]>>('/api/modeles-actes/disponibles').then(r => r.data) : Promise.resolve([] as ModeleActe[]), { default: () => [] as ModeleActe[] })
 
 const filtres = computed(() => ({
   recherche: (route.query.recherche as string) || '',
@@ -29,7 +29,7 @@ const filtres = computed(() => ({
   statut: (route.query.statut as string) || 'tous',
   page: Number(route.query.page) || 1,
 }))
-const { data, status, refresh } = useAsyncData('actes', () => api<Pagine<Acte>>('/api/actes', {
+const { data, status, refresh } = useDonnees('actes', () => api<Pagine<Acte>>('/api/actes', {
   query: {
     recherche: filtres.value.recherche || undefined,
     modele: filtres.value.modele !== 'tous' ? filtres.value.modele : undefined,
@@ -37,7 +37,7 @@ const { data, status, refresh } = useAsyncData('actes', () => api<Pagine<Acte>>(
     statut: filtres.value.statut !== 'tous' ? filtres.value.statut : undefined,
     page: filtres.value.page,
   },
-}), { lazy: true, watch: [() => route.query] })
+}), { watch: [() => route.query] })
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {
   const query: Record<string, unknown> = { ...route.query, page: undefined, ...valeurs }

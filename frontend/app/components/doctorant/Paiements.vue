@@ -7,10 +7,9 @@ import type { Finances, FraisDoctorant } from '~/types'
 const props = defineProps<{ doctorantId: string }>()
 
 const api = useApi()
-const { data: finances, status, error } = useAsyncData(
+const { data: finances, status, error } = useDonnees(
   () => `finances-${props.doctorantId}`,
   () => api<{ data: Finances }>(`/api/doctorants/${props.doctorantId}/finances`).then(r => r.data),
-  { lazy: true },
 )
 
 const situation = computed(() => finances.value?.situation)

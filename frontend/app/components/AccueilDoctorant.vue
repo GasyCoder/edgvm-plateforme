@@ -10,7 +10,7 @@ import type { NomIcone } from '~/components/app/Icone.vue'
  */
 const api = useApi()
 const { utilisateur } = useAuth()
-const { data: espace, status, error } = useAsyncData('mon-espace', () => api<{ data: MonEspace }>('/api/mon-espace').then(r => r.data), { lazy: true })
+const { data: espace, status, error } = useDonnees('mon-espace', () => api<{ data: MonEspace }>('/api/mon-espace').then(r => r.data))
 
 const guide = ref<{ demarrer: () => void } | null>(null)
 

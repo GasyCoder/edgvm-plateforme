@@ -10,7 +10,7 @@ const router = useRouter()
 const api = useApi()
 const { estSuperAdmin } = useAuth()
 const periode = computed(() => route.query.periode === 'passees' ? 'passees' : 'a_venir')
-const { data, status, refresh } = useAsyncData('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value } }), { lazy: true, watch: [periode] })
+const { data, status, refresh } = useDonnees('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value } }), { watch: [periode], selon: () => periode.value })
 
 const dialogue = ref(false)
 async function creee(seance: Seance) {

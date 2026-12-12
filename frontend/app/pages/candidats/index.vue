@@ -35,8 +35,8 @@ const parametres = computed(() => ({
   annee: filtres.value.annee !== 'toutes' ? filtres.value.annee : undefined,
   recherche: filtres.value.recherche || undefined,
 }))
-const { data, status, refresh } = useAsyncData('candidats', () => api<Pagine<Doctorant>>('/api/candidats', { query: { ...parametres.value, page: filtres.value.page } }), { lazy: true, watch: [() => route.query] })
-const { data: compteurs, refresh: actualiserCompteurs } = useAsyncData('candidats-compteurs', () => api<Record<string, number>>('/api/candidats/compteurs', { query: { ...parametres.value, etat: undefined } }), { lazy: true, watch: [() => JSON.stringify({ ...parametres.value, etat: undefined })] })
+const { data, status, refresh } = useDonnees('candidats', () => api<Pagine<Doctorant>>('/api/candidats', { query: { ...parametres.value, page: filtres.value.page } }), { watch: [() => route.query] })
+const { data: compteurs, refresh: actualiserCompteurs } = useDonnees('candidats-compteurs', () => api<Record<string, number>>('/api/candidats/compteurs', { query: { ...parametres.value, etat: undefined } }), { watch: [() => JSON.stringify({ ...parametres.value, etat: undefined })] })
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {
   const fusion: Record<string, unknown> = { ...route.query, page: undefined, ...valeurs }

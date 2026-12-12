@@ -34,9 +34,9 @@ const parametres = computed(() => ({
   du: du.value || undefined,
   au: au.value || undefined,
 }))
-const { data, status, refresh } = useAsyncData('paiements-journal', () => api<Pagine<Paiement> & { total_encaisse: number }>('/api/paiements', {
+const { data, status, refresh } = useDonnees('paiements-journal', () => api<Pagine<Paiement> & { total_encaisse: number }>('/api/paiements', {
   query: { ...parametres.value, page: Number(route.query.page) || 1, par_page: parPage.value },
-}), { lazy: true, watch: [() => route.query] })
+}), { watch: [() => route.query] })
 const lignes = computed(() => data.value?.data ?? [])
 const filtresActifs = computed(() => Object.values(parametres.value).some(Boolean))
 

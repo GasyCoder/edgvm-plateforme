@@ -18,10 +18,18 @@ export function useApi() {
         options.headers.set('X-XSRF-TOKEN', jeton)
       }
     },
+    onResponse({ options, response }) {
+      /* Quelque chose vient d'être enregistré : les écrans gardés en mémoire ne sont plus à jour. */
+      if (response.ok && (options.method ?? 'GET').toUpperCase() !== 'GET') viderMemoire()
+    },
     async onResponseError({ request, response }) {
       if (response.status === 401 && !String(request).includes('/api/moi')) {
+        oublierCompte()
+        /* Plusieurs appels peuvent échouer ensemble : un seul renvoie à la connexion, avec l'adresse à rouvrir. */
+        if (!useState('utilisateur').value) return
         useState('utilisateur').value = null
-        await navigateTo({ path: '/connexion', query: { session: 'expiree' } })
+        const adresse = window.location.pathname + window.location.search
+        await navigateTo({ path: '/connexion', query: { session: 'expiree', ...(adresse !== '/' ? { retour: adresse } : {}) } })
       }
       /* Maintenance activée pendant la session : l'écran de maintenance remplace la page. */
       if (response.status === 503 && (response._data as { maintenance?: boolean } | undefined)?.maintenance) {

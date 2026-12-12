@@ -21,13 +21,13 @@ const api = useApi()
 
 type Suivi = 'a_evaluer' | 'a_traiter' | 'envoyees'
 const suivi = computed<Suivi>(() => ['a_traiter', 'envoyees'].includes(route.query.suivi as string) ? route.query.suivi as Suivi : 'a_evaluer')
-const { data, status, refresh } = useAsyncData('evaluations-candidatures', () => api<Pagine<Candidature> & { compteurs: Record<Suivi, number> }>('/api/evaluations/candidatures', {
+const { data, status, refresh } = useDonnees('evaluations-candidatures', () => api<Pagine<Candidature> & { compteurs: Record<Suivi, number> }>('/api/evaluations/candidatures', {
   query: {
     suivi: suivi.value,
     recherche: (route.query.recherche as string) || undefined,
     page: Number(route.query.page) || 1,
   },
-}), { lazy: true, watch: [() => route.query] })
+}), { watch: [() => route.query] })
 const lignes = computed(() => data.value?.data ?? [])
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {

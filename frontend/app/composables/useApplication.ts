@@ -44,6 +44,20 @@ export function useApplication() {
   const theme = computed<Theme>(() => themePersonnel.value || application.value.apparence.theme)
   const estSombre = computed(() => theme.value === 'sombre' || (theme.value === 'systeme' && sombreSysteme.value))
 
+  /** Au démarrage : les derniers réglages connus s'appliquent tout de suite, les réglages à jour suivent. */
+  async function demarrer() {
+    try {
+      const retenue = JSON.parse(localStorage.getItem('edgvm-application') ?? 'null') as Application | null
+      if (retenue?.apparence && retenue.maintenance && retenue.logos) {
+        application.value = retenue
+        charger()
+        return
+      }
+    }
+    catch { /* rien de retenu */ }
+    await charger()
+  }
+
   async function charger() {
     try {
       const anticipee = await reponseAnticipee('application')
@@ -51,6 +65,7 @@ export function useApplication() {
         ? anticipee.corps as { data: Application }
         : await $fetch<{ data: Application }>('/api/application', { credentials: 'include' })
       application.value = reponse.data
+      localStorage.setItem('edgvm-application', JSON.stringify(reponse.data))
     }
     catch {
       /* L'interface reste utilisable avec les valeurs par défaut. */
@@ -71,5 +86,5 @@ export function useApplication() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', estSombre.value ? '#0e1211' : nuances[8]!)
   }
 
-  return { application, themePersonnel, theme, estSombre, charger, appliquer }
+  return { application, themePersonnel, theme, estSombre, demarrer, charger, appliquer }
 }

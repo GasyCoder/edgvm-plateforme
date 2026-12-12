@@ -13,7 +13,7 @@ useHead({ title: 'Documents' })
 
 const api = useApi()
 const { estDoctorant } = useAuth()
-const { data, status, error } = useAsyncData('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'), { lazy: true })
+const { data, status, error } = useDonnees('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'))
 const documents = computed(() => data.value?.data)
 
 /** « PDF, 526 Ko » */

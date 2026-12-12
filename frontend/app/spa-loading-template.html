@@ -100,7 +100,12 @@
       if (!e.target || e.target.tagName !== 'SCRIPT' || !document.getElementById('chargement')) return
       var cle = 'edgvm-relance', avant = 0
       try { avant = Number(sessionStorage.getItem(cle)) || 0; sessionStorage.setItem(cle, String(Date.now())) } catch (x) { avant = Date.now() }
-      if (navigator.onLine && Date.now() - avant > 60000) return location.reload()
+      if (navigator.onLine && Date.now() - avant > 60000) {
+        /* La version gardée sur l'appareil est peut-être incomplète : on repart de celle du serveur */
+        var vider = window.caches ? caches.keys().then(function (noms) { return Promise.all(noms.map(function (nom) { return caches.delete(nom) })) }) : Promise.resolve()
+        vider.catch(function () {}).then(function () { location.reload() })
+        return
+      }
       dire('La plateforme n\'a pas pu se charger. Vérifiez votre connexion, puis rechargez la page.')
     }, true)
   })()

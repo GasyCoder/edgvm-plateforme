@@ -3,9 +3,11 @@
  * et tenus à jour (choix de l'administration, choix personnel, préférence du système).
  */
 export default defineNuxtPlugin(async () => {
-  const { application, charger, appliquer, estSombre } = useApplication()
-  await charger()
+  const { application, demarrer, appliquer, estSombre } = useApplication()
+  await demarrer()
   appliquer()
+  /* Le compte ouvert est retenu pour que la prochaine ouverture s'affiche sans attendre (useAuth, « reprendre ») */
+  watch(useAuth().utilisateur, (compte) => { if (compte) retenirCompte(compte) }, { deep: true })
   watch([estSombre, () => application.value.apparence], appliquer, { deep: true })
 
   useHead({

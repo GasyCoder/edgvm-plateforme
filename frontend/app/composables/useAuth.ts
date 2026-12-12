@@ -8,6 +8,37 @@ export function useAuth() {
   const charge = useState<boolean>('utilisateur-charge', () => false)
   const api = useApi()
 
+  /**
+   * Démarrage : le compte déjà ouvert sur cet appareil s'affiche tout de suite, la session est vérifiée derrière.
+   * Session terminée : retour à la connexion. Autre compte ou autre rôle : tout est rechargé.
+   */
+  function reprendre(adresse: string): boolean {
+    const connu = compteRetenu()
+    if (!connu) return false
+    utilisateur.value = connu
+    charge.value = true
+    verifier(connu, adresse)
+    return true
+  }
+
+  async function verifier(connu: Utilisateur, adresse: string): Promise<void> {
+    const nuxtApp = useNuxtApp()
+    const anticipee = await reponseAnticipee('moi')
+    const reponse = anticipee ?? await api.raw<Ressource<Utilisateur>>('/api/moi').then(r => ({ statut: r.status, corps: r._data }), e => ({ statut: (e as { statusCode?: number }).statusCode ?? 0, corps: null }))
+    if (reponse.statut === 200) {
+      const actuel = (reponse.corps as Ressource<Utilisateur>).data
+      retenirCompte(actuel)
+      if (actuel.id !== connu.id || actuel.role !== connu.role) return window.location.reload()
+      utilisateur.value = actuel
+    }
+    else if (reponse.statut === 401 && utilisateur.value) {
+      utilisateur.value = null
+      oublierCompte()
+      viderMemoire()
+      await nuxtApp.runWithContext(() => navigateTo({ path: '/connexion', query: { session: 'expiree', ...(adresse !== '/' ? { retour: adresse } : {}) } }))
+    }
+  }
+
   async function charger(): Promise<Utilisateur | null> {
     try {
       const anticipee = await reponseAnticipee('moi')
@@ -49,6 +80,8 @@ export function useAuth() {
     }
     finally {
       utilisateur.value = null
+      oublierCompte()
+      viderMemoire()
       /* Les listes chargées (équipes, doctorants...) ne passent pas au compte suivant */
       clearNuxtData()
       await navigateTo('/connexion')
@@ -61,6 +94,7 @@ export function useAuth() {
     utilisateur,
     charge,
     charger,
+    reprendre,
     connecter,
     verifierDeuxFacteurs,
     deconnecter,

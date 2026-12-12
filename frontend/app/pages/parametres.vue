@@ -20,7 +20,7 @@ const router = useRouter()
 /* Onglet dans l'adresse : un lien peut ouvrir directement « Application » ou « Frais et tarifs ». */
 const onglet = computed(() => ['application', 'matricule', 'frais', 'documents', 'site'].includes(route.query.onglet as string) ? route.query.onglet as string : 'application')
 const changerOnglet = (valeur: string | number) => router.replace({ query: { ...route.query, onglet: String(valeur) } })
-const { data: types, status, refresh } = useAsyncData('types-frais', () => api<Ressource<TypeFrais[]>>('/api/types-frais').then(r => r.data), { lazy: true })
+const { data: types, status, refresh } = useDonnees('types-frais', () => api<Ressource<TypeFrais[]>>('/api/types-frais').then(r => r.data))
 
 const NIVEAUX = [['D1', 'D1'], ['D2', 'D2'], ['D3', 'D3'], ['derogation', 'Dérogation']] as const
 const ouvert = ref(false)

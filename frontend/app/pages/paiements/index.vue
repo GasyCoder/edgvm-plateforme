@@ -16,7 +16,7 @@ const { estSuperAdmin, utilisateur } = useAuth()
 const onglet = computed(() => route.query.onglet === 'journal' ? 'journal' : 'situation')
 const changerOnglet = (v: string | number) => router.replace({ query: v === 'journal' ? { onglet: 'journal' } : {} })
 
-const { data: stats, refresh: rafraichirStats } = useAsyncData('paiements-stats', () => estSuperAdmin.value ? api<{ data: Statistiques }>('/api/paiements/statistiques').then(r => r.data) : Promise.resolve(null), { lazy: true })
+const { data: stats, refresh: rafraichirStats } = useDonnees('paiements-stats', () => estSuperAdmin.value ? api<{ data: Statistiques }>('/api/paiements/statistiques').then(r => r.data) : Promise.resolve(null))
 const fraisGroupe = ref(false)
 const apresChangement = () => { rafraichirStats(); refreshNuxtData(['paiements-situation', 'paiements-journal']) }
 </script>

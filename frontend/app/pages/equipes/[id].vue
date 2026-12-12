@@ -16,7 +16,7 @@ const route = useRoute()
 const api = useApi()
 const { estSuperAdmin } = useAuth()
 const id = computed(() => route.params.id as string)
-const { data: equipe, status, error, refresh } = useAsyncData(`equipe-${id.value}`, () => api<{ data: Equipe }>(`/api/equipes/${id.value}`).then(r => r.data), { lazy: true })
+const { data: equipe, status, error, refresh } = useDonnees(`equipe-${id.value}`, () => api<{ data: Equipe }>(`/api/equipes/${id.value}`).then(r => r.data))
 useHead({ title: () => equipe.value ? `${equipe.value.sigle}, équipe d'accueil` : "Équipe d'accueil" })
 
 const dialogueEquipe = ref(false)

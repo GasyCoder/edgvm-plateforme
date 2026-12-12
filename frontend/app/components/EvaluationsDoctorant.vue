@@ -14,10 +14,10 @@ const api = useApi()
 const { estSuperAdmin } = useAuth()
 /** Un PV « Admis : Oui » peut créer l'inscription de l'année suivante : la fiche se recharge aussi. */
 const emit = defineEmits<{ enregistre: [] }>()
-const { data: proces, status, refresh } = useAsyncData(
+const { data: proces, status, refresh } = useDonnees(
   () => `proces-verbaux-${props.doctorant.id}`,
   () => api<{ data: ProcesVerbal[] }>(`/api/doctorants/${props.doctorant.id}/proces-verbaux`).then(r => r.data),
-  { lazy: true, default: () => [] as ProcesVerbal[] },
+  { default: () => [] as ProcesVerbal[] },
 )
 const rappels = computed(() => proces.value[0]?.rappels ?? [])
 const deplie = ref<number | null>(null)

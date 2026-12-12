@@ -14,7 +14,7 @@ import type { DocumentEcole } from '~/types'
  * « Admission » : cité dans l'e-mail d'admission (sans pièce jointe). « Visible » : téléchargeable dans le menu Documents des doctorants et des membres d'équipe.
  */
 const api = useApi()
-const { data, status, refresh } = useAsyncData('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'), { lazy: true })
+const { data, status, refresh } = useDonnees('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'))
 const documents = computed(() => data.value?.data ?? [])
 
 /* Ajout */

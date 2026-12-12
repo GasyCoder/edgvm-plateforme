@@ -11,7 +11,7 @@ const periode = computed<'a_venir' | 'passees'>({
   get: () => route.query.periode === 'passees' ? 'passees' : 'a_venir',
   set: v => router.replace({ query: { periode: v === 'passees' ? v : undefined } }),
 })
-const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value } }), { lazy: true, watch: [periode] })
+const { data, status, error } = useDonnees('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value } }), { watch: [periode], selon: () => periode.value })
 </script>
 
 <template>

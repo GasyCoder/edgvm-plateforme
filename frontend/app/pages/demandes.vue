@@ -35,9 +35,9 @@ const recherche = ref(terme.value)
 watch(recherche, useDebounceFn((valeur: string) => changer({ recherche: valeur.trim() }), 350))
 const TEINTES: Record<StatutDemande, Teinte> = { en_attente: 'attention', prete: 'marque', delivree: 'positif', remise: 'positif', refusee: 'alerte', annulee: 'neutre' }
 
-const { data, status, refresh } = useAsyncData('demandes', () => api<Pagine<DemandeDocument> & { compteurs: Record<string, number> }>('/api/demandes-documents', {
+const { data, status, refresh } = useDonnees('demandes', () => api<Pagine<DemandeDocument> & { compteurs: Record<string, number> }>('/api/demandes-documents', {
   query: { onglet: onglet.value, page: page.value, recherche: terme.value || undefined },
-}), { lazy: true, watch: [() => route.query] })
+}), { watch: [() => route.query] })
 onMounted(rafraichirPastille)
 const onglets = computed(() => ONGLETS.map(o => ({ ...o, libelle: data.value ? `${o.libelle} (${data.value.compteurs[o.valeur] ?? 0})` : o.libelle })))
 

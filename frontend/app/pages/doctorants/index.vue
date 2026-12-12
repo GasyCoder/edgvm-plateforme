@@ -42,18 +42,18 @@ const parametresApi = computed(() => ({
   boursier: filtres.value.boursier !== 'tous' ? filtres.value.boursier : undefined,
 }))
 
-const { data, status, refresh } = useAsyncData(
+const { data, status, refresh } = useDonnees(
   'doctorants',
   () => api<Pagine<Doctorant>>('/api/doctorants', { query: { ...parametresApi.value, page: filtres.value.page, par_page: filtres.value.par_page } }),
-  { lazy: true, watch: [() => route.query] },
+  { watch: [() => route.query] },
 )
 
 /* Cartes compteurs : doctorants par niveau de l'année, avec tous les filtres de la liste sauf le niveau. */
 interface Compteurs { total: number, niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number>, boursiers: number }
-const { data: compteurs, refresh: actualiserCompteurs } = useAsyncData(
+const { data: compteurs, refresh: actualiserCompteurs } = useDonnees(
   'doctorants-compteurs',
   () => api<Compteurs>('/api/doctorants/compteurs', { query: parametresApi.value }),
-  { lazy: true, watch: [() => JSON.stringify(parametresApi.value)] },
+  { watch: [() => JSON.stringify(parametresApi.value)] },
 )
 const actualiser = () => Promise.all([refresh(), actualiserCompteurs()])
 

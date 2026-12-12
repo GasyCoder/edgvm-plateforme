@@ -14,7 +14,7 @@ useHead({ title: "Modèles d'actes" })
 const api = useApi()
 const route = useRoute()
 const onglet = ref(route.query.onglet === 'reglages' ? 'reglages' : 'modeles')
-const { data: modeles, status } = useAsyncData('modeles-actes', () => api<Ressource<ModeleActe[]>>('/api/modeles-actes').then(r => r.data), { lazy: true })
+const { data: modeles, status } = useDonnees('modeles-actes', () => api<Ressource<ModeleActe[]>>('/api/modeles-actes').then(r => r.data))
 
 /* Réglages : signataire, ville, logos, signature et cachet */
 const reglages = reactive({ signataire_nom: '', signataire_fonction: '', signataire_titre: '', ville: '', afficher_nom_signataire: false })

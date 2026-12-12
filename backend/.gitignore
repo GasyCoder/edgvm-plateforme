@@ -29,6 +29,7 @@ Thumbs.db
 # Interface Nuxt construite (scripts/construire.sh)
 /public/_nuxt
 /public/app.html
+/public/sw.js
 /public/fonts
 /public/images
 /public/icones

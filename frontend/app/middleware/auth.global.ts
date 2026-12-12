@@ -8,12 +8,12 @@ const PAGES_PUBLIQUES = ['/connexion', '/mot-de-passe-oublie', '/creer-mon-acces
  * Ce n'est qu'un confort : les droits réels sont vérifiés par l'API.
  */
 export default defineNuxtRouteMiddleware(async (vers) => {
-  const { utilisateur, charge, charger, aLeRole } = useAuth()
+  const { utilisateur, charge, charger, reprendre, aLeRole } = useAuth()
   const publique = PAGES_PUBLIQUES.includes(vers.path) || vers.path.startsWith('/mot-de-passe/')
 
   if (!charge.value) {
     preloadRouteComponents(vers).catch(() => { /* le chargement normal de la page prend le relais */ })
-    await charger()
+    if (publique || !reprendre(vers.fullPath)) await charger()
   }
 
   if (publique) {

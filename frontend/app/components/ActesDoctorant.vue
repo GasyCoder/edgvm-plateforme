@@ -10,10 +10,10 @@ const props = defineProps<{ doctorant: Doctorant }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
-const { data: actes, status, refresh } = useAsyncData(
+const { data: actes, status, refresh } = useDonnees(
   () => `actes-${props.doctorant.id}`,
   () => api<Pagine<Acte>>('/api/actes', { query: { doctorant: props.doctorant.id, par_page: 50 } }).then(r => r.data),
-  { lazy: true, default: () => [] as Acte[] },
+  { default: () => [] as Acte[] },
 )
 const delivrance = ref(false)
 defineExpose({ ouvrir: () => { delivrance.value = true } })

@@ -36,8 +36,7 @@ interface TableauDeBord {
 
 const { utilisateur, estDoctorant, estSuperAdmin } = useAuth()
 const api = useApi()
-const { data, status } = useAsyncData('tableau-de-bord', () => api<{ data: TableauDeBord }>('/api/tableau-de-bord').then(r => r.data), {
-  lazy: true,
+const { data, status } = useDonnees('tableau-de-bord', () => api<{ data: TableauDeBord }>('/api/tableau-de-bord').then(r => r.data), {
   immediate: !estDoctorant.value,
 })
 useHead({ title: estDoctorant.value ? 'Accueil' : 'Tableau de bord' })

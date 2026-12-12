@@ -41,7 +41,7 @@ const filtres = computed(() => ({
 
 /* L'onglet Candidatures a sa propre recherche : elle ne filtre pas les compteurs des PV */
 const pourCandidatures = computed(() => filtres.value.onglet === 'candidatures')
-const { data, status, refresh } = useAsyncData('evaluations', () => api<Pagine<Evaluation> & { compteurs: Record<string, number> }>('/api/evaluations', {
+const { data, status, refresh } = useDonnees('evaluations', () => api<Pagine<Evaluation> & { compteurs: Record<string, number> }>('/api/evaluations', {
   query: {
     onglet: pourCandidatures.value ? 'a_notifier' : filtres.value.onglet,
     recherche: !pourCandidatures.value && filtres.value.recherche ? filtres.value.recherche : undefined,
@@ -51,7 +51,7 @@ const { data, status, refresh } = useAsyncData('evaluations', () => api<Pagine<E
     admis: filtres.value.admis !== 'tous' ? filtres.value.admis : undefined,
     page: pourCandidatures.value ? 1 : filtres.value.page,
   },
-}), { lazy: true, watch: [() => pourCandidatures.value ? 'candidatures' : JSON.stringify(route.query)] })
+}), { watch: [() => pourCandidatures.value ? 'candidatures' : JSON.stringify(route.query)] })
 
 const PAR_DEFAUT: Record<string, string> = { onglet: 'a_notifier', equipe: 'toutes', niveau: 'tous', avis: 'tous', admis: 'tous' }
 function filtrer(valeurs: Record<string, string | number | undefined>) {

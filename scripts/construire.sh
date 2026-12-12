@@ -15,5 +15,7 @@ cp "$sortie/favicon.ico" "$sortie/manifest.json" "$public/"
 # robots.txt est servi par Laravel (réglage « indexation » dans Paramètres > Application)
 rm -f "$public/robots.txt"
 cp "$sortie/200.html" "$public/app.html"
+# Compression maximale et application gardée sur l'appareil (sw.js)
+node "$racine/scripts/preparer-interface.mjs" "$racine" "$public"
 
 echo "Interface construite dans backend/public (app.html + _nuxt)."

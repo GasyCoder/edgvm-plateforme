@@ -26,10 +26,10 @@ const TAILLE_MAX = 10 * 1024 * 1024
 
 const api = useApi()
 const { estDoctorant } = useAuth()
-const { data: pieces, status, refresh } = useAsyncData(
+const { data: pieces, status, refresh } = useDonnees(
   () => `pieces-${props.doctorantId}`,
   () => api<Ressource<PieceJointe[]>>(`/api/doctorants/${props.doctorantId}/pieces`).then(r => r.data),
-  { lazy: true, default: () => [] as PieceJointe[] },
+  { default: () => [] as PieceJointe[] },
 )
 
 /* Ajout : plusieurs fichiers à la fois, chacun avec son titre et son type */

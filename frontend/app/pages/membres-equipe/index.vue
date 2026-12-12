@@ -35,10 +35,10 @@ const parametresApi = computed(() => ({
   fonction: filtres.value.fonction !== 'toutes' ? filtres.value.fonction : undefined,
 }))
 
-const { data, status, refresh } = useAsyncData(
+const { data, status, refresh } = useDonnees(
   'membres-equipe',
   () => api<Pagine<MembreEquipe>>('/api/membres-equipe', { query: { ...parametresApi.value, page: filtres.value.page } }),
-  { lazy: true, watch: [() => route.query] },
+  { watch: [() => route.query] },
 )
 const membres = computed(() => data.value?.data ?? [])
 

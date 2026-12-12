@@ -10,10 +10,9 @@ const props = defineProps<{ doctorantId: string }>()
 const emit = defineEmits<{ change: [] }>()
 
 const api = useApi()
-const { data, refresh } = useAsyncData(
+const { data, refresh } = useDonnees(
   () => `anomalies-dossier-${props.doctorantId}`,
   () => api<Pagine<Anomalie>>('/api/anomalies', { query: { doctorant: props.doctorantId, par_page: 50 } }),
-  { lazy: true },
 )
 
 async function apresAction() {

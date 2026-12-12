@@ -19,7 +19,7 @@ const FONDS: Record<NomIcone, [string, string]> = {
   documents: ['#ffb65c', '#ea6a1e'],
   compte: ['#f5f7f9', '#bcc5cf'],
   evaluations: ['#5cc4c9', '#17707f'],
-  membres: ['#9d95ee', '#4a41a6'],
+  membres: ['#e9eef3', '#b4c0cc'],
   tableau: ['#5a7fb8', '#1f3a66'],
   doctorants: ['#5fbf8f', '#14563f'],
   candidats: ['#ffcf70', '#e0861f'],
@@ -78,10 +78,9 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
         <linearGradient :id="`${u}c`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd65c" /><stop offset=".5" stop-color="#f7b92c" /><stop offset="1" stop-color="#d98f12" /></linearGradient>
       </template>
       <template v-else-if="nom === 'membres'">
-        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9a74" /><stop offset="1" stop-color="#14563f" /></linearGradient>
-        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c65a" /><stop offset="1" stop-color="#d18a1c" /></linearGradient>
-        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb4ea" /><stop offset="1" stop-color="#2a6bab" /></linearGradient>
-        <linearGradient :id="`${u}d`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b97b52" /><stop offset="1" stop-color="#8a5433" /></linearGradient>
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5673c" /><stop offset=".5" stop-color="#875028" /><stop offset="1" stop-color="#643817" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#4b280f" /><stop offset=".6" stop-color="#7a4522" /><stop offset="1" stop-color="#5d3415" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3dfb4" /><stop offset="1" stop-color="#cfa767" /></linearGradient>
       </template>
       <template v-else-if="nom === 'tableau'">
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ed29a" /><stop offset="1" stop-color="#238052" /></linearGradient>
@@ -113,7 +112,6 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
       <template v-else-if="nom === 'utilisateurs'">
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c6f9e" /><stop offset="1" stop-color="#233c62" /></linearGradient>
         <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe597" /><stop offset="0.5" stop-color="#f3c23f" /><stop offset="1" stop-color="#b67f0c" /></linearGradient>
-        <linearGradient :id="`${u}d`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b97b52" /><stop offset="1" stop-color="#8a5433" /></linearGradient>
       </template>
       <template v-else-if="nom === 'parametres'">
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f9fb" /><stop offset="0.5" stop-color="#cbd3dc" /><stop offset="1" stop-color="#8d98a5" /></linearGradient>
@@ -244,20 +242,19 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
         </g>
       </template>
 
-      <!-- Trois personnes, la responsable devant -->
+      <!-- Répertoire en cuir : onglets, pages et silhouette dorée -->
       <template v-else-if="nom === 'membres'">
-        <g v-for="(p, i) in [{ x: 18, teinte: 'b' }, { x: 46, teinte: 'c' }]" :key="i" :filter="url('ombre')">
-          <rect :x="p.x - 2.600" y="30" width="5.200" height="9" fill="#8a5433" />
-          <path :d="`M${p.x - 12} 66V48c0-7.500 4.500-12 12-12s12 4.500 12 12v18z`" :fill="url(p.teinte)" />
-          <circle :cx="p.x" cy="26.500" r="6.600" :fill="url('d')" />
-          <path :d="`M${p.x - 6.900} 26.500a6.900 6.900 0 0 1 13.800 0c-2.500-.4-4-1.600-5-3.200-1.800 2-5 3.100-8.800 3.200z`" fill="#2b211c" />
+        <g :filter="url('fine')">
+          <path v-for="(t, i) in ['#e2574a', '#f0b429', '#3f9a74', '#4a8fd0']" :key="t" :d="`M47 ${14.5 + i * 9}h6.2a1.8 1.8 0 0 1 1.8 1.8v3.9a1.8 1.8 0 0 1-1.8 1.8H47z`" :fill="t" />
         </g>
-        <g :filter="url('ombre')">
-          <path d="M16.500 66V56c0-9.500 5.800-14.500 15.500-14.500S47.500 46.500 47.500 56v10z" :fill="url('a')" />
-          <path d="M26 42.200 32 51l6-8.800c-1.700-.5-3.700-.7-6-.7s-4.300.2-6 .7z" :fill="url('papier')" />
-          <path d="M28.700 34h6.600v7.800L32 46l-3.300-4.200z" fill="#8a5433" />
-          <circle cx="32" cy="29" r="8.600" :fill="url('d')" />
-          <path d="M23 29.500a9 9 0 0 1 18 0c-3.200-.5-5.200-2-6.500-4.200-2.300 2.600-6.500 4-11.500 4.200z" fill="#2b211c" />
+        <g :filter="url('ombre')"><rect x="14" y="10.5" width="36.5" height="44" rx="3.5" fill="#f4efe4" /></g>
+        <path d="M49 13v39M47.800 13v39" stroke="#cfc6b3" stroke-width=".5" />
+        <g :filter="url('ombre')"><path d="M14.5 9.5h28.700a3.3 3.3 0 0 1 3.3 3.3v38.400a3.3 3.3 0 0 1-3.3 3.3H14.5a4 4 0 0 1-4-4v-37a4 4 0 0 1 4-4z" :fill="url('a')" /></g>
+        <path d="M14.5 9.5H18v45h-3.5a4 4 0 0 1-4-4v-37a4 4 0 0 1 4-4z" :fill="url('b')" />
+        <rect x="20.200" y="11.900" width="24" height="40.200" rx="2" fill="none" stroke="#d8ab7c" stroke-width=".7" stroke-dasharray="1.700 1.300" opacity=".85" />
+        <g :fill="url('c')" :filter="url('fine')">
+          <circle cx="32.200" cy="26.600" r="5.200" />
+          <path d="M22.800 42.600c0-6.2 3.700-9.300 9.400-9.300s9.400 3.100 9.400 9.300a1.300 1.300 0 0 1-1.300 1.300H24.100a1.300 1.300 0 0 1-1.300-1.300z" />
         </g>
       </template>
 
@@ -326,15 +323,16 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
         <circle cx="32" cy="42.7" r="2.5" fill="#2c2a26" />
       </template>
 
-      <!-- Personne et clé d'accès -->
+      <!-- Badge et clé d'accès -->
       <template v-else-if="nom === 'utilisateurs'">
-        <g :filter="url('ombre')">
-          <path d="M8.5 66V56c0-9.5 6.5-15 17.5-15s17.5 5.5 17.5 15v10z" :fill="url('a')" />
-          <path d="M20 41.5 26 50l6-8.5c-1.8-.4-3.8-.5-6-.5s-4.2.1-6 .5z" :fill="url('papier')" />
-          <path d="M22.5 33h7v8.3L26 45.5l-3.5-4.2z" fill="#8a5433" />
-          <circle cx="26" cy="26" r="9.6" :fill="url('d')" />
-          <path d="M16 26.5a10 10 0 0 1 20 0c-3.5-.5-5.8-2.2-7.2-4.7-2.6 2.9-7.2 4.5-12.8 4.7z" fill="#2b211c" />
-        </g>
+        <path d="M22 -2 27.5 13M38 -2 32.5 13" stroke="#1d4f7a" stroke-width="3.4" />
+        <g :filter="url('ombre')"><rect x="12" y="14" width="36" height="41" rx="3.6" :fill="url('papier')" /></g>
+        <rect x="25.5" y="17" width="9" height="2.6" rx="1.3" fill="#8fa3b5" />
+        <rect x="26.6" y="10.5" width="6.8" height="7.6" rx="1.6" fill="#c3ccd6" stroke="#8d98a5" stroke-width=".6" />
+        <rect x="19" y="23" width="15" height="17" rx="1.6" :fill="url('a')" />
+        <circle cx="26.5" cy="29.4" r="3.5" fill="#eef3f8" />
+        <path d="M20.3 40c0-4.4 2.4-6.3 6.2-6.3s6.2 1.9 6.2 6.3z" fill="#eef3f8" />
+        <path d="M19 44.5h18M19 48.5h11" stroke="#a9b6c4" stroke-width="1.7" stroke-linecap="round" />
         <g :filter="url('ombre')" transform="rotate(-38 45 42)">
           <path d="M43.2 40h3.6v16.5l-1.8 1.8-1.8-1.8v-1.8h-3.6v-3h3.6v-1.7h-2.6v-3h2.6z" :fill="url('b')" />
           <circle cx="45" cy="34" r="7.6" :fill="url('b')" />

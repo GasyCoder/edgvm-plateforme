@@ -33,14 +33,14 @@ const filtres = computed(() => ({
   recherche: (route.query.recherche as string) || '',
   page: Number(route.query.page) || 1,
 }))
-const { data, status, refresh } = useAsyncData('anomalies', () => api<Pagine<Anomalie>>('/api/anomalies', {
+const { data, status, refresh } = useDonnees('anomalies', () => api<Pagine<Anomalie>>('/api/anomalies', {
   query: {
     statut: filtres.value.statut,
     type: filtres.value.type !== 'tous' ? filtres.value.type : undefined,
     recherche: filtres.value.recherche || undefined,
     page: filtres.value.page,
   },
-}), { lazy: true, watch: [() => route.query] })
+}), { watch: [() => route.query] })
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {
   const fusion: Record<string, unknown> = { ...route.query, page: undefined, ...valeurs }

@@ -12,7 +12,7 @@ definePageMeta({ roles: ['super_admin'] })
 useHead({ title: 'Années universitaires' })
 
 const api = useApi()
-const { data: annees, status, refresh } = useAsyncData('annees', () => api<Ressource<AnneeUniversitaire[]>>('/api/annees').then(r => r.data), { lazy: true })
+const { data: annees, status, refresh } = useDonnees('annees', () => api<Ressource<AnneeUniversitaire[]>>('/api/annees').then(r => r.data))
 
 const ouvert = ref(false)
 const modifiee = ref<AnneeUniversitaire | null>(null)

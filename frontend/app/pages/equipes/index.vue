@@ -10,7 +10,7 @@ useHead({ title: "Équipes d'accueil" })
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
-const { data: equipes, status, refresh } = useAsyncData('equipes', () => api<Ressource<Equipe[]>>('/api/equipes').then(r => r.data), { lazy: true })
+const { data: equipes, status, refresh } = useDonnees('equipes', () => api<Ressource<Equipe[]>>('/api/equipes').then(r => r.data))
 
 const dialogue = ref(false)
 const modifiee = ref<Equipe | null>(null)

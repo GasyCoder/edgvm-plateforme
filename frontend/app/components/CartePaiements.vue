@@ -18,10 +18,9 @@ const emit = defineEmits<{ change: [] }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
-const { data: finances, refresh, status } = useAsyncData(
+const { data: finances, refresh, status } = useDonnees(
   () => `finances-${props.doctorantId}`,
   () => api<{ data: Finances }>(`/api/doctorants/${props.doctorantId}/finances`).then(r => r.data),
-  { lazy: true },
 )
 const actualiser = async () => { await refresh(); emit('change') }
 

@@ -19,7 +19,7 @@ definePageMeta({ roles: ['super_admin', 'membre_ead', 'doctorant'] })
 
 const route = useRoute()
 const api = useApi()
-const { data: seance, status, error } = useAsyncData(`seance-${route.params.id}`, () => api<{ data: Seance }>(`/api/seances/${route.params.id}`).then(r => r.data), { lazy: true })
+const { data: seance, status, error } = useDonnees(`seance-${route.params.id}`, () => api<{ data: Seance }>(`/api/seances/${route.params.id}`).then(r => r.data))
 useHead({ title: () => seance.value?.titre ?? 'Séance' })
 
 const { estDoctorant } = useAuth()

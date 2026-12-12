@@ -25,9 +25,9 @@ const page = ref(1)
 watch(recherche, useDebounceFn((valeur: string) => { terme.value = valeur.trim(); page.value = 1 }, 350))
 watch(onglet, () => { page.value = 1 })
 
-const { data, status, refresh } = useAsyncData('comptes', () => api<Pagine<Compte>>('/api/comptes', {
+const { data, status, refresh } = useDonnees('comptes', () => api<Pagine<Compte>>('/api/comptes', {
   query: { role: onglet.value === 'doctorant' ? 'doctorant' : undefined, recherche: terme.value || undefined, page: page.value },
-}), { lazy: true, watch: [onglet, terme, page] })
+}), { watch: [onglet, terme, page], selon: () => [onglet.value, terme.value, page.value] })
 
 const ouvert = ref(false)
 const modifie = ref<Compte | null>(null)

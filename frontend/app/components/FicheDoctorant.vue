@@ -15,10 +15,9 @@ const api = useApi()
 const { estSuperAdmin } = useAuth()
 /* Un candidat jamais admis peut être supprimé ; retour à la liste des candidats ensuite */
 const suppression = ref(false)
-const { data: doctorant, status, refresh, error } = useAsyncData(
+const { data: doctorant, status, refresh, error } = useDonnees(
   () => `doctorant-${props.id}`,
   () => api<Ressource<Doctorant>>(`/api/doctorants/${props.id}`).then(r => r.data),
-  { lazy: true },
 )
 
 const actes = ref<{ ouvrir: () => void } | null>(null)
