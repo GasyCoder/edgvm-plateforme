@@ -9,6 +9,7 @@ use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Barryvdh\DomPDF\PDF as DocumentPdf;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -23,6 +24,9 @@ class ProgrammeSeance
     private const PAUSE_AFFICHEE = 10;
 
     private const A_DESIGNER = 'À désigner';
+
+    /** Mises en page du PDF, de la plus aérée à la plus serrée (styles de la vue) : la première qui tient sur une page */
+    private const PRESENTATIONS = ['aere', 'serre', 'dense'];
 
     /**
      * @param  Collection<int, Passage>  $passages
@@ -155,7 +159,8 @@ class ProgrammeSeance
             'Date' => Str::ucfirst($this->seance->date->locale('fr')->translatedFormat('l j F Y')),
             'Horaire' => $this->horaire(),
             'Lieu' => (string) $this->seance->lieu,
-            'Type de séance' => $this->seance->type->libelle(),
+            /* Inutile quand le titre, juste au-dessus, commence déjà par le type */
+            'Type de séance' => $this->seance->intitule() === $this->seance->titre ? '' : $this->seance->type->libelle(),
             'Année universitaire' => (string) $this->seance->anneeUniversitaire?->libelle,
             'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage',
         ], fn (string $valeur) => $valeur !== '');
@@ -166,13 +171,14 @@ class ProgrammeSeance
         return 'programme-'.Str::limit(Str::slug($this->seance->titre), 80, '').'-'.$this->seance->date->toDateString().'.'.$format;
     }
 
-    public function html(): string
+    public function html(string $presentation = 'aere'): string
     {
         $lignes = $this->lignes();
         $commun = $this->comiteCommun($lignes);
         $adresse = $this->adresseVerification();
 
         return view('seances.programme', [
+            'presentation' => $presentation,
             'seance' => $this->seance,
             'titre' => $this->seance->titre,
             'mention' => $this->mention(),
@@ -194,17 +200,33 @@ class ProgrammeSeance
         ])->render();
     }
 
+    /**
+     * Sur une seule page tant que c'est lisible (une quinzaine de passages avec de longs titres) ; au-delà, sur plusieurs
+     * pages dans la présentation intermédiaire.
+     */
     public function pdf(): string
     {
-        $pdf = Pdf::loadHTML($this->html())
+        foreach (self::PRESENTATIONS as $presentation) {
+            $pdf = $this->rendre($presentation);
+            if ($pdf->getDomPDF()->getCanvas()->get_page_count() === 1) {
+                break;
+            }
+        }
+
+        $dompdf = ($pdf->getDomPDF()->getCanvas()->get_page_count() === 1 ? $pdf : $pdf = $this->rendre('serre'))->getDomPDF();
+        $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
+
+        return $pdf->output();
+    }
+
+    private function rendre(string $presentation): DocumentPdf
+    {
+        $pdf = Pdf::loadHTML($this->html($presentation))
             ->setPaper('a4', 'landscape')
             ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica']);
         $pdf->render();
 
-        $dompdf = $pdf->getDomPDF();
-        $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
-
-        return $pdf->output();
+        return $pdf;
     }
 
     /**

@@ -231,3 +231,40 @@ it('lays the Excel programme out as a readable sheet: centred titles, nothing fr
     expect($feuille)->toContain('<mergeCell ref="A1:H1"/>')->toContain('horizontalCentered="1"')->not->toContain('state="frozen"')
         ->and((int) $ligne[2])->toBeGreaterThan(80);
 });
+
+/**
+ * @return array<int, string>
+ */
+function titresDeTheses(): array
+{
+    return [
+        'Les pratiques de survie de la population Malagasy face à l\'inflation progressive du secteur informel : cas de la ville de Mahajanga',
+        'Diversification des potentialités des ressources halieutiques, cas de gisements de Saccostrea cucullata (Born, 1778) : biomasse exploitable et salubrité dans la région Boeny (Nord-Ouest de Madagascar)',
+        'Influence de la culture organisationnelle sur la performance des services publics locaux : étude des collectivités territoriales de la Région Analamanga (Madagascar)',
+    ];
+}
+
+it('fits fifteen people on one page, even with long thesis titles', function (TypeSeance $type): void {
+    $this->seance->update(['type' => $type]);
+    foreach (range(0, 14) as $i) {
+        $debut = now()->setTime(8, 0)->addMinutes(20 * $i);
+        $passage = programmer($this->seance, 'RANDRIANARIVELO', $debut->format('H:i'), $debut->addMinutes(20)->format('H:i'), passage: ['sujet' => titresDeTheses()[$i % 3]]);
+        intervenir($passage, 'ANDRIANASOLONANTENAINA Jacky '.$i, RoleIntervenant::Moderateur, ['titre' => 'Professeur Titulaire']);
+    }
+
+    $pdf = ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->pdf();
+
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', $pdf))->toBe(1);
+})->with([TypeSeance::PresentationProjet, TypeSeance::Seminaire]);
+
+it('keeps the roomiest layout for a short programme and goes on to other pages for a very long one', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $court = ProgrammeSeance::pour($this->seance->fresh(), $this->admin);
+    expect($court->html())->toContain('<body class="aere">');
+
+    foreach (range(1, 45) as $i) {
+        $debut = now()->setTime(8, 30)->addMinutes(10 * $i);
+        programmer($this->seance, 'Soa', $debut->format('H:i'), $debut->addMinutes(10)->format('H:i'), passage: ['sujet' => titresDeTheses()[1]]);
+    }
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->pdf()))->toBeGreaterThan(1);
+});

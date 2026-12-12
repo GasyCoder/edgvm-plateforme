@@ -3,44 +3,63 @@
 <head>
 <meta charset="utf-8">
 <style>
-    @page { margin: 0.9cm 1.3cm 1.3cm 1.3cm; }
+    @page { margin: 0.7cm 1.2cm 1.1cm 1.2cm; }
     body { font-family: 'Helvetica', sans-serif; font-size: 9pt; color: #1b1b1b; margin: 0; }
     table { border-collapse: collapse; }
-    .entete { width: 100%; border-bottom: 1.6pt solid #1b1b1b; }
-    .entete td { vertical-align: middle; padding-bottom: 5pt; }
+    .entete { width: 100%; border-bottom: 1.2pt solid #1b1b1b; }
+    .entete td { vertical-align: middle; padding-bottom: 3pt; }
     .entete .gauche { width: 18%; text-align: center; }
-    .entete .centre { text-align: center; }
+    .entete .centre { text-align: center; line-height: 1.15; }
     .entete .droite { width: 18%; text-align: center; }
-    .legende { font-size: 7pt; font-weight: bold; margin-top: 3pt; }
-    .pays, .universite { font-weight: bold; font-size: 10.5pt; }
-    .devise { font-style: italic; font-size: 7.5pt; margin-top: 1pt; }
-    .etoiles { font-size: 6pt; letter-spacing: 0.5pt; line-height: 1; margin: 1pt 0; }
-    .ecole { font-weight: bold; font-size: 8.6pt; }
-    h1 { text-align: center; font-size: 15pt; margin: 8pt 0 2pt; }
-    .titre { text-align: center; font-size: 12pt; margin: 0 0 4pt; }
-    .avis { text-align: center; font-size: 9.5pt; font-weight: bold; color: #a33a00; margin: 0 0 4pt; }
+    .entete .gauche img { height: 1.1cm !important; }
+    .entete .droite img { height: 1.5cm !important; }
+    .legende { font-size: 6.5pt; font-weight: bold; margin-top: 1pt; }
+    .pays, .universite { font-weight: bold; font-size: 9.5pt; }
+    .devise { font-style: italic; font-size: 7pt; margin-bottom: 2pt; }
+    .etoiles { display: none; }
+    .ecole { font-weight: bold; font-size: 8.4pt; margin-top: 1pt; }
+    h1 { text-align: center; font-size: 13pt; margin: 5pt 0 0; line-height: 1.15; }
+    .titre { text-align: center; font-size: 11pt; margin: 0 0 2pt; line-height: 1.2; }
+    .avis { text-align: center; font-size: 9pt; font-weight: bold; color: #a33a00; margin: 0 0 2pt; }
     .avis.annulee { color: #b3261e; }
-    .infos { width: 100%; margin: 6pt 0 8pt; }
-    .infos td { width: 33.3%; padding: 2.5pt 12pt 2.5pt 0; vertical-align: top; }
+    .infos { width: 100%; margin: 3pt 0 5pt; }
+    .infos td { width: 33.3%; padding: 1.5pt 12pt 1.5pt 0; vertical-align: top; }
     .infos span { color: #555; }
     .programme { width: 100%; }
-    .programme th { background: #14563f; color: #fff; text-align: left; font-size: 9pt; padding: 5pt 6pt; border: 0.6pt solid #14563f; }
+    .programme th { background: #14563f; color: #fff; text-align: left; font-size: 9pt; padding: 4pt 6pt; border: 0.6pt solid #14563f; }
     .programme td { padding: 3.5pt 5pt; border: 0.6pt solid #b9c2bd; vertical-align: top; line-height: 1.2; }
     .programme tr { page-break-inside: avoid; }
     .programme .etroit { white-space: nowrap; width: 1%; }
-    .programme .nom { width: 16%; }
-    .programme .comite { width: 15%; }
+    .programme .nom { width: 17%; }
+    .programme .comite { width: 17%; }
     .programme .pause td { background: #f2f4f3; color: #444; font-style: italic; }
-    .signature { width: 100%; margin-top: 8pt; page-break-inside: avoid; }
+    .signature { width: 100%; margin-top: 6pt; page-break-inside: avoid; }
     .signature td { vertical-align: top; }
-    .signature .qr { width: 2.6cm; }
-    .signature .qr img { width: 2.4cm; height: 2.4cm; }
-    .signature .legende-qr { width: 45%; vertical-align: middle; font-size: 8pt; color: #444; line-height: 1.35; }
+    .signature .qr { width: 2.3cm; }
+    .signature .qr img { width: 2.1cm; height: 2.1cm; }
+    .signature .legende-qr { width: 45%; vertical-align: middle; font-size: 7.5pt; color: #444; line-height: 1.3; }
     .signature .place { height: 1.3cm; }
-    .pied { position: fixed; bottom: -0.75cm; left: 0; right: 0; border-top: 0.5pt solid #999; padding-top: 3pt; font-size: 7.5pt; color: #555; }
+    .pied { position: fixed; bottom: -0.65cm; left: 0; right: 0; border-top: 0.5pt solid #999; padding-top: 3pt; font-size: 7pt; color: #555; }
+
+    /* Programme chargé : le tableau se resserre, puis tout le reste */
+    .serre .programme th { font-size: 8.4pt; padding: 3pt 5pt; }
+    .serre .programme td { font-size: 8.4pt; padding: 2.2pt 4.5pt; line-height: 1.12; }
+    .serre .signature { margin-top: 4pt; }
+    .serre .signature .place { height: 1.1cm; }
+    .dense .programme th { font-size: 7.8pt; padding: 2.2pt 4pt; }
+    .dense .programme td { font-size: 7.6pt; padding: 1.3pt 4pt; line-height: 1.06; }
+    .dense .programme .nom { width: 16%; }
+    .dense .programme .comite { width: 21%; }
+    .dense .infos { margin: 1pt 0 3pt; font-size: 8.4pt; }
+    .dense .infos td { padding-top: 0.5pt; padding-bottom: 0.5pt; }
+    .dense h1 { font-size: 11.5pt; margin-top: 3pt; }
+    .dense .titre { font-size: 10pt; margin-bottom: 0; }
+    .dense .signature { margin-top: 3pt; font-size: 8.4pt; }
+    .dense .signature .place { height: 1cm; }
+    .dense .signature .qr img { width: 1.8cm; height: 1.8cm; }
 </style>
 </head>
-<body>
+<body class="{{ $presentation }}">
 <div class="pied">{{ \App\Support\ReglagesApplication::texte('ecole.nom') }}, {{ \App\Support\ReglagesApplication::texte('ecole.universite') }}. {{ \App\Support\ReglagesApplication::texte('ecole.arrete') }}</div>
 
 @include('pdf.entete', ['logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite])
