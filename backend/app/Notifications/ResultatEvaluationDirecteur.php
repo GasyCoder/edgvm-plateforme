@@ -2,10 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Models\Acte;
 use App\Models\ProcesVerbal;
 use App\Models\User;
 use App\Support\GabaritActe;
-use App\Support\GenerateurFichesEvaluation;
 use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
@@ -24,7 +24,7 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
 
     use Queueable;
 
-    public function __construct(public ProcesVerbal $pv, public string $directeur, public ?string $messageScolarite = null) {}
+    public function __construct(public ProcesVerbal $pv, public string $directeur, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?Acte $lettre = null) {}
 
     /**
      * @return array<int, string>
@@ -58,20 +58,19 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $nom = ReglagesApplication::nomPourCourriels();
-        $resultat = new ResultatEvaluation($this->pv);
 
         $courriel = (new MailMessage)
             ->subject('Résultat d\'évaluation de '.$this->pv->doctorant->nomComplet().', '.$nom)
             ->greeting('Bonjour '.$this->directeur.',')
             ->line(TableauCourriel::phrase(
-                'Pour information, voici le résultat de l\'évaluation du :date de :doctorant, dont vous dirigez la thèse. Le procès-verbal est joint.',
+                'Pour information, voici le résultat de l\'évaluation du :date de :doctorant, dont vous dirigez la thèse. '.ResultatEvaluation::piecesJointes($this->fiche, $this->lettre, 'Sa'),
                 ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'doctorant' => $this->pv->doctorant->nomComplet()],
             ))
             ->line(TableauCourriel::details(array_filter(
                 [...$this->pv->detailsResultat(avecFrais: false), 'Message de la scolarité' => $this->messageScolarite],
                 fn (?string $valeur) => filled($valeur),
-            )))
-            ->attachData(GenerateurFichesEvaluation::pdf($resultat->htmlPv()), 'pv-evaluation-'.$this->pv->evalue_le->toDateString().'.pdf', ['mime' => 'application/pdf']);
+            )));
+        ResultatEvaluation::joindre($courriel, $this->pv, $this->fiche, $this->lettre);
 
         if ($notifiable instanceof User && $notifiable->actif) {
             $courriel->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').'/doctorants/'.$this->pv->doctorant->uuid);

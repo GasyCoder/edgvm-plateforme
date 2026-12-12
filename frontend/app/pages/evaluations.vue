@@ -9,7 +9,7 @@ import type { Evaluation, Pagine } from '~/types'
 
 /*
  * Deux publics bien séparés :
- * - Doctorants : résultats des PV d'évaluation (cloche et e-mail, PV joint, directeur en copie), suites prévues par la fiche ;
+ * - Doctorants : résultats des PV d'évaluation (cloche et e-mail, fiche d'évaluation et lettre d'admission signées, directeur en copie), suites prévues par la fiche ;
  * - Candidats : décisions du jury sur les projets de thèse (évaluation, admission ou information).
  * Un résultat ou une décision déjà envoyé se renvoie à tout moment.
  */

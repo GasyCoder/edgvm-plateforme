@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type { DestinataireEvaluation } from '~/types'
 
 /**
- * Envoi du résultat des évaluations choisies : au doctorant (cloche et e-mail, PV joint),
+ * Envoi du résultat des évaluations choisies : au doctorant (cloche et e-mail, fiche d'évaluation et lettre d'admission signées),
  * et au directeur de thèse en copie si la case est cochée (e-mail à saisir s'il n'est pas dans le répertoire).
  */
 const props = defineProps<{ ids: number[] }>()
@@ -82,7 +82,7 @@ async function envoyer() {
       <DialogHeader>
         <DialogTitle>Envoyer le résultat</DialogTitle>
         <DialogDescription>
-          {{ ids.length > 1 ? `${ids.length} doctorants` : destinataires[0]?.doctorant }} : dans la cloche et par e-mail, avec le PV joint (sans les remarques réservées à l'École).
+          {{ ids.length > 1 ? `${ids.length} doctorants` : destinataires[0]?.doctorant }} : dans la cloche et par e-mail, avec la fiche d'évaluation signée et, si admis au niveau suivant, la lettre d'admission (sans les remarques réservées à l'École).
         </DialogDescription>
       </DialogHeader>
 

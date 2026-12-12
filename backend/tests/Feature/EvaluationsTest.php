@@ -2,6 +2,7 @@
 
 use App\Enums\AvisEvaluation;
 use App\Enums\NiveauDoctorat;
+use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
@@ -16,8 +17,11 @@ use App\Notifications\DecisionCandidature;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
+use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     $this->travelTo('2026-12-15 10:00');
@@ -345,4 +349,68 @@ it('keeps the candidacies away from the other roles', function (): void {
         $this->actingAs($utilisateur)->postJson(route('passages.informer', $passage))->assertForbidden();
     }
     expect($passage->fresh()->decision_notifiee_le)->toBeNull();
+});
+
+/** Noms des pièces jointes sans leur numéro : « fiche-evaluation », « lettre-admission »... */
+function piecesJointes(MailMessage $courriel): array
+{
+    return collect($courriel->rawAttachments)->pluck('name')->map(fn (string $nom) => Str::before($nom, '-EDGVM'))->sort()->values()->all();
+}
+
+it('sends the student and the director a written evaluation sheet and, when admitted to the next level, an admission letter, both signed', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOANANDRASANA Emilienne', 'email' => 'emilienne@exemple.mg']);
+    $pv = pvEvalue($this->equipe, 'RABE', 'D1', [
+        'admis' => true, 'avis_comite' => AvisEvaluation::Valide, 'credits_accordes' => 120,
+        'remarques_generales' => 'Bon travail de terrain.', 'remarques_ecole' => 'Note interne de la scolarité', 'evalue_le' => '2026-12-10',
+    ]);
+    Inscription::factory()->for($pv->doctorant)->for(AnneeUniversitaire::factory()->rentree(2027)->create(), 'anneeUniversitaire')
+        ->niveau(NiveauDoctorat::D2)->create(['statut' => 'en_attente']);
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => true])->assertOk();
+
+    $actes = Acte::query()->with('modele')->where('doctorant_id', $pv->doctorant_id)->get()->keyBy(fn (Acte $acte) => $acte->modele->code);
+    expect($actes->keys()->sort()->values()->all())->toBe(['admission-niveau-superieur', 'fiche-evaluation-doctorant'])
+        ->and($actes->every(fn (Acte $acte) => $acte->modele->inclure_signature && $acte->delivre_par === $this->admin->id))->toBeTrue()
+        ->and($actes['fiche-evaluation-doctorant']->contenu)->toContain('RABE')->toContain('Validé')->toContain('120 sur 150')
+        ->toContain('Bon travail de terrain.')->toContain('10 décembre 2026')->not->toContain('Note interne de la scolarité')
+        ->and($actes['admission-niveau-superieur']->contenu)->toContain('deuxième année')->toContain('2027-2028');
+
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class,
+        fn (ResultatEvaluation $n) => piecesJointes($n->toMail($pv->doctorant->user)) === ['fiche-evaluation', 'lettre-admission']);
+    Notification::assertSentOnDemand(ResultatEvaluationDirecteur::class,
+        fn (ResultatEvaluationDirecteur $n) => piecesJointes($n->toMail(new AnonymousNotifiable)) === ['fiche-evaluation', 'lettre-admission']);
+});
+
+it('sends only the evaluation sheet to a student who is not admitted', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $pv = pvEvalue($this->equipe, 'RABE', 'D2', ['admis' => false, 'avis_comite' => AvisEvaluation::NonValide]);
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    expect(Acte::query()->where('doctorant_id', $pv->doctorant_id)->count())->toBe(1);
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class,
+        fn (ResultatEvaluation $n) => piecesJointes($n->toMail($pv->doctorant->user)) === ['fiche-evaluation']);
+});
+
+it('resends the same acts, and replaces them when the evaluation changed', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $pv = pvEvalue($this->equipe, 'RABE', 'D2', ['admis' => false, 'remarques_generales' => 'À compléter.']);
+    $envoyer = fn () => $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    $envoyer();
+    $envoyer();
+    expect(Acte::query()->where('doctorant_id', $pv->doctorant_id)->count())->toBe(1);
+
+    $pv->update(['remarques_generales' => 'Chapitre 3 à reprendre.']);
+    $envoyer();
+
+    $actes = Acte::query()->where('doctorant_id', $pv->doctorant_id)->orderBy('id')->get();
+    expect($actes)->toHaveCount(2)
+        ->and($actes[0]->annule_le)->not->toBeNull()
+        ->and($actes[1]->annule_le)->toBeNull()
+        ->and($actes[1]->contenu)->toContain('Chapitre 3 à reprendre.');
 });

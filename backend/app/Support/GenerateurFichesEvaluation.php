@@ -80,8 +80,8 @@ class GenerateurFichesEvaluation
             'candidature' => $candidature,
             'doctorant' => $doctorant->nomComplet(),
             'niveau' => $candidature ? 'Candidature en première année (D1)' : ($pv
-                ? self::niveau(NiveauDoctorat::tryFrom((string) $pv->niveau), $pv->est_derogation)
-                : self::niveau($inscription?->niveau, (bool) $inscription?->est_derogation)),
+                ? self::niveauEnLettres(NiveauDoctorat::tryFrom((string) $pv->niveau), $pv->est_derogation)
+                : self::niveauEnLettres($inscription?->niveau, (bool) $inscription?->est_derogation)),
             'equipe' => $equipe ? ['sigle' => $equipe->sigle, 'nom' => $equipe->nom] : null,
             'these' => $doctorant->sujet_these ?: $passage?->sujet,
             'directeur' => $doctorant->directeur_these,
@@ -125,7 +125,7 @@ class GenerateurFichesEvaluation
     /**
      * Niveau en toutes lettres : « Doctorant en deuxième année (D2) », ou la dérogation.
      */
-    private static function niveau(?NiveauDoctorat $niveau, bool $derogation): ?string
+    public static function niveauEnLettres(?NiveauDoctorat $niveau, bool $derogation): ?string
     {
         if ($niveau === null) {
             return null;

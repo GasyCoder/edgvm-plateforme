@@ -1,0 +1,52 @@
+<script setup lang="ts">
+import { Download, ExternalLink, FileText } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
+import type { DocumentEcole } from '~/types'
+
+/*
+ * Documents communs de l'École (charte de thèse, fiche d'inscription, formulaires), déposés par la scolarité dans
+ * les Paramètres. Les documents individuels (attestations, fiches) restent dans « Mes actes ».
+ */
+definePageMeta({ roles: ['doctorant', 'membre_ead'] })
+useHead({ title: 'Documents' })
+
+const api = useApi()
+const { data, status } = useAsyncData('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'), { lazy: true })
+const documents = computed(() => data.value?.data)
+
+/** « PDF, 526 Ko » */
+function format(d: DocumentEcole): string {
+  const extension = d.nom_original.includes('.') ? d.nom_original.split('.').pop()!.toUpperCase() : ''
+  return [extension, formaterTaille(d.taille)].filter(Boolean).join(', ')
+}
+</script>
+
+<template>
+  <div>
+    <EnTetePage titre="Documents" description="Charte de thèse, fiche d'inscription et formulaires de l'École, à télécharger." />
+
+    <SqueletteListe v-if="status === 'pending' && !documents" :lignes="3" />
+
+    <p v-else-if="!documents?.length" class="rounded-lg border bg-white p-6 text-center text-sm text-slate-500">
+      Aucun document pour le moment.
+    </p>
+
+    <ul v-else class="divide-y overflow-hidden rounded-lg border bg-white">
+      <li v-for="d in documents" :key="d.id" class="flex items-center gap-3 p-4">
+        <FileText class="size-5 flex-none text-slate-400" />
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-medium text-slate-800">{{ d.titre }}</p>
+          <p class="text-xs text-slate-500">
+            <span v-if="d.description">{{ d.description }} · </span>{{ format(d) }}
+          </p>
+        </div>
+        <Button v-if="d.affichable" variant="ghost" size="icon-sm" class="text-slate-500 hover:text-brand-700" as-child>
+          <a :href="`${d.url}?afficher=1`" target="_blank" rel="noopener" :aria-label="`Ouvrir ${d.titre}`" title="Ouvrir"><ExternalLink /></a>
+        </Button>
+        <Button variant="outline" size="sm" as-child>
+          <a :href="d.url" :aria-label="`Télécharger ${d.titre}`"><Download /><span class="max-sm:sr-only">Télécharger</span></a>
+        </Button>
+      </li>
+    </ul>
+  </div>
+</template>

@@ -10,10 +10,13 @@ use App\Support\GenerateurPdfActes;
 use App\Support\TableauCourriel;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 
-/** Au candidat admis : il devient doctorant ; l'attestation d'admission est jointe à l'e-mail. */
+/**
+ * Au candidat admis : il devient doctorant. L'attestation d'admission et la fiche d'évaluation sont jointes ;
+ * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
+ * sur la plateforme, menu « Documents », pour garder un e-mail léger.
+ */
 class AdmissionPrononcee extends NotificationPlateforme
 {
     /** Pièces jointes lourdes : le temps de les envoyer même sur une connexion lente (secondes). */
@@ -22,7 +25,7 @@ class AdmissionPrononcee extends NotificationPlateforme
     protected bool $parEmail = true;
 
     /** @var Collection<int, DocumentEcole>|null */
-    private ?Collection $documentsJoints = null;
+    private ?Collection $documentsCites = null;
 
     public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null, public bool $avecInvitation = true) {}
 
@@ -55,7 +58,7 @@ class AdmissionPrononcee extends NotificationPlateforme
             'Équipe d\'accueil' => $this->doctorant->equipeAccueil?->sigle,
             'Attestation d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
             'Fiche d\'évaluation' => $this->fiche ? 'N° '.$this->fiche->numero.' (jointe à cet e-mail)' : null,
-            'Dossier d\'inscription' => ($documents = $this->documentsJoints()->pluck('titre')->implode(', ')) !== '' ? $documents.' (joints à cet e-mail)' : null,
+            'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
             'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
         ];
     }
@@ -63,17 +66,11 @@ class AdmissionPrononcee extends NotificationPlateforme
     public function toMail(User $notifiable): MailMessage
     {
         $courriel = parent::toMail($notifiable)->line($this->avecInvitation
-            ? 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements et vos actes.'
-            : 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements et vos actes.');
+            ? 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).'
+            : 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).');
 
         if ($this->acte) {
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'attestation-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
-        }
-
-        foreach ($this->documentsJoints() as $document) {
-            if (Storage::disk(DocumentEcole::DISQUE)->exists($document->chemin)) {
-                $courriel->attachData(Storage::disk(DocumentEcole::DISQUE)->get($document->chemin), $document->nom_original, ['mime' => $document->type_mime]);
-            }
         }
 
         if ($this->fiche) {
@@ -84,18 +81,18 @@ class AdmissionPrononcee extends NotificationPlateforme
     }
 
     /**
-     * Documents de l'École cochés « joindre à l'e-mail d'admission » (charte de thèse, fiche d'inscription...).
+     * Documents de l'École cochés « admission » et visibles (charte de thèse, fiche d'inscription...), cités dans l'e-mail.
      *
      * @return Collection<int, DocumentEcole>
      */
-    private function documentsJoints(): Collection
+    private function documentsCites(): Collection
     {
-        return $this->documentsJoints ??= DocumentEcole::query()->where('joindre_admission', true)->dansLOrdre()->get();
+        return $this->documentsCites ??= DocumentEcole::query()->where('joindre_admission', true)->where('visible_doctorants', true)->dansLOrdre()->get();
     }
 
     protected function lien(): string
     {
-        return '/';
+        return $this->documentsCites()->isNotEmpty() ? '/documents' : '/';
     }
 
     protected function categorie(): string

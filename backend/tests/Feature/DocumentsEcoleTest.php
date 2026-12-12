@@ -52,6 +52,8 @@ it('shows the students only the visible documents, and lets them download those 
 
     $this->actingAs($doctorant)->getJson(route('documents-ecole.index'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.titre', 'Fiche d\'inscription');
     $this->actingAs($this->admin)->getJson(route('documents-ecole.index'))->assertJsonCount(2, 'data');
+    $this->actingAs($membre)->getJson(route('documents-ecole.index'))->assertOk()->assertJsonCount(1, 'data');
+    $this->actingAs($membre)->get(route('documents-ecole.telecharger', $visible))->assertOk();
 
     $this->actingAs($doctorant)->get(route('documents-ecole.telecharger', $visible))->assertOk();
     $this->actingAs($doctorant)->get(route('documents-ecole.telecharger', $cache))->assertForbidden();
@@ -80,7 +82,7 @@ it('checks the title and the file of a document', function (array $donnees, arra
     'trop lourd' => fn () => [['titre' => 'Gros', 'fichier' => UploadedFile::fake()->create('gros.pdf', 11000, 'application/pdf')], ['fichier']],
 ]);
 
-it('attaches the documents ticked for the admission to the admission e-mail, and only those', function (): void {
+it('lists the documents ticked for the admission in the admission e-mail, to download from the platform, without attaching them', function (): void {
     documentEcole(['titre' => 'Charte de thèse', 'nom_original' => 'charte.pdf', 'joindre_admission' => true, 'ordre' => 1]);
     documentEcole(['titre' => 'Fiche d\'inscription', 'nom_original' => 'fiche-inscription.doc', 'type_mime' => 'application/msword', 'joindre_admission' => true, 'ordre' => 0]);
     documentEcole(['titre' => 'Note interne', 'nom_original' => 'note.pdf', 'joindre_admission' => false]);
@@ -88,7 +90,9 @@ it('attaches the documents ticked for the admission to the admission e-mail, and
 
     $notification = new AdmissionPrononcee($doctorant, null, 0);
     $courriel = $notification->toMail($doctorant->user);
+    $texte = collect($courriel->introLines)->merge($courriel->outroLines)->map(fn ($l) => (string) $l)->implode(' ');
 
-    expect(collect($courriel->rawAttachments)->pluck('name')->all())->toBe(['fiche-inscription.doc', 'charte.pdf'])
-        ->and(collect($courriel->introLines)->map(fn ($l) => (string) $l)->implode(' '))->toContain('Fiche d&#039;inscription, Charte de thèse');
+    expect($courriel->rawAttachments)->toBe([])
+        ->and($texte)->toContain('Fiche d&#039;inscription, Charte de thèse')->toContain('menu « Documents »')->not->toContain('Note interne')
+        ->and((string) $courriel->render())->toContain('/documents');
 });

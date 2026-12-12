@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\DelivrerActesEvaluation;
 use App\Actions\RenvoyerAdmission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NotifierEvaluationsRequest;
@@ -159,22 +160,24 @@ class EvaluationController extends Controller
     }
 
     /**
-     * Envoie le résultat à chaque doctorant choisi (cloche et e-mail, PV joint) et, si demandé, au directeur en copie.
+     * Envoie le résultat à chaque doctorant choisi (cloche et e-mail, fiche d'évaluation et lettre d'admission signées)
+     * et, si demandé, au directeur en copie.
      * Un directeur saisi dans le dialogue rejoint le répertoire des membres d'équipe.
      */
-    public function notifier(NotifierEvaluationsRequest $request): JsonResponse
+    public function notifier(NotifierEvaluationsRequest $request, DelivrerActesEvaluation $delivrerActes): JsonResponse
     {
         $copie = $request->boolean('directeur_en_copie');
         $message = filled($request->validated('message')) ? trim($request->validated('message')) : null;
         $directeurs = 0;
 
         foreach ($request->pvs() as $pv) {
-            $pv->doctorant->user?->notify(new ResultatEvaluation($pv, $message));
+            ['fiche' => $fiche, 'lettre' => $lettre] = $delivrerActes($pv, $request->user());
+            $pv->doctorant->user?->notify(new ResultatEvaluation($pv, $message, $fiche, $lettre));
 
             $email = $copie && filled($pv->doctorant->directeur_these) ? $request->emailDirecteur($pv->doctorant->directeur_these) : null;
             if ($email !== null) {
                 $this->retenirDirecteur($pv->doctorant->directeur_these, $email, $pv->doctorant->equipe_accueil_id);
-                $notification = new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message);
+                $notification = new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message, $fiche, $lettre);
                 ($compte = User::query()->where('email', $email)->first())
                     ? $compte->notify($notification)
                     : Notification::route('mail', $email)->notify($notification);

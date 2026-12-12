@@ -124,6 +124,61 @@ HTML,
 <p style="text-align: justify">{{civilite}} {{nom_complet}} est {{autorise}} à déposer la version finale de son livre de thèse en vue de la soutenance.</p>
 HTML,
             ],
+            [
+                'code' => 'fiche-evaluation-doctorant',
+                'nom' => "Fiche d'évaluation du doctorant",
+                'titre' => "FICHE D'EVALUATION DU DOCTORANT",
+                'exige_inscription' => false,
+                /* Délivrée automatiquement à l'envoi du résultat d'une évaluation (Évaluations > Doctorants), d'après le PV. */
+                'ordre' => 6,
+                'champs' => [
+                    ['cle' => 'niveau_evalue', 'libelle' => 'Niveau', 'type' => 'texte', 'obligatoire' => true],
+                    ['cle' => 'seance_evaluation', 'libelle' => 'Séance', 'type' => 'texte', 'obligatoire' => false],
+                    ['cle' => 'date_evaluation', 'libelle' => "Date de l'évaluation", 'type' => 'date', 'obligatoire' => true],
+                    ['cle' => 'examinateurs_comite', 'libelle' => 'Examinateurs', 'type' => 'texte_long', 'obligatoire' => false],
+                    ['cle' => 'evaluation_rapport', 'libelle' => "Évaluation du rapport d'avancement", 'type' => 'texte_long', 'obligatoire' => false],
+                    ['cle' => 'credits_accordes', 'libelle' => 'Crédits accordés', 'type' => 'texte', 'obligatoire' => false],
+                    ['cle' => 'avis_comite', 'libelle' => 'Avis du comité de suivi', 'type' => 'choix', 'options' => ['Validé', 'Validé sous réserve', 'Non validé'], 'obligatoire' => true],
+                    ['cle' => 'remarques_comite', 'libelle' => 'Remarques et recommandations', 'type' => 'texte_long', 'obligatoire' => false],
+                    ['cle' => 'decision_comite', 'libelle' => 'Décision', 'type' => 'texte', 'obligatoire' => true],
+                ],
+                'corps' => <<<'HTML'
+<p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>
+<p>Doctorant : <strong>{{nom_complet}}</strong></p>
+<p>Niveau : {{niveau_evalue}}</p>
+<p>Titre de la thèse : {{sujet_these}}</p>
+<p>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></p>
+<p>Nom du co-directeur (éventuel) : <strong>{{co_directeur}}</strong></p>
+<p>Équipe d'Accueil Doctorale : {{equipe}}</p>
+<p>Séance : {{seance_evaluation}}</p>
+<p>Date de l'évaluation : {{date_evaluation}}</p>
+<p>Examinateurs : {{examinateurs_comite}}</p>
+<p>Évaluation du rapport d'avancement : {{evaluation_rapport}}</p>
+<p>Crédits accordés : {{credits_accordes}}</p>
+<p>Avis du comité de suivi : <strong>{{avis_comite}}</strong></p>
+<p>Remarques et recommandations : {{remarques_comite}}</p>
+<p>Décision : <strong>{{decision_comite}}</strong></p>
+HTML,
+            ],
+            [
+                'code' => 'admission-niveau-superieur',
+                'nom' => 'Admission en année supérieure',
+                'titre' => 'ADMISSION EN ANNÉE SUPÉRIEURE',
+                'exige_inscription' => false,
+                /* Délivrée avec la fiche d'évaluation quand le PV dit « Admis : oui » et que l'inscription de l'année suivante existe. */
+                'ordre' => 7,
+                'champs' => [
+                    ['cle' => 'passage_evaluation', 'libelle' => 'Lors de (« la séance … »)', 'type' => 'texte', 'obligatoire' => true],
+                    ['cle' => 'date_evaluation', 'libelle' => "Date de l'évaluation", 'type' => 'date', 'obligatoire' => true],
+                    ['cle' => 'niveau_admis', 'libelle' => 'Admis en', 'type' => 'texte', 'obligatoire' => true],
+                    ['cle' => 'annee_admission', 'libelle' => 'Année universitaire', 'type' => 'texte', 'obligatoire' => true],
+                ],
+                'corps' => <<<'HTML'
+<p style="text-align: justify"><strong>{{civilite}} {{nom_complet}}</strong>, à la suite de votre passage devant le comité de suivi de thèse lors de {{passage_evaluation}} du {{date_evaluation}}, l'École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que vos travaux ont été validés et que vous êtes {{admis}} en {{niveau_admis}} pour l'année universitaire {{annee_admission}}.</p>
+<p style="text-align: justify">À ce titre, vous êtes {{autorise}} à vous réinscrire ; nous vous invitons à régler vos droits d'inscription auprès de la scolarité.</p>
+<p style="text-align: justify">L'École Doctorale Génie du Vivant et Modélisation vous adresse ses félicitations et vous souhaite une bonne continuation dans vos travaux de thèse.</p>
+HTML,
+            ],
         ];
 
         return array_column($modeles, null, 'code');

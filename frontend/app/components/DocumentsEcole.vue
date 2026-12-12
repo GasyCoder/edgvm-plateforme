@@ -11,7 +11,7 @@ import type { DocumentEcole } from '~/types'
 
 /**
  * Documents de l'École (Paramètres) : charte de thèse, fiche d'inscription, formulaires.
- * « Joindre à l'admission » : joint à l'e-mail d'admission. « Visible » : téléchargeable dans l'espace des doctorants.
+ * « Admission » : cité dans l'e-mail d'admission (sans pièce jointe). « Visible » : téléchargeable dans le menu Documents des doctorants et des membres d'équipe.
  */
 const api = useApi()
 const { data, status, refresh } = useAsyncData('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'), { lazy: true })
@@ -111,7 +111,7 @@ async function supprimer() {
       <div>
         <h2 class="font-bold text-slate-800">Documents de l'École</h2>
         <p class="mt-1 max-w-2xl text-sm text-slate-500">
-          Charte de thèse, fiche d'inscription, formulaires. Les documents cochés « admission » partent avec l'e-mail d'admission ; les documents visibles se téléchargent dans l'espace des doctorants.
+          Charte de thèse, fiche d'inscription, formulaires. Les documents visibles se téléchargent dans le menu Documents des doctorants et des membres d'équipe ; ceux cochés « admission » sont cités dans l'e-mail d'admission.
         </p>
       </div>
       <Button @click="ouvrirAjout"><Plus /> Ajouter un document</Button>
@@ -184,7 +184,7 @@ async function supprimer() {
             <Textarea v-model="formulaire.description" rows="2" maxlength="1000" placeholder="Ex. : à imprimer en couleur et à lire attentivement" class="font-normal" />
           </label>
           <label class="flex items-center justify-between gap-4 text-sm font-medium">
-            Joindre à l'e-mail d'admission
+            Citer dans l'e-mail d'admission
             <Switch v-model="formulaire.joindre_admission" />
           </label>
           <label class="flex items-center justify-between gap-4 text-sm font-medium">
@@ -203,7 +203,7 @@ async function supprimer() {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Supprimer « {{ aSupprimer?.titre }} » ?</AlertDialogTitle>
-          <AlertDialogDescription>Le fichier est effacé : il ne sera plus joint aux admissions ni proposé aux doctorants.</AlertDialogDescription>
+          <AlertDialogDescription>Le fichier est effacé : il ne sera plus proposé aux doctorants ni cité dans les e-mails d'admission.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Annuler</AlertDialogCancel>
