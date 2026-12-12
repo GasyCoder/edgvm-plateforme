@@ -47,7 +47,7 @@ it('lists the reports to notify, the notified ones and the follow-ups, with thei
 
     $this->actingAs($this->admin)->getJson(route('evaluations.index'))
         ->assertOk()
-        ->assertJsonPath('compteurs', ['a_notifier' => 1, 'notifies' => 2, 'suites' => 1, 'candidatures' => 0])
+        ->assertJsonPath('compteurs', ['a_notifier' => 1, 'notifies' => 2, 'suites' => 1, 'candidatures' => 0, 'soutenances' => 0])
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.id', $aNotifier->id)
         ->assertJsonPath('data.0.doctorant.nom_complet', $aNotifier->doctorant->nomComplet())
@@ -252,7 +252,7 @@ it('counts the reports to notify for the menu badge', function (): void {
     pvEvalue($this->equipe, 'ZAFY', 'D2', ['resultat_notifie_le' => now(), 'resultat_a_renvoyer' => true]);
     $notifie = pvEvalue($this->equipe, 'KOTO', 'D2', ['resultat_notifie_le' => now()]);
 
-    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertOk()->assertExactJson(['data' => ['a_notifier' => 2, 'candidatures' => 0]]);
+    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertOk()->assertExactJson(['data' => ['a_notifier' => 2, 'candidatures' => 0, 'soutenances' => 0]]);
     $this->actingAs($notifie->doctorant->user)->getJson(route('evaluations.compte'))->assertForbidden();
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('evaluations.compte'))->assertForbidden();
 });
@@ -312,7 +312,7 @@ it('lists the candidacies to follow up and the followed ones, with their state',
         ->assertJsonPath('compteurs', ['a_evaluer' => 0, 'a_traiter' => 1, 'envoyees' => 0]);
 
     $this->actingAs($this->admin)->getJson(route('evaluations.index'))->assertJsonPath('compteurs.candidatures', 3);
-    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertExactJson(['data' => ['a_notifier' => 1, 'candidatures' => 3]]);
+    $this->actingAs($this->admin)->getJson(route('evaluations.compte'))->assertExactJson(['data' => ['a_notifier' => 1, 'candidatures' => 3, 'soutenances' => 0]]);
 });
 
 it('informs one adjourned candidate of the decision, once', function (): void {

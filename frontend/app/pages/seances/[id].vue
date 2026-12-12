@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,7 +7,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import type { IntervenantPassage, PassageSeance, RoleIntervenant, Seance } from '~/types'
 
@@ -160,45 +159,33 @@ function ouvrirAvis(ids: number[] = []) {
   passagesAvis.value = ids
   dialogueAvis.value = true
 }
+/* Ce qui manque à l'avis se complète sans quitter la page */
+function completerAvis(id: number, quoi: 'jury' | 'lieu' | 'titre') {
+  const passage = passages.value.find(p => p.id === id)
+  if (quoi === 'lieu') dialogueSeance.value = true
+  else if (passage && quoi === 'titre') modifierPassage(passage)
+  else if (passage) affecterA([passage])
+}
+const premierSansAvis = computed(() => {
+  if (!seance.value?.est_soutenance) return null
+  for (const p of passages.value) {
+    if (!p.sujet?.trim()) return { id: p.id, quoi: 'titre' as const, manque: 'le titre de la thèse' }
+    if (!seance.value.lieu) return { id: p.id, quoi: 'lieu' as const, manque: 'le lieu' }
+    if (!p.intervenants.some(i => i.role === 'president')) return { id: p.id, quoi: 'jury' as const, manque: 'le président du jury' }
+  }
+  return null
+})
+function completerAvantAnnonce() {
+  confirmationAnnonce.value = false
+  if (premierSansAvis.value) completerAvis(premierSansAvis.value.id, premierSansAvis.value.quoi)
+}
 
-/* Soutenance : annonce à tous les doctorants, résultat du jury */
+/* Soutenance : annonce à tous les doctorants, avec l'avis joint s'il est complet. Le résultat se saisit dans « Évaluations ». */
 const confirmationAnnonce = ref(false)
 async function annoncer() {
   confirmationAnnonce.value = false
   await appeler(`/api/seances/${seance.value!.id}/annoncer`, { method: 'POST' })
 }
-const MENTIONS = [['honorable', 'Honorable'], ['tres_honorable', 'Très honorable'], ['tres_honorable_felicitations', 'Très honorable avec les félicitations du jury']] as const
-const passageResultat = ref<PassageSeance | null>(null)
-const formulaireResultat = reactive({ mention: '', observation: '' })
-const erreursResultat = ref<Record<string, string>>({})
-function ouvrirResultat(passage: PassageSeance) {
-  passageResultat.value = passage
-  erreursResultat.value = {}
-  Object.assign(formulaireResultat, { mention: passage.mention ?? '', observation: passage.decision_observation ?? '' })
-}
-async function enregistrerResultat(vider = false) {
-  if (!passageResultat.value) return
-  occupe.value = true
-  erreursResultat.value = {}
-  const f = formulaireResultat
-  const corps = vider
-    ? { mention: null, observation: null }
-    : { mention: f.mention || null, observation: f.observation || null }
-  try {
-    const reponse = await api<{ data: Seance, message: string }>(`/api/passages/${passageResultat.value.id}/resultat`, { method: 'PUT', body: corps })
-    mettreAJour(reponse.data)
-    toast.success(reponse.message)
-    passageResultat.value = null
-  }
-  catch (e) {
-    erreursResultat.value = erreursDeValidation(e)
-    if (!Object.keys(erreursResultat.value).length) toast.error(messageErreur(e))
-  }
-  finally {
-    occupe.value = false
-  }
-}
-
 /*
  * Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV.
  * Présentation de projet : rien ici, la fiche de candidature se trouve sur la fiche du candidat.
@@ -351,7 +338,6 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <th :class="th">{{ seance.pour_candidats ? 'Candidat' : 'Doctorant' }}</th>
                 <th :class="th" class="hidden lg:table-cell">Sujet</th>
                 <th v-for="colonne in colonnes" :key="colonne.cle" :class="th">{{ colonne.titre }}</th>
-                <th v-if="seance.est_soutenance" :class="th">Résultat</th>
                 <th v-if="seance.fiches_evaluation" :class="th">PV</th>
                 <th v-if="gerer" :class="th" class="w-24"><span class="sr-only">Actions</span></th>
               </tr>
@@ -389,10 +375,6 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   </ul>
                   <button v-if="gerer && colonne === colonnes[0]" type="button" class="mt-1 text-xs font-medium text-brand-700 hover:underline" @click="affecterA([passage])">+ Ajouter</button>
                 </td>
-                <td v-if="seance.est_soutenance" :class="td">
-                  <button v-if="gerer" type="button" class="rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="passage.mention ? 'bg-leaf-50 text-leaf-600' : 'bg-gray-100 text-slate-500'" @click="ouvrirResultat(passage)">{{ passage.mention_libelle ?? 'Saisir le résultat' }}</button>
-                  <span v-else class="inline-block rounded px-2 py-0.5 text-xs font-semibold" :class="passage.mention ? 'bg-leaf-50 text-leaf-600' : 'bg-gray-100 text-slate-500'">{{ passage.mention_libelle ?? 'À venir' }}</span>
-                </td>
                 <td v-if="seance.fiches_evaluation" :class="td">
                   <button v-if="gerer && seance.saisie_pv_ouverte" type="button" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeAvis(passage.proces_verbal?.avis_comite)" @click="ouvrirPv(passage)">
                     {{ passage.proces_verbal?.avis_comite_libelle ?? 'Saisir le PV' }}
@@ -411,7 +393,6 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
-                        <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirResultat(passage)"><Award /> Résultat de la soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</DropdownMenuItem>
@@ -436,7 +417,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
 
-      <DialogueAvisSoutenance v-if="gerer && seance.est_soutenance" v-model:open="dialogueAvis" :seance="seance.id" :passages="passagesAvis" />
+      <DialogueAvisSoutenance v-if="gerer && seance.est_soutenance" v-model:open="dialogueAvis" :seance="seance.id" :passages="passagesAvis" sur-place @completer="completerAvis" />
 
       <!-- Modifier un passage -->
       <Dialog :open="passageModifie !== null" @update:open="o => { if (!o) passageModifie = null }">
@@ -466,35 +447,6 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         </DialogContent>
       </Dialog>
 
-      <!-- Résultat d'une soutenance -->
-      <Dialog :open="passageResultat !== null" @update:open="o => { if (!o) passageResultat = null }">
-        <DialogContent class="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Résultat de la soutenance</DialogTitle>
-            <DialogDescription>{{ passageResultat?.doctorant.nom_complet }}. Sert à délivrer l'attestation de soutenance.</DialogDescription>
-          </DialogHeader>
-          <form id="form-resultat" class="grid gap-4" novalidate @submit.prevent="enregistrerResultat()">
-            <ChampFormulaire libelle="Mention" pour="resultat-mention" :erreur="erreursResultat.mention">
-              <Select v-model="formulaireResultat.mention">
-                <SelectTrigger id="resultat-mention" class="w-full"><SelectValue placeholder="Choisir" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem v-for="[valeur, libelle] in MENTIONS" :key="valeur" :value="valeur">{{ libelle }}</SelectItem>
-                </SelectContent>
-              </Select>
-            </ChampFormulaire>
-            <ChampFormulaire libelle="Observation" pour="resultat-observation" :erreur="erreursResultat.observation">
-              <Textarea id="resultat-observation" v-model="formulaireResultat.observation" rows="2" class="resize-y" />
-            </ChampFormulaire>
-          </form>
-          <DialogFooter class="gap-2">
-            <Button v-if="passageResultat?.mention" variant="ghost" class="text-slate-500 sm:me-auto" :disabled="occupe" @click="enregistrerResultat(true)">Retirer le résultat</Button>
-            <Button variant="outline" @click="passageResultat = null">Annuler</Button>
-            <Button type="submit" form="form-resultat" :disabled="occupe"><Loader2 v-if="occupe" class="animate-spin" /> Enregistrer</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <!-- Annonce d'une soutenance -->
       <AlertDialog v-model:open="confirmationAnnonce">
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -503,10 +455,16 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               Tous les doctorants inscrits reçoivent l'annonce (date, heure, lieu, titre de la thèse, jury), dans la plateforme et par e-mail. La séance devient visible par eux.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <p v-if="sansPresident" class="text-sm text-sun-700">Attention : {{ sansPresident }} passage(s) sans président du jury.</p>
+          <p v-if="!premierSansAvis" class="flex items-center gap-2 rounded-md bg-gray-50 px-3 py-2.5 text-sm text-slate-700">
+            <AppFichier nom="avis.pdf" class="h-8 w-6" /> L'avis de soutenance signé est joint à l'e-mail, en PDF.
+          </p>
+          <div v-else class="grid gap-2 rounded-md bg-sun-50 px-3 py-2.5 text-sm text-sun-800">
+            <p>L'avis de soutenance ne sera pas joint : il manque {{ premierSansAvis.manque }}.</p>
+            <div><Button size="sm" variant="outline" class="bg-white" @click="completerAvantAnnonce">Compléter d'abord</Button></div>
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <Button :disabled="occupe" @click="annoncer"><Megaphone /> Annoncer</Button>
+            <Button :disabled="occupe" @click="annoncer"><Megaphone /> {{ premierSansAvis ? 'Annoncer sans l\'avis' : 'Annoncer' }}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -9,6 +9,7 @@ use App\Http\Requests\NotifierEvaluationsRequest;
 use App\Http\Requests\RenvoyerCandidaturesRequest;
 use App\Http\Resources\CandidatureResource;
 use App\Http\Resources\EvaluationResource;
+use App\Http\Resources\SoutenanceEvaluationResource;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\ProcesVerbal;
@@ -53,6 +54,7 @@ class EvaluationController extends Controller
             'notifies' => (clone $filtree)->notifies()->count(),
             'suites' => (clone $filtree)->avecSuites()->count(),
             'candidatures' => Passage::query()->candidaturesASuivre()->count(),
+            'soutenances' => Passage::query()->soutenancesAEvaluer()->count(),
         ]])->response();
     }
 
@@ -66,6 +68,7 @@ class EvaluationController extends Controller
         return response()->json(['data' => [
             'a_notifier' => ProcesVerbal::query()->aNotifier()->count(),
             'candidatures' => Passage::query()->candidaturesASuivre()->count(),
+            'soutenances' => Passage::query()->soutenancesAEvaluer()->count(),
         ]]);
     }
 
@@ -99,6 +102,28 @@ class EvaluationController extends Controller
             'a_evaluer' => Passage::query()->tap($recherche)->candidaturesAEvaluer()->count(),
             'a_traiter' => Passage::query()->tap($recherche)->candidaturesATraiter()->count(),
             'envoyees' => Passage::query()->tap($recherche)->candidaturesSuivies()->count(),
+        ]])->response();
+    }
+
+    /**
+     * Soutenances déjà tenues : à évaluer (mention à saisir d'après le PV du jury) ou évaluées. Les plus récentes d'abord.
+     */
+    public function soutenances(Request $request): JsonResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $evaluees = $request->string('suivi')->toString() === 'evaluees';
+        $terme = trim($request->string('recherche')->toString());
+        $requete = fn (): Builder => Passage::query()->when($terme !== '', fn (Builder $q) => $q->whereHas('doctorant', fn (Builder $d) => $d->recherche($terme)));
+
+        $page = $requete()
+            ->tap(fn (Builder $q) => $evaluees ? $q->soutenancesTenues()->whereNotNull('mention') : $q->soutenancesAEvaluer())
+            ->with(['seance', 'doctorant.equipeAccueil', 'intervenants'])
+            ->orderByDesc('debut')->orderByDesc('id')
+            ->paginate(20)->withQueryString();
+
+        return SoutenanceEvaluationResource::collection($page)->additional(['compteurs' => [
+            'a_evaluer' => $requete()->soutenancesAEvaluer()->count(),
+            'evaluees' => $requete()->soutenancesTenues()->whereNotNull('mention')->count(),
         ]])->response();
     }
 

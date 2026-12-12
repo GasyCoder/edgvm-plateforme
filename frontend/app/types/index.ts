@@ -697,3 +697,19 @@ export interface LigneAvisSoutenance {
   provisoire: boolean
   manques: string[]
 }
+
+/** Une soutenance tenue, dans les évaluations : mention, remarques et PV signé du jury */
+export interface SoutenanceEvaluation {
+  id: number
+  seance_id: number
+  doctorant: { id: string, nom_complet: string, matricule: string | null, equipe: string | null }
+  titre: string
+  date: string
+  heure: string
+  lieu: string | null
+  jury: string
+  mention: MentionSoutenance | null
+  mention_libelle: string | null
+  observation: string | null
+  pv: { nom: string, url: string } | null
+}

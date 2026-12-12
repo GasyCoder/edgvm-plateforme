@@ -13,6 +13,7 @@ import type { PassageSeance, RoleIntervenant, Seance } from '~/types'
  * Une personne déjà prise sur l'un de ces créneaux (ici ou dans une autre séance) ne peut pas être cochée.
  * Une personne absente de la liste se saisit librement (grade, nom, e-mail, équipe) : l'API l'ajoute
  * aux membres de l'équipe d'accueil choisie, ou reprend la personne qui a déjà cette adresse.
+ * Pour une soutenance, la fenêtre reste ouverte : on compose tout le jury, le rôle suivant se propose seul.
  */
 interface Personne { id: number, nom_avec_titre: string, fonction_libelle: string, equipe: string | null, email: string | null, deja_affecte: number, occupations: string[] }
 
@@ -30,6 +31,13 @@ const selection = ref<number[]>([])
 const chargement = ref(false)
 const envoi = ref(false)
 const conflits = ref<string[]>([])
+/* Jury déjà choisi, quand un seul passage est concerné */
+const jury = computed(() => props.seance.est_soutenance && props.passages.length === 1
+  ? props.seance.passages?.find(p => p.id === props.passages[0]!.id)?.intervenants ?? []
+  : [])
+const roleActuel = (id: number) => jury.value.find(i => i.id === id)?.role_libelle
+const ROLES_A_POURVOIR: RoleIntervenant[] = ['president', 'rapporteur_interne', 'rapporteur_externe', 'examinateur', 'directeur']
+const prochainRole = () => (props.seance.est_soutenance ? ROLES_A_POURVOIR.find(r => !jury.value.some(i => i.role === r)) ?? 'examinateur' : undefined) ?? props.seance.roles[0]?.valeur ?? 'moderateur'
 const GRADES: [string, string][] = [
   ['Pr', 'Pr (Professeur)'],
   ['Professeur Titulaire', 'Professeur Titulaire'],
@@ -64,7 +72,7 @@ watch(ouvert, (estOuvert) => {
   selection.value = []
   conflits.value = []
   erreurs.value = {}
-  role.value = props.seance.roles[0]?.valeur ?? 'moderateur'
+  role.value = prochainRole()
   saisieLibre.value = false
   /* Par défaut : l'équipe des doctorants choisis, s'ils sont tous de la même */
   const sigles = [...new Set(props.passages.map(p => p.doctorant.equipe))]
@@ -110,7 +118,17 @@ async function affecter() {
     })
     toast.success(reponse.message)
     emit('affecte', reponse.data)
-    ouvert.value = false
+    if (!props.seance.est_soutenance) {
+      ouvert.value = false
+      return
+    }
+    selection.value = []
+    saisieLibre.value = false
+    recherche.value = ''
+    Object.assign(nouveau, { titre: '', nom: '', email: '' })
+    await nextTick()
+    role.value = prochainRole()
+    await charger()
   }
   catch (e) {
     /* Passage retiré entre-temps (autre onglet, autre personne) : on recharge la séance au lieu d'insister */
@@ -155,6 +173,10 @@ async function affecter() {
           {{ libelle }}
         </button>
       </div>
+
+      <ul v-if="jury.length" class="flex flex-wrap gap-1.5" aria-label="Jury déjà choisi">
+        <li v-for="i in jury" :key="i.id" class="rounded bg-brand-50 px-2 py-0.5 text-xs text-brand-900"><span class="font-semibold">{{ i.role_libelle }} :</span> {{ i.nom_avec_titre }}</li>
+      </ul>
 
       <div v-if="!saisieLibre" class="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
         <div class="relative">
@@ -226,7 +248,8 @@ async function affecter() {
                 <span class="ms-1 text-xs font-normal text-slate-400">{{ [p.fonction_libelle, p.equipe].filter(Boolean).join(', ') }}</span>
               </p>
               <p v-for="o in p.occupations" :key="o" class="text-xs text-destructive">Occupé : {{ o }}</p>
-              <p v-if="!p.occupations.length && p.deja_affecte" class="text-xs text-leaf-600">Déjà sur {{ p.deja_affecte }} de ces passages : le rôle sera mis à jour.</p>
+              <p v-if="!p.occupations.length && roleActuel(p.id)" class="text-xs text-sun-800">Déjà dans ce jury : {{ roleActuel(p.id)?.toLowerCase() }}. La cocher change son rôle.</p>
+              <p v-else-if="!p.occupations.length && p.deja_affecte" class="text-xs text-leaf-600">Déjà sur {{ p.deja_affecte }} de ces passages : le rôle sera mis à jour.</p>
               <p v-if="!p.email && !p.occupations.length" class="text-xs text-sun-700">Sans e-mail : pas de convocation possible.</p>
             </div>
           </li>
@@ -242,7 +265,7 @@ async function affecter() {
       </div>
 
       <DialogFooter>
-        <Button variant="outline" @click="ouvert = false">Annuler</Button>
+        <Button variant="outline" @click="ouvert = false">{{ jury.length ? 'Terminer' : 'Annuler' }}</Button>
         <Button :disabled="envoi || !peutAffecter" @click="affecter">
           <Loader2 v-if="envoi" class="animate-spin" /><UserCheck v-else />
           {{ saisieLibre ? 'Ajouter et affecter' : 'Affecter' }} {{ nombre || '' }} {{ libelleAffectation }}

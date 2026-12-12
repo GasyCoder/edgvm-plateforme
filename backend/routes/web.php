@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ProcesVerbalController;
 use App\Http\Controllers\Api\ProgrammeSeanceController;
 use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
+use App\Http\Controllers\Api\SoutenanceController;
 use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
 use App\Http\Controllers\VerificationAvisController;
@@ -46,6 +47,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/documents-ecole/{document}', [DocumentEcoleController::class, 'telecharger'])->name('documents-ecole.telecharger');
     Route::get('/diffusions/pieces/{piece}', [DiffusionController::class, 'telechargerPiece'])->name('diffusions.piece');
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
+    Route::get('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'telechargerPv'])->name('passages.pv-soutenance');
     Route::get('/avis-soutenance.pdf', [AvisSoutenanceController::class, 'pdf'])->name('soutenances.avis-pdf');
     Route::get('/seances/{seance}/programme.{format}', ProgrammeSeanceController::class)->whereIn('format', ['pdf', 'xlsx'])->name('seances.programme');
     Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');

@@ -239,6 +239,7 @@ class SeanceController extends Controller
         $seance = $passage->seance;
         $this->authorize('update', $seance);
         abort_if($passage->procesVerbal()->exists(), 409, 'Le PV d\'évaluation de ce passage est saisi : le passage ne peut plus être retiré.');
+        abort_if($passage->estSoutenue(), 409, 'Le résultat de cette soutenance est saisi dans les évaluations : le passage ne peut plus être retiré.');
         $passage->delete();
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Passage retiré.']);

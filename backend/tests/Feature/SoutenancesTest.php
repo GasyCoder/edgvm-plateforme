@@ -15,7 +15,9 @@ use App\Notifications\AnnonceSoutenance;
 use App\Notifications\ConvocationPassage;
 use App\Notifications\RappelDepotLivre;
 use App\Notifications\TransmissionLivreCommission;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 
 beforeEach(function (): void {
     $this->annee = anneeCourante();
@@ -349,4 +351,114 @@ it('keeps a thesis path already started editable, whatever the level', function 
 
     $this->actingAs($this->admin)->putJson(route('doctorants.these', $d2), ['lecture_le' => '2026-11-25', 'lecture_corrections' => 'aucune'])
         ->assertOk();
+});
+
+it('joins the notice to the announcement when it is complete, and says so', function (): void {
+    Notification::fake();
+    $passage = soutenanceAvecJury(doctorantSoutenance($this->equipe, 'PRET'), $this->equipe);
+    $lecteur = doctorantSoutenance($this->equipe, 'LECTEUR');
+
+    $this->actingAs($this->admin)->postJson(route('seances.annoncer', $passage->seance))->assertOk()->assertJsonPath('avis_joint', true);
+
+    Notification::assertSentTo($lecteur->user, AnnonceSoutenance::class, function (AnnonceSoutenance $notification) use ($lecteur): bool {
+        /* Comme dans la file d'attente : la notification est enregistrée, puis relue par le processus d'envoi */
+        $courriel = unserialize(serialize($notification))->toMail($lecteur->user);
+
+        return count($courriel->rawAttachments) === 1
+            && str_starts_with($courriel->rawAttachments[0]['name'], 'avis-soutenance-pret')
+            && str_starts_with($courriel->rawAttachments[0]['data'], '%PDF')
+            && str_contains((string) $courriel->render(), 'avis de soutenance est joint');
+    });
+});
+
+it('still announces a defense whose notice is incomplete, without the file', function (): void {
+    Notification::fake();
+    $passage = soutenanceAvecJury(doctorantSoutenance($this->equipe, 'PRET'), $this->equipe);
+    $passage->intervenants()->detach();
+
+    $this->actingAs($this->admin)->postJson(route('seances.annoncer', $passage->seance))->assertOk()->assertJsonPath('avis_joint', false);
+
+    Notification::assertSentTo($passage->doctorant->user, AnnonceSoutenance::class, fn (AnnonceSoutenance $n) => $n->toMail($passage->doctorant->user)->rawAttachments === []);
+});
+
+it('spaces out the announcement e-mails', function (): void {
+    Notification::fake();
+    $passage = soutenanceAvecJury(doctorantSoutenance($this->equipe, 'PRET'), $this->equipe);
+    doctorantSoutenance($this->equipe, 'LECTEUR');
+    $attentes = [];
+
+    $this->actingAs($this->admin)->postJson(route('seances.annoncer', $passage->seance))->assertOk();
+
+    foreach (User::query()->where('role', 'doctorant')->get() as $compte) {
+        Notification::assertSentTo($compte, AnnonceSoutenance::class, function (AnnonceSoutenance $n) use (&$attentes): bool {
+            $attentes[] = $n->delay['mail'];
+
+            return true;
+        });
+    }
+    expect(collect($attentes)->sort()->values()->all())->toBe([0, 3]);
+});
+
+/** Soutenance déjà tenue, prête à être évaluée. */
+function soutenanceTenue(Doctorant $doctorant, EquipeAccueil $equipe): Passage
+{
+    $passage = soutenanceAvecJury($doctorant, $equipe);
+    $passage->seance->update(['date' => today()->subDay()]);
+
+    return $passage->fresh();
+}
+
+it('lists the defenses to evaluate, then the evaluated ones, in the evaluations', function (): void {
+    $aSaisir = soutenanceTenue(doctorantSoutenance($this->equipe, 'TENUE'), $this->equipe);
+    soutenanceTenue(doctorantSoutenance($this->equipe, 'EVALUEE'), $this->equipe)->update(['mention' => 'tres_honorable', 'decision_observation' => 'Bravo.']);
+    soutenanceAvecJury(doctorantSoutenance($this->equipe, 'FUTURE'), $this->equipe)->seance->update(['date' => today()->addWeek()]);
+    soutenanceTenue(doctorantSoutenance($this->equipe, 'ANNULEE'), $this->equipe)->seance->update(['statut' => 'annulee']);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.soutenances'))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aSaisir->id)->assertJsonPath('data.0.titre', 'Plantes médicinales du Boeny')
+        ->assertJsonPath('compteurs', ['a_evaluer' => 1, 'evaluees' => 1]);
+    $this->getJson(route('evaluations.soutenances', ['suivi' => 'evaluees']))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.mention_libelle', 'Très honorable')->assertJsonPath('data.0.observation', 'Bravo.');
+    $this->getJson(route('evaluations.soutenances', ['recherche' => 'personne']))->assertOk()->assertJsonCount(0, 'data');
+    $this->getJson(route('evaluations.compte'))->assertJsonPath('data.soutenances', 1);
+    $this->getJson(route('evaluations.index'))->assertJsonPath('compteurs.soutenances', 1);
+
+    foreach ([$aSaisir->doctorant->user, User::factory()->membreEad($this->equipe)->create()] as $compte) {
+        $this->actingAs($compte)->getJson(route('evaluations.soutenances'))->assertForbidden();
+    }
+});
+
+it('keeps the signed report of the jury with the result, for the school only', function (): void {
+    Storage::fake('local');
+    $passage = soutenanceTenue(doctorantSoutenance($this->equipe, 'TENUE'), $this->equipe);
+    $deposer = fn (UploadedFile $f) => $this->post(route('passages.pv-soutenance.deposer', $passage), ['fichier' => $f], ['Accept' => 'application/json']);
+
+    $this->actingAs($this->admin);
+    $deposer(UploadedFile::fake()->create('pv.exe', 10))->assertUnprocessable()->assertJsonValidationErrors('fichier');
+    $deposer(UploadedFile::fake()->create('pv jury.pdf', 100, 'application/pdf'))->assertOk()->assertJsonPath('data.pv.nom', 'pv jury.pdf');
+    $premier = $passage->fresh()->pv_soutenance_chemin;
+    Storage::disk('local')->assertExists($premier);
+    $this->get(route('passages.pv-soutenance', $passage))->assertOk();
+
+    $deposer(UploadedFile::fake()->create('pv2.pdf', 100, 'application/pdf'))->assertOk();
+    Storage::disk('local')->assertMissing($premier);
+
+    foreach ([$passage->doctorant->user, User::factory()->membreEad($this->equipe)->create()] as $compte) {
+        $this->actingAs($compte)->getJson(route('passages.pv-soutenance', $passage))->assertForbidden();
+        $this->actingAs($compte)->postJson(route('passages.pv-soutenance.deposer', $passage))->assertForbidden();
+        $this->actingAs($compte)->deleteJson(route('passages.pv-soutenance.retirer', $passage))->assertForbidden();
+    }
+
+    $second = $passage->fresh()->pv_soutenance_chemin;
+    $this->actingAs($this->admin)->deleteJson(route('passages.pv-soutenance.retirer', $passage))->assertOk()->assertJsonPath('data.pv', null);
+    Storage::disk('local')->assertMissing($second);
+    $this->getJson(route('passages.pv-soutenance', $passage))->assertNotFound();
+});
+
+it('does not remove a defense whose result is recorded', function (): void {
+    $passage = soutenanceTenue(doctorantSoutenance($this->equipe, 'TENUE'), $this->equipe);
+    $passage->update(['mention' => 'honorable']);
+
+    $this->actingAs($this->admin)->deleteJson(route('passages.destroy', $passage))->assertConflict();
+    expect($passage->fresh())->not->toBeNull();
 });

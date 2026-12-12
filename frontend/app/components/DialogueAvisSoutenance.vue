@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, Presentation, TriangleAlert } from '@lucide/vue'
+import { FileText, Plus, Presentation, TriangleAlert } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -10,10 +10,11 @@ import type { LigneAvisSoutenance } from '~/types'
 
 /**
  * Avis de soutenance en PDF, une page par doctorant : on coche une ou plusieurs soutenances (celles d'une séance, si
- * `seance`). Un avis incomplet ne se coche pas : ce qui manque est écrit, avec un lien vers la séance.
+ * `seance`). Un avis incomplet ne se coche pas : ce qui manque se complète d'ici (`completer`), ou depuis la séance.
  */
-const props = defineProps<{ seance?: number, passages?: number[] }>()
+const props = defineProps<{ seance?: number, passages?: number[], surPlace?: boolean }>()
 const ouvert = defineModel<boolean>('open', { required: true })
+const emit = defineEmits<{ completer: [passage: number, quoi: 'jury' | 'lieu' | 'titre'] }>()
 const api = useApi()
 const LOT_MAX = 50
 
@@ -22,6 +23,17 @@ const erreur = ref('')
 const choix = ref<number[]>([])
 const signature = ref(true)
 const recherche = ref('')
+
+/* Sur la fiche de la séance, chaque manque ouvre directement la bonne fenêtre */
+const MANQUES: Record<string, { quoi: 'jury' | 'lieu' | 'titre', libelle: string }> = {
+  'Président du jury': { quoi: 'jury', libelle: 'Ajouter le président du jury' },
+  'Lieu': { quoi: 'lieu', libelle: 'Indiquer le lieu' },
+  'Titre de la thèse': { quoi: 'titre', libelle: 'Saisir le titre' },
+}
+function completer(ligne: LigneAvisSoutenance, manque: string) {
+  ouvert.value = false
+  emit('completer', ligne.id, MANQUES[manque]?.quoi ?? 'jury')
+}
 
 const prete = (l: LigneAvisSoutenance) => l.manques.length === 0
 watch(ouvert, async (o) => {
@@ -81,10 +93,15 @@ const adresse = computed(() => `/telechargements/avis-soutenance.pdf?${choix.val
                 <label :for="`avis-${l.id}`" class="block text-sm font-medium text-slate-800">{{ l.doctorant }}<span v-if="l.equipe" class="font-normal text-slate-500">, {{ l.equipe }}</span></label>
                 <p class="text-[0.8rem] text-slate-500">{{ formaterDate(l.date) }} à {{ l.heure }}{{ l.lieu ? `, ${l.lieu}` : '' }}</p>
                 <p v-if="l.titre" class="truncate text-[0.8rem] text-slate-500" :title="l.titre">{{ l.titre }}</p>
-                <p v-if="!prete(l)" class="mt-1 flex items-start gap-1.5 text-[0.8rem] text-sun-800">
-                  <TriangleAlert class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />
-                  <span>À compléter : {{ l.manques.join(', ').toLowerCase() }}. <NuxtLink v-if="l.seance_id !== seance" :to="`/seances/${l.seance_id}`" class="font-medium underline" @click="ouvert = false">Ouvrir la séance</NuxtLink></span>
-                </p>
+                <div v-if="!prete(l)" class="mt-1.5 grid gap-2">
+                  <p class="flex items-start gap-1.5 text-[0.8rem] text-sun-800">
+                    <TriangleAlert class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />
+                    <span>Avis impossible pour l'instant, il manque : {{ l.manques.join(', ').toLowerCase() }}. <NuxtLink v-if="!surPlace" :to="`/seances/${l.seance_id}`" class="font-medium underline" @click="ouvert = false">Compléter dans la séance</NuxtLink></span>
+                  </p>
+                  <div v-if="surPlace" class="flex flex-wrap gap-2">
+                    <Button v-for="m in l.manques" :key="m" size="sm" @click="completer(l, m)"><Plus /> {{ MANQUES[m]?.libelle ?? m }}</Button>
+                  </div>
+                </div>
                 <p v-else-if="!l.specialite" class="mt-0.5 text-[0.8rem] text-slate-400">Spécialité non indiquée (facultative).</p>
               </div>
             </li>

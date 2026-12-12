@@ -19,16 +19,29 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
  */
 #[Table('passages')]
-#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'ordre', 'convoque_le', 'convocation_empreinte'])]
+#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'pv_soutenance_chemin', 'pv_soutenance_nom', 'pv_soutenance_type', 'ordre', 'convoque_le', 'convocation_empreinte'])]
 class Passage extends Model
 {
     /** @use HasFactory<PassageFactory> */
     use HasFactory;
+
+    /** PV de soutenance signé : disque privé, formats et poids acceptés */
+    public const DISQUE = 'local';
+
+    public const PV_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
+
+    public const PV_TAILLE_MAX_KO = 10240;
+
+    protected static function booted(): void
+    {
+        static::deleted(fn (Passage $passage) => $passage->pv_soutenance_chemin ? Storage::disk(self::DISQUE)->delete($passage->pv_soutenance_chemin) : null);
+    }
 
     /**
      * @return BelongsTo<Seance, $this>
@@ -96,6 +109,27 @@ class Passage extends Model
     public function estSoutenue(): bool
     {
         return $this->mention !== null;
+    }
+
+    /**
+     * Soutenances déjà tenues (séance non annulée, aujourd'hui ou avant), à évaluer d'après le PV du jury.
+     *
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeSoutenancesTenues(Builder $requete): void
+    {
+        $requete->whereHas('seance', fn (Builder $seance) => $seance
+            ->where('type', TypeSeance::Soutenance->value)
+            ->where('statut', '!=', StatutSeance::Annulee->value)
+            ->whereDate('date', '<=', today()));
+    }
+
+    /**
+     * @param  Builder<Passage>  $requete
+     */
+    public function scopeSoutenancesAEvaluer(Builder $requete): void
+    {
+        $requete->soutenancesTenues()->whereNull('mention');
     }
 
     /**

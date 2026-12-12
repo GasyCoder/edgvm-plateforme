@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BellRing, ClipboardList, FileText, FolderOpen, GraduationCap, MailCheck, Search, Send, UserRound, X } from '@lucide/vue'
+import { Award, BellRing, ClipboardList, FileText, FolderOpen, GraduationCap, MailCheck, Search, Send, UserRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -8,9 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { Evaluation, Pagine } from '~/types'
 
 /*
- * Deux publics bien séparés :
+ * Trois publics bien séparés :
  * - Doctorants : résultats des PV d'évaluation (cloche et e-mail, fiche d'évaluation et lettre d'admission signées, directeur en copie), suites prévues par la fiche ;
- * - Candidats : décisions du jury sur les projets de thèse (évaluation, admission ou information).
+ * - Candidats : décisions du jury sur les projets de thèse (évaluation, admission ou information) ;
+ * - Soutenances : mention, remarques et PV signé du jury, à saisir une fois la thèse soutenue.
  * Un résultat ou une décision déjà envoyé se renvoie à tout moment.
  */
 definePageMeta({ roles: ['super_admin'] })
@@ -41,17 +42,20 @@ const filtres = computed(() => ({
 
 /* L'onglet Candidatures a sa propre recherche : elle ne filtre pas les compteurs des PV */
 const pourCandidatures = computed(() => filtres.value.onglet === 'candidatures')
+const pourSoutenances = computed(() => filtres.value.onglet === 'soutenances')
+/* Ces deux publics ont leur propre liste : la liste des PV ne suit plus l'adresse */
+const horsPv = computed(() => pourCandidatures.value || pourSoutenances.value)
 const { data, status, refresh } = useDonnees('evaluations', () => api<Pagine<Evaluation> & { compteurs: Record<string, number> }>('/api/evaluations', {
   query: {
-    onglet: pourCandidatures.value ? 'a_notifier' : filtres.value.onglet,
-    recherche: !pourCandidatures.value && filtres.value.recherche ? filtres.value.recherche : undefined,
+    onglet: horsPv.value ? 'a_notifier' : filtres.value.onglet,
+    recherche: !horsPv.value && filtres.value.recherche ? filtres.value.recherche : undefined,
     equipe: filtres.value.equipe !== 'toutes' ? filtres.value.equipe : undefined,
     niveau: filtres.value.niveau !== 'tous' ? filtres.value.niveau : undefined,
     avis: filtres.value.avis !== 'tous' ? filtres.value.avis : undefined,
     admis: filtres.value.admis !== 'tous' ? filtres.value.admis : undefined,
-    page: pourCandidatures.value ? 1 : filtres.value.page,
+    page: horsPv.value ? 1 : filtres.value.page,
   },
-}), { watch: [() => pourCandidatures.value ? 'candidatures' : JSON.stringify(route.query)] })
+}), { watch: [() => horsPv.value ? 'autres' : JSON.stringify(route.query)] })
 
 const PAR_DEFAUT: Record<string, string> = { onglet: 'a_notifier', equipe: 'toutes', niveau: 'tous', avis: 'tous', admis: 'tous' }
 function filtrer(valeurs: Record<string, string | number | undefined>) {
@@ -83,12 +87,13 @@ function choisirOnglet(onglet: string) {
 const PUBLICS = [
   { valeur: 'doctorants', libelle: 'Doctorants', icone: GraduationCap, aide: 'Résultats des PV d\'évaluation à envoyer, suites prévues par les fiches.' },
   { valeur: 'candidats', libelle: 'Candidats', icone: UserRound, aide: 'Décisions du jury sur les projets de thèse : évaluer, admettre ou informer.' },
+  { valeur: 'soutenances', libelle: 'Soutenances', icone: Award, aide: 'Thèses soutenues : mention, remarques et PV signé du jury.' },
 ] as const
-const publicActif = computed(() => pourCandidatures.value ? 'candidats' : 'doctorants')
-const aTraiter = computed(() => ({ doctorants: data.value?.compteurs.a_notifier, candidats: data.value?.compteurs.candidatures }))
-function choisirPublic(valeur: 'doctorants' | 'candidats') {
+const publicActif = computed(() => pourCandidatures.value ? 'candidats' : pourSoutenances.value ? 'soutenances' : 'doctorants')
+const aTraiter = computed(() => ({ doctorants: data.value?.compteurs.a_notifier, candidats: data.value?.compteurs.candidatures, soutenances: data.value?.compteurs.soutenances }))
+function choisirPublic(valeur: 'doctorants' | 'candidats' | 'soutenances') {
   if (valeur === publicActif.value) return
-  choisirOnglet(valeur === 'candidats' ? 'candidatures' : 'a_notifier')
+  choisirOnglet(valeur === 'candidats' ? 'candidatures' : valeur === 'soutenances' ? 'soutenances' : 'a_notifier')
 }
 
 const filtresActifs = computed(() => ['recherche', 'equipe', 'niveau', 'avis', 'admis'].some(cle => route.query[cle]))
@@ -129,20 +134,20 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
 
 <template>
   <div>
-    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats envoyés aux doctorants et décisions annoncées aux candidats.">
+    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats des doctorants, décisions sur les candidats et soutenances de thèse.">
       <template #actions>
-        <Button v-if="selection.length && !pourCandidatures" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} la sélection ({{ selection.length }})</Button>
+        <Button v-if="selection.length && !horsPv" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} la sélection ({{ selection.length }})</Button>
       </template>
     </EnTetePage>
 
-    <!-- Public : doctorants ou candidats -->
+    <!-- Public : doctorants, candidats ou soutenances -->
     <div class="mb-4">
-      <div class="grid grid-cols-2 gap-1 rounded-lg border border-gray-300 bg-white p-1 sm:inline-grid sm:min-w-96" role="group" aria-label="Public">
+      <div class="grid grid-cols-3 gap-1 rounded-lg border border-gray-300 bg-white p-1 sm:inline-grid sm:min-w-[32rem]" role="group" aria-label="Public">
         <button
           v-for="p in PUBLICS"
           :key="p.valeur"
           type="button"
-          class="flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition-colors"
+          class="flex items-center justify-center gap-2 rounded-md px-1.5 py-2 text-[0.8rem] font-semibold transition-colors max-sm:flex-col max-sm:gap-1 sm:px-4 sm:text-sm"
           :class="publicActif === p.valeur ? 'bg-brand-800 text-white' : 'text-slate-600 hover:bg-gray-100 hover:text-slate-900'"
           :aria-pressed="publicActif === p.valeur"
           @click="choisirPublic(p.valeur)"
@@ -156,6 +161,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
     </div>
 
     <CandidaturesEvaluations v-if="pourCandidatures" @change="apresEnvoi" />
+    <SoutenancesEvaluations v-else-if="pourSoutenances" @change="apresEnvoi" />
 
     <template v-else>
     <!-- Onglets des doctorants -->

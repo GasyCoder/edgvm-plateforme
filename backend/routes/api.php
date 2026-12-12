@@ -161,6 +161,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/seances/{seance}/convoquer', [SeanceController::class, 'convoquer'])->name('seances.convoquer');
     Route::get('/soutenances/avis', [AvisSoutenanceController::class, 'index'])->name('soutenances.avis');
     Route::post('/seances/{seance}/annoncer', [SoutenanceController::class, 'annoncer'])->name('seances.annoncer');
+    Route::post('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'deposerPv'])->name('passages.pv-soutenance.deposer');
+    Route::delete('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'retirerPv'])->name('passages.pv-soutenance.retirer');
     Route::put('/passages/{passage}/resultat', [SoutenanceController::class, 'resultat'])->name('passages.resultat');
     Route::put('/passages/{passage}', [SeanceController::class, 'modifierPassage'])->name('passages.update');
     Route::delete('/passages/{passage}', [SeanceController::class, 'supprimerPassage'])->name('passages.destroy');
@@ -190,6 +192,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::delete('/documents-ecole/{document}', [DocumentEcoleController::class, 'destroy'])->name('documents-ecole.destroy');
     Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/compte', [EvaluationController::class, 'compte'])->name('evaluations.compte');
+    Route::get('/evaluations/soutenances', [EvaluationController::class, 'soutenances'])->name('evaluations.soutenances');
     Route::get('/evaluations/candidatures', [EvaluationController::class, 'candidatures'])->name('evaluations.candidatures');
     Route::post('/evaluations/candidatures/renvoyer', [EvaluationController::class, 'renvoyerCandidatures'])->name('evaluations.candidatures.renvoyer');
     Route::get('/evaluations/destinataires', [EvaluationController::class, 'destinataires'])->name('evaluations.destinataires');

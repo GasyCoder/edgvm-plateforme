@@ -4,20 +4,55 @@ namespace App\Notifications;
 
 use App\Models\Passage;
 use App\Models\Seance;
+use App\Models\User;
+use App\Support\AvisSoutenance;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\TableauCourriel;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Collection;
 use Illuminate\Support\HtmlString;
 
 /**
  * À tous les doctorants inscrits : annonce d'une soutenance de thèse (doctorant, titre, date, heure, lieu, jury).
- * Dans la cloche et par e-mail.
+ * Dans la cloche et par e-mail, avec l'avis de soutenance signé en pièce jointe (celui des soutenances complètes).
  */
 class AnnonceSoutenance extends NotificationPlateforme
 {
     protected bool $parEmail = true;
 
     public function __construct(public Seance $seance) {}
+
+    public function toMail(User $notifiable): MailMessage
+    {
+        $courriel = parent::toMail($notifiable);
+        $completes = $this->completes();
+
+        return $completes->isEmpty()
+            ? $courriel
+            : $courriel->attachData(AvisSoutenance::pdf($completes, signature: true), AvisSoutenance::nomFichier($completes), ['mime' => 'application/pdf']);
+    }
+
+    protected function suiteCourriel(): ?string
+    {
+        return match ($this->completes()->count()) {
+            0 => null,
+            1 => 'L\'avis de soutenance est joint à cet e-mail, en PDF.',
+            default => 'Les avis de soutenance sont joints à cet e-mail, dans un même PDF.',
+        };
+    }
+
+    /**
+     * Soutenances dont l'avis peut être publié (titre, lieu, président du jury).
+     *
+     * @return Collection<int, Passage>
+     */
+    private function completes(): Collection
+    {
+        return $this->seance->loadMissing(['passages.doctorant.equipeAccueil', 'passages.intervenants'])->passages->toBase()
+            ->each(fn (Passage $passage) => $passage->setRelation('seance', $this->seance))
+            ->filter(fn (Passage $passage): bool => AvisSoutenance::manques($passage) === [])->values();
+    }
 
     protected function titre(): string
     {

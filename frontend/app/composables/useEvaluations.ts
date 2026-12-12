@@ -1,5 +1,5 @@
 /**
- * Pastille du menu : résultats d'évaluation à envoyer et candidatures à suivre, partagée par toute l'application
+ * Pastille du menu : résultats d'évaluation à envoyer, candidatures à suivre et soutenances à évaluer, partagée par toute l'application
  * et rechargée après chaque envoi, chaque PV enregistré ou chaque décision suivie.
  */
 export function useEvaluations() {
@@ -9,8 +9,8 @@ export function useEvaluations() {
   async function rafraichir() {
     if (!estSuperAdmin.value) return
     try {
-      const reponse = await useApi()<{ data: { a_notifier: number, candidatures: number } }>('/api/evaluations/compte')
-      compte.value = reponse.data.a_notifier + reponse.data.candidatures
+      const reponse = await useApi()<{ data: { a_notifier: number, candidatures: number, soutenances: number } }>('/api/evaluations/compte')
+      compte.value = reponse.data.a_notifier + reponse.data.candidatures + reponse.data.soutenances
     }
     catch {
       /* Simple indication : la pastille reste telle quelle. */
