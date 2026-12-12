@@ -80,6 +80,22 @@ const { status: chargement } = useAsyncData(`diffusion-brouillon-${id.value ?? '
 })
 const pret = computed(() => !id.value || chargement.value === 'success')
 
+/* Depuis la fiche d'un doctorant ou d'un candidat : l'e-mail lui est adressé */
+onMounted(async () => {
+  const doctorant = route.query.doctorant
+  if (id.value || typeof doctorant !== 'string' || !doctorant) return
+  try {
+    const { data } = await api<{ data: PersonneChoisie[] }>('/api/diffusions/personnes', { query: { doctorant } })
+    if (data.length) {
+      formulaire.cible = 'personnes'
+      personnes.value = data
+    }
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+})
+
 /* Séances à venir, pour un e-mail qui en parle */
 const { data: seances } = useAsyncData('diffusion-seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: 'a_venir' } })
   .then(r => r.data.filter(s => s.statut !== 'annulee')), { default: () => [] as Seance[], lazy: true })

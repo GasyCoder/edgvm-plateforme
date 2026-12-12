@@ -11,6 +11,7 @@ use App\Http\Requests\DiffusionRequest;
 use App\Http\Resources\DiffusionResource;
 use App\Jobs\EnvoyerDiffusion;
 use App\Models\Diffusion;
+use App\Models\Doctorant;
 use App\Models\PieceDiffusion;
 use App\Models\User;
 use App\Notifications\InformationEcole;
@@ -74,14 +75,22 @@ class DiffusionController extends Controller
     }
 
     /**
-     * Doctorants, candidats et membres d'équipe à choisir un à un.
+     * Doctorants, candidats et membres d'équipe à choisir un à un. « doctorant » (identifiant public de la fiche)
+     * donne cette seule personne, pour écrire depuis sa fiche.
      */
     public function personnes(Request $request): JsonResponse
     {
         $this->authorize('create', Diffusion::class);
         $texte = trim($request->string('recherche')->toString());
 
-        return response()->json(['data' => mb_strlen($texte) < 2 ? [] : DestinatairesDiffusion::rechercher(mb_substr($texte, 0, 100))
+        if ($request->filled('doctorant')) {
+            $id = Doctorant::query()->where('uuid', $request->string('doctorant')->toString())->value('id');
+            $trouvees = DestinatairesDiffusion::choisies($id ? ["doctorant:{$id}"] : [])->filter(fn (array $p): bool => $p['email'] !== '');
+        } else {
+            $trouvees = mb_strlen($texte) < 2 ? collect() : DestinatairesDiffusion::rechercher(mb_substr($texte, 0, 100));
+        }
+
+        return response()->json(['data' => $trouvees
             ->map(fn (array $personne): array => array_intersect_key($personne, array_flip(['cle', 'type', 'nom', 'email', 'detail'])))->values()]);
     }
 

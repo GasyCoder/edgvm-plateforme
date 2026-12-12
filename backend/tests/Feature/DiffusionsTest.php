@@ -322,3 +322,12 @@ it('asks for at least one person before sending to chosen people', function (): 
     $this->actingAs(superAdmin())->postJson(route('diffusions.envoyer', brouillon(['cible' => 'personnes', 'personnes' => []])))
         ->assertUnprocessable()->assertJsonValidationErrors('personnes');
 });
+
+it('prepares an e-mail to one doctoral student from their file', function (): void {
+    $candidat = Doctorant::factory()->create(['statut' => 'candidat', 'user_id' => User::factory()->doctorant()->inactif()]);
+
+    $this->actingAs(superAdmin())->getJson(route('diffusions.personnes', ['doctorant' => $candidat->uuid]))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.cle', "doctorant:{$candidat->id}")->assertJsonPath('data.0.type', 'candidat');
+    $this->actingAs(superAdmin())->getJson(route('diffusions.personnes', ['doctorant' => 'inconnu']))->assertOk()->assertJsonCount(0, 'data');
+    $this->actingAs(doctorantActif()->user)->getJson(route('diffusions.personnes', ['doctorant' => $candidat->uuid]))->assertForbidden();
+});

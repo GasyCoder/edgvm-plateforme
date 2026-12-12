@@ -132,6 +132,9 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           <a :href="doctorant.url_carte" target="_blank" rel="noopener"><IdCard /> Carte de doctorat</a>
         </Button>
         <Button v-if="!doctorant.est_candidat" @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
+        <Button v-if="estSuperAdmin && doctorant.email" variant="outline" as-child>
+          <NuxtLink :to="{ path: '/messages/ecrire', query: { doctorant: doctorant.id } }"><Mail /> Envoyer un e-mail</NuxtLink>
+        </Button>
         <Button v-if="doctorant.est_candidat && estSuperAdmin" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer</Button>
       </div>
     </div>
