@@ -333,3 +333,10 @@ it('prints the signer title in bold above the signature', function (): void {
         ->toContain('<div class="fonction-signataire">Le Directeur,</div>')
         ->toMatch('/\.fonction-signataire \{[^}]*font-weight: bold/');
 });
+
+it('no longer says the doctoral evaluation sheet is joined to the file', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+
+    expect(ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->value('corps'))->not->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
+        ->and(ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->value('corps'))->toContain('(Cette fiche sera jointe au dossier du Doctorant)');
+});
