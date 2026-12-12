@@ -40,7 +40,7 @@ const { data, status } = useAsyncData('tableau-de-bord', () => api<{ data: Table
   lazy: true,
   immediate: !estDoctorant.value,
 })
-useHead({ title: estDoctorant.value ? 'Mon dossier' : 'Tableau de bord' })
+useHead({ title: estDoctorant.value ? 'Accueil' : 'Tableau de bord' })
 
 /* Couleurs validées (validate_palette.js, surface blanche) : niveaux D1 vert clair, D2 bleu, D3 vert forêt, dérogation or */
 const NIVEAUX = [
@@ -125,7 +125,7 @@ const carte = 'rounded-md border border-gray-300 bg-white p-4 sm:p-5'
 </script>
 
 <template>
-  <FicheDoctorant v-if="estDoctorant && utilisateur?.doctorant_id" :id="utilisateur.doctorant_id" />
+  <AccueilDoctorant v-if="estDoctorant && utilisateur?.doctorant_id" />
 
   <EtatVide v-else-if="estDoctorant" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
 

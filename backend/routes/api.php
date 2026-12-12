@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\LienTelechargementController;
 use App\Http\Controllers\Api\MembreEquipeController;
 use App\Http\Controllers\Api\ModeleActeController;
+use App\Http\Controllers\Api\MonEspaceController;
 use App\Http\Controllers\Api\NotificationController;
 use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PhotoDoctorantController;
@@ -72,6 +73,8 @@ Route::get('/application', [ReglagesApplicationController::class, 'public'])->na
 Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): void {
     Route::post('/deconnexion', [AuthentificationController::class, 'deconnexion'])->name('deconnexion');
     Route::get('/moi', [AuthentificationController::class, 'moi'])->name('moi');
+    Route::post('/moi/guide', [MonEspaceController::class, 'guideVu'])->name('moi.guide');
+    Route::get('/mon-espace', [MonEspaceController::class, 'show'])->name('mon-espace');
     Route::post('/moi/photo', [PhotoUtilisateurController::class, 'enregistrerMienne'])->name('moi.photo');
     Route::delete('/moi/photo', [PhotoUtilisateurController::class, 'supprimerMienne'])->name('moi.photo.supprimer');
     Route::get('/moi/deux-facteurs', [DeuxFacteursController::class, 'etat'])->name('deux-facteurs.etat');

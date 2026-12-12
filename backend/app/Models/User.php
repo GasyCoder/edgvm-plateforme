@@ -42,6 +42,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'derniere_connexion_le' => 'datetime',
+            'guide_vu_le' => 'datetime',
             'deux_facteurs_secret' => 'encrypted',
             'deux_facteurs_active_le' => 'datetime',
             'deux_facteurs_secours' => 'encrypted:array',

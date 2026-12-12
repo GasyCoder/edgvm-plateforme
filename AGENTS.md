@@ -121,6 +121,7 @@ Règles métier :
 - Style sobre et « humain » : pas de décor superflu (filets, motifs, dégradés, effets), pas de textes longs. L'utilisateur a déjà refusé un rendu jugé « trop IA ».
 - Mobile d'abord : menu en bas de l'écran sur mobile + menu hamburger toujours présent.
 - Notifications toast en **bas à droite**. Squelettes de chargement cohérents avec la page attendue.
+- Espace doctorant, comme une application : accueil en tuiles (`AccueilDoctorant`, un seul appel `GET /api/mon-espace`), une tuile par menu avec la même icône que le menu ; dossier complet sur `/mon-dossier` ; retour « Accueil » en haut des pages (`RetourAccueil` dans `EnTetePage`). Guide de bienvenue en bulles (`GuideBienvenue`, cibles repérées par `data-guide`), lancé seul une fois (`users.guide_vu_le`, `POST /api/moi/guide`), « Revoir le guide » sur l'accueil.
 
 ### Notifications
 

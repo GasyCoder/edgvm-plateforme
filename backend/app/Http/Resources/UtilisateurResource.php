@@ -28,6 +28,7 @@ class UtilisateurResource extends JsonResource
             'deux_facteurs' => $this->resource->deuxFacteursActive(),
             'role' => $this->role->value,
             'role_libelle' => $this->role->libelle(),
+            'guide_vu' => ($this->resource->getAttributes()['guide_vu_le'] ?? null) !== null,
             'doctorant_id' => $this->whenLoaded('doctorant', fn () => $this->doctorant?->uuid),
             'equipes' => EquipeAccueilResource::collection($this->whenLoaded('equipesAccueil')),
         ];

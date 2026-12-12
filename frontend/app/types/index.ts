@@ -55,8 +55,21 @@ export interface Utilisateur {
   role_libelle: string
   photo_url: string | null
   deux_facteurs: boolean
+  /** Guide de bienvenue de l'espace doctorant déjà vu ou passé */
+  guide_vu: boolean
   doctorant_id: string | null
   equipes: Equipe[]
+}
+
+/** Résumé de l'accueil du doctorant (« /api/mon-espace ») : une ligne par tuile. */
+export interface MonEspace {
+  doctorant: { id: string, nom_complet: string, matricule: string, statut: string, statut_libelle: string, equipe: string | null, sujet_these: string | null, niveau: string | null, annee: string | null }
+  paiements: { du: number, paye: number, reste: number, en_retard: number, statut: 'rien_a_payer' | 'solde' | 'en_retard' | 'partiel' | 'a_venir', statut_libelle: string }
+  seances: { a_venir: number, prochaine: { id: number, intitule: string, date: string, heure: string, lieu: string | null, mon_passage: boolean } | null }
+  actes: { valides: number, dernier: { titre: string, delivre_le: string } | null }
+  demandes_en_cours: number
+  documents: number
+  notifications_non_lues: number
 }
 
 export interface Compte {

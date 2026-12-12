@@ -63,7 +63,7 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
         </button>
       </div>
       <div class="sans-barre flex-1 overflow-y-auto overflow-x-hidden">
-        <NavigationLiens :compact="replie" @choisi="menuMobile = false" />
+        <NavigationLiens data-guide="menu" :compact="replie" @choisi="menuMobile = false" />
       </div>
       <button
         type="button"
@@ -96,7 +96,7 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
             Année universitaire <span class="font-semibold text-slate-700">{{ anneeCourante.libelle }}</span>
           </p>
           <div class="ms-auto flex items-center gap-1 sm:gap-3">
-            <ClocheNotifications />
+            <span data-guide="notifications" class="rounded-full"><ClocheNotifications /></span>
             <MenuUtilisateur />
           </div>
         </div>
@@ -120,7 +120,7 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
     </div>
 
     <!-- Menu rapide en bas (mobile et tablette) -->
-    <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[var(--bas-securise)] xl:hidden" aria-label="Menu rapide">
+    <nav data-guide="menu-bas" class="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[var(--bas-securise)] xl:hidden" aria-label="Menu rapide">
       <ul class="grid" :style="{ gridTemplateColumns: `repeat(${liensDuBas.length}, minmax(0, 1fr))` }">
         <li v-for="lien in liensDuBas" :key="lien.libelle">
           <NuxtLink
