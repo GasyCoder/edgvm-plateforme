@@ -72,7 +72,21 @@ it('gives the school the programme of a session as a PDF and as an Excel file', 
     expect(feuilleExcel($excel->streamedContent()))
         ->toContain('Séminaire doctoral de décembre')->toContain('Jeudi 10 décembre 2026')->toContain('Amphi A')
         ->toContain('08:00')->toContain('08:30')->toContain('RABE Aina')->toContain('EAD 1')
-        ->toContain('Les lémuriens & la forêt sèche')->toContain('Pr RAKOTO Jean')->toContain('Pr ZAFY Hery');
+        ->toContain('Les lémuriens & la forêt sèche')->toContain('Pr RAKOTO Jean')->toContain('Modération')
+        ->not->toContain('Pr ZAFY Hery')->not->toContain('Jury');
+});
+
+it('shows only the moderators, never the jury, outside a defence', function (): void {
+    $premier = programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $second = programmer($this->seance, 'Soa', '08:30', '09:00');
+    foreach ([$premier, $second] as $passage) {
+        intervenir($passage, 'RAKOTO Jean', RoleIntervenant::Moderateur);
+    }
+    intervenir($premier, 'ZAFY Hery', RoleIntervenant::Jury);
+
+    $html = ProgrammeSeance::pour($this->seance, $this->admin)->html();
+
+    expect($html)->toContain('Modération')->toContain('Pr RAKOTO Jean')->not->toContain('Jury')->not->toContain('ZAFY');
 });
 
 it('lists the passages in order, with their breaks, and the thesis subject when none was typed', function (): void {
@@ -214,6 +228,6 @@ it('lays the Excel programme out as a readable sheet: centred titles, nothing fr
     $feuille = feuilleExcel(file_get_contents(ProgrammeSeance::pour($this->seance, $this->admin)->excel()));
     preg_match('/<row r="(\d+)" ht="(\d+)"[^>]*><c r="A\1" s="\d+"><v>1</', $feuille, $ligne);
 
-    expect($feuille)->toContain('<mergeCell ref="A1:I1"/>')->toContain('horizontalCentered="1"')->not->toContain('state="frozen"')
+    expect($feuille)->toContain('<mergeCell ref="A1:H1"/>')->toContain('horizontalCentered="1"')->not->toContain('state="frozen"')
         ->and((int) $ligne[2])->toBeGreaterThan(80);
 });

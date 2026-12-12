@@ -63,7 +63,7 @@
     @endforeach
 </table>
 
-@php($colonnes = 5 + ($candidats ? 0 : 1) + ($comite_par_passage ? ($soutenance ? 1 : 2) : 0))
+@php($colonnes = 5 + ($candidats ? 0 : 1) + ($comite_par_passage ? 1 : 0))
 <table class="programme">
     <thead>
         <tr>
@@ -74,8 +74,7 @@
             <th class="etroit">Équipe</th>
             <th>{{ $candidats ? 'Projet de thèse' : 'Sujet' }}</th>
             @if ($comite_par_passage)
-                @unless ($soutenance)<th class="comite">Modération</th>@endunless
-                <th class="comite">Jury</th>
+                <th class="comite">{{ $soutenance ? 'Jury' : 'Modération' }}</th>
             @endif
         </tr>
     </thead>
@@ -92,8 +91,7 @@
                     <td class="etroit">{{ $ligne['equipe'] }}</td>
                     <td>{{ $ligne['sujet'] }}</td>
                     @if ($comite_par_passage)
-                        @unless ($soutenance)<td class="comite">{{ $ligne['moderation'] }}</td>@endunless
-                        <td class="comite">{{ $ligne['jury'] }}</td>
+                        <td class="comite">{{ $soutenance ? $ligne['jury'] : $ligne['moderation'] }}</td>
                     @endif
                 </tr>
             @endif

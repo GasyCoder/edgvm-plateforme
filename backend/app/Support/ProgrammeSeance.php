@@ -236,8 +236,8 @@ class ProgrammeSeance
             'niveau' => $candidats ? null : ['titre' => 'Niveau', 'largeur' => 12, 'centre' => true],
             'equipe' => ['titre' => 'Équipe', 'largeur' => 11, 'centre' => true],
             'sujet' => ['titre' => $candidats ? 'Projet de thèse' : 'Sujet', 'largeur' => 52],
-            'moderation' => $soutenance ? null : ['titre' => 'Modération', 'largeur' => 28],
-            'jury' => ['titre' => 'Jury', 'largeur' => $soutenance ? 44 : 28],
+            'moderation' => $soutenance ? null : ['titre' => 'Modération', 'largeur' => 32],
+            'jury' => $soutenance ? ['titre' => 'Jury', 'largeur' => 44] : null,
         ]);
 
         return FichierExcel::ecrireClasseur([[
@@ -280,7 +280,8 @@ class ProgrammeSeance
     }
 
     /**
-     * Mêmes modérateurs et même jury pour tous les passages : dits une seule fois, au-dessus du tableau.
+     * Mêmes modérateurs (ou, pour une soutenance, même jury) pour tous les passages : dits une seule fois, au-dessus du tableau.
+     * Hors soutenance, la fiche ne nomme que les modérateurs : le jury n'y figure pas.
      *
      * @param  Collection<int, array<string, mixed>>  $lignes
      * @return array<string, string>
@@ -290,12 +291,11 @@ class ProgrammeSeance
         $passages = $lignes->where('pause', false);
         $moderations = $passages->pluck('moderation')->unique();
         $jurys = $passages->pluck('jury')->unique();
-        if ($passages->count() < 2 || $moderations->count() > 1 || $jurys->count() > 1) {
+        $soutenance = $this->seance->estSoutenance();
+        if ($passages->count() < 2 || ($soutenance ? $jurys : $moderations)->count() > 1) {
             return [];
         }
 
-        return $this->seance->estSoutenance()
-            ? ['Jury' => $jurys->first()]
-            : ['Modération' => $moderations->first(), 'Jury' => $jurys->first()];
+        return $soutenance ? ['Jury' => $jurys->first()] : ['Modération' => $moderations->first()];
     }
 }
