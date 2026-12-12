@@ -1,0 +1,231 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\RoleIntervenant;
+use App\Enums\StatutSeance;
+use App\Models\Passage;
+use App\Models\Seance;
+use App\Models\User;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/**
+ * Fiche de programme d'une séance, à afficher ou à distribuer : en PDF (A4 paysage, en-tête officiel) et en Excel.
+ * Seulement ce qui s'annonce publiquement : jamais de matricule, de coordonnées ni de paiement.
+ * Un membre d'équipe n'y trouve que les passages qu'il voit dans la plateforme : la fiche est alors un extrait.
+ */
+class ProgrammeSeance
+{
+    /** Intervalle à partir duquel l'attente entre deux passages devient une ligne « Pause » (minutes) */
+    private const PAUSE_AFFICHEE = 10;
+
+    private const A_DESIGNER = 'À désigner';
+
+    /**
+     * @param  Collection<int, Passage>  $passages
+     */
+    private function __construct(private readonly Seance $seance, public readonly Collection $passages, private readonly bool $extrait) {}
+
+    public static function pour(Seance $seance, User $user): self
+    {
+        $seance->load(['anneeUniversitaire', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants']);
+        $visibles = $seance->passagesVisiblesPour($user);
+
+        return new self($seance, $visibles, $visibles->count() < $seance->passages->count());
+    }
+
+    public function estExtrait(): bool
+    {
+        return $this->extrait;
+    }
+
+    /** « 08:00 à 10:30 » */
+    public function horaire(): string
+    {
+        return $this->passages->min('debut')?->format('H:i').' à '.$this->passages->max('fin')?->format('H:i');
+    }
+
+    /** Ce qu'il faut savoir avant de distribuer la fiche. */
+    public function mention(): ?string
+    {
+        return match ($this->seance->statut) {
+            StatutSeance::Brouillon => 'Programme provisoire',
+            StatutSeance::Annulee => 'Séance annulée',
+            default => null,
+        };
+    }
+
+    /**
+     * Passages dans l'ordre, avec une ligne pour chaque vraie pause. Un extrait n'a pas de pause :
+     * l'intervalle y est le plus souvent le passage d'un autre doctorant.
+     *
+     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: string, jury: string}>
+     */
+    public function lignes(): Collection
+    {
+        $lignes = collect();
+        $precedent = null;
+
+        foreach ($this->passages->values() as $index => $passage) {
+            $attente = $precedent ? (int) $precedent->fin->diffInMinutes($passage->debut) : 0;
+            if (! $this->extrait && $attente >= self::PAUSE_AFFICHEE && $attente > (int) $this->seance->pause) {
+                $lignes->push($this->ligne(null, $precedent->fin->format('H:i'), $passage->debut->format('H:i'), ['nom' => 'Pause']));
+            }
+            $lignes->push($this->ligne($index + 1, $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
+                'nom' => $passage->doctorant->nomComplet(),
+                'niveau' => (string) $passage->doctorant->inscriptionCourante?->niveauAffiche(),
+                'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
+                'sujet' => (string) ($passage->sujet ?: $passage->doctorant->sujet_these),
+                'moderation' => $passage->nomsIntervenants([RoleIntervenant::Moderateur]),
+                'jury' => $this->jury($passage),
+            ]));
+            $precedent = $passage;
+        }
+
+        return $lignes;
+    }
+
+    /**
+     * Séance, date, horaire, lieu... dans l'ordre d'affichage, sans les valeurs vides.
+     *
+     * @return array<string, string>
+     */
+    public function informations(): array
+    {
+        $nombre = $this->passages->count();
+        $qui = $this->seance->pourCandidats() ? 'candidat' : 'doctorant';
+
+        return array_filter([
+            'Date' => Str::ucfirst($this->seance->date->locale('fr')->translatedFormat('l j F Y')),
+            'Horaire' => $this->horaire(),
+            'Lieu' => (string) $this->seance->lieu,
+            'Type de séance' => $this->seance->type->libelle(),
+            'Année universitaire' => (string) $this->seance->anneeUniversitaire?->libelle,
+            'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage',
+        ], fn (string $valeur) => $valeur !== '');
+    }
+
+    public function nomFichier(string $format): string
+    {
+        return 'programme-'.Str::limit(Str::slug($this->seance->titre), 80, '').'-'.$this->seance->date->toDateString().'.'.$format;
+    }
+
+    public function html(): string
+    {
+        $lignes = $this->lignes();
+        $commun = $this->comiteCommun($lignes);
+
+        return view('seances.programme', [
+            'seance' => $this->seance,
+            'titre' => $this->seance->titre,
+            'mention' => $this->mention(),
+            'extrait' => $this->extrait,
+            'informations' => $this->informations(),
+            'comite' => $commun,
+            'lignes' => $lignes,
+            'candidats' => $this->seance->pourCandidats(),
+            'soutenance' => $this->seance->estSoutenance(),
+            'comite_par_passage' => $commun === [],
+            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+            'ville' => ReglagesActes::texte('ville'),
+            'fait_le' => GabaritActe::dateLongue(now()),
+            'fonction' => ReglagesActes::texte('signataire_fonction'),
+            'directeur' => ReglagesApplication::directeurAvecGrade(),
+        ])->render();
+    }
+
+    public function pdf(): string
+    {
+        $pdf = Pdf::loadHTML($this->html())
+            ->setPaper('a4', 'landscape')
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica']);
+        $pdf->render();
+
+        $dompdf = $pdf->getDomPDF();
+        $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
+
+        return $pdf->output();
+    }
+
+    /**
+     * Écrit le classeur dans un fichier temporaire et renvoie son chemin.
+     */
+    public function excel(): string
+    {
+        $candidats = $this->seance->pourCandidats();
+        $soutenance = $this->seance->estSoutenance();
+        $lignes = [
+            1 => [ReglagesApplication::texte('ecole.universite').', '.ReglagesApplication::texte('ecole.nom')],
+            2 => ['Programme : '.$this->seance->titre],
+        ];
+        $numero = 3;
+        foreach (array_filter([$this->mention(), $this->extrait ? self::texteExtrait() : null]) as $avis) {
+            $lignes[$numero++] = [$avis];
+        }
+        foreach ($this->informations() as $libelle => $valeur) {
+            $lignes[$numero++] = [$libelle.' : '.$valeur];
+        }
+
+        $entete = $numero + 1;
+        $rangee = fn (array $colonnes): array => array_values(array_filter($colonnes, fn (mixed $valeur) => $valeur !== false));
+        $lignes[$entete] = $rangee(['N°', 'Début', 'Fin', $candidats ? 'Candidat' : 'Doctorant', $candidats ? false : 'Niveau', 'Équipe', 'Sujet', $soutenance ? false : 'Modération', 'Jury']);
+        $libres = range(1, $entete - 1);
+        foreach ($this->lignes() as $index => $ligne) {
+            $lignes[$entete + 1 + $index] = $rangee([$ligne['numero'], $ligne['debut'], $ligne['fin'], $ligne['nom'], $candidats ? false : $ligne['niveau'], $ligne['equipe'], $ligne['sujet'], $soutenance ? false : $ligne['moderation'], $ligne['jury']]);
+        }
+
+        return FichierExcel::ecrireClasseur([[
+            'nom' => 'Programme', 'lignes' => $lignes, 'entete' => $entete, 'gras' => [1, 2], 'libres' => $libres, 'a_imprimer' => true,
+        ]]);
+    }
+
+    public static function texteExtrait(): string
+    {
+        return 'Extrait : passages de vos doctorants et ceux où vous intervenez.';
+    }
+
+    /**
+     * @param  array<string, string>  $valeurs
+     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: string, jury: string}
+     */
+    private function ligne(?int $numero, string $debut, string $fin, array $valeurs): array
+    {
+        $pause = $numero === null;
+
+        return [
+            'pause' => $pause, 'numero' => $numero, 'debut' => $debut, 'fin' => $fin, 'nom' => $valeurs['nom'],
+            'niveau' => $valeurs['niveau'] ?? '', 'equipe' => $valeurs['equipe'] ?? '', 'sujet' => $valeurs['sujet'] ?? '',
+            'moderation' => ($valeurs['moderation'] ?? '') ?: ($pause ? '' : self::A_DESIGNER),
+            'jury' => ($valeurs['jury'] ?? '') ?: ($pause ? '' : self::A_DESIGNER),
+        ];
+    }
+
+    /** Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle. */
+    private function jury(Passage $passage): string
+    {
+        return $this->seance->estSoutenance() ? $passage->juryDecrit() : $passage->nomsIntervenants([RoleIntervenant::Jury]);
+    }
+
+    /**
+     * Mêmes modérateurs et même jury pour tous les passages : dits une seule fois, au-dessus du tableau.
+     *
+     * @param  Collection<int, array<string, mixed>>  $lignes
+     * @return array<string, string>
+     */
+    private function comiteCommun(Collection $lignes): array
+    {
+        $passages = $lignes->where('pause', false);
+        $moderations = $passages->pluck('moderation')->unique();
+        $jurys = $passages->pluck('jury')->unique();
+        if ($passages->count() < 2 || $moderations->count() > 1 || $jurys->count() > 1) {
+            return [];
+        }
+
+        return $this->seance->estSoutenance()
+            ? ['Jury' => $jurys->first()]
+            : ['Modération' => $moderations->first(), 'Jury' => $jurys->first()];
+    }
+}

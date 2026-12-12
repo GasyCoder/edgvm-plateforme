@@ -50,12 +50,8 @@ class ImportExportDoctorantsController extends Controller
         $this->authorize('create', Doctorant::class);
         $request->validate(['annee' => ['required', 'integer', Rule::exists('annees_universitaires', 'id')]]);
         $annee = AnneeUniversitaire::query()->findOrFail($request->integer('annee'));
-        $chemin = FichierExcel::ecrireClasseur(ListeMinistere::feuilles($annee));
 
-        return response()->streamDownload(function () use ($chemin): void {
-            readfile($chemin);
-            @unlink($chemin);
-        }, "liste-ministere-{$annee->libelle}.xlsx", ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+        return FichierExcel::envoyer(FichierExcel::ecrireClasseur(ListeMinistere::feuilles($annee)), "liste-ministere-{$annee->libelle}.xlsx");
     }
 
     /**

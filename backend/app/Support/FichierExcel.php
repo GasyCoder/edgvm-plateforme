@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
@@ -18,8 +19,14 @@ class FichierExcel
      */
     public static function telecharger(string $nomFichier, array $entetes, iterable $lignes, string $nomFeuille = 'Feuille 1'): StreamedResponse
     {
-        $chemin = self::ecrire($entetes, $lignes, $nomFeuille);
+        return self::envoyer(self::ecrire($entetes, $lignes, $nomFeuille), $nomFichier);
+    }
 
+    /**
+     * Envoie un classeur déjà écrit, puis efface le fichier temporaire.
+     */
+    public static function envoyer(string $chemin, string $nomFichier): StreamedResponse
+    {
         return response()->streamDownload(function () use ($chemin): void {
             readfile($chemin);
             @unlink($chemin);
@@ -45,9 +52,10 @@ class FichierExcel
     /**
      * Classeur de plusieurs feuilles. Chaque feuille donne ses lignes indexées par numéro de ligne Excel (des lignes
      * peuvent manquer), la ligne d'en-tête (en gras sur fond vert, figée), les lignes en gras, et si les nombres
-     * prennent le séparateur de milliers.
+     * prennent le séparateur de milliers. « libres » : lignes de titre, sans effet sur la largeur des colonnes.
+     * « a_imprimer » : A4 paysage, toutes les colonnes sur la page, cellules bordées où les textes longs passent à la ligne.
      *
-     * @param  array<int, array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool}>  $feuilles
+     * @param  array<int, array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool, libres?: array<int, int>, a_imprimer?: bool}>  $feuilles
      */
     public static function ecrireClasseur(array $feuilles): string
     {
@@ -96,13 +104,15 @@ class FichierExcel
             .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
             .'<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
             .'<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F5132"/><bgColor indexed="64"/></patternFill></fill></fills>'
-            .'<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+            .'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+            .'<border><left style="thin"><color rgb="FFB9C2BD"/></left><right style="thin"><color rgb="FFB9C2BD"/></right><top style="thin"><color rgb="FFB9C2BD"/></top><bottom style="thin"><color rgb="FFB9C2BD"/></bottom><diagonal/></border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="4">'
+            .'<cellXfs count="5">'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             .'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
             .'<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             .'<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
             .'</cellXfs>'
             .'</styleSheet>');
 
@@ -112,13 +122,15 @@ class FichierExcel
     }
 
     /**
-     * @param  array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool}  $feuille
+     * @param  array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool, libres?: array<int, int>, a_imprimer?: bool}  $feuille
      */
     private static function feuille(array $feuille): string
     {
         $entete = $feuille['entete'] ?? null;
         $gras = $feuille['gras'] ?? [];
-        $milliers = $feuille['milliers'] ?? true;
+        $aImprimer = $feuille['a_imprimer'] ?? false;
+        $milliers = ! $aImprimer && ($feuille['milliers'] ?? true);
+        $libres = $feuille['libres'] ?? [];
         $lignes = $feuille['lignes'];
         ksort($lignes);
 
@@ -131,14 +143,23 @@ class FichierExcel
             $style = match (true) {
                 $numero === $entete => 1,
                 in_array($numero, $gras, true) => 3,
+                $aImprimer && ! in_array($numero, $libres, true) => 4,
                 default => 0,
             };
+            $mesurees = $largeurs;
             $rangees[] = self::rangee($numero, array_values($valeurs), $largeurs, $style, $milliers);
+            if (in_array($numero, $libres, true)) {
+                $largeurs = $mesurees;
+            }
             $derniere = max($derniere, $numero);
             $colonnesMax = max($colonnesMax, count($valeurs));
         }
 
-        $colonnes = collect($largeurs)->map(fn (int $largeur, int $index) => sprintf('<col min="%1$d" max="%1$d" width="%2$d" customWidth="1"/>', $index + 1, min(max($largeur + 2, 8), 60)))->implode('');
+        $largeurs = array_map(fn (int $largeur): int => $aImprimer ? min(max($largeur + 2, 5), 48) : min(max($largeur + 2, 8), 60), $largeurs);
+        $colonnes = collect($largeurs)->map(fn (int $largeur, int $index) => sprintf('<col min="%1$d" max="%1$d" width="%2$d" customWidth="1"/>', $index + 1, $largeur))->implode('');
+        if ($aImprimer) {
+            $rangees = self::ajusterHauteurs($rangees, $lignes, $largeurs, [$entete, ...$libres]);
+        }
         $vue = $entete !== null
             ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="'.$entete.'" topLeftCell="A'.($entete + 1).'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
             : '';
@@ -148,11 +169,35 @@ class FichierExcel
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .($aImprimer ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '')
             .$vue
             .($colonnes !== '' ? '<cols>'.$colonnes.'</cols>' : '')
             .'<sheetData>'.implode('', $rangees).'</sheetData>'
             .$filtre
+            .($aImprimer ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '')
             .'</worksheet>';
+    }
+
+    /**
+     * Hauteur de chaque ligne d'après son texte le plus long : tous les tableurs ne la calculent pas à l'ouverture.
+     *
+     * @param  array<int, string>  $rangees
+     * @param  array<int, array<int, mixed>>  $lignes
+     * @param  array<int, int>  $largeurs
+     * @param  array<int, ?int>  $exceptions
+     * @return array<int, string>
+     */
+    private static function ajusterHauteurs(array $rangees, array $lignes, array $largeurs, array $exceptions): array
+    {
+        foreach (array_keys($lignes) as $rang => $numero) {
+            if (in_array($numero, $exceptions, true)) {
+                continue;
+            }
+            $hauteur = collect(array_values($lignes[$numero]))->map(fn (mixed $valeur, int $index): int => count(explode("\n", wordwrap(Str::ascii((string) $valeur), max($largeurs[$index] - 3, 1), "\n", true))))->max();
+            $rangees[$rang] = str_replace('<row r="'.$numero.'">', '<row r="'.$numero.'" ht="'.(15 * $hauteur + 3).'" customHeight="1">', $rangees[$rang]);
+        }
+
+        return $rangees;
     }
 
     /**
@@ -187,6 +232,8 @@ class FichierExcel
             $largeurs[$index] = max($largeurs[$index] ?? 0, mb_strlen((string) $valeur) + (is_int($valeur) || is_float($valeur) ? 3 : 0));
 
             if ($valeur === null || $valeur === '') {
+                $cellules .= $style === 4 ? '<c r="'.$reference.'" s="4"/>' : '';
+
                 continue;
             }
 

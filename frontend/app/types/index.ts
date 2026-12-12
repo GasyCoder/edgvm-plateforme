@@ -428,7 +428,7 @@ export interface Seance {
   convocations_envoyees_le: string | null
   passages_count?: number
   passages?: PassageSeance[]
-  peut: { modifier: boolean }
+  peut: { modifier: boolean, telecharger_programme: boolean }
 }
 
 export type AvisEvaluation = 'valide' | 'non_valide' | 'valide_sous_reserve'

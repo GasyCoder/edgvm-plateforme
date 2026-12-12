@@ -21,6 +21,12 @@ class SeancePolicy
         return $user->estSuperAdmin() || Seance::query()->whereKey($seance->id)->visiblesPour($user)->exists();
     }
 
+    /** Fiche de programme (PDF, Excel) : un doctorant a déjà son passage à l'écran et dans sa convocation. */
+    public function programme(User $user, Seance $seance): bool
+    {
+        return ! $user->estDoctorant() && $this->view($user, $seance);
+    }
+
     public function create(User $user): bool
     {
         return $user->estSuperAdmin();

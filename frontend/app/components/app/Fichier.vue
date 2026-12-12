@@ -12,6 +12,7 @@ const couleur = computed(() => {
   if (props.pale) return '#98a3ae'
   if (extension.value === 'PDF') return '#d8342c'
   if (['JPG', 'JPEG', 'PNG', 'WEBP', 'IMG'].includes(extension.value)) return '#1f8a5b'
+  if (['XLS', 'XLSX', 'CSV'].includes(extension.value)) return '#1d7044'
   if (['DOC', 'DOCX'].includes(extension.value)) return '#2566c4'
   return '#6a7582'
 })

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\PhotoDoctorantController;
 use App\Http\Controllers\Api\PhotoUtilisateurController;
 use App\Http\Controllers\Api\PieceJointeController;
 use App\Http\Controllers\Api\ProcesVerbalController;
+use App\Http\Controllers\Api\ProgrammeSeanceController;
 use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\InterfaceController;
@@ -40,6 +41,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/pieces/{piece}', [PieceJointeController::class, 'telecharger'])->name('pieces.telecharger');
     Route::get('/documents-ecole/{document}', [DocumentEcoleController::class, 'telecharger'])->name('documents-ecole.telecharger');
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
+    Route::get('/seances/{seance}/programme.{format}', ProgrammeSeanceController::class)->whereIn('format', ['pdf', 'xlsx'])->name('seances.programme');
     Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');
     Route::get('/seances/{seance}/fiches-candidature.pdf', [CandidatController::class, 'fiches'])->name('seances.fiches-candidature');
     Route::get('/fiches-candidature.pdf', [CandidatController::class, 'fichesEvaluation'])->name('candidats.fiches-evaluation');

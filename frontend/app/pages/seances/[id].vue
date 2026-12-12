@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ClipboardCheck, Clock, Loader2, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Download, Loader2, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -194,6 +194,8 @@ const fichesImprimables = computed(() => !!seance.value?.fiches_evaluation)
 function imprimerFiches(ids: number[] = []) {
   window.open(`/telechargements/seances/${seance.value!.id}/fiches-evaluation.pdf${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
 }
+/* Fiche de programme de la séance, d'après les passages placés */
+const telechargerProgramme = (format: 'pdf' | 'xlsx') => window.open(`/telechargements/seances/${seance.value!.id}/programme.${format}`, '_blank', 'noopener')
 const dialoguePv = ref(false)
 const passagePv = ref<PassageSeance | null>(null)
 function ouvrirPv(passage: PassageSeance) {
@@ -243,28 +245,39 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             </div>
           </div>
         </div>
-        <div v-if="gerer" class="flex flex-wrap gap-2">
-          <Button variant="outline" class="bg-white" @click="dialogueSeance = true"><Pencil /> Modifier</Button>
-          <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
-          <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
-          <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
-            <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
-          </Button>
-          <Button :disabled="!passages.length || occupe" @click="confirmationConvocation = true">
-            <Send /> Envoyer les convocations
-            <span v-if="aEnvoyer" class="rounded-full bg-white/20 px-1.5 text-xs font-bold tabular-nums">{{ aEnvoyer }}</span>
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger as-child><Button variant="outline" size="icon" class="bg-white" aria-label="Plus d'actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem :disabled="!passages.length" @select="recalculer()"><RefreshCw /> Recalculer les horaires</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem class="text-destructive" @select="confirmationFin = true">
-                <template v-if="seance.convocations_envoyees_le"><Ban /> Annuler la séance</template>
-                <template v-else><Trash2 /> Supprimer la séance</template>
-              </DropdownMenuItem>
+        <div v-if="gerer || seance.peut.telecharger_programme" class="flex flex-wrap gap-2">
+          <DropdownMenu v-if="seance.peut.telecharger_programme">
+            <DropdownMenuTrigger as-child>
+              <Button variant="outline" class="bg-white" :disabled="!passages.length"><Download /> Fiche de programme <ChevronDown class="size-4 text-slate-400" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem @select="telechargerProgramme('pdf')"><AppFichier nom="programme.pdf" class="!h-7 !w-6" /> PDF, à imprimer ou afficher</DropdownMenuItem>
+              <DropdownMenuItem @select="telechargerProgramme('xlsx')"><AppFichier nom="programme.xlsx" class="!h-7 !w-6" /> Excel, modifiable</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <template v-if="gerer">
+            <Button variant="outline" class="bg-white" @click="dialogueSeance = true"><Pencil /> Modifier</Button>
+            <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
+            <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
+              <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
+            </Button>
+            <Button :disabled="!passages.length || occupe" @click="confirmationConvocation = true">
+              <Send /> Envoyer les convocations
+              <span v-if="aEnvoyer" class="rounded-full bg-white/20 px-1.5 text-xs font-bold tabular-nums">{{ aEnvoyer }}</span>
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child><Button variant="outline" size="icon" class="bg-white" aria-label="Plus d'actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem :disabled="!passages.length" @select="recalculer()"><RefreshCw /> Recalculer les horaires</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem class="text-destructive" @select="confirmationFin = true">
+                  <template v-if="seance.convocations_envoyees_le"><Ban /> Annuler la séance</template>
+                  <template v-else><Trash2 /> Supprimer la séance</template>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </template>
         </div>
       </header>
 
@@ -291,7 +304,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
 
         <EtatVide v-if="!passages.length" :icone="UserPlus" titre="Aucun passage" :texte="gerer ? 'Programmez des doctorants : ils se placent à la suite, à partir de l\'heure de début.' : undefined" class="border-none" />
 
-        <div v-else class="overflow-x-auto">
+        <div v-else class="relative overflow-x-auto">
           <table class="w-full border-collapse" :class="occupe ? 'opacity-60' : ''">
             <thead>
               <tr>

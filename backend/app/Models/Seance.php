@@ -12,6 +12,7 @@ use Database\Factories\SeanceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -118,6 +119,25 @@ class Seance extends Model
             ->whereHas('doctorant', fn (Builder $d) => $d->whereIn('equipe_accueil_id', $user->idsEquipesSuivies()))
             ->orWhereHas('intervenants', fn (Builder $m) => $m->where('email', $user->email)))
             ->orWhere($annoncee));
+    }
+
+    /**
+     * Passages que ce compte a le droit de lire : un doctorant, le sien ; un membre d'équipe, ceux de ses doctorants
+     * et ceux où il intervient. Une soutenance annoncée est publique : tous ses passages sont visibles.
+     *
+     * @return Collection<int, Passage>
+     */
+    public function passagesVisiblesPour(User $user): Collection
+    {
+        $equipes = $user->estMembreEad() ? array_map('intval', $user->idsEquipesSuivies()) : [];
+        $publique = $this->estSoutenance() && $this->annoncee_le !== null;
+
+        return $this->passages->each->setRelation('seance', $this)->filter(fn (Passage $passage): bool => match (true) {
+            $publique, $user->estSuperAdmin() => true,
+            $user->estDoctorant() => $passage->doctorant_id === $user->doctorant?->id,
+            default => in_array($passage->doctorant->equipe_accueil_id, $equipes, true)
+                || $passage->intervenants->contains(fn (MembreEquipe $membre) => $membre->email && $membre->email === $user->email),
+        })->values();
     }
 
     /** « Séminaire doctoral de décembre », ou « État d'avancement, EAD 1 » si le titre ne dit pas déjà le type. */
