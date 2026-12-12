@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\CommissionLectureController;
 use App\Http\Controllers\Api\CompteController;
 use App\Http\Controllers\Api\DemandeDocumentController;
 use App\Http\Controllers\Api\DeuxFacteursController;
+use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DoctorantController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\DossierTheseController;
@@ -221,6 +222,17 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/paiements/statistiques', [PaiementController::class, 'statistiques'])->name('paiements.statistiques');
     Route::post('/paiements/{paiement}/annuler', [PaiementController::class, 'annuler'])->name('paiements.annuler');
     Route::post('/paiements/{paiement}/justificatif', [PaiementController::class, 'justificatif'])->name('paiements.justificatif');
+
+    // E-mails de l'École aux doctorants et aux membres d'équipe (modification en POST : elle peut porter des fichiers)
+    Route::get('/diffusions', [DiffusionController::class, 'index'])->name('diffusions.index');
+    Route::get('/diffusions/destinataires', [DiffusionController::class, 'destinataires'])->name('diffusions.destinataires');
+    Route::post('/diffusions', [DiffusionController::class, 'store'])->name('diffusions.store');
+    Route::get('/diffusions/{diffusion}', [DiffusionController::class, 'show'])->name('diffusions.show');
+    Route::post('/diffusions/{diffusion}', [DiffusionController::class, 'update'])->name('diffusions.update');
+    Route::delete('/diffusions/{diffusion}', [DiffusionController::class, 'destroy'])->name('diffusions.destroy');
+    Route::post('/diffusions/{diffusion}/essai', [DiffusionController::class, 'essai'])->middleware('throttle:10,1')->name('diffusions.essai');
+    Route::post('/diffusions/{diffusion}/envoyer', [DiffusionController::class, 'envoyer'])->middleware('throttle:10,1')->name('diffusions.envoyer');
+    Route::post('/diffusions/{diffusion}/relancer', [DiffusionController::class, 'relancer'])->middleware('throttle:10,1')->name('diffusions.relancer');
 
     // Cloche
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');

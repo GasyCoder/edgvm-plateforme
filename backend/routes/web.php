@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\ActeController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CarteDoctoratController;
+use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
@@ -41,6 +42,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/cartes-doctorat.pdf', [CarteDoctoratController::class, 'lot'])->name('doctorants.cartes');
     Route::get('/pieces/{piece}', [PieceJointeController::class, 'telecharger'])->name('pieces.telecharger');
     Route::get('/documents-ecole/{document}', [DocumentEcoleController::class, 'telecharger'])->name('documents-ecole.telecharger');
+    Route::get('/diffusions/pieces/{piece}', [DiffusionController::class, 'telechargerPiece'])->name('diffusions.piece');
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
     Route::get('/seances/{seance}/programme.{format}', ProgrammeSeanceController::class)->whereIn('format', ['pdf', 'xlsx'])->name('seances.programme');
     Route::get('/seances/{seance}/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fiches'])->name('seances.fiches-evaluation');

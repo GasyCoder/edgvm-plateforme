@@ -106,7 +106,7 @@ scripts/construire.sh
 - `theses` : `doctorant_id`, `titre`, `resume`, `mots_cles`, `statut` (`en_cours`, `soutenue`), `date_soutenance`, `pdf` ; `these_encadrants` (directeur, codirecteur) ; `jury_membres`.
 - `suivis` : étapes d'avancement (comité de suivi, séminaire, publication, rapport annuel) avec date, avis et pièce jointe.
 - `actes` : `type`, `numero` unique (`EDGVM/2026/000123`), `doctorant_id`, `inscription_id`, `code_verification`, `fichier`, `delivre_par`, `delivre_le`, `annule_le`.
-- `notifications` (table Laravel) + `diffusions` (message envoyé à un groupe : tous les doctorants, un niveau, une équipe).
+- `notifications` (table Laravel) + `diffusions` (e-mail de l'École à un groupe, voir « E-mails de l'École »).
 
 Règles métier :
 
@@ -137,6 +137,14 @@ Canaux : plateforme (base de données), e-mail, SMS, WhatsApp. Voir le skill `ed
 Les numéros sont en E.164. SMS et WhatsApp passent par des canaux maison derrière une interface, avec un pilote `log` en local et dans les tests (aucun envoi réel hors production).
 
 E-mails : toute notification part de `App\Support\Courriel::message()` (objet suivi de « EDGVM », titre, réponse vers le contact de l'École) et du gabarit `resources/views/vendor/mail` (logos, coordonnées, version texte). Les coordonnées viennent de Paramètres > Application (`ecole.contact_email`, `ecole.contact_telephone`, `ecole.adresse`, `ecole.site`) : jamais en dur. Un e-mail donne les faits précis (date, heure, lieu, montant, échéance) et une seule action.
+
+## E-mails de l'École (menu « E-mails »)
+
+- `super_admin` écrit un e-mail (`DiffusionController`, pages `/messages`, `/messages/ecrire`, `/messages/{id}`) : « En lien avec » (`SujetDiffusion` ; pour une séance, date, heure et lieu ajoutés), objet, texte (`EditeurTexte courriel`, liens http, https et mailto gardés par `NettoyeurHtml::nettoyer(..., liens: true)`), 5 pièces jointes au plus et 10 Mo en tout (`diffusion_pieces`, disque privé, `/telechargements/diffusions/pieces/{id}`).
+- Destinataires (`CibleDiffusion` : doctorants, membres, les deux), filtres équipe et niveau : `App\Support\DestinatairesDiffusion` (doctorants actifs au compte actif ; répertoire `membres_equipe` avec e-mail, plus les comptes `membre_ead` absents du répertoire ; une adresse reçoit un seul e-mail). Le nombre de personnes et celles sans adresse s'affichent avant l'envoi.
+- Brouillon modifiable (POST multipart, `pieces_gardees`), essai à sa seule adresse, envoi confirmé et une seule fois (verrou, 409 ensuite) : `diffusion_destinataires` garde nom et adresse du jour, cloche aussitôt pour les comptes, puis `App\Jobs\EnvoyerDiffusion` envoie un e-mail toutes les 3 secondes (relancé, il n'écrit jamais deux fois) et note envoyé ou échec ; « Relancer les échecs ». Un e-mail envoyé ne se modifie ni ne se supprime.
+- Un destinataire avec un compte lit le message et ses pièces sur `/messages/{id}` (`DiffusionPolicy`) ; jamais un brouillon, jamais le message d'un autre.
+- Menu : la section « Administration » est repliée dans un seul bouton (`SECTIONS_REPLIABLES` dans `useNavigation`, état gardé dans le navigateur, ouverte seule sur une de ses pages).
 
 ## Créer mon accès (activation par code)
 

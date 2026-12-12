@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, House, ClipboardCheck, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
+import { CalendarDays, CalendarRange, House, ClipboardCheck, Mail, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { NomIcone } from '~/components/app/Icone.vue'
 import type { Role } from '~/types'
@@ -18,6 +18,9 @@ export interface LienNavigation {
   badge?: 'anomalies' | 'evaluations' | 'demandes'
 }
 
+/** Sections du menu repliées dans un seul bouton */
+const SECTIONS_REPLIABLES = ['Administration']
+
 const LIENS: LienNavigation[] = [
   { libelle: 'Tableau de bord', court: 'Accueil', vers: '/', icone: LayoutDashboard, roles: ['super_admin', 'membre_ead'], section: 'Pilotage', enBas: true },
   { libelle: 'Accueil', vers: '/', icone: House, image: 'accueil', roles: ['doctorant'], section: 'Mon espace', enBas: true },
@@ -28,6 +31,7 @@ const LIENS: LienNavigation[] = [
   { libelle: "Équipes d'accueil", court: 'Équipes', vers: '/equipes', icone: Network, roles: ['super_admin', 'membre_ead'], section: 'Gestion' },
   { libelle: "Membres d'équipe", court: 'Membres', vers: '/membres-equipe', icone: Contact, roles: ['super_admin'], section: 'Gestion' },
   { libelle: 'Séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['super_admin', 'membre_ead'], section: 'Communication' },
+  { libelle: 'E-mails', vers: '/messages', icone: Mail, roles: ['super_admin'], section: 'Communication' },
   { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },
   { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, image: 'seances', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true },
@@ -56,7 +60,7 @@ export function useNavigation() {
     for (const lien of liens.value) {
       groupes.set(lien.section, [...(groupes.get(lien.section) ?? []), lien])
     }
-    return [...groupes.entries()].map(([titre, elements]) => ({ titre, liens: elements }))
+    return [...groupes.entries()].map(([titre, elements]) => ({ titre, liens: elements, repliable: SECTIONS_REPLIABLES.includes(titre) }))
   })
   const liensDuBas = computed(() => {
     const enBas = liens.value.filter(lien => lien.enBas)

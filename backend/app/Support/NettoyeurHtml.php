@@ -8,7 +8,7 @@ use DOMNode;
 
 /**
  * Garde seulement la mise en forme utile aux actes (paragraphes, gras, listes, alignement) :
- * aucun script, lien, image ou style libre ne passe.
+ * aucun script, image ou style libre ne passe. Les liens (http, https, mailto) ne sont gardés que pour un e-mail (« liens »).
  */
 class NettoyeurHtml
 {
@@ -16,7 +16,7 @@ class NettoyeurHtml
 
     private const A_SUPPRIMER = ['script', 'style', 'iframe', 'object', 'embed', 'link', 'meta', 'img', 'svg', 'math', 'form', 'input', 'button', 'textarea', 'select'];
 
-    public static function nettoyer(string $html): string
+    public static function nettoyer(string $html, bool $liens = false): string
     {
         if (trim($html) === '') {
             return '';
@@ -32,7 +32,7 @@ class NettoyeurHtml
             return '';
         }
 
-        self::parcourir($racine);
+        self::parcourir($racine, $liens);
 
         $resultat = '';
         foreach (iterator_to_array($racine->childNodes) as $enfant) {
@@ -42,7 +42,7 @@ class NettoyeurHtml
         return trim($resultat);
     }
 
-    private static function parcourir(DOMNode $noeud): void
+    private static function parcourir(DOMNode $noeud, bool $liens): void
     {
         foreach (iterator_to_array($noeud->childNodes) as $enfant) {
             if ($enfant->nodeType === XML_COMMENT_NODE || $enfant->nodeType === XML_PI_NODE) {
@@ -63,7 +63,19 @@ class NettoyeurHtml
                 continue;
             }
 
-            self::parcourir($enfant);
+            self::parcourir($enfant, $liens);
+
+            $adresse = trim($enfant->getAttribute('href'));
+            if ($liens && $balise === 'a' && preg_match('#^(https?://|mailto:)[^\s]+$#i', $adresse)) {
+                foreach (iterator_to_array($enfant->attributes) as $attribut) {
+                    $enfant->removeAttribute($attribut->nodeName);
+                }
+                $enfant->setAttribute('href', $adresse);
+                $enfant->setAttribute('target', '_blank');
+                $enfant->setAttribute('rel', 'noopener noreferrer');
+
+                continue;
+            }
 
             if (! in_array($balise, self::BALISES, true)) {
                 while ($enfant->firstChild) {

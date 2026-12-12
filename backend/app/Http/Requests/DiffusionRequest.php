@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Enums\CibleDiffusion;
+use App\Enums\StatutSeance;
+use App\Enums\SujetDiffusion;
+use App\Models\Diffusion;
+use App\Models\PieceDiffusion;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+/**
+ * Brouillon d'un e-mail de l'École : l'objet et le texte ne sont exigés qu'à l'envoi (`Diffusion::manques()`).
+ * `pieces` : nouveaux fichiers ; `pieces_gardees` : ceux déjà enregistrés à conserver.
+ */
+class DiffusionRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        $diffusion = $this->route('diffusion');
+
+        return $diffusion instanceof Diffusion ? $this->user()->can('update', $diffusion) : $this->user()->can('create', Diffusion::class);
+    }
+
+    /**
+     * @return array<string, array<int, mixed>>
+     */
+    public function rules(): array
+    {
+        return [
+            'objet' => ['nullable', 'string', 'max:150'],
+            'contenu' => ['nullable', 'string', 'max:50000'],
+            'sujet' => ['required', Rule::enum(SujetDiffusion::class)],
+            'seance_id' => ['nullable', 'integer', Rule::exists('seances', 'id')->where(fn (Builder $q) => $q->where('statut', '!=', StatutSeance::Annulee->value))],
+            'cible' => ['required', Rule::enum(CibleDiffusion::class)],
+            'equipe_accueil_id' => ['nullable', 'integer', Rule::exists('equipes_accueil', 'id')],
+            'niveau' => ['nullable', Rule::in(['D1', 'D2', 'D3', 'derogation'])],
+            'pieces' => ['nullable', 'array', 'max:'.PieceDiffusion::NOMBRE_MAX],
+            'pieces.*' => ['file', 'mimes:'.implode(',', PieceDiffusion::EXTENSIONS), 'max:'.PieceDiffusion::TAILLE_TOTALE_KO],
+            'pieces_gardees' => ['nullable', 'array'],
+            'pieces_gardees.*' => ['integer'],
+        ];
+    }
+
+    /**
+     * Nombre et poids de toutes les pièces, anciennes et nouvelles.
+     *
+     * @return array<int, callable>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $diffusion = $this->route('diffusion');
+            $gardees = $diffusion instanceof Diffusion ? $diffusion->pieces()->whereKey((array) $this->input('pieces_gardees', []))->get() : collect();
+            $nouvelles = collect((array) $this->file('pieces', []))->filter(fn (mixed $fichier) => $fichier instanceof UploadedFile && $fichier->isValid());
+
+            if ($gardees->count() + $nouvelles->count() > PieceDiffusion::NOMBRE_MAX) {
+                $validator->errors()->add('pieces', PieceDiffusion::NOMBRE_MAX.' pièces jointes au plus.');
+            } elseif ($gardees->sum('taille') + $nouvelles->sum(fn (UploadedFile $fichier) => $fichier->getSize()) > PieceDiffusion::TAILLE_TOTALE_KO * 1024) {
+                $validator->errors()->add('pieces', 'Pièces jointes trop lourdes : 10 Mo au plus en tout.');
+            }
+        }];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'objet.max' => 'Objet trop long (150 caractères au plus).',
+            'contenu.max' => 'Message trop long.',
+            'sujet.required' => 'Précisez ce que concerne l\'e-mail.',
+            'seance_id.exists' => 'Cette séance n\'existe plus ou est annulée.',
+            'cible.required' => 'Choisissez les destinataires.',
+            'pieces.max' => PieceDiffusion::NOMBRE_MAX.' pièces jointes au plus.',
+            'pieces.*.mimes' => 'Pièces acceptées : PDF, Word, Excel, PowerPoint, JPG et PNG.',
+            'pieces.*.max' => 'Pièce jointe trop lourde (10 Mo au plus).',
+            'pieces.*.uploaded' => 'Une pièce jointe n\'a pas pu être reçue (elle dépasse peut-être 10 Mo).',
+        ];
+    }
+}

@@ -43,7 +43,12 @@ class Courriel
      */
     public static function enTexte(string $html): string
     {
-        $texte = (string) preg_replace(['#<br\s*/?>\n?#i', '#</t[dh]>\s*<t[dh][^>]*>#i', '#</tr>|</p>#i'], ["\n", ' : ', "\n"], $html);
+        $html = (string) preg_replace_callback('#<a [^>]*href="([^"]+)"[^>]*>(.*?)</a>#is', function (array $lien): string {
+            $adresse = (string) preg_replace('/^mailto:/i', '', $lien[1]);
+
+            return trim(strip_tags($lien[2])) === $adresse ? $adresse : $lien[2].' ('.$adresse.')';
+        }, (string) preg_replace('#\s*<li[^>]*>(?:\s*<p[^>]*>)?#i', "\n- ", $html));
+        $texte = (string) preg_replace(['#<br\s*/?>\n?#i', '#</t[dh]>\s*<t[dh][^>]*>#i', '#</tr>|</p>|</[uo]l>|</h[1-6]>#i'], ["\n", ' : ', "\n"], $html);
 
         return trim((string) preg_replace(['/\*\*(.+?)\*\*/', '/^# /m', "/\n{3,}/"], ['$1', '', "\n\n"], strip_tags($texte)));
     }

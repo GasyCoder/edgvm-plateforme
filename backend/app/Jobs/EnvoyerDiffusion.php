@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Enums\StatutEnvoi;
+use App\Models\DestinataireDiffusion;
+use App\Notifications\InformationEcole;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Notification;
+use Throwable;
+
+/**
+ * Envoie un e-mail de l'École à une personne et note le résultat. Relancé, il n'écrit jamais deux fois à la même.
+ */
+class EnvoyerDiffusion implements ShouldQueue
+{
+    use Queueable;
+
+    /** Un e-mail toutes les 3 secondes : un envoi en rafale passe pour du courrier indésirable */
+    public const INTERVALLE_SECONDES = 3;
+
+    public int $tries = 3;
+
+    /** @var array<int, int> */
+    public array $backoff = [60, 300];
+
+    public function __construct(public int $destinataireId) {}
+
+    /**
+     * @param  iterable<int>  $destinataires
+     */
+    public static function etaler(iterable $destinataires): void
+    {
+        $rang = 0;
+
+        foreach ($destinataires as $id) {
+            self::dispatch($id)->delay(now()->addSeconds($rang++ * self::INTERVALLE_SECONDES));
+        }
+    }
+
+    public function handle(): void
+    {
+        $destinataire = DestinataireDiffusion::query()->with(['diffusion.pieces', 'diffusion.seance', 'user'])->find($this->destinataireId);
+
+        if ($destinataire === null || $destinataire->statut === StatutEnvoi::Envoye) {
+            return;
+        }
+
+        Notification::route('mail', $destinataire->email)
+            ->notifyNow(new InformationEcole($destinataire->diffusion, $destinataire->nom, avecBouton: (bool) $destinataire->user?->actif));
+
+        $destinataire->update(['statut' => StatutEnvoi::Envoye, 'envoye_le' => now(), 'erreur' => null]);
+    }
+
+    public function failed(?Throwable $exception): void
+    {
+        DestinataireDiffusion::query()->whereKey($this->destinataireId)->where('statut', '!=', StatutEnvoi::Envoye->value)->update([
+            'statut' => StatutEnvoi::Echec->value,
+            'erreur' => in_array($exception?->getCode(), [550, 551, 552, 553, 554], true) ? 'Adresse refusée par la messagerie' : 'Envoi impossible, à relancer',
+        ]);
+    }
+}

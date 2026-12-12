@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, List, ListOrdered, Redo2, Underline, Undo2 } from '@lucide/vue'
+import { AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, Italic, Link2, List, ListOrdered, Redo2, Underline, Undo2 } from '@lucide/vue'
 import TextAlign from '@tiptap/extension-text-align'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 
 /**
  * Éditeur du texte des actes : gras, italique, souligné, alignement, listes. Les variables s'insèrent avec `inserer()`.
+ * `courriel` : texte d'un e-mail (police de l'écran, liens permis).
  */
+const props = defineProps<{ courriel?: boolean, libelle?: string }>()
 const modele = defineModel<string>({ required: true })
 
 const editeur = useEditor({
   content: modele.value,
   extensions: [
-    StarterKit.configure({ heading: { levels: [2, 3] }, link: false, code: false, codeBlock: false, horizontalRule: false, blockquote: false, strike: false }),
+    StarterKit.configure({ heading: { levels: [2, 3] }, link: props.courriel ? { openOnClick: false, autolink: true, defaultProtocol: 'https', protocols: ['mailto'] } : false, code: false, codeBlock: false, horizontalRule: false, blockquote: false, strike: false }),
     TextAlign.configure({ types: ['paragraph', 'heading'], alignments: ['left', 'center', 'right', 'justify'] }),
   ],
-  editorProps: { attributes: { class: 'texte-acte min-h-[22rem] px-6 py-5 outline-none sm:px-10' } },
+  editorProps: { attributes: { 'class': props.courriel ? 'texte-courriel min-h-[16rem] px-4 py-4 outline-none sm:px-5' : 'texte-acte min-h-[22rem] px-6 py-5 outline-none sm:px-10', 'aria-label': props.libelle ?? 'Texte', 'role': 'textbox', 'aria-multiline': 'true' } },
   onUpdate: ({ editor }) => { modele.value = editor.getHTML() },
 })
 
@@ -27,6 +29,19 @@ function inserer(texte: string) {
   editeur.value?.chain().focus().insertContent(texte).run()
 }
 defineExpose({ inserer })
+
+/* Lien d'un e-mail : adresse saisie sous la barre d'outils */
+const saisieLien = ref<string | null>(null)
+function ouvrirLien() {
+  saisieLien.value = (editeur.value?.getAttributes('link').href as string | undefined) ?? 'https://'
+}
+function appliquerLien() {
+  const adresse = (saisieLien.value ?? '').trim()
+  const chaine = editeur.value?.chain().focus().extendMarkRange('link')
+  if (!adresse || adresse === 'https://') chaine?.unsetLink().run()
+  else chaine?.setLink({ href: /^(https?:\/\/|mailto:)/i.test(adresse) ? adresse : adresse.includes('@') ? `mailto:${adresse}` : `https://${adresse}` }).run()
+  saisieLien.value = null
+}
 
 const boutons = computed(() => {
   const e = editeur.value
@@ -46,6 +61,7 @@ const boutons = computed(() => {
     [
       { icone: List, libelle: 'Liste à puces', actif: e.isActive('bulletList'), action: () => e.chain().focus().toggleBulletList().run() },
       { icone: ListOrdered, libelle: 'Liste numérotée', actif: e.isActive('orderedList'), action: () => e.chain().focus().toggleOrderedList().run() },
+      ...(props.courriel ? [{ icone: Link2, libelle: 'Lien', actif: e.isActive('link'), action: ouvrirLien }] : []),
     ],
     [
       { icone: Undo2, libelle: 'Annuler', actif: false, action: () => e.chain().focus().undo().run() },
@@ -75,6 +91,12 @@ const boutons = computed(() => {
         </button>
       </template>
     </div>
+    <form v-if="saisieLien !== null" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2" @submit.prevent="appliquerLien">
+      <label for="adresse-lien" class="text-sm text-slate-600">Adresse du lien</label>
+      <input id="adresse-lien" v-model="saisieLien" type="text" inputmode="url" class="h-8 min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 text-sm outline-none focus:border-brand-400" placeholder="https://..." @keydown.esc.prevent="saisieLien = null">
+      <button type="submit" class="h-8 rounded-md bg-brand-700 px-3 text-sm font-medium text-white hover:bg-brand-800">Appliquer</button>
+      <button type="button" class="h-8 rounded-md px-2 text-sm text-slate-600 hover:bg-white" @click="saisieLien = null">Annuler</button>
+    </form>
     <EditorContent :editor="editeur" />
   </div>
 </template>

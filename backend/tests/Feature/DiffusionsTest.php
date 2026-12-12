@@ -1,0 +1,269 @@
+<?php
+
+use App\Enums\NiveauDoctorat;
+use App\Enums\StatutEnvoi;
+use App\Enums\StatutSeance;
+use App\Jobs\EnvoyerDiffusion;
+use App\Models\Diffusion;
+use App\Models\Doctorant;
+use App\Models\EquipeAccueil;
+use App\Models\Inscription;
+use App\Models\MembreEquipe;
+use App\Models\Seance;
+use App\Models\User;
+use App\Notifications\InformationEcole;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+
+beforeEach(function (): void {
+    Storage::fake('local');
+});
+
+/**
+ * @param  array<string, mixed>  $champs
+ */
+function brouillon(array $champs = []): Diffusion
+{
+    return Diffusion::query()->create([
+        'objet' => 'Réunion de rentrée',
+        'contenu' => '<p>Tous les doctorants sont attendus.</p>',
+        'sujet' => 'information',
+        'cible' => 'doctorants',
+        'statut' => 'brouillon',
+        ...$champs,
+    ]);
+}
+
+function doctorantActif(?EquipeAccueil $equipe = null): Doctorant
+{
+    return Doctorant::factory()->when($equipe, fn ($f) => $f->dansEquipe($equipe))->create();
+}
+
+it('lets the school write a draft with attachments', function (): void {
+    $reponse = $this->actingAs(superAdmin())->post(route('diffusions.store'), [
+        'objet' => 'Calendrier des séminaires',
+        'contenu' => '<p>Voici le calendrier.</p><script>alert(1)</script><p><a href="javascript:alert(1)">ici</a> <a href="https://edgvm.mahajanga-univ.mg" onclick="x()">le site</a></p>',
+        'sujet' => 'seance',
+        'cible' => 'tous',
+        'pieces' => [UploadedFile::fake()->create('calendrier.pdf', 200, 'application/pdf')],
+    ], ['Accept' => 'application/json'])->assertCreated();
+
+    $diffusion = Diffusion::query()->sole();
+    expect($diffusion->statut->value)->toBe('brouillon')
+        ->and($diffusion->contenu)->not->toContain('script')->not->toContain('javascript')->not->toContain('onclick')
+        ->toContain('href="https://edgvm.mahajanga-univ.mg"')
+        ->and($diffusion->pieces)->toHaveCount(1)
+        ->and($reponse->json('data.pieces.0.nom'))->toBe('calendrier.pdf');
+    Storage::disk('local')->assertExists($diffusion->pieces->first()->chemin);
+});
+
+it('keeps chosen attachments and removes the others when a draft is saved', function (): void {
+    $admin = superAdmin();
+    $this->actingAs($admin)->post(route('diffusions.store'), [
+        'sujet' => 'information', 'cible' => 'doctorants',
+        'pieces' => [UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'), UploadedFile::fake()->create('b.pdf', 10, 'application/pdf')],
+    ], ['Accept' => 'application/json'])->assertCreated();
+    $diffusion = Diffusion::query()->sole();
+    [$gardee, $retiree] = $diffusion->pieces->all();
+
+    $this->actingAs($admin)->post(route('diffusions.update', $diffusion), [
+        'sujet' => 'information', 'cible' => 'doctorants', 'pieces_gardees' => [$gardee->id],
+    ], ['Accept' => 'application/json'])->assertOk();
+
+    expect($diffusion->pieces()->pluck('id')->all())->toBe([$gardee->id]);
+    Storage::disk('local')->assertMissing($retiree->chemin);
+});
+
+it('refuses e-mails to anyone but the school', function (User $user): void {
+    $this->actingAs($user)->getJson(route('diffusions.index'))->assertForbidden();
+    $this->actingAs($user)->postJson(route('diffusions.store'), ['sujet' => 'information', 'cible' => 'tous'])->assertForbidden();
+    $this->actingAs($user)->getJson(route('diffusions.destinataires', ['cible' => 'tous']))->assertForbidden();
+    $this->actingAs($user)->postJson(route('diffusions.envoyer', brouillon()))->assertForbidden();
+})->with([
+    'doctorant' => fn () => User::factory()->doctorant()->create(),
+    'membre' => fn () => User::factory()->membreEad()->create(),
+]);
+
+it('rejects invalid drafts', function (array $champs, string $erreur): void {
+    $this->actingAs(superAdmin())->post(route('diffusions.store'), $champs, ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors($erreur);
+})->with([
+    'sans sujet' => [['cible' => 'tous'], 'sujet'],
+    'sujet inconnu' => [['sujet' => 'autre', 'cible' => 'tous'], 'sujet'],
+    'destinataires inconnus' => [['sujet' => 'information', 'cible' => 'parents'], 'cible'],
+    'fichier interdit' => [fn () => ['sujet' => 'information', 'cible' => 'tous', 'pieces' => [UploadedFile::fake()->create('virus.exe', 10)]], 'pieces.0'],
+    'trop de pièces' => [fn () => ['sujet' => 'information', 'cible' => 'tous', 'pieces' => array_map(fn (int $i) => UploadedFile::fake()->create("p{$i}.pdf", 10, 'application/pdf'), range(1, 6))], 'pieces'],
+    'trop lourd' => [fn () => ['sujet' => 'information', 'cible' => 'tous', 'pieces' => [UploadedFile::fake()->create('a.pdf', 6000, 'application/pdf'), UploadedFile::fake()->create('b.pdf', 6000, 'application/pdf')]], 'pieces'],
+    'séance annulée' => [fn () => ['sujet' => 'seance', 'cible' => 'tous', 'seance_id' => Seance::factory()->create(['statut' => StatutSeance::Annulee])->id], 'seance_id'],
+]);
+
+it('counts the recipients: active doctoral students, team members, one e-mail per address', function (): void {
+    $equipe = EquipeAccueil::factory()->create();
+    doctorantActif($equipe);
+    doctorantActif();
+    Doctorant::factory()->create(['statut' => 'suspendu']);
+    Doctorant::factory()->create(['user_id' => User::factory()->doctorant()->inactif()]);
+    MembreEquipe::factory()->create(['equipe_accueil_id' => $equipe->id]);
+    MembreEquipe::factory()->create(['email' => null]);
+    $compte = User::factory()->membreEad($equipe)->create();
+    MembreEquipe::factory()->create(['email' => mb_strtoupper($compte->email), 'equipe_accueil_id' => $equipe->id]);
+    $admin = superAdmin();
+
+    $this->actingAs($admin)->getJson(route('diffusions.destinataires', ['cible' => 'tous']))->assertOk()
+        ->assertJsonPath('data.doctorants', 2)->assertJsonPath('data.membres', 2)->assertJsonPath('data.total', 4)
+        ->assertJsonPath('data.sans_adresse.membres', 1);
+    $this->actingAs($admin)->getJson(route('diffusions.destinataires', ['cible' => 'membres', 'equipe_accueil_id' => $equipe->id]))->assertOk()
+        ->assertJsonPath('data.membres', 2)->assertJsonPath('data.doctorants', 0)->assertJsonPath('data.sans_adresse.membres', 0);
+    $this->actingAs($admin)->getJson(route('diffusions.destinataires', ['cible' => 'doctorants', 'equipe_accueil_id' => $equipe->id]))->assertOk()
+        ->assertJsonPath('data.total', 1);
+});
+
+it('filters doctoral students by level', function (): void {
+    $annee = anneeCourante();
+    $d2 = doctorantActif();
+    Inscription::factory()->niveau(NiveauDoctorat::D2)->create(['doctorant_id' => $d2->id, 'annee_universitaire_id' => $annee->id]);
+    $d1 = doctorantActif();
+    Inscription::factory()->create(['doctorant_id' => $d1->id, 'annee_universitaire_id' => $annee->id]);
+
+    $this->actingAs(superAdmin())->getJson(route('diffusions.destinataires', ['cible' => 'doctorants', 'niveau' => 'D2']))->assertOk()
+        ->assertJsonPath('data.total', 1);
+});
+
+it('sends the e-mail once, spaced out, with the bell for accounts', function (): void {
+    Queue::fake();
+    Notification::fake();
+    $doctorant = doctorantActif();
+    $membre = MembreEquipe::factory()->create();
+    $diffusion = brouillon(['cible' => 'tous']);
+
+    $this->actingAs(superAdmin())->postJson(route('diffusions.envoyer', $diffusion))->assertOk()
+        ->assertJsonPath('data.statut', 'envoyee')->assertJsonPath('data.suivi.total', 2);
+
+    expect($diffusion->destinataires()->pluck('email')->sort()->values()->all())
+        ->toBe(collect([$doctorant->user->email, $membre->email])->map(fn ($e) => mb_strtolower($e))->sort()->values()->all());
+    Queue::assertPushed(EnvoyerDiffusion::class, 2);
+    Notification::assertSentTo($doctorant->user, InformationEcole::class);
+
+    $this->actingAs(superAdmin())->postJson(route('diffusions.envoyer', $diffusion))->assertConflict();
+    $this->actingAs(superAdmin())->post(route('diffusions.update', $diffusion), ['sujet' => 'information', 'cible' => 'tous'], ['Accept' => 'application/json'])->assertConflict();
+    $this->actingAs(superAdmin())->deleteJson(route('diffusions.destroy', $diffusion))->assertConflict();
+    Queue::assertPushed(EnvoyerDiffusion::class, 2);
+});
+
+it('refuses to send an incomplete e-mail or one without recipients', function (): void {
+    Queue::fake();
+    $admin = superAdmin();
+    doctorantActif();
+
+    $this->actingAs($admin)->postJson(route('diffusions.envoyer', brouillon(['objet' => null, 'contenu' => '<p> </p>'])))
+        ->assertUnprocessable()->assertJsonValidationErrors(['objet', 'contenu']);
+    $this->actingAs($admin)->postJson(route('diffusions.envoyer', brouillon(['sujet' => 'seance'])))
+        ->assertUnprocessable()->assertJsonValidationErrors('seance_id');
+    $this->actingAs($admin)->postJson(route('diffusions.envoyer', brouillon(['cible' => 'membres'])))
+        ->assertUnprocessable()->assertJsonValidationErrors('cible');
+    Queue::assertNothingPushed();
+});
+
+it('mails each person once and records the result', function (): void {
+    Notification::fake();
+    $doctorant = doctorantActif();
+    $diffusion = brouillon(['statut' => 'envoyee', 'envoyee_le' => now()]);
+    $destinataire = $diffusion->destinataires()->create(['type' => 'doctorant', 'user_id' => $doctorant->user_id, 'nom' => 'RAKOTO Jean', 'email' => 'jean@exemple.mg']);
+
+    (new EnvoyerDiffusion($destinataire->id))->handle();
+    (new EnvoyerDiffusion($destinataire->id))->handle();
+
+    Notification::assertSentOnDemandTimes(InformationEcole::class, 1);
+    Notification::assertSentOnDemand(InformationEcole::class, fn (InformationEcole $n, array $canaux, AnonymousNotifiable $a) => $a->routes['mail'] === 'jean@exemple.mg' && $n->avecBouton);
+    expect($destinataire->fresh()->statut)->toBe(StatutEnvoi::Envoye);
+});
+
+it('marks failures and resends only them', function (): void {
+    Queue::fake();
+    $diffusion = brouillon(['statut' => 'envoyee', 'envoyee_le' => now()]);
+    $echec = $diffusion->destinataires()->create(['type' => 'membre', 'nom' => 'A', 'email' => 'a@exemple.mg']);
+    $diffusion->destinataires()->create(['type' => 'membre', 'nom' => 'B', 'email' => 'b@exemple.mg', 'statut' => 'envoye']);
+
+    (new EnvoyerDiffusion($echec->id))->failed(new RuntimeException('550 refusé', 550));
+    expect($echec->fresh()->statut)->toBe(StatutEnvoi::Echec)->and($echec->fresh()->erreur)->toBe('Adresse refusée par la messagerie');
+
+    $this->actingAs(superAdmin())->postJson(route('diffusions.relancer', $diffusion))->assertOk();
+    Queue::assertPushed(EnvoyerDiffusion::class, fn (EnvoyerDiffusion $job) => $job->destinataireId === $echec->id);
+    Queue::assertPushed(EnvoyerDiffusion::class, 1);
+    $this->actingAs(superAdmin())->postJson(route('diffusions.relancer', $diffusion))->assertConflict();
+});
+
+it('sends a test only to the person signed in', function (): void {
+    Notification::fake();
+    $admin = superAdmin();
+    doctorantActif();
+
+    $this->actingAs($admin)->postJson(route('diffusions.essai', brouillon()))->assertOk();
+
+    Notification::assertSentOnDemandTimes(InformationEcole::class, 1);
+    Notification::assertSentOnDemand(InformationEcole::class, fn (InformationEcole $n, array $c, AnonymousNotifiable $a) => $a->routes['mail'] === $admin->email && $n->essai);
+});
+
+it('lets a recipient read the message and its attachment, never another person', function (): void {
+    $lecteur = doctorantActif();
+    $autre = doctorantActif();
+    $diffusion = brouillon(['statut' => 'envoyee', 'envoyee_le' => now()]);
+    Storage::disk('local')->put('diffusions/1/a.pdf', '%PDF');
+    $piece = $diffusion->pieces()->create(['chemin' => 'diffusions/1/a.pdf', 'nom_original' => 'note.pdf', 'type_mime' => 'application/pdf', 'taille' => 4]);
+    $diffusion->destinataires()->create(['type' => 'doctorant', 'user_id' => $lecteur->user_id, 'nom' => 'X', 'email' => 'x@exemple.mg']);
+
+    $this->actingAs($lecteur->user)->getJson(route('diffusions.show', $diffusion))->assertOk()
+        ->assertJsonPath('data.objet', 'Réunion de rentrée')->assertJsonMissingPath('data.destinataires')->assertJsonMissingPath('data.cible');
+    $this->actingAs($lecteur->user)->get(route('diffusions.piece', $piece))->assertOk();
+
+    $this->actingAs($autre->user)->getJson(route('diffusions.show', $diffusion))->assertForbidden();
+    $this->actingAs($autre->user)->get(route('diffusions.piece', $piece))->assertForbidden();
+});
+
+it('hides drafts from their future recipients', function (): void {
+    $lecteur = doctorantActif();
+    $diffusion = brouillon();
+    $diffusion->destinataires()->create(['type' => 'doctorant', 'user_id' => $lecteur->user_id, 'nom' => 'X', 'email' => 'x@exemple.mg']);
+
+    $this->actingAs($lecteur->user)->getJson(route('diffusions.show', $diffusion))->assertForbidden();
+});
+
+it('deletes a draft and its files', function (): void {
+    $diffusion = brouillon();
+    Storage::disk('local')->put('diffusions/9/a.pdf', '%PDF');
+    $diffusion->pieces()->create(['chemin' => 'diffusions/9/a.pdf', 'nom_original' => 'a.pdf', 'type_mime' => 'application/pdf', 'taille' => 4]);
+
+    $this->actingAs(superAdmin())->deleteJson(route('diffusions.destroy', $diffusion))->assertNoContent();
+
+    expect(Diffusion::query()->count())->toBe(0);
+    Storage::disk('local')->assertMissing('diffusions/9/a.pdf');
+});
+
+it('lists sent e-mails and drafts separately', function (): void {
+    brouillon(['objet' => 'Brouillon A']);
+    brouillon(['objet' => 'Envoyé B', 'statut' => 'envoyee', 'envoyee_le' => now()]);
+
+    $this->actingAs(superAdmin())->getJson(route('diffusions.index'))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.objet', 'Envoyé B')
+        ->assertJsonPath('compteurs.brouillons', 1)->assertJsonPath('compteurs.envoyes', 1);
+    $this->actingAs(superAdmin())->getJson(route('diffusions.index', ['onglet' => 'brouillons']))->assertOk()
+        ->assertJsonPath('data.0.objet', 'Brouillon A');
+});
+
+it('builds the e-mail with what it is about, the text and the attachments', function (): void {
+    $seance = Seance::factory()->create(['statut' => StatutSeance::Publiee, 'lieu' => 'Salle 12']);
+    $diffusion = brouillon(['sujet' => 'seance', 'seance_id' => $seance->id, 'contenu' => '<p>Venez <a href="https://exemple.mg/plan">au plan</a>.</p><ul><li><p>Point un</p></li></ul>']);
+    Storage::disk('local')->put('diffusions/1/a.pdf', '%PDF');
+    $diffusion->pieces()->create(['chemin' => 'diffusions/1/a.pdf', 'nom_original' => 'plan.pdf', 'type_mime' => 'application/pdf', 'taille' => 4]);
+
+    $message = (new InformationEcole($diffusion->fresh(), 'RAKOTO Jean', avecBouton: true))->toMail(new AnonymousNotifiable);
+    $html = (string) $message->render();
+
+    expect($message->subject)->toContain('Réunion de rentrée')
+        ->and($html)->toContain('Salle 12')->toContain('Bonjour RAKOTO Jean')->toContain('href="https://exemple.mg/plan"')
+        ->toContain('plan.pdf')->toContain('/messages/'.$diffusion->id)
+        ->and($message->rawAttachments + $message->attachments)->toHaveCount(1);
+});

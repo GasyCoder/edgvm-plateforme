@@ -625,3 +625,47 @@ export interface PassageADecider {
 
 /** Évaluation du projet de thèse d'un candidat (pertinence, originalité, faisabilité) */
 export type AvisProjet = 'valide' | 'non_valide' | 'valide_sous_reserve'
+
+export type SujetDiffusion = 'information' | 'inscription' | 'paiement' | 'seance' | 'evaluation' | 'these' | 'acte' | 'document'
+export type CibleDiffusion = 'doctorants' | 'membres' | 'tous'
+export type StatutEnvoi = 'en_attente' | 'envoye' | 'echec'
+
+export interface PieceDiffusion {
+  id: number
+  nom: string
+  type_mime: string
+  taille: number
+  affichable: boolean
+  url: string
+}
+
+/** E-mail de l'École : le message pour qui l'a reçu, réglages et suivi pour l'administration */
+export interface Diffusion {
+  id: number
+  objet: string | null
+  contenu: string | null
+  sujet: SujetDiffusion
+  sujet_libelle: string
+  details?: { libelle: string, valeur: string }[]
+  envoyee_le: string | null
+  pieces?: PieceDiffusion[]
+  extrait?: string
+  statut?: 'brouillon' | 'envoyee'
+  seance_id?: number | null
+  cible?: CibleDiffusion
+  cible_libelle?: string
+  equipe_accueil_id?: number | null
+  equipe?: string | null
+  niveau?: string | null
+  auteur?: string | null
+  modifiee_le?: string | null
+  suivi?: { total: number, envoyes: number, echecs: number }
+  destinataires?: { id: number, type: 'doctorant' | 'membre', nom: string, email: string, statut: StatutEnvoi, statut_libelle: string, erreur: string | null, envoye_le: string | null }[]
+}
+
+export interface CompteDestinataires {
+  doctorants: number
+  membres: number
+  total: number
+  sans_adresse: { doctorants: number, membres: number }
+}
