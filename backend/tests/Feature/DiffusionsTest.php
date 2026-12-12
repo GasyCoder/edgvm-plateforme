@@ -331,3 +331,13 @@ it('prepares an e-mail to one doctoral student from their file', function (): vo
     $this->actingAs(superAdmin())->getJson(route('diffusions.personnes', ['doctorant' => 'inconnu']))->assertOk()->assertJsonCount(0, 'data');
     $this->actingAs(doctorantActif()->user)->getJson(route('diffusions.personnes', ['doctorant' => $candidat->uuid]))->assertForbidden();
 });
+
+it('prepares an e-mail to chosen team members from their list', function (): void {
+    $un = MembreEquipe::factory()->create();
+    $deux = MembreEquipe::factory()->create();
+    $sansAdresse = MembreEquipe::factory()->create(['email' => null]);
+
+    $this->actingAs(superAdmin())->getJson(route('diffusions.personnes', ['membres' => "{$un->id},{$deux->id},{$sansAdresse->id}"]))->assertOk()
+        ->assertJsonCount(2, 'data')->assertJsonPath('data.0.cle', "membre:{$un->id}")->assertJsonPath('data.1.type', 'membre');
+    $this->actingAs(User::factory()->membreEad()->create())->getJson(route('diffusions.personnes', ['membres' => (string) $un->id]))->assertForbidden();
+});

@@ -116,7 +116,7 @@ function quitter(evenement: FocusEvent) {
     <ul v-if="modele.length" class="grid gap-1.5">
       <li v-for="p in modele" :key="p.cle" class="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-1.5">
         <span class="min-w-0 flex-1">
-          <span class="block truncate text-sm font-medium text-slate-800">{{ p.nom }}</span>
+          <span class="block break-words text-sm font-medium leading-snug text-slate-800">{{ p.nom }}</span>
           <span class="block truncate text-xs text-slate-500">{{ TYPES[p.type] }}<template v-if="p.type !== 'adresse'">, {{ p.email }}</template></span>
         </span>
         <button type="button" class="rounded p-1 text-slate-400 hover:bg-gray-100 hover:text-destructive" :aria-label="`Retirer ${p.nom}`" @click="retirer(p.cle)"><X class="size-4" /></button>

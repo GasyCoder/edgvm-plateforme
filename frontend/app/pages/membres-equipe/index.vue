@@ -58,6 +58,15 @@ const effacer = () => {
 /* Sélection : gardée d'une page à l'autre, vidée quand la recherche ou un filtre change. */
 const MAX_SELECTION = 300
 const selection = ref<number[]>([])
+
+/* E-mail aux membres choisis : la page d'écriture s'ouvre, déjà adressée à eux (50 au plus) */
+function ecrire(ids: number[]) {
+  if (ids.length > 50) {
+    toast.error('50 personnes au plus par e-mail : réduisez la sélection, ou écrivez à toute l\'équipe depuis « E-mails ».')
+    return
+  }
+  navigateTo({ path: '/messages/ecrire', query: { membres: ids.join(',') } })
+}
 watch(() => JSON.stringify(parametresApi.value), () => { selection.value = [] })
 const total = computed(() => data.value?.meta.total ?? 0)
 const pageCochee = computed(() => membres.value.length > 0 && membres.value.every(m => selection.value.includes(m.id)))
@@ -207,6 +216,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
           </button>
         </p>
         <Button size="sm" @click="modificationLot = true"><Pencil /> Modifier</Button>
+        <Button size="sm" variant="outline" @click="ecrire(selection)"><Mail /> Envoyer un e-mail</Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
             <Button size="sm" variant="outline"><Download /> Exporter</Button>
@@ -276,6 +286,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem @select="ouvrir(m)"><Pencil /> Modifier</DropdownMenuItem>
+                <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                 <DropdownMenuItem class="text-destructive" @select="demanderSuppression(m)"><Trash2 /> Supprimer</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -320,6 +331,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem @select="ouvrir(m)"><Pencil /> Modifier</DropdownMenuItem>
+                <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                     <DropdownMenuItem class="text-destructive" @select="demanderSuppression(m)"><Trash2 /> Supprimer</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>

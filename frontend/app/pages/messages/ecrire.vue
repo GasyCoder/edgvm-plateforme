@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { FlaskConical, Loader2, Paperclip, Save, Send, TriangleAlert, Users, X } from '@lucide/vue'
+import { Contact, FlaskConical, Loader2, Paperclip, Save, Send, TriangleAlert, UserCheck, Users, UsersRound, X } from '@lucide/vue'
+import type { Component } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -31,11 +32,11 @@ const SUJETS: { valeur: SujetDiffusion, libelle: string }[] = [
   { valeur: 'acte', libelle: 'Attestations et actes' },
   { valeur: 'document', libelle: "Documents de l'École" },
 ]
-const CIBLES: { valeur: CibleDiffusion, libelle: string }[] = [
-  { valeur: 'doctorants', libelle: 'Doctorants' },
-  { valeur: 'membres', libelle: "Membres d'équipe" },
-  { valeur: 'tous', libelle: 'Les deux' },
-  { valeur: 'personnes', libelle: 'Personnes choisies' },
+const CIBLES: { valeur: CibleDiffusion, libelle: string, icone: Component }[] = [
+  { valeur: 'doctorants', libelle: 'Tous les doctorants', icone: Users },
+  { valeur: 'membres', libelle: "Tous les membres d'équipe", icone: Contact },
+  { valeur: 'tous', libelle: 'Doctorants et membres', icone: UsersRound },
+  { valeur: 'personnes', libelle: 'Personnes choisies', icone: UserCheck },
 ]
 const NIVEAUX = [{ valeur: 'tous', libelle: 'Tous les niveaux' }, { valeur: 'D1', libelle: 'D1' }, { valeur: 'D2', libelle: 'D2' }, { valeur: 'D3', libelle: 'D3' }, { valeur: 'derogation', libelle: 'En dérogation' }]
 const PIECES_MAX = 5
@@ -80,16 +81,17 @@ const { status: chargement } = useAsyncData(`diffusion-brouillon-${id.value ?? '
 })
 const pret = computed(() => !id.value || chargement.value === 'success')
 
-/* Depuis la fiche d'un doctorant ou d'un candidat : l'e-mail lui est adressé */
+/* Depuis la fiche d'un doctorant ou d'un candidat, ou la liste des membres d'équipe : l'e-mail leur est adressé */
 onMounted(async () => {
-  const doctorant = route.query.doctorant
-  if (id.value || typeof doctorant !== 'string' || !doctorant) return
+  const { doctorant, membres } = route.query
+  const query = typeof membres === 'string' && membres ? { membres } : typeof doctorant === 'string' && doctorant ? { doctorant } : null
+  if (id.value || !query) return
   try {
-    const { data } = await api<{ data: PersonneChoisie[] }>('/api/diffusions/personnes', { query: { doctorant } })
-    if (data.length) {
-      formulaire.cible = 'personnes'
-      personnes.value = data
-    }
+    const { data } = await api<{ data: PersonneChoisie[] }>('/api/diffusions/personnes', { query })
+    formulaire.cible = 'personnes'
+    personnes.value = data
+    const demandes = typeof membres === 'string' && membres ? membres.split(',').length : 1
+    if (data.length < demandes) toast.warning(`${demandes - data.length} personne${demandes - data.length > 1 ? 's' : ''} sans adresse e-mail, non ajoutée${demandes - data.length > 1 ? 's' : ''}.`)
   }
   catch (e) {
     toast.error(messageErreur(e))
@@ -327,18 +329,22 @@ async function envoyer() {
         <section class="carte-app grid gap-4 p-4 sm:p-5" aria-label="Destinataires">
           <div class="grid gap-2">
             <span class="text-sm font-medium">Destinataires</span>
-            <div role="radiogroup" aria-label="Destinataires" class="grid grid-cols-2 gap-2">
+            <div role="radiogroup" aria-label="Destinataires" class="grid gap-1.5">
               <button
                 v-for="c in CIBLES"
                 :key="c.valeur"
                 type="button"
                 role="radio"
                 :aria-checked="formulaire.cible === c.valeur"
-                class="min-h-10 rounded-md border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-                :class="formulaire.cible === c.valeur ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-gray-300 bg-white text-slate-600 hover:bg-gray-50'"
+                class="flex min-h-10 items-center gap-3 rounded-md border px-3 text-start text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                :class="formulaire.cible === c.valeur ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-gray-200 bg-white text-slate-600 hover:bg-gray-50'"
                 @click="formulaire.cible = c.valeur"
               >
-                {{ c.libelle }}
+                <component :is="c.icone" class="size-4 flex-none" :class="formulaire.cible === c.valeur ? 'text-brand-700' : 'text-slate-400'" aria-hidden="true" />
+                <span class="min-w-0 flex-1 truncate">{{ c.libelle }}</span>
+                <span class="flex size-4 flex-none items-center justify-center rounded-full border" :class="formulaire.cible === c.valeur ? 'border-brand-700' : 'border-gray-300'" aria-hidden="true">
+                  <span v-if="formulaire.cible === c.valeur" class="size-2 rounded-full bg-brand-700" />
+                </span>
               </button>
             </div>
           </div>

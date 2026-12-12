@@ -76,14 +76,19 @@ class DiffusionController extends Controller
 
     /**
      * Doctorants, candidats et membres d'équipe à choisir un à un. « doctorant » (identifiant public de la fiche)
-     * donne cette seule personne, pour écrire depuis sa fiche.
+     * donne cette seule personne, « membres » (numéros séparés par des virgules) ces membres d'équipe : pour écrire depuis
+     * une fiche ou la liste des membres.
      */
     public function personnes(Request $request): JsonResponse
     {
         $this->authorize('create', Diffusion::class);
         $texte = trim($request->string('recherche')->toString());
 
-        if ($request->filled('doctorant')) {
+        if ($request->filled('membres')) {
+            $cles = collect(explode(',', $request->string('membres')->toString()))->map(fn (string $id) => (int) $id)->filter()->unique()
+                ->take(DestinatairesDiffusion::CHOISIES_MAX)->map(fn (int $id) => "membre:{$id}")->values()->all();
+            $trouvees = DestinatairesDiffusion::choisies($cles)->filter(fn (array $p): bool => $p['email'] !== '')->values();
+        } elseif ($request->filled('doctorant')) {
             $id = Doctorant::query()->where('uuid', $request->string('doctorant')->toString())->value('id');
             $trouvees = DestinatairesDiffusion::choisies($id ? ["doctorant:{$id}"] : [])->filter(fn (array $p): bool => $p['email'] !== '');
         } else {
