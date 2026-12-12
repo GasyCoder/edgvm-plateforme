@@ -274,7 +274,18 @@
     .accueil {
         grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
         grid-template-rows: auto auto minmax(0, 1fr);
-        gap: 1rem;
+        gap: 1rem 2.5rem;
+    }
+
+    /* Filet vertical entre les menus et la carte du doctorant, au milieu de l'espace */
+    .accueil::after {
+        grid-column: 2;
+        grid-row: 2 / 4;
+        justify-self: start;
+        margin-inline-start: -1.25rem;
+        border-inline-start: 1px solid var(--color-gray-300);
+        content: '';
+        pointer-events: none;
     }
 
     .accueil > header {

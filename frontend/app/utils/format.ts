@@ -93,3 +93,11 @@ export function formaterDelai(valeur: string): string {
   if (jours === -1) return 'Hier'
   return jours > 0 ? `Dans ${jours} jours` : `Il y a ${-jours} jours`
 }
+
+/** Nom affiché dans une petite place : entier s'il est court, sinon le nom de famille seul (écrit en majuscules), à défaut le prénom. */
+export function nomCourt(nom: string, max = 22): string {
+  if (nom.length <= max) return nom
+  const mots = nom.split(/\s+/).filter(mot => mot && !TITRES.includes(mot.toLowerCase()))
+  const famille = mots.filter(mot => mot.length > 1 && mot === mot.toUpperCase() && mot !== mot.toLowerCase()).join(' ')
+  return famille && famille.length <= max ? famille : mots.find(mot => mot !== mot.toUpperCase()) ?? mots[0] ?? nom
+}

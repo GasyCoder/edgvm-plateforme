@@ -19,8 +19,8 @@ const THEMES = [
       <AvatarCompte :nom="utilisateur.name" :photo-url="utilisateur.photo_url" class="size-9 text-sm" />
       <span class="hidden leading-tight md:block">
         <span class="block text-[11px] font-medium text-brand-600">{{ utilisateur.role_libelle }}</span>
-        <span class="flex items-center gap-1 text-sm font-bold text-slate-600">
-          {{ utilisateur.name }}
+        <span class="flex items-center gap-1 text-sm font-bold text-slate-600" :title="utilisateur.name">
+          {{ nomCourt(utilisateur.name) }}
           <ChevronDown class="size-4 text-slate-400" />
         </span>
       </span>
