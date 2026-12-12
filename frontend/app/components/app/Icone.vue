@@ -3,7 +3,7 @@
  * Icônes d'application de l'espace doctorant, dessinées pour l'École (objets en relief, comme sur un téléphone).
  * « date » (AAAA-MM-JJ) : jour affiché par le calendrier, aujourd'hui par défaut.
  */
-export type NomIcone = 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte'
+export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte'
 const props = defineProps<{ nom: NomIcone, date?: string | null }>()
 
 /* Identifiants propres à chaque icône : les dégradés ne se mélangent pas dans la page. */
@@ -11,6 +11,7 @@ const u = `i${useId().replace(/[^a-zA-Z0-9]/g, '')}`
 const url = (cle: string) => `url(#${u}${cle})`
 
 const FONDS: Record<NomIcone, [string, string]> = {
+  accueil: ['#8fd0f5', '#3b86c4'],
   dossier: ['#4cc08d', '#0f5f43'],
   paiements: ['#51647a', '#1a2430'],
   seances: ['#ffffff', '#e9ecf1'],
@@ -34,7 +35,11 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
       <filter :id="`${u}fine`" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy=".7" stdDeviation=".6" flood-color="#000" flood-opacity=".3" /></filter>
       <clipPath :id="`${u}forme`"><rect width="64" height="64" rx="15" /></clipPath>
 
-      <template v-if="nom === 'dossier'">
+      <template v-if="nom === 'accueil'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2664f" /><stop offset="1" stop-color="#ab3524" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b87a4b" /><stop offset="1" stop-color="#7a4522" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'dossier'">
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8a52c" /><stop offset="1" stop-color="#b87412" /></linearGradient>
         <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a" /><stop offset=".5" stop-color="#fcc748" /><stop offset="1" stop-color="#eda321" /></linearGradient>
       </template>
@@ -67,8 +72,19 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
     <g :clip-path="url('forme')">
       <rect width="64" height="64" :fill="url('fond')" />
 
+      <!-- Maison au toit de tuiles, sur une pelouse -->
+      <template v-if="nom === 'accueil'">
+        <path d="M0 50c10-4.5 21-6 32-6s22 1.5 32 6v14H0z" fill="#4fa866" />
+        <rect x="42.5" y="14" width="5.5" height="12" rx=".8" fill="#9c4a38" />
+        <g :filter="url('ombre')"><path d="M15.5 29 32 15l16.5 14v21a1.8 1.8 0 0 1-1.8 1.800H17.300a1.8 1.8 0 0 1-1.8-1.800z" :fill="url('papier')" /></g>
+        <g :filter="url('ombre')"><path d="M30 11.200a3.1 3.1 0 0 1 4 0l20 17a2.7 2.7 0 0 1-3.5 4.100L32 16.7 13.5 32.300a2.7 2.7 0 0 1-3.5-4.100z" :fill="url('a')" /></g>
+        <path d="M27 51.800V38.600a1.6 1.6 0 0 1 1.6-1.600h6.800a1.6 1.6 0 0 1 1.6 1.600v13.200z" :fill="url('b')" />
+        <circle cx="34.6" cy="45" r=".9" fill="#ffe08a" />
+        <g fill="#8cc8ee" stroke="#8796a6" stroke-width=".9"><rect x="18.8" y="35" width="5.6" height="6.6" rx=".7" /><rect x="39.6" y="35" width="5.6" height="6.6" rx=".7" /></g>
+      </template>
+
       <!-- Chemise cartonnée et ses feuilles -->
-      <template v-if="nom === 'dossier'">
+      <template v-else-if="nom === 'dossier'">
         <g :filter="url('ombre')">
           <path d="M11 20.5a3.5 3.5 0 0 1 3.5-3.5h10.2c1 0 1.9.4 2.6 1.1l2.6 2.6c.4.4.9.6 1.4.6h18.2a3.5 3.5 0 0 1 3.5 3.5V45H11z" :fill="url('a')" />
         </g>

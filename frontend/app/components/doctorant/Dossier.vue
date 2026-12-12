@@ -79,8 +79,8 @@ const detailInscription = (i: Inscription) => [
     <div v-if="status === 'pending' && !doctorant" class="grid gap-5" aria-busy="true"><Skeleton class="h-52 rounded-xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-60 rounded-xl" /></div>
     <AppVide v-else-if="error" icone="dossier" titre="Dossier inaccessible" :texte="messageErreur(error, 'Ce dossier est introuvable.')" />
 
-    <div v-else-if="doctorant" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
-      <div class="grid gap-4 lg:sticky lg:top-24">
+    <div v-else-if="doctorant" class="grid gap-6 @4xl/page:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @6xl/page:gap-8">
+      <div class="grid gap-4 @4xl/page:sticky @4xl/page:top-24">
         <AppCartePass :nom="doctorant.nom_complet" :matricule="doctorant.matricule" :photo-url="doctorant.photo_url ?? utilisateur?.photo_url" :niveau="doctorant.inscription_courante?.niveau_aff" :reperes="reperes" />
         <div v-if="doctorant.inscription_courante?.derogation_en_attente" class="carte-app bord-gauche etat-attention flex gap-3 p-4 text-sm text-slate-700">
           <AppPastille :icone="TriangleAlert" teinte="attention" />
@@ -92,7 +92,7 @@ const detailInscription = (i: Inscription) => [
         <AppSegments v-model="volet" :options="VOLETS" libelle="Volets du dossier" />
 
         <template v-if="volet === 'these'">
-          <div class="grid gap-6 xl:grid-cols-2 xl:items-start">
+          <div class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
             <AppGroupe titre="Sujet de thèse">
               <div class="flex gap-3 p-4">
                 <AppPastille :icone="BookOpenText" />
@@ -126,7 +126,7 @@ const detailInscription = (i: Inscription) => [
 
         <PiecesJointes v-else-if="volet === 'pieces'" :doctorant-id="doctorant.id" peut-ajouter />
 
-        <div v-else class="grid gap-6 xl:grid-cols-2 xl:items-start">
+        <div v-else class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
           <AppGroupe titre="Contact">
             <AppLigne v-if="doctorant.email" :icone="Mail"><span class="block text-xs text-slate-500">E-mail</span><span class="block break-all text-[0.95rem] font-semibold text-slate-800">{{ doctorant.email }}</span></AppLigne>
             <AppLigne :icone="Phone" fiche titre="Téléphone" :detail="doctorant.telephone || 'Non renseigné'" />

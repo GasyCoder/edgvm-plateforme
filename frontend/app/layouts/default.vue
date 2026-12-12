@@ -10,7 +10,7 @@ const { liens, liensDuBas, estActif } = useNavigation()
 const { anneeCourante } = useReferentiels()
 const { application } = useApplication()
 const { estSuperAdmin, estDoctorant } = useAuth()
-/* Espace doctorant : pas de menu latéral, les cartes de l'accueil servent de menu (barre du bas sur mobile). */
+/* Espace doctorant : ni hamburger ni barre latérale sur l'accueil, ses cartes servent de menu ; les autres pages ont un menu à gauche sur ordinateur (AppMenuLateral), la barre du bas sur mobile. */
 const avecMenu = computed(() => !estDoctorant.value)
 /* Maintenance : l'administration continue à travailler (avec un bandeau), les autres voient le message. */
 const enMaintenance = computed(() => application.value.maintenance.active)
@@ -48,6 +48,7 @@ watchEffect(() => document.documentElement.classList.toggle('espace-app', !avecM
 onBeforeUnmount(() => document.documentElement.classList.remove('espace-app'))
 
 const surAccueil = computed(() => route.path === '/')
+const menuAGauche = computed(() => !avecMenu.value && !surAccueil.value && (!enMaintenance.value || estSuperAdmin.value))
 const pageDuMenu = computed(() => liens.value.filter(l => l.vers !== '/' && (route.path === l.vers || route.path.startsWith(`${l.vers}/`))).sort((a, b) => b.vers.length - a.vers.length)[0])
 const { y: defilement } = useWindowScroll()
 
@@ -137,7 +138,7 @@ watch(() => route.path, async () => {
           </NuxtLink>
           <p
             v-if="!surAccueil && pageDuMenu"
-            class="pointer-events-none absolute left-1/2 hidden max-w-[38%] -translate-x-1/2 truncate text-base font-medium text-slate-800 transition-opacity sm:block duration-200"
+            class="pointer-events-none absolute left-1/2 hidden max-w-[38%] -translate-x-1/2 truncate text-base font-medium text-slate-800 transition-opacity duration-200 sm:block lg:hidden"
             :class="defilement > 56 ? 'opacity-100' : 'opacity-0'"
             aria-hidden="true"
           >{{ pageDuMenu.vers === route.path ? pageDuMenu.libelle : 'Séance' }}</p>
@@ -149,11 +150,10 @@ watch(() => route.path, async () => {
       </header>
 
       <main
-        ref="contenu"
         class="flex-1 sm:px-6"
         :class="avecMenu
           ? 'px-3 pb-[calc(5.5rem+var(--bas-securise))] pt-[calc(5.5rem+var(--haut-securise))] sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-8'
-          : ['mx-auto w-full max-w-[100rem] px-4', surAccueil ? 'page-accueil flex flex-col' : 'pb-[calc(6rem+var(--bas-securise))] pt-[calc(4.75rem+var(--haut-securise))] sm:pt-[calc(5.25rem+var(--haut-securise))] lg:pb-10']"
+          : ['mx-auto w-full max-w-[100rem] px-4', 'flex flex-col', surAccueil ? 'page-accueil' : 'pb-[calc(6rem+var(--bas-securise))] pt-[calc(4.75rem+var(--haut-securise))] sm:pt-[calc(5.25rem+var(--haut-securise))] lg:pb-0 lg:pt-[calc(3.5rem+var(--haut-securise))]']"
       >
         <EcranMaintenance v-if="enMaintenance && !estSuperAdmin" />
         <template v-else>
@@ -161,7 +161,13 @@ watch(() => route.path, async () => {
             <span class="font-semibold">Maintenance en cours :</span> seule l'administration a accès à la plateforme.
             <NuxtLink to="/parametres?onglet=application" class="font-semibold underline underline-offset-2">Désactiver</NuxtLink>
           </div>
-          <slot />
+          <slot v-if="avecMenu" />
+          <div v-else class="flex min-w-0 flex-1">
+            <AppMenuLateral v-if="menuAGauche" />
+            <div ref="contenu" class="min-w-0 flex-1" :class="surAccueil ? 'flex flex-col' : '@container/page lg:pb-10 lg:ps-8 lg:pt-7'">
+              <slot />
+            </div>
+          </div>
         </template>
       </main>
 

@@ -53,12 +53,12 @@ const nom = (acte: Acte) => acte.modele?.nom ?? acte.titre
       </template>
     </AppTitre>
     <Button class="mb-3 h-11 w-full sm:hidden" @click="formulaire?.ouvrir()"><FilePlus2 /> Demander un document</Button>
-    <AppSegments v-model="onglet" :options="onglets" libelle="Actes ou demandes" class="mb-5 lg:hidden" />
+    <AppSegments v-model="onglet" :options="onglets" libelle="Actes ou demandes" class="mb-5 @4xl/page:hidden" />
 
-    <div class="grid border-gray-200 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:border-t xl:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
-      <section class="min-w-0 lg:border-e lg:border-gray-200 lg:pe-7 lg:pt-5" :class="onglet === 'actes' ? '' : 'max-lg:hidden'" aria-label="Mes actes">
-        <div class="mb-3 flex min-h-9 items-center justify-between gap-3 max-lg:justify-end" :class="valides.length > 1 ? '' : 'max-lg:hidden'">
-          <h2 class="text-base font-semibold text-slate-800 max-lg:hidden">Actes délivrés <span v-if="data?.meta.total" class="font-normal text-slate-500">({{ data.meta.total }})</span></h2>
+    <div class="grid border-gray-200 @4xl/page:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] @4xl/page:border-t @6xl/page:grid-cols-[minmax(0,1fr)_minmax(0,27rem)]">
+      <section class="min-w-0 @4xl/page:border-e @4xl/page:border-gray-200 @4xl/page:pe-7 @4xl/page:pt-5" :class="onglet === 'actes' ? '' : '@max-4xl/page:hidden'" aria-label="Mes actes">
+        <div class="mb-3 flex min-h-9 items-center justify-between gap-3 @max-4xl/page:justify-end" :class="valides.length > 1 ? '' : '@max-4xl/page:hidden'">
+          <h2 class="text-base font-semibold text-slate-800 @max-4xl/page:hidden">Actes délivrés <span v-if="data?.meta.total" class="font-normal text-slate-500">({{ data.meta.total }})</span></h2>
           <a v-if="valides.length > 1" :href="toutEnUn" target="_blank" rel="noopener" class="inline-flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium text-brand-800 outline-none hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500"><Printer class="size-4" aria-hidden="true" /> Tout ouvrir en un seul PDF</a>
         </div>
 
@@ -90,8 +90,8 @@ const nom = (acte: Acte) => acte.modele?.nom ?? acte.titre
         </template>
       </section>
 
-      <section class="min-w-0 lg:ps-7 lg:pt-5" :class="onglet === 'demandes' ? '' : 'max-lg:hidden'" aria-label="Mes demandes">
-        <h2 class="mb-3 flex min-h-9 items-center text-base font-semibold text-slate-800 max-lg:hidden">Mes demandes</h2>
+      <section class="min-w-0 @4xl/page:ps-7 @4xl/page:pt-5" :class="onglet === 'demandes' ? '' : '@max-4xl/page:hidden'" aria-label="Mes demandes">
+        <h2 class="mb-3 flex min-h-9 items-center text-base font-semibold text-slate-800 @max-4xl/page:hidden">Mes demandes</h2>
         <DoctorantDemandes :demandes="demandes" @change="refresh()" />
       </section>
     </div>

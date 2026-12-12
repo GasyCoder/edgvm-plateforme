@@ -13,7 +13,7 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
+  <div class="grid gap-6 @4xl/page:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @6xl/page:gap-8">
     <div class="grid gap-5">
       <section class="carte-app bord-gauche flex items-start gap-4 p-4 sm:p-5" :class="seance.statut === 'annulee' ? 'etat-alerte' : passee ? 'etat-neutre' : 'etat-marque'">
         <AppIcone nom="seances" :date="seance.date" class="size-14" />

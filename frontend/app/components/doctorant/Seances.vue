@@ -19,11 +19,11 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
     <AppTitre icone="seances" titre="Mes séances" texte="Vos passages et les soutenances annoncées." />
     <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir' }, { valeur: 'passees', libelle: 'Passées' }]" libelle="Période" class="mb-5" />
 
-    <div v-if="status === 'pending'" class="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-xl" /></div>
+    <div v-if="status === 'pending'" class="grid gap-3.5 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
     <AppVide v-else-if="!data?.data.length" icone="seances" :titre="periode === 'a_venir' ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="periode === 'a_venir' ? 'Vous serez prévenu par e-mail et dans la cloche dès que votre passage est programmé.' : undefined" />
 
-    <div v-else class="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3 lg:gap-5">
+    <div v-else class="grid gap-3.5 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3 @4xl/page:gap-5">
       <NuxtLink
         v-for="seance in data.data"
         :key="seance.id"

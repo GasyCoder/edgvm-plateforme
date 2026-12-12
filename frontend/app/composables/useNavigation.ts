@@ -1,5 +1,6 @@
 import { CalendarDays, CalendarRange, House, ClipboardCheck, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
+import type { NomIcone } from '~/components/app/Icone.vue'
 import type { Role } from '~/types'
 
 export interface LienNavigation {
@@ -7,6 +8,8 @@ export interface LienNavigation {
   court?: string
   vers: string
   icone: Component
+  /** Icône réaliste, pour le menu à gauche de l'espace doctorant */
+  image?: NomIcone
   roles: Role[]
   section: string
   /** Affiché dans le menu du bas sur mobile */
@@ -17,27 +20,27 @@ export interface LienNavigation {
 
 const LIENS: LienNavigation[] = [
   { libelle: 'Tableau de bord', court: 'Accueil', vers: '/', icone: LayoutDashboard, roles: ['super_admin', 'membre_ead'], section: 'Pilotage', enBas: true },
-  { libelle: 'Accueil', vers: '/', icone: House, roles: ['doctorant'], section: 'Mon espace', enBas: true },
-  { libelle: 'Mon dossier', court: 'Dossier', vers: '/mon-dossier', icone: FolderOpen, roles: ['doctorant'], section: 'Mon espace', enBas: true },
+  { libelle: 'Accueil', vers: '/', icone: House, image: 'accueil', roles: ['doctorant'], section: 'Mon espace', enBas: true },
+  { libelle: 'Mon dossier', court: 'Dossier', vers: '/mon-dossier', icone: FolderOpen, image: 'dossier', roles: ['doctorant'], section: 'Mon espace', enBas: true },
+  { libelle: 'Mes paiements', court: 'Paiements', vers: '/paiements', icone: Wallet, image: 'paiements', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Doctorants', vers: '/doctorants', icone: Users, roles: ['super_admin', 'membre_ead'], section: 'Gestion', enBas: true },
   { libelle: 'Candidats', vers: '/candidats', icone: UserRoundPlus, roles: ['super_admin'], section: 'Gestion' },
   { libelle: "Équipes d'accueil", court: 'Équipes', vers: '/equipes', icone: Network, roles: ['super_admin', 'membre_ead'], section: 'Gestion' },
   { libelle: "Membres d'équipe", court: 'Membres', vers: '/membres-equipe', icone: Contact, roles: ['super_admin'], section: 'Gestion' },
   { libelle: 'Séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['super_admin', 'membre_ead'], section: 'Communication' },
   { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },
-  { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, roles: ['doctorant'], section: 'Mon espace', enBas: true },
+  { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, image: 'seances', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true },
-  { libelle: 'Mes paiements', court: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
   { libelle: 'Demandes', vers: '/demandes', icone: Inbox, roles: ['super_admin'], section: 'Actes administratifs', badge: 'demandes' },
   { libelle: "Modèles d'actes", court: 'Modèles', vers: '/actes/modeles', icone: FilePen, roles: ['super_admin'], section: 'Actes administratifs' },
-  { libelle: 'Mes actes', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['doctorant'], section: 'Mon espace', enBas: true },
-  { libelle: 'Documents', vers: '/documents', icone: FileDown, roles: ['doctorant', 'membre_ead'], section: 'Mon espace' },
+  { libelle: 'Mes actes', court: 'Actes', vers: '/actes', icone: FileStack, image: 'actes', roles: ['doctorant'], section: 'Mon espace', enBas: true },
+  { libelle: 'Documents', vers: '/documents', icone: FileDown, image: 'documents', roles: ['doctorant', 'membre_ead'], section: 'Mon espace' },
   { libelle: 'Anomalies', vers: '/anomalies', icone: TriangleAlert, roles: ['super_admin'], section: 'Administration', badge: 'anomalies' },
   { libelle: 'Utilisateurs', vers: '/utilisateurs', icone: UserCog, roles: ['super_admin'], section: 'Administration' },
   { libelle: 'Paramètres', vers: '/parametres', icone: Settings2, roles: ['super_admin'], section: 'Administration' },
   { libelle: 'Années universitaires', court: 'Années', vers: '/annees', icone: CalendarRange, roles: ['super_admin'], section: 'Administration' },
-  { libelle: 'Mon compte', court: 'Compte', vers: '/mon-compte', icone: CircleUserRound, roles: ['super_admin', 'membre_ead', 'doctorant'], section: 'Mon espace' },
+  { libelle: 'Mon compte', court: 'Compte', vers: '/mon-compte', icone: CircleUserRound, image: 'compte', roles: ['super_admin', 'membre_ead', 'doctorant'], section: 'Mon espace' },
 ]
 
 /**

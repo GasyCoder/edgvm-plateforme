@@ -51,7 +51,7 @@ async function changer() {
   <div v-if="utilisateur">
     <AppTitre icone="compte" titre="Mon compte" texte="Vos informations, la sécurité et l'affichage." />
 
-    <div class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-7 xl:grid-cols-3">
+    <div class="grid gap-6 @4xl/page:grid-cols-2 @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-3">
       <div class="grid gap-6">
         <section class="carte-app p-5">
           <h2 class="mb-4 text-lg font-semibold leading-snug text-slate-800">{{ utilisateur.name }}</h2>
@@ -65,7 +65,7 @@ async function changer() {
         </AppGroupe>
       </div>
 
-      <div class="grid gap-6 lg:gap-7 xl:contents">
+      <div class="grid gap-6 @4xl/page:gap-7 @6xl/page:contents">
         <div class="grid gap-6">
           <AppGroupe titre="Sécurité">
             <AppLigne bouton :icone="KeyRound" titre="Mot de passe" detail="En choisir un nouveau" @click="ouvrirMotDePasse" />

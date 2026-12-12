@@ -26,7 +26,7 @@ function format(d: DocumentEcole): string {
 <template>
   <div v-if="estDoctorant">
     <AppTitre icone="documents" titre="Documents" texte="Les documents de l'École, à consulter ou à télécharger." />
-    <div v-if="status === 'pending' && !documents" class="grid gap-3.5 md:grid-cols-2 lg:gap-5 xl:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 4" :key="n" class="h-24 rounded-3xl" /></div>
+    <div v-if="status === 'pending' && !documents" class="grid gap-3.5 @2xl/page:grid-cols-2 @4xl/page:gap-5 @5xl/page:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 4" :key="n" class="h-24 rounded-3xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
     <DoctorantDocuments v-else :documents="documents ?? []" />
   </div>

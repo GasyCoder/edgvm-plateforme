@@ -35,8 +35,8 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
     <div v-if="status === 'pending' && !finances" class="grid gap-5" aria-busy="true"><Skeleton class="h-48 rounded-xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-56 rounded-xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
 
-    <div v-else-if="finances && situation" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
-      <div class="grid gap-5 lg:sticky lg:top-24">
+    <div v-else-if="finances && situation" class="grid gap-6 @4xl/page:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @6xl/page:gap-8">
+      <div class="grid gap-5 @4xl/page:sticky @4xl/page:top-24">
         <!-- Solde -->
         <section class="carte-app bord-gauche p-4 sm:p-5" :class="situation.en_retard ? 'etat-alerte' : situation.reste ? 'etat-attention' : 'etat-positif'" aria-label="Solde">
           <div class="flex items-center justify-between gap-3">
@@ -64,7 +64,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
 
         <template v-if="onglet === 'frais'">
           <AppVide v-if="!finances.frais.length" icone="paiements" titre="Aucun frais" texte="Vos droits d'inscription s'afficheront ici." />
-          <div v-else class="grid gap-6 xl:grid-cols-2 xl:items-start">
+          <div v-else class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
             <AppGroupe v-for="groupe in [{ titre: 'À régler', frais: aRegler }, { titre: 'Réglés', frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre">
               <AppLigne v-for="f in groupe.frais" :key="f.id" :icone="icone(f)" :teinte="teinte(f)" :class="f.annule_le ? 'opacity-60' : ''">
                 <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800" :class="f.annule_le ? 'line-through' : ''">{{ f.libelle }}</span>
