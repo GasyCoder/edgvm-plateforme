@@ -2,7 +2,7 @@
 import { RotateCw } from '@lucide/vue'
 
 /**
- * Protection anti-robot d'un formulaire public (Cloudflare Turnstile). Invisible, sauf si Cloudflare demande une action.
+ * Protection anti-robot d'un formulaire public (Cloudflare Turnstile). Toujours visible : Cloudflare valide seul, ou demande de cocher la case.
  * Le formulaire appelle `jeton()` à l'envoi, puis `renouveler()` après un refus : un jeton ne sert qu'une fois.
  * Sans clé dans les réglages du serveur, le composant ne fait rien.
  */
@@ -60,8 +60,9 @@ async function afficher() {
     'action': props.formulaire,
     'theme': estSombre.value ? 'dark' : 'light',
     'language': 'fr',
-    'size': 'flexible',
-    'appearance': 'interaction-only',
+    /* Le cadre large demande 300 px : version compacte sur un petit téléphone */
+    'size': cadre.value.clientWidth < 300 ? 'compact' : 'flexible',
+    'appearance': 'always',
     'response-field': false,
     'refresh-expired': 'auto',
     'callback': recevoir,
@@ -112,8 +113,8 @@ defineExpose({ jeton, renouveler })
 </script>
 
 <template>
-  <div v-if="cle" :class="{ 'grid gap-2': interactif || panne || erreur }">
-    <div ref="cadre" />
+  <div v-if="cle" class="grid gap-2">
+    <div ref="cadre" :class="{ 'min-h-[65px]': !panne }" />
     <p v-if="panne || erreur" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-destructive" role="alert">
       {{ panne || erreur }}
       <button v-if="panne" type="button" class="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline" @click="afficher">

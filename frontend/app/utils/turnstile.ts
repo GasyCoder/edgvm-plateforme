@@ -9,8 +9,8 @@ export interface OptionsTurnstile {
   'action': FormulaireProtege
   'theme': 'light' | 'dark'
   'language': string
-  'size': 'flexible'
-  'appearance': 'interaction-only'
+  'size': 'flexible' | 'compact'
+  'appearance': 'always'
   'response-field': boolean
   'refresh-expired': 'auto'
   'callback': (jeton: string) => void
