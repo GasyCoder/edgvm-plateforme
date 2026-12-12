@@ -9,6 +9,7 @@ use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
 use App\Models\Inscription;
 use App\Models\MembreEquipe;
+use App\Models\ModeleActe;
 use App\Models\Passage;
 use App\Models\ProcesVerbal;
 use App\Models\Seance;
@@ -413,4 +414,20 @@ it('resends the same acts, and replaces them when the evaluation changed', funct
         ->and($actes[0]->annule_le)->not->toBeNull()
         ->and($actes[1]->annule_le)->toBeNull()
         ->and($actes[1]->contenu)->toContain('Chapitre 3 à reprendre.');
+});
+
+it('replaces a sheet whose template changed since it was delivered', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $pv = pvEvalue($this->equipe, 'RABE', 'D2', ['admis' => false]);
+    $envoyer = fn () => $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    $envoyer();
+    ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->sole()->update(['corps' => '<p>Doctorant : <strong>{{nom_complet}}</strong></p><p>Fiche revue</p>']);
+    $envoyer();
+
+    $actes = Acte::query()->where('doctorant_id', $pv->doctorant_id)->orderBy('id')->get();
+    expect($actes)->toHaveCount(2)
+        ->and($actes[0]->annule_le)->not->toBeNull()
+        ->and($actes[1]->contenu)->toContain('Fiche revue');
 });

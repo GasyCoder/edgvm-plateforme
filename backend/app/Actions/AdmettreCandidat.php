@@ -116,25 +116,42 @@ class AdmettreCandidat
     public function delivrerFiche(Doctorant $doctorant, AnneeUniversitaire $annee, Passage $passage, User $par): ?Acte
     {
         $modele = ModeleActe::query()->where('code', self::MODELE_FICHE)->where('actif', true)->first();
-        $jury = FichesCandidature::examinateurs($passage);
+        $champs = self::champsFiche($passage);
 
-        if ($modele === null || $jury->isEmpty()) {
+        if ($modele === null || $champs === null) {
             return null;
         }
 
         try {
-            return ($this->delivrerActe)($modele, $doctorant, $annee, [
-                'date_audition' => $passage->debut->toDateString(),
-                'heure_audition' => $passage->debut->format('H:i'),
-                'examinateur_1' => $jury[0],
-                'examinateur_2' => $jury[1] ?? null,
-                'examinateur_3' => $jury[2] ?? null,
-                'decision_examinateurs' => FichesCandidature::decisionExaminateurs($passage),
-                'decision_conseil' => 'Admission',
-                'modalite_audition' => FichesCandidature::modalite($passage->seance),
-            ], $par);
+            return ($this->delivrerActe)($modele, $doctorant, $annee, $champs, $par);
         } catch (ActeImpossible) {
             return null;
         }
+    }
+
+    /**
+     * Champs de la fiche d'évaluation tirés du passage (examinateurs, décision, modalité), ou null sans examinateur.
+     *
+     * @return array<string, ?string>|null
+     */
+    public static function champsFiche(Passage $passage): ?array
+    {
+        $passage->loadMissing('seance');
+        $jury = FichesCandidature::examinateurs($passage);
+
+        if ($jury->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'date_audition' => $passage->debut->toDateString(),
+            'heure_audition' => $passage->debut->format('H:i'),
+            'examinateur_1' => $jury[0],
+            'examinateur_2' => $jury[1] ?? null,
+            'examinateur_3' => $jury[2] ?? null,
+            'decision_examinateurs' => FichesCandidature::decisionExaminateurs($passage),
+            'decision_conseil' => 'Admission',
+            'modalite_audition' => FichesCandidature::modalite($passage->seance),
+        ];
     }
 }

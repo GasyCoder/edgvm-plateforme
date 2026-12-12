@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\GabaritActe;
+use App\Support\NettoyeurHtml;
+use App\Support\ReglagesActes;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -58,6 +61,14 @@ class Acte extends Model
     }
 
     /**
+     * @return BelongsTo<Inscription, $this>
+     */
+    public function inscription(): BelongsTo
+    {
+        return $this->belongsTo(Inscription::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function delivrePar(): BelongsTo
@@ -68,6 +79,25 @@ class Acte extends Model
     public function estAnnule(): bool
     {
         return $this->annule_le !== null;
+    }
+
+    /**
+     * Le modèle, la signature ou le cachet des réglages ont changé depuis la délivrance : refait aujourd'hui avec les
+     * mêmes champs, l'acte n'aurait plus le même titre, le même texte ou le même signataire. Au renvoi d'un e-mail,
+     * un tel acte est annulé et remplacé par un acte à jour. Relations lues : modele, doctorant, inscription, anneeUniversitaire.
+     */
+    public function estPerime(): bool
+    {
+        $signataire = ReglagesActes::instantane($this->modele->inclure_signature);
+        if ($signataire != $this->signataire) {
+            return true;
+        }
+
+        $this->doctorant->loadMissing(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire']);
+        $valeurs = GabaritActe::valeurs($this->doctorant, $this->inscription, $this->anneeUniversitaire, $this->modele, $this->donnees ?? [], $this->numero, $this->delivre_le, $signataire['ville']);
+
+        return GabaritActe::remplir($this->modele->titre, $valeurs, html: false) !== $this->titre
+            || NettoyeurHtml::nettoyer(GabaritActe::remplir($this->modele->corps, $valeurs)) !== $this->contenu;
     }
 
     public function urlVerification(): string

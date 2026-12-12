@@ -519,7 +519,7 @@ it('resends the decision to an informed candidate whenever the school wants', fu
     expect($passage->fresh()->decision_notifiee_le->toDateString())->toBe('2026-12-13');
 });
 
-it('resends the admission e-mail with its letter, and a new access link only if never connected', function (): void {
+it('resends the admission e-mail with its letter, and a new access link only when the previous one has expired', function (): void {
     $this->travelTo('2026-12-11 09:00');
     $seance = presentation();
     $passage = candidatDecide($this->equipe, 'Rabe', 'admis', $seance);
@@ -529,24 +529,59 @@ it('resends the admission e-mail with its letter, and a new access link only if 
         ->assertJsonPath('data.0.etat', 'admis')->assertJsonPath('data.0.renvoi', 'admission');
     $this->actingAs($this->admin)->getJson(route('doctorants.show', $doctorant->uuid))
         ->assertJsonPath('data.candidature.presentations.0.renvoi', 'admission');
+    $renvoyer = fn () => $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
 
+    $this->travelTo('2026-12-13 10:00');
     Notification::fake();
-    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
-    Notification::assertSentTo($doctorant->user, InvitationPlateforme::class);
+    $renvoyer();
+    Notification::assertNotSentTo($doctorant->user, InvitationPlateforme::class);
     Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, function (AdmissionPrononcee $n) use ($doctorant): bool {
         $courriel = $n->toMail($doctorant->user);
 
         return $n->acte?->modele->code === 'admission-doctorat'
             && count($courriel->rawAttachments) === 1
             && str_contains($n->toArray($doctorant->user)['message'], '700')
-            && str_contains(implode(' ', $courriel->outroLines), 'mot de passe');
+            && str_contains(implode(' ', $courriel->outroLines), 'reçu par e-mail le 11 décembre 2026');
     });
+
+    $this->travelTo('2026-12-19 10:00');
+    Notification::fake();
+    $renvoyer();
+    Notification::assertSentTo($doctorant->user, InvitationPlateforme::class);
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->outroLines), 'second e-mail'));
 
     $doctorant->user->forceFill(['derniere_connexion_le' => now()])->save();
     Notification::fake();
-    $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
+    $renvoyer();
     Notification::assertNotSentTo($doctorant->user, InvitationPlateforme::class);
-    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => ! str_contains(implode(' ', $n->toMail($doctorant->user)->outroLines), 'second e-mail'));
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->outroLines), 'Connectez-vous'));
+});
+
+it('replaces an out-of-date letter or sheet when resending, and keeps up-to-date ones', function (): void {
+    $this->travelTo('2026-12-11 09:00');
+    $passage = candidatDecide($this->equipe, 'Rabe', 'admis', presentation());
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOA Lalao'])->id, ['role' => 'jury']);
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $passage->doctorant->uuid))->assertOk();
+    $actes = fn () => Acte::query()->where('doctorant_id', $passage->doctorant_id)->orderBy('id')->get();
+    $renvoyer = fn () => $this->actingAs($this->admin)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$passage->id]])->assertOk();
+    expect($actes())->toHaveCount(2);
+
+    $renvoyer();
+    expect($actes())->toHaveCount(2)->and($actes()->whereNotNull('annule_le'))->toHaveCount(0);
+
+    $this->travelTo('2026-12-12 09:00');
+    ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->sole()->update(['corps' => '<p>Candidat : <strong>{{nom_complet}}</strong></p><p>Nouvelle présentation</p>']);
+    Notification::fake();
+    $renvoyer();
+
+    $tous = $actes();
+    $fiches = $tous->filter(fn (Acte $a) => str_starts_with($a->titre, 'FICHE'));
+    expect($tous)->toHaveCount(3)
+        ->and($fiches->first()->annule_le)->not->toBeNull()
+        ->and($fiches->last()->annule_le)->toBeNull()
+        ->and($fiches->last()->contenu)->toContain('Nouvelle présentation')
+        ->and($tous->first()->annule_le)->toBeNull();
+    Notification::assertSentTo($passage->doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche?->is($fiches->last()) === true);
 });
 
 it('refuses to resend what was never sent, and keeps resending to the school', function (): void {

@@ -27,7 +27,7 @@ class AdmissionPrononcee extends NotificationPlateforme
     /** @var Collection<int, DocumentEcole>|null */
     private ?Collection $documentsCites = null;
 
-    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null, public bool $avecInvitation = true) {}
+    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null, public bool $avecInvitation = true, public ?string $lienEnvoyeLe = null) {}
 
     protected function titre(): string
     {
@@ -65,9 +65,11 @@ class AdmissionPrononcee extends NotificationPlateforme
 
     public function toMail(User $notifiable): MailMessage
     {
-        $courriel = parent::toMail($notifiable)->line($this->avecInvitation
-            ? 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).'
-            : 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).');
+        $courriel = parent::toMail($notifiable)->line(match (true) {
+            $this->avecInvitation => 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
+            $this->lienEnvoyeLe !== null => 'Pour accéder à la plateforme, choisissez votre mot de passe avec le lien reçu par e-mail le '.$this->lienEnvoyeLe.' (« Votre accès à la plateforme ») : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
+            default => 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
+        });
 
         if ($this->acte) {
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'attestation-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);

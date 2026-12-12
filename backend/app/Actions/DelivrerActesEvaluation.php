@@ -101,7 +101,7 @@ class DelivrerActesEvaluation
 
         $champs = ['proces_verbal_id' => $pv->id, ...$champs];
         $existants = $this->existants($code, $pv);
-        $identique = $existants->first(fn (Acte $acte): bool => $acte->donnees == $champs);
+        $identique = $existants->first(fn (Acte $acte): bool => $acte->donnees == $champs && ! $acte->estPerime());
         if ($identique !== null) {
             return $identique;
         }
@@ -125,7 +125,7 @@ class DelivrerActesEvaluation
     private function existants(string $code, ProcesVerbal $pv): Collection
     {
         return Acte::query()
-            ->with('modele')
+            ->with(['modele', 'doctorant', 'inscription.anneeUniversitaire', 'anneeUniversitaire'])
             ->where('doctorant_id', $pv->doctorant_id)
             ->whereNull('annule_le')
             ->whereHas('modele', fn ($q) => $q->where('code', $code))
