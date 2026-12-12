@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CompteRequest;
 use App\Http\Resources\CompteResource;
 use App\Models\User;
+use App\Support\JournalSecurite;
+use App\Support\SessionsCompte;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -56,6 +58,8 @@ class CompteController extends Controller
             $envoyerInvitation($compte);
         }
 
+        JournalSecurite::noter('compte_cree', ['compte' => $compte->id, 'role' => $compte->role->value]);
+
         return (new CompteResource($compte->load(['equipesAccueil', 'doctorant'])))->response()->setStatusCode(201);
     }
 
@@ -68,6 +72,11 @@ class CompteController extends Controller
                 $this->synchroniserEquipes($compte, $request);
             }
         });
+
+        if ($compte->wasChanged(['role', 'actif'])) {
+            SessionsCompte::fermer($compte);
+            JournalSecurite::noter('compte_droits_modifies', ['compte' => $compte->id, 'role' => $compte->role->value, 'actif' => $compte->actif]);
+        }
 
         return new CompteResource($compte->refresh()->load(['equipesAccueil', 'doctorant']));
     }

@@ -8,20 +8,24 @@ useHead({ title: 'Mot de passe oublié' })
 
 const api = useApi()
 const email = ref('')
-const erreur = ref('')
+const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
 const message = ref('')
+const protection = useTemplateRef('protection')
 
 async function demander() {
   envoi.value = true
-  erreur.value = ''
+  erreurs.value = {}
   try {
+    const turnstile = await protection.value?.jeton()
     await preparerSession()
-    const reponse = await api<{ message: string }>('/api/mot-de-passe/oublie', { method: 'POST', body: { email: email.value } })
+    const reponse = await api<{ message: string }>('/api/mot-de-passe/oublie', { method: 'POST', body: { email: email.value, turnstile } })
     message.value = reponse.message
   }
   catch (e) {
-    erreur.value = erreursDeValidation(e).email ?? messageErreur(e)
+    erreurs.value = erreursDeValidation(e)
+    if (!Object.keys(erreurs.value).length) erreurs.value = { email: messageErreur(e) }
+    protection.value?.renouveler()
   }
   finally {
     envoi.value = false
@@ -42,9 +46,10 @@ async function demander() {
     </div>
 
     <form v-else class="grid gap-5" novalidate @submit.prevent="demander">
-      <ChampFormulaire libelle="Adresse e-mail" pour="email" :erreur="erreur">
+      <ChampFormulaire libelle="Adresse e-mail" pour="email" :erreur="erreurs.email">
         <Input id="email" v-model="email" type="email" autocomplete="email" autofocus required />
       </ChampFormulaire>
+      <ProtectionTurnstile ref="protection" formulaire="mot-de-passe" :erreur="erreurs.turnstile" />
       <Button type="submit" size="lg" class="w-full" :disabled="envoi">
         <Loader2 v-if="envoi" class="animate-spin" />
         Recevoir le lien

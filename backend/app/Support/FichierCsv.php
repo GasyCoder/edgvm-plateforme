@@ -23,11 +23,20 @@ class FichierCsv
             fputcsv($sortie, $entetes, ';', escape: '');
 
             foreach ($lignes as $ligne) {
-                fputcsv($sortie, array_map(fn ($valeur) => $valeur ?? '', $ligne), ';', escape: '');
+                fputcsv($sortie, array_map(self::cellule(...), $ligne), ';', escape: '');
             }
 
             fclose($sortie);
         }, $nomFichier, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Un texte qui commence par =, @, + ou - serait exécuté comme une formule par le tableur : il est précédé d'une apostrophe.
+     * Les nombres et les numéros de téléphone (+261...) restent tels quels.
+     */
+    private static function cellule(mixed $valeur): mixed
+    {
+        return is_string($valeur) && preg_match('/^(?:[=@\t\r]|[+-](?![\d\s.,()]*$))/', $valeur) === 1 ? "'".$valeur : $valeur ?? '';
     }
 
     /**

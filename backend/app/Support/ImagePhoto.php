@@ -11,8 +11,17 @@ use RuntimeException;
  */
 class ImagePhoto
 {
+    /** Au delà, l'image ouverte dépasserait la mémoire du serveur (une photo de téléphone de 50 millions de pixels passe) */
+    private const PIXELS_MAX = 55_000_000;
+
     public static function jpeg(UploadedFile $fichier, int $largeur, int $hauteur): string
     {
+        [$l, $h] = @getimagesize($fichier->getRealPath()) ?: [0, 0];
+
+        if ($l * $h > self::PIXELS_MAX) {
+            throw new RuntimeException('Image trop grande : réduisez-la, ou prenez une autre photo.');
+        }
+
         $source = @imagecreatefromstring((string) file_get_contents($fichier->getRealPath()));
 
         if ($source === false) {

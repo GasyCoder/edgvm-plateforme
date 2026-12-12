@@ -26,6 +26,7 @@ const motDePasse = reactive({ password: '', password_confirmation: '' })
 const erreurs = ref<Record<string, string>>({})
 const dejaActive = ref('')
 const envoi = ref(false)
+const protection = useTemplateRef('protection')
 const champCode = ref<{ focus: () => void, vider: () => void } | null>(null)
 
 /* Compte à rebours avant de pouvoir redemander un code */
@@ -40,12 +41,13 @@ onBeforeUnmount(() => clearInterval(minuterie))
 
 const parTelephone = computed(() => identifiant.value.trim() !== '' && !identifiant.value.includes('@'))
 
-async function appel<T>(chemin: string, corps: Record<string, unknown>): Promise<T | null> {
+async function appel<T>(chemin: string, corps: Record<string, unknown>, protege = false): Promise<T | null> {
   envoi.value = true
   erreurs.value = {}
   try {
+    const turnstile = protege ? await protection.value?.jeton() : undefined
     await preparerSession()
-    return await useApi()<T>(chemin, { method: 'POST', body: corps })
+    return await useApi()<T>(chemin, { method: 'POST', body: { ...corps, turnstile } })
   }
   catch (e) {
     const reponse = e as FetchError<{ code?: string, message?: string, renvoyer_dans?: number }>
@@ -53,6 +55,7 @@ async function appel<T>(chemin: string, corps: Record<string, unknown>): Promise
     else if (reponse.statusCode === 429 && reponse.data?.renvoyer_dans) demarrerAttente(reponse.data.renvoyer_dans)
     erreurs.value = erreursDeValidation(e)
     if (!Object.keys(erreurs.value).length && reponse.statusCode !== 409) toast.error(messageErreur(e))
+    if (protege) protection.value?.renouveler()
     return null
   }
   finally {
@@ -62,7 +65,7 @@ async function appel<T>(chemin: string, corps: Record<string, unknown>): Promise
 
 async function demander() {
   dejaActive.value = ''
-  const reponse = await appel<{ data: Demande }>('/api/activation/demande', { identifiant: identifiant.value })
+  const reponse = await appel<{ data: Demande }>('/api/activation/demande', { identifiant: identifiant.value }, true)
   if (!reponse) return
   demande.value = reponse.data
   code.value = ''
@@ -142,6 +145,7 @@ const pretMotDePasse = computed(() => motDePasse.password.length >= 10 && /\p{L}
           <span class="mt-2 flex gap-4"><NuxtLink to="/connexion" class="font-semibold text-brand-700 hover:underline">Se connecter</NuxtLink><NuxtLink to="/mot-de-passe-oublie" class="font-semibold text-brand-700 hover:underline">Mot de passe oublié</NuxtLink></span>
         </AlertDescription>
       </Alert>
+      <ProtectionTurnstile ref="protection" formulaire="activation" :erreur="erreurs.turnstile" />
       <Button type="submit" size="lg" class="w-full" :disabled="envoi || !identifiant.trim()">
         <Loader2 v-if="envoi" class="animate-spin" /> Recevoir le code
       </Button>

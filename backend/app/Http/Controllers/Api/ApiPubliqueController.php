@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Support\JetonApiPublique;
+use App\Support\JournalSecurite;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -27,6 +28,7 @@ class ApiPubliqueController extends Controller
         abort_unless($request->user()->estSuperAdmin(), 403);
 
         $jeton = JetonApiPublique::generer();
+        JournalSecurite::noter('jeton_api_cree');
 
         return response()->json(['data' => [...$this->etat(), 'jeton' => $jeton], 'message' => 'Nouveau jeton créé. Copiez-le maintenant : il ne sera plus affiché.'], 201);
     }
@@ -36,6 +38,7 @@ class ApiPubliqueController extends Controller
         abort_unless($request->user()->estSuperAdmin(), 403);
 
         JetonApiPublique::revoquer();
+        JournalSecurite::noter('jeton_api_revoque');
 
         return response()->json(['data' => $this->etat(), 'message' => "Jeton révoqué : le site ne peut plus lire l'API."]);
     }

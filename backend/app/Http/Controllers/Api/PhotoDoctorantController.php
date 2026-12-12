@@ -32,8 +32,8 @@ class PhotoDoctorantController extends Controller
 
         try {
             PhotoDoctorant::enregistrer($doctorant, $request->file('photo'));
-        } catch (RuntimeException) {
-            return response()->json(['message' => 'Image illisible.', 'errors' => ['photo' => ['Image illisible.']]], 422);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage(), 'errors' => ['photo' => [$exception->getMessage()]]], 422);
         }
 
         return response()->json(['data' => ['photo_url' => $this->url($doctorant)], 'message' => 'Photo enregistrée.'], 201);

@@ -10,18 +10,24 @@ use App\Http\Requests\ReinitialiserMotDePasseRequest;
 use App\Http\Resources\UtilisateurResource;
 use App\Models\User;
 use App\Support\DeuxFacteurs;
+use App\Support\JournalSecurite;
+use App\Support\SessionsCompte;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
+
+use function Illuminate\Support\defer;
 
 class AuthentificationController extends Controller
 {
-    private const DEUX_FACTEURS = 'connexion.deux_facteurs';
+    public const DEUX_FACTEURS = 'connexion.deux_facteurs';
 
     /**
      * Si la double authentification est active, le mot de passe ne suffit pas : la réponse demande le code
@@ -32,6 +38,8 @@ class AuthentificationController extends Controller
         $identifiants = ['email' => mb_strtolower(trim($request->string('email'))), 'password' => $request->string('password')->toString()];
 
         if (! Auth::guard('web')->validate($identifiants)) {
+            JournalSecurite::noter('connexion_refusee', ['raison' => 'identifiants', 'email' => JournalSecurite::masquer($identifiants['email'])], 'warning');
+
             throw ValidationException::withMessages(['email' => 'Adresse e-mail ou mot de passe incorrect.']);
         }
 
@@ -39,6 +47,8 @@ class AuthentificationController extends Controller
         $user = User::query()->where('email', $identifiants['email'])->firstOrFail();
 
         if (! $user->actif) {
+            JournalSecurite::noter('connexion_refusee', ['raison' => 'compte_desactive', 'compte' => $user->id], 'warning');
+
             throw ValidationException::withMessages(['email' => 'Ce compte est désactivé. Contactez la scolarité de l\'École.']);
         }
 
@@ -68,6 +78,7 @@ class AuthentificationController extends Controller
         $user = User::query()->where('actif', true)->find($attente['id']);
         if (! $user || ! DeuxFacteurs::verifier($user, $request->string('code')->toString())) {
             $request->session()->put(self::DEUX_FACTEURS, [...$attente, 'essais' => $attente['essais'] + 1]);
+            JournalSecurite::noter('connexion_refusee', ['raison' => 'deux_facteurs', 'compte' => $attente['id']], 'warning');
             $reste = 4 - $attente['essais'];
 
             return response()->json(['message' => 'Code incorrect.', 'errors' => ['code' => [$reste > 0 ? "Code incorrect. Il reste {$reste} essai".($reste > 1 ? 's' : '').'.' : 'Code incorrect.']]], 422);
@@ -83,6 +94,7 @@ class AuthentificationController extends Controller
         Auth::guard('web')->login($user, $souvenir);
         $request->session()->regenerate();
         $user->forceFill(['derniere_connexion_le' => now()])->save();
+        JournalSecurite::noter('connexion_reussie', ['utilisateur' => $user->id, 'role' => $user->role->value, 'deux_facteurs' => $user->deuxFacteursActive()]);
 
         return new UtilisateurResource($user->load(['doctorant', 'equipesAccueil']));
     }
@@ -102,14 +114,21 @@ class AuthentificationController extends Controller
     }
 
     /**
-     * Toujours la même réponse, que l'adresse existe ou non (pas de fuite de comptes).
+     * Toujours la même réponse, que l'adresse existe ou non (pas de fuite de comptes). L'e-mail part après la réponse :
+     * le temps de réponse ne dit pas non plus si le compte existe.
      */
     public function motDePasseOublie(MotDePasseOublieRequest $request): JsonResponse
     {
         $user = User::query()->where('email', mb_strtolower(trim($request->string('email'))))->where('actif', true)->first();
 
         if ($user) {
-            Password::broker('users')->sendResetLink(['email' => $user->email]);
+            defer(function () use ($user): void {
+                try {
+                    Password::broker('users')->sendResetLink(['email' => $user->email]);
+                } catch (Throwable $exception) {
+                    Log::warning('Envoi du lien de mot de passe oublié impossible', ['message' => $exception->getMessage()]);
+                }
+            });
         }
 
         return response()->json(['message' => 'Si un compte correspond à cette adresse, un lien vient de lui être envoyé.']);
@@ -128,12 +147,15 @@ class AuthentificationController extends Controller
             ['email' => $email, 'password' => $request->string('password')->toString(), 'password_confirmation' => $request->string('password_confirmation')->toString(), 'token' => $request->string('token')->toString()],
             function (User $compte, string $motDePasse): void {
                 $compte->forceFill(['password' => $motDePasse, 'remember_token' => Str::random(60)])->save();
+                SessionsCompte::fermer($compte);
                 event(new PasswordReset($compte));
+                JournalSecurite::noter('mot_de_passe_reinitialise', ['compte' => $compte->id]);
             },
         );
 
         if ($statut !== Password::PASSWORD_RESET) {
-            throw ValidationException::withMessages(['email' => __($statut)]);
+            /* Adresse inconnue et lien périmé : même réponse, pour ne pas dire quels comptes existent */
+            throw ValidationException::withMessages(['email' => __($statut === Password::INVALID_USER ? Password::INVALID_TOKEN : $statut)]);
         }
 
         return response()->json(['message' => 'Votre mot de passe est enregistré. Vous pouvez vous connecter.']);
@@ -142,6 +164,8 @@ class AuthentificationController extends Controller
     public function modifierMotDePasse(ModifierMotDePasseRequest $request): JsonResponse
     {
         $request->user()->update(['password' => $request->string('password')->toString()]);
+        SessionsCompte::fermer($request->user(), $request->hasSession() ? $request->session()->getId() : null);
+        JournalSecurite::noter('mot_de_passe_modifie');
 
         return response()->json(['message' => 'Mot de passe modifié.']);
     }

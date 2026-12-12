@@ -20,7 +20,8 @@ const envoi = ref(false)
 const voirMotDePasse = ref(false)
 const sessionExpiree = computed(() => route.query.session === 'expiree')
 
-const allerAuRetour = () => navigateTo(typeof route.query.retour === 'string' && route.query.retour.startsWith('/') ? route.query.retour : '/')
+const allerAuRetour = () => navigateTo(adresseInterne(route.query.retour))
+const protection = useTemplateRef('protection')
 
 /* Double authentification : après le mot de passe, code de l'appli (6 chiffres) ou code de secours */
 const deuxFacteurs = ref(false)
@@ -32,7 +33,8 @@ async function seConnecter() {
   envoi.value = true
   erreurs.value = {}
   try {
-    if (await connecter(formulaire) === 'deux_facteurs') {
+    const turnstile = await protection.value?.jeton()
+    if (await connecter({ ...formulaire, turnstile }) === 'deux_facteurs') {
       deuxFacteurs.value = true
       code.value = ''
       await nextTick()
@@ -46,7 +48,9 @@ async function seConnecter() {
     if (!Object.keys(erreurs.value).length) {
       erreurs.value = { email: messageErreur(erreur) }
     }
-    formulaire.password = ''
+    /* Vérification anti-robot à refaire : le mot de passe, lui, n'a pas été essayé */
+    if (!erreurs.value.turnstile) formulaire.password = ''
+    protection.value?.renouveler()
   }
   finally {
     envoi.value = false
@@ -154,6 +158,7 @@ function revenir() {
         <Checkbox id="remember" v-model="formulaire.remember" />
         <Label for="remember" class="font-normal text-slate-600">Rester connecté</Label>
       </div>
+      <ProtectionTurnstile ref="protection" formulaire="connexion" :erreur="erreurs.turnstile" />
       <Button type="submit" size="lg" class="w-full" :disabled="envoi">
         <Loader2 v-if="envoi" class="animate-spin" />
         Se connecter

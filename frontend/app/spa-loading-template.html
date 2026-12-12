@@ -84,12 +84,13 @@
     <div class="haut"><span class="b rond logo" style="width:34px;height:34px"></span><span class="b" style="width:120px;height:14px"></span><span class="b rond" style="width:36px;height:36px;margin-left:auto"></span></div>
     <div class="bas"><span class="b" style="width:44px;height:30px"></span><span class="b" style="width:44px;height:30px"></span><span class="b" style="width:44px;height:30px"></span><span class="b" style="width:44px;height:30px"></span></div>
   </div>
-  <div class="message" role="status" hidden><span></span><button type="button" onclick="location.reload()">Recharger</button></div>
+  <div class="message" role="status" hidden><span></span><button type="button">Recharger</button></div>
 </div>
 <script>
   (function () {
     var ecran = document.getElementById('chargement'), message = ecran.querySelector('.message'), chemin = location.pathname
     function lire(cle) { try { return localStorage.getItem(cle) } catch (e) { return null } }
+    message.querySelector('button').addEventListener('click', function () { location.reload() })
     function dire(texte) { message.firstChild.textContent = texte; message.hidden = false }
     var espace = /^\/(connexion|mot-de-passe|creer-mon-acces)/.test(chemin) ? '' : lire('edgvm-espace')
     ecran.className = (espace === 'gestion' || espace === 'doctorant' ? espace : 'connexion')

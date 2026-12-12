@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        /* Connexions, refus, changements de droits : App\Support\JournalSecurite */
+        'securite' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/securite.log'),
+            'level' => 'info',
+            'max_files' => (int) env('LOG_SECURITE_JOURS', 90),
+            'permission' => 0600,
+        ],
+
         'monthly' => [
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),

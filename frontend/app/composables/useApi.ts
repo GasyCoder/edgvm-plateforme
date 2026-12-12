@@ -56,6 +56,11 @@ export function messageErreur(erreur: unknown, parDefaut = 'Une erreur est surve
   const reponse = erreur as FetchError
   if (reponse?.statusCode === 403) return 'Accès refusé.'
   if (reponse?.statusCode === 419) return 'Votre session a expiré. Rechargez la page.'
-  if (reponse?.statusCode === 429) return 'Trop de tentatives. Patientez une minute.'
+  if (reponse?.statusCode === 429) return (reponse.data as { message?: string } | undefined)?.message || 'Trop de tentatives. Patientez une minute.'
   return (reponse?.data as { message?: string } | undefined)?.message || parDefaut
+}
+
+/** Adresse de la plateforme à rouvrir après la connexion : jamais un autre site (« //site », « /\site »). */
+export function adresseInterne(adresse: unknown): string {
+  return typeof adresse === 'string' && /^\/(?![/\\])/.test(adresse) && !/[\u0000-\u001f]/.test(adresse) ? adresse : '/'
 }

@@ -185,6 +185,14 @@ Les numéros sont en E.164. SMS et WhatsApp passent par des canaux maison derri�
 - Actes (`GabaritActe::exigenceThese`) : un modèle qui cite `date_commission_lecture`, `corrections_demandees` ou `date_validation_corrections` exige la commission passée et les corrections validées (attestation de correction, délivrable avant la soutenance) ; un modèle qui cite `date_soutenance`, `mention_soutenance`, `jury_soutenance`... exige une thèse soutenue (attestation de soutenance).
 - Rappel `theses:rappels-livre` (chaque jour, 08:15) : `RappelDepotLivre` aux doctorants en dérogation sans livre, au plus une fois par semaine (`RappelerDepotLivre`, aussi depuis la fiche).
 
+## Sécurité
+
+- Cloudflare Turnstile (`App\Support\Turnstile`, middleware `VerifierTurnstile:formulaire`, composant `ProtectionTurnstile`) : connexion, « Créer mon accès », mot de passe oublié et réinitialisation. Inactif tant que `TURNSTILE_CLE_SITE` et `TURNSTILE_CLE_SECRETE` sont vides ; la clé publique arrive à l'interface par `GET /api/application`, la clé secrète reste sur le serveur. Jamais sur les pages de consultation.
+- Politique de contenu (`PolitiqueContenu`, `EnTetesSecurite`) : pas de script en ligne ni d'attribut `onclick` (les scripts de `app.html` sont reconnus par leur empreinte, calculée à chaque réponse) ; un service extérieur s'ajoute à cette classe. Les appareils gardent la page avec ses en-têtes : autoriser un service avant de l'utiliser. `CSP_MODE=observer` signale sans bloquer.
+- Débit : limites nommées dans `AppServiceProvider::limiterDebits()`, larges par adresse IP (un campus partage la même), strictes par compte. Un nouveau formulaire public a sa limite.
+- `JournalSecurite::noter()` (canal `securite`, 90 jours) pour les connexions, refus et changements sensibles : jamais de mot de passe, de code ni de jeton, e-mail masqué.
+- Désactiver un compte, changer son rôle ou son mot de passe ferme ses sessions (`SessionsCompte`).
+
 ## Skills disponibles
 
 Dans `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, lien vers le même dossier) :

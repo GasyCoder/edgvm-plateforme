@@ -11,6 +11,8 @@ export interface Application {
   logos: { edgvm: string, universite: string }
   maintenance: { active: boolean, message: string }
   apparence: { theme: Theme, couleur: Couleur }
+  /** Clé publique de la protection anti-robot, null si elle est inactive */
+  turnstile?: string | null
 }
 
 /** Nuances 50 à 950 de la couleur principale (la première : vert du logo EDGVM). */

@@ -57,7 +57,7 @@ export function useAuth() {
   }
 
   /** Renvoie « deux_facteurs » quand le compte demande en plus le code de l'appli d'authentification. */
-  async function connecter(identifiants: { email: string, password: string, remember: boolean }): Promise<Utilisateur | 'deux_facteurs'> {
+  async function connecter(identifiants: { email: string, password: string, remember: boolean, turnstile?: string }): Promise<Utilisateur | 'deux_facteurs'> {
     await preparerSession()
     const reponse = await api<Ressource<Utilisateur> | { deux_facteurs: true }>('/api/connexion', { method: 'POST', body: identifiants })
     if ('deux_facteurs' in reponse) return 'deux_facteurs'

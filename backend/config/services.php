@@ -36,6 +36,16 @@ return [
         'url' => env('SITE_VITRINE_URL'),
     ],
 
+    /*
+    | Cloudflare Turnstile (anti-robot des formulaires publics). Inactif tant que les deux clés ne sont pas renseignées.
+    */
+    'turnstile' => [
+        'cle_site' => env('TURNSTILE_CLE_SITE'),
+        'cle_secrete' => env('TURNSTILE_CLE_SECRETE'),
+        'hotes' => array_filter(array_map('trim', explode(',', (string) env('TURNSTILE_HOTES', '')))),
+        'si_indisponible' => env('TURNSTILE_SI_INDISPONIBLE', 'accepter'),
+    ],
+
     'whatsapp' => [
         'pilote' => env('WHATSAPP_PILOTE', 'log'),
         'jeton' => env('WHATSAPP_JETON'),

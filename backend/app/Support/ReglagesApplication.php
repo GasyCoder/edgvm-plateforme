@@ -109,6 +109,7 @@ class ReglagesApplication
             ],
             'maintenance' => ['active' => self::maintenanceActive(), 'message' => self::texte('maintenance.message')],
             'apparence' => ['theme' => self::theme(), 'couleur' => self::couleur()],
+            'turnstile' => Turnstile::cleSite(),
         ];
     }
 }

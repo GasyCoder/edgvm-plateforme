@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PolitiqueContenu;
 use App\Support\ReglagesApplication;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,9 +33,13 @@ class InterfaceController extends Controller
             return response("L'interface n'est pas encore installée.", 503);
         }
 
-        return response(file_get_contents($chemin), 200, [
+        $html = (string) file_get_contents($chemin);
+
+        return response($html, 200, [
             'Content-Type' => 'text/html; charset=UTF-8',
             'Cache-Control' => 'no-cache, private',
+            ...PolitiqueContenu::enTetesInterface($html),
+            'Cross-Origin-Opener-Policy' => 'same-origin-allow-popups',
             ...(ReglagesApplication::indexationAutorisee() ? [] : ['X-Robots-Tag' => 'noindex, nofollow']),
         ]);
     }

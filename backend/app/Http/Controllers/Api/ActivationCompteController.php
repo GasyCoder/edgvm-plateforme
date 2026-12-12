@@ -8,11 +8,13 @@ use App\Http\Resources\UtilisateurResource;
 use App\Models\CodeVerification;
 use App\Models\User;
 use App\Notifications\CodeActivation;
+use App\Support\JournalSecurite;
 use App\Support\Telephone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Throwable;
@@ -62,6 +64,11 @@ class ActivationCompteController extends Controller
             ], 409);
         }
 
+        if (RateLimiter::tooManyAttempts(self::cleDemandes($user), CodeVerification::DEMANDES_MAX_PAR_HEURE) || self::tropEchecs($user)) {
+            return self::compteBloque($user);
+        }
+
+        RateLimiter::hit(self::cleDemandes($user), 3600);
         CodeVerification::query()->where('user_id', $user->id)->whereNull('utilise_le')->delete();
         $code = self::nouveauCode();
         $demande = CodeVerification::query()->create([
@@ -98,6 +105,10 @@ class ActivationCompteController extends Controller
             return response()->json(['message' => 'Trop de codes envoyés. Réessayez dans une heure, ou adressez-vous à la scolarité.'], 429);
         }
 
+        if (self::tropEchecs($demande->user)) {
+            return self::compteBloque($demande->user);
+        }
+
         $code = self::nouveauCode();
         $demande->update([
             'code_hash' => self::empreinte($code),
@@ -131,8 +142,14 @@ class ActivationCompteController extends Controller
             return $this->refus('code', 'Trop d\'essais : demandez un nouveau code.');
         }
 
+        if (self::tropEchecs($demande->user)) {
+            return self::compteBloque($demande->user);
+        }
+
         if (! hash_equals($demande->code_hash, self::empreinte($request->string('code')->toString()))) {
             $demande->increment('essais');
+            RateLimiter::hit(self::cleEchecs($demande->user), 86400);
+            JournalSecurite::noter('activation_code_refuse', ['compte' => $demande->user_id], 'warning');
             $reste = CodeVerification::ESSAIS_MAX - $demande->essais;
 
             return $this->refus('code', $reste > 0 ? "Code incorrect. Il reste {$reste} essai".($reste > 1 ? 's' : '').'.' : 'Trop d\'essais : demandez un nouveau code.');
@@ -170,8 +187,36 @@ class ActivationCompteController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
         $user->forceFill(['derniere_connexion_le' => now()])->save();
+        RateLimiter::clear(self::cleEchecs($user));
+        JournalSecurite::noter('compte_active', ['utilisateur' => $user->id]);
 
         return new UtilisateurResource($user->load(['doctorant', 'equipesAccueil']));
+    }
+
+    /**
+     * Codes faux sur un même compte en 24 heures, toutes demandes confondues : sans ce plafond, recommencer une demande
+     * permettrait d'essayer les 10 000 codes possibles.
+     */
+    private static function tropEchecs(User $user): bool
+    {
+        return RateLimiter::tooManyAttempts(self::cleEchecs($user), CodeVerification::ECHECS_MAX_PAR_JOUR);
+    }
+
+    private static function compteBloque(User $user): JsonResponse
+    {
+        JournalSecurite::noter('activation_bloquee', ['compte' => $user->id], 'warning');
+
+        return response()->json(['message' => 'Trop d\'essais pour ce compte. Réessayez plus tard, ou adressez-vous à la scolarité de l\'École.'], 429);
+    }
+
+    private static function cleEchecs(User $user): string
+    {
+        return 'activation-echecs:'.$user->id;
+    }
+
+    private static function cleDemandes(User $user): string
+    {
+        return 'activation-demandes:'.$user->id;
     }
 
     private function demande(Request $request): ?CodeVerification

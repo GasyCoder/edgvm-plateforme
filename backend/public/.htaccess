@@ -58,7 +58,10 @@
     Header always set Referrer-Policy "same-origin"
     Header always set X-Frame-Options "SAMEORIGIN"
     Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self), payment=()"
-    Header always set Content-Security-Policy "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'self'"
+    # La politique de contenu des pages et de l'API vient de Laravel (EnTetesSecurite) : ici, seulement les pages et images servies directement.
+    <FilesMatch "\.(html|svg)$">
+        Header always set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'self'"
+    </FilesMatch>
     Header always set Strict-Transport-Security "max-age=31536000" "expr=%{HTTPS} == 'on'"
 </IfModule>
 

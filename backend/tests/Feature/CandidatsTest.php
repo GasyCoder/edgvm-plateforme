@@ -601,9 +601,11 @@ it('refuses to resend what was never sent, and keeps resending to the school', f
 
     $membre = User::factory()->membreEad($this->equipe)->create();
     $doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create()->user;
-    foreach ([$membre, $doctorant, $aInformer->doctorant->user] as $utilisateur) {
+    foreach ([$membre, $doctorant] as $utilisateur) {
         $this->actingAs($utilisateur)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$aInformer->id]])->assertForbidden();
     }
+    /* Le compte d'un candidat est inactif : aucun accès, même avec une session ouverte. */
+    $this->actingAs($aInformer->doctorant->user)->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => [$aInformer->id]])->assertUnauthorized();
 });
 
 it('no longer admits or informs from a session: that is done from the candidates', function (): void {

@@ -26,6 +26,11 @@ class CodeVerification extends Model
 
     public const ATTENTE_RENVOI_SECONDES = 60;
 
+    /** Par compte, toutes demandes confondues */
+    public const DEMANDES_MAX_PAR_HEURE = 6;
+
+    public const ECHECS_MAX_PAR_JOUR = 20;
+
     /** Après la vérification du code, temps laissé pour choisir le mot de passe */
     public const DUREE_JETON_MINUTES = 15;
 

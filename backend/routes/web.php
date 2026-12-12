@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
+use App\Http\Middleware\CompteActif;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\Route;
  * sans dépendre de l'en-tête Referer qu'utilise Sanctum pour l'API.
  * L'application mobile les ouvre dans le navigateur du téléphone avec un lien signé de quelques minutes.
  */
-Route::middleware([AutoriserLienTelechargement::class, 'auth'])->prefix('telechargements')->group(function (): void {
+Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::class, 'throttle:documents'])->prefix('telechargements')->group(function (): void {
     Route::get('/doctorants.xlsx', [ImportExportDoctorantsController::class, 'exporterExcel'])->name('doctorants.export-excel');
     Route::get('/liste-ministere.xlsx', [ImportExportDoctorantsController::class, 'exporterMinistere'])->name('doctorants.export-ministere');
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');
@@ -32,8 +33,8 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth'])->prefix('telecha
     Route::get('/modele-import-doctorants.csv', [ImportExportDoctorantsController::class, 'modele'])->name('doctorants.modele-import');
     Route::get('/membres-equipe.{format}', [ImportExportMembresEquipeController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('membres-equipe.export');
     Route::get('/modele-import-membres-equipe.csv', [ImportExportMembresEquipeController::class, 'modele'])->name('membres-equipe.modele-import');
-    Route::get('/utilisateurs/{utilisateur}/photo', [PhotoUtilisateurController::class, 'afficher'])->name('utilisateurs.photo');
-    Route::get('/doctorants/{doctorant}/photo', [PhotoDoctorantController::class, 'afficher'])->name('doctorants.photo');
+    Route::get('/utilisateurs/{utilisateur}/photo', [PhotoUtilisateurController::class, 'afficher'])->withoutMiddleware('throttle:documents')->name('utilisateurs.photo');
+    Route::get('/doctorants/{doctorant}/photo', [PhotoDoctorantController::class, 'afficher'])->withoutMiddleware('throttle:documents')->name('doctorants.photo');
     Route::get('/doctorants/{doctorant}/carte.pdf', [CarteDoctoratController::class, 'une'])->name('doctorants.carte');
     Route::get('/cartes-doctorat.pdf', [CarteDoctoratController::class, 'lot'])->name('doctorants.cartes');
     Route::get('/pieces/{piece}', [PieceJointeController::class, 'telecharger'])->name('pieces.telecharger');

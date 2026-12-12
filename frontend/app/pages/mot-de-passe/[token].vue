@@ -19,13 +19,15 @@ const formulaire = reactive({
 })
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
+const protection = useTemplateRef('protection')
 
 async function enregistrer() {
   envoi.value = true
   erreurs.value = {}
   try {
+    const turnstile = await protection.value?.jeton()
     await preparerSession()
-    const reponse = await api<{ message: string }>('/api/mot-de-passe/reinitialiser', { method: 'POST', body: formulaire })
+    const reponse = await api<{ message: string }>('/api/mot-de-passe/reinitialiser', { method: 'POST', body: { ...formulaire, turnstile } })
     toast.success(reponse.message)
     await navigateTo('/connexion')
   }
@@ -34,6 +36,7 @@ async function enregistrer() {
     if (!Object.keys(erreurs.value).length) {
       toast.error(messageErreur(e))
     }
+    protection.value?.renouveler()
   }
   finally {
     envoi.value = false
@@ -62,6 +65,7 @@ async function enregistrer() {
         <ChampMotDePasse id="password_confirmation" v-model="formulaire.password_confirmation" autocomplete="new-password" />
       </ChampFormulaire>
       <ReglesMotDePasse :mot-de-passe="formulaire.password" :confirmation="formulaire.password_confirmation" />
+      <ProtectionTurnstile ref="protection" formulaire="mot-de-passe" :erreur="erreurs.turnstile" />
       <Button type="submit" size="lg" class="w-full" :disabled="envoi">
         <Loader2 v-if="envoi" class="animate-spin" />
         Enregistrer le mot de passe

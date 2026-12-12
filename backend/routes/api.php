@@ -41,27 +41,31 @@ use App\Http\Controllers\Api\TypeFraisController;
 use App\Http\Controllers\ApiPublique\DoctorantController as DoctorantPublicController;
 use App\Http\Controllers\ApiPublique\EquipeController as EquipePublicController;
 use App\Http\Controllers\ApiPublique\TheseController as ThesePublicController;
+use App\Http\Middleware\CompteActif;
 use App\Http\Middleware\ModeMaintenance;
 use App\Http\Middleware\VerifierJetonApiPublique;
+use App\Http\Middleware\VerifierTurnstile;
 use Illuminate\Support\Facades\Route;
 
 /*
  * API de l'interface Nuxt (session Sanctum). Les droits sont vérifiés par les policies.
  */
-Route::middleware('throttle:6,1')->group(function (): void {
-    Route::post('/connexion', [AuthentificationController::class, 'connexion'])->name('connexion');
-    Route::post('/connexion/deux-facteurs', [AuthentificationController::class, 'deuxFacteurs'])->name('connexion.deux-facteurs');
-    Route::post('/mot-de-passe/oublie', [AuthentificationController::class, 'motDePasseOublie'])->name('mot-de-passe.oublie');
-    Route::post('/mot-de-passe/reinitialiser', [AuthentificationController::class, 'reinitialiserMotDePasse'])->name('mot-de-passe.reinitialiser');
-});
+Route::post('/connexion', [AuthentificationController::class, 'connexion'])
+    ->middleware(['throttle:connexion', VerifierTurnstile::class.':connexion'])->name('connexion');
+Route::post('/connexion/deux-facteurs', [AuthentificationController::class, 'deuxFacteurs'])
+    ->middleware('throttle:deux-facteurs')->name('connexion.deux-facteurs');
+Route::post('/mot-de-passe/oublie', [AuthentificationController::class, 'motDePasseOublie'])
+    ->middleware(['throttle:mot-de-passe', VerifierTurnstile::class.':mot-de-passe'])->name('mot-de-passe.oublie');
+Route::post('/mot-de-passe/reinitialiser', [AuthentificationController::class, 'reinitialiserMotDePasse'])
+    ->middleware(['throttle:mot-de-passe', VerifierTurnstile::class.':mot-de-passe'])->name('mot-de-passe.reinitialiser');
 
 /* « Créer mon accès » : code à 4 chiffres par e-mail ou WhatsApp, puis mot de passe (comptes déjà enregistrés par la scolarité) */
 Route::prefix('activation')->name('activation.')->group(function (): void {
-    Route::middleware('throttle:6,1')->group(function (): void {
-        Route::post('/demande', [ActivationCompteController::class, 'demander'])->name('demande');
+    Route::middleware('throttle:activation-demande')->group(function (): void {
+        Route::post('/demande', [ActivationCompteController::class, 'demander'])->middleware(VerifierTurnstile::class.':activation')->name('demande');
         Route::post('/renvoyer', [ActivationCompteController::class, 'renvoyer'])->name('renvoyer');
     });
-    Route::middleware('throttle:15,1')->group(function (): void {
+    Route::middleware('throttle:activation-code')->group(function (): void {
         Route::post('/verifier', [ActivationCompteController::class, 'verifier'])->name('verifier');
         Route::post('/terminer', [ActivationCompteController::class, 'terminer'])->name('terminer');
     });
@@ -70,7 +74,7 @@ Route::prefix('activation')->name('activation.')->group(function (): void {
 /* Nom, logos, maintenance et apparence : lus par l'interface avant la connexion */
 Route::get('/application', [ReglagesApplicationController::class, 'public'])->name('application');
 
-Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): void {
+Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaintenance::class])->group(function (): void {
     Route::post('/deconnexion', [AuthentificationController::class, 'deconnexion'])->name('deconnexion');
     Route::get('/moi', [AuthentificationController::class, 'moi'])->name('moi');
     Route::post('/moi/guide', [MonEspaceController::class, 'guideVu'])->name('moi.guide');
@@ -80,11 +84,11 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/moi/deux-facteurs', [DeuxFacteursController::class, 'etat'])->name('deux-facteurs.etat');
     Route::post('/moi/deux-facteurs/preparer', [DeuxFacteursController::class, 'preparer'])->name('deux-facteurs.preparer');
     Route::post('/moi/deux-facteurs/confirmer', [DeuxFacteursController::class, 'confirmer'])->name('deux-facteurs.confirmer');
-    Route::post('/moi/deux-facteurs/codes-secours', [DeuxFacteursController::class, 'regenererCodes'])->name('deux-facteurs.codes');
-    Route::delete('/moi/deux-facteurs', [DeuxFacteursController::class, 'desactiver'])->name('deux-facteurs.desactiver');
+    Route::post('/moi/deux-facteurs/codes-secours', [DeuxFacteursController::class, 'regenererCodes'])->middleware('throttle:mot-de-passe-actuel')->name('deux-facteurs.codes');
+    Route::delete('/moi/deux-facteurs', [DeuxFacteursController::class, 'desactiver'])->middleware('throttle:mot-de-passe-actuel')->name('deux-facteurs.desactiver');
     Route::delete('/comptes/{compte}/deux-facteurs', [DeuxFacteursController::class, 'reinitialiserCompte'])->name('comptes.deux-facteurs');
     Route::post('/liens-telechargement', LienTelechargementController::class)->middleware('throttle:60,1')->name('liens-telechargement');
-    Route::put('/moi/mot-de-passe', [AuthentificationController::class, 'modifierMotDePasse'])->name('moi.mot-de-passe');
+    Route::put('/moi/mot-de-passe', [AuthentificationController::class, 'modifierMotDePasse'])->middleware('throttle:mot-de-passe-actuel')->name('moi.mot-de-passe');
 
     Route::get('/tableau-de-bord', TableauDeBordController::class)->name('tableau-de-bord');
 

@@ -75,8 +75,8 @@ class PhotoUtilisateurController extends Controller
 
         try {
             PhotoUtilisateur::enregistrer($user, $request->file('photo'));
-        } catch (RuntimeException) {
-            return response()->json(['message' => 'Image illisible.', 'errors' => ['photo' => ['Image illisible.']]], 422);
+        } catch (RuntimeException $exception) {
+            return response()->json(['message' => $exception->getMessage(), 'errors' => ['photo' => [$exception->getMessage()]]], 422);
         }
 
         return response()->json(['data' => ['photo_url' => PhotoUtilisateur::url($user)], 'message' => 'Photo de profil enregistrée.'], 201);

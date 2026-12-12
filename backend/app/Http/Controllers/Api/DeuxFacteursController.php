@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\DeuxFacteurs;
+use App\Support\JournalSecurite;
 use App\Support\ReglagesApplication;
 use App\Support\Totp;
 use Illuminate\Http\JsonResponse;
@@ -61,6 +62,7 @@ class DeuxFacteursController extends Controller
         }
 
         $user->forceFill(['deux_facteurs_active_le' => now(), 'deux_facteurs_dernier_pas' => $pas])->save();
+        JournalSecurite::noter('deux_facteurs_active');
 
         return response()->json(['data' => ['codes_secours' => DeuxFacteurs::nouveauxCodesSecours($user)], 'message' => 'Double authentification activée.']);
     }
@@ -77,6 +79,7 @@ class DeuxFacteursController extends Controller
     {
         $request->validate(['password' => ['required', 'current_password']], ['password.current_password' => 'Mot de passe incorrect.', 'password.required' => 'Saisissez votre mot de passe.']);
         DeuxFacteurs::desactiver($request->user());
+        JournalSecurite::noter('deux_facteurs_desactive', ['compte' => $request->user()->id]);
 
         return response()->json(['message' => 'Double authentification désactivée.']);
     }
@@ -86,6 +89,7 @@ class DeuxFacteursController extends Controller
     {
         $this->authorize('update', $compte);
         DeuxFacteurs::desactiver($compte);
+        JournalSecurite::noter('deux_facteurs_desactive', ['compte' => $compte->id]);
 
         return response()->json(['message' => "Double authentification désactivée pour {$compte->name}."]);
     }
