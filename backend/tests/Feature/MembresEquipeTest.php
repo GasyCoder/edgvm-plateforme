@@ -124,6 +124,82 @@ it('checks an import file first, then creates new people and updates known ones'
         ->and($hery->telephone)->toBe('+261341234567');
 });
 
+it('recognises a known person by name when the file brings the missing e-mail', function (string $nom): void {
+    $connu = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RASOANANDRASANA Emilienne', 'titre' => 'Pr', 'email' => null]);
+
+    $this->actingAs($this->admin)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([
+        ['', $nom, '', 'EAD 1', '', '', 'emilienne@exemple.mg', ''],
+    ])], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.crees', 0)->assertJsonPath('data.mis_a_jour', 1);
+
+    expect(MembreEquipe::query()->sole()->id)->toBe($connu->id)
+        ->and($connu->refresh()->email)->toBe('emilienne@exemple.mg')
+        ->and($connu->titre)->toBe('Pr');
+})->with([
+    'même écriture' => ['RASOANANDRASANA Emilienne'],
+    'casse, accents et ordre' => ['Émilienne Rasoanandrasana'],
+    'titre devant le nom' => ['Pr RASOANANDRASANA Emilienne'],
+]);
+
+it('moves a person recognised by name to the team written in the file', function (): void {
+    $autre = EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    $connu = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RAMIANDRISOA Lucien', 'email' => null]);
+
+    $this->actingAs($this->admin)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([
+        ['', 'RAMIANDRISOA Lucien', '', 'EAD 5', '', '', '', ''],
+    ])], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.mis_a_jour', 1);
+
+    expect($connu->refresh()->equipe_accueil_id)->toBe($autre->id);
+});
+
+it('keeps two people with the same name apart when their e-mail and team differ', function (): void {
+    EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    $connu = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RABE Hery', 'email' => 'hery1@exemple.mg']);
+
+    $this->actingAs($this->admin)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([
+        ['', 'RABE Hery', '', 'EAD 5', '', '', 'hery5@exemple.mg', ''],
+    ])], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('data.crees', 1);
+
+    expect($connu->refresh()->email)->toBe('hery1@exemple.mg');
+});
+
+it('asks for the e-mail when several known people have the same name', function (): void {
+    $autre = EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RABE Hery', 'email' => 'hery1@exemple.mg']);
+    MembreEquipe::factory()->for($autre)->create(['nom' => 'RABE Hery', 'email' => 'hery5@exemple.mg']);
+
+    $this->actingAs($this->admin)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([
+        ['Pr', 'RABE Hery', '', '', '', '', '', ''],
+        ['Pr', 'RABE Hery', '', 'EAD 5', '', '', '', ''],
+    ]), 'simulation' => '1'], ['Accept' => 'application/json'])->assertOk()
+        ->assertJsonPath('data.a_mettre_a_jour', 1)
+        ->assertJsonPath('data.a_creer', 0)
+        ->assertJsonPath('data.erreurs.0.ligne', 2)
+        ->assertJsonPath('data.erreurs.0.erreurs.0', 'Plusieurs personnes portent ce nom : indiquez son adresse e-mail ou son équipe.');
+});
+
+it('refuses the same name twice in the file', function (): void {
+    MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RABE Hery', 'email' => null]);
+
+    $this->actingAs($this->admin)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([
+        ['', 'RABE Hery', '', 'EAD 1', '', '', 'hery@exemple.mg', ''],
+        ['', 'Hery RABE', '', 'EAD 1', '', '', 'autre@exemple.mg', ''],
+        ['', 'BEMA Lova', '', 'EAD 1', '', '', '', ''],
+        ['', 'BEMA Lova', '', '', '', '', 'lova@exemple.mg', ''],
+    ]), 'simulation' => '1'], ['Accept' => 'application/json'])->assertOk()
+        ->assertJsonPath('data.valides', 2)
+        ->assertJsonPath('data.erreurs.0.erreurs.0', 'Même personne que la ligne 2.')
+        ->assertJsonPath('data.erreurs.1.erreurs.0', 'Même personne que la ligne 4.');
+});
+
+it('imports its own export back without creating anyone', function (): void {
+    MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RABEHAVANA Van Aldo', 'titre' => 'Pr', 'email' => null, 'telephone' => '+261341234567']);
+    MembreEquipe::factory()->create(['nom' => 'ZAFILAZA', 'equipe_accueil_id' => null, 'email' => null, 'telephone' => null]);
+    $csv = $this->actingAs($this->admin)->get(route('membres-equipe.export', ['format' => 'csv']))->streamedContent();
+
+    $this->actingAs($this->admin)->post(route('membres-equipe.import'), ['fichier' => UploadedFile::fake()->createWithContent('export.csv', $csv)], ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonPath('data.erreurs', [])->assertJsonPath('data.crees', 0)->assertJsonPath('data.mis_a_jour', 2);
+});
+
 it('refuses an import file without the name column', function (): void {
     $fichier = UploadedFile::fake()->createWithContent('membres.csv', "Grade;E-mail\nPr;a@b.mg");
 

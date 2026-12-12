@@ -46,7 +46,7 @@ class DirecteurThese
     }
 
     /** Nom sans titre, en majuscules sans accents, mots triés : « RASOANANDRASANA Émilienne » = « Emilienne RASOANANDRASANA » */
-    private static function cle(string $texte): string
+    public static function cle(string $texte): string
     {
         $mots = collect(preg_split('/\s+/u', Str::squish($texte)) ?: [])
             ->map(fn (string $mot) => self::mot($mot))

@@ -18,7 +18,7 @@ interface Rapport {
 
 /**
  * Import de membres d'équipe depuis un fichier CSV : vérification d'abord (rien n'est enregistré), puis import.
- * Une personne dont l'adresse e-mail est déjà connue est mise à jour, sans doublon.
+ * Une personne déjà connue (même adresse e-mail, sinon même nom) est mise à jour, sans doublon.
  */
 const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ importe: [] }>()
@@ -82,7 +82,7 @@ async function envoyer(simulation: boolean) {
         <DialogTitle>Importer des membres d'équipe</DialogTitle>
         <DialogDescription>
           Fichier CSV (dans Excel : Fichier, Enregistrer sous, « CSV UTF-8 »). Seul le nom complet est obligatoire.
-          Équipe vide : personne extérieure. Une adresse e-mail déjà connue met la personne à jour.
+          Équipe vide : personne extérieure. Une personne déjà connue (même e-mail, sinon même nom) est mise à jour.
         </DialogDescription>
       </DialogHeader>
 
