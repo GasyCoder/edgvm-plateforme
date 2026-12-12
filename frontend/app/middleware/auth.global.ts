@@ -12,6 +12,7 @@ export default defineNuxtRouteMiddleware(async (vers) => {
   const publique = PAGES_PUBLIQUES.includes(vers.path) || vers.path.startsWith('/mot-de-passe/')
 
   if (!charge.value) {
+    preloadRouteComponents(vers).catch(() => { /* le chargement normal de la page prend le relais */ })
     await charger()
   }
 

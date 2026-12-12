@@ -1,0 +1,107 @@
+<!--
+  Squelette affiché dès l'arrivée de la page, avant le chargement de l'application (retiré par Nuxt quand elle est prête).
+  Autonome : ni feuille de style, ni script externe. Sa forme suit le dernier espace ouvert (« edgvm-espace », posé par les mises en page).
+-->
+<style>
+  #chargement { position: fixed; inset: 0; z-index: 100; overflow: hidden; background: #f5f6fa; font: 14px/1.5 'Open Sans', system-ui, sans-serif; color: #475569; --carte: #fff; --trait: #e5e7eb; --bloc: #dde1e8; --haut: env(safe-area-inset-top, 0px); --bas: env(safe-area-inset-bottom, 0px) }
+  #chargement.sombre { background: #0e1211; color: #b0bbc0; --carte: #161b19; --trait: #2c3431; --bloc: #2e3835 }
+  #chargement * { box-sizing: border-box }
+  #chargement .b { display: block; flex: none; border-radius: 6px; background: var(--bloc); animation: ch-pouls 1.6s ease-in-out infinite }
+  #chargement .rond { border-radius: 50% }
+  #chargement .haut { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 12px; height: calc(64px + var(--haut)); padding: var(--haut) 16px 0; background: var(--carte); border-bottom: 1px solid var(--trait) }
+  #chargement .menu { display: none; position: absolute; inset: 0 auto 0 0; width: 288px; padding: 84px 24px 0; background: var(--carte); border-right: 1px solid var(--trait) }
+  #chargement .menu p { display: flex; align-items: center; gap: 12px; margin: 0 0 21px }
+  #chargement .page { padding: calc(92px + var(--haut)) 12px 0 }
+  #chargement .titre { display: flex; align-items: center; gap: 16px; margin-bottom: 28px }
+  #chargement .colonne { display: grid; flex: 1; gap: 9px; min-width: 0 }
+  #chargement .cartes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px }
+  #chargement .carte, #chargement .liste { background: var(--carte); border: 1px solid var(--trait); border-radius: 8px }
+  #chargement .carte { display: grid; gap: 12px; padding: 18px }
+  #chargement .liste p { display: flex; align-items: center; gap: 14px; margin: 0; padding: 16px 18px; border-bottom: 1px solid var(--trait) }
+  #chargement .bas { position: absolute; inset: auto 0 0; display: flex; justify-content: space-around; align-items: center; height: calc(64px + var(--bas)); padding-bottom: var(--bas); background: var(--carte); border-top: 1px solid var(--trait) }
+  #chargement .entree { display: none; height: 100%; align-items: center; justify-content: center; padding: 16px; background: linear-gradient(#fae88a, #fefbe8 55%, #fff) }
+  #chargement.sombre .entree { background: #0e1211 }
+  #chargement .entree .carte { width: 100%; max-width: 480px; gap: 16px; padding: 32px }
+  #chargement.connexion .entree { display: flex }
+  #chargement.connexion .espace { display: none }
+  #chargement .message { position: absolute; inset: auto 16px calc(84px + var(--bas)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 14px; width: fit-content; max-width: 480px; margin: 0 auto; padding: 12px 16px; background: var(--carte); border: 1px solid var(--trait); border-radius: 8px; text-align: center }
+  #chargement .message[hidden] { display: none }
+  #chargement button { padding: 7px 14px; border: 0; border-radius: 6px; background: #14563f; color: #fff; font: inherit; font-weight: 600; cursor: pointer }
+  @media (min-width: 640px) { #chargement .page { padding-inline: 24px } #chargement .cartes { grid-template-columns: repeat(4, 1fr) } }
+  @media (min-width: 1280px) {
+    #chargement.gestion .menu { display: block }
+    #chargement.gestion .haut { left: 288px }
+    #chargement.gestion .page { padding-left: 312px }
+    #chargement.gestion.compact .menu { width: 74px }
+    #chargement.gestion.compact .menu .texte { display: none }
+    #chargement.gestion.compact .haut { left: 74px }
+    #chargement.gestion.compact .page { padding-left: 98px }
+    #chargement .logo { display: none }
+    #chargement .bas { display: none }
+    #chargement .message { bottom: 24px }
+  }
+  @keyframes ch-pouls { 50% { opacity: .65 } }
+  @media (prefers-reduced-motion: reduce) { #chargement .b { animation: none } }
+</style>
+<div id="chargement" class="connexion" data-chargement aria-busy="true">
+  <div class="entree" aria-hidden="true">
+    <div class="carte">
+      <span class="b rond" style="width:64px;height:64px;margin:auto"></span>
+      <span class="b" style="width:45%;height:20px;margin:0 auto 8px"></span>
+      <span class="b" style="height:40px"></span>
+      <span class="b" style="height:40px"></span>
+      <span class="b" style="height:40px"></span>
+    </div>
+  </div>
+  <div class="espace" aria-hidden="true">
+    <div class="page">
+      <div class="titre"><span class="b" style="width:48px;height:48px;border-radius:12px"></span><span class="colonne"><span class="b" style="width:min(220px,60%);height:24px"></span><span class="b" style="width:min(340px,85%);height:13px"></span></span></div>
+      <div class="cartes">
+        <div class="carte"><span class="b" style="width:60%;height:12px"></span><span class="b" style="width:40%;height:24px"></span></div>
+        <div class="carte"><span class="b" style="width:60%;height:12px"></span><span class="b" style="width:40%;height:24px"></span></div>
+        <div class="carte"><span class="b" style="width:60%;height:12px"></span><span class="b" style="width:40%;height:24px"></span></div>
+        <div class="carte"><span class="b" style="width:60%;height:12px"></span><span class="b" style="width:40%;height:24px"></span></div>
+      </div>
+      <div class="liste">
+        <p><span class="b rond" style="width:36px;height:36px"></span><span class="colonne"><span class="b" style="width:40%;height:14px"></span><span class="b" style="width:60%;height:11px"></span></span></p>
+        <p><span class="b rond" style="width:36px;height:36px"></span><span class="colonne"><span class="b" style="width:34%;height:14px"></span><span class="b" style="width:52%;height:11px"></span></span></p>
+        <p><span class="b rond" style="width:36px;height:36px"></span><span class="colonne"><span class="b" style="width:44%;height:14px"></span><span class="b" style="width:58%;height:11px"></span></span></p>
+        <p><span class="b rond" style="width:36px;height:36px"></span><span class="colonne"><span class="b" style="width:38%;height:14px"></span><span class="b" style="width:48%;height:11px"></span></span></p>
+        <p><span class="b rond" style="width:36px;height:36px"></span><span class="colonne"><span class="b" style="width:42%;height:14px"></span><span class="b" style="width:55%;height:11px"></span></span></p>
+        <p><span class="b rond" style="width:36px;height:36px"></span><span class="colonne"><span class="b" style="width:36%;height:14px"></span><span class="b" style="width:50%;height:11px"></span></span></p>
+      </div>
+    </div>
+    <div class="menu">
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:130px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:100px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:90px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:135px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:120px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:80px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:105px;height:13px"></span></p>
+      <p><span class="b" style="width:22px;height:22px"></span><span class="b texte" style="width:95px;height:13px"></span></p>
+    </div>
+    <div class="haut"><span class="b rond logo" style="width:34px;height:34px"></span><span class="b" style="width:120px;height:14px"></span><span class="b rond" style="width:36px;height:36px;margin-left:auto"></span></div>
+    <div class="bas"><span class="b" style="width:44px;height:30px"></span><span class="b" style="width:44px;height:30px"></span><span class="b" style="width:44px;height:30px"></span><span class="b" style="width:44px;height:30px"></span></div>
+  </div>
+  <div class="message" role="status" hidden><span></span><button type="button" onclick="location.reload()">Recharger</button></div>
+</div>
+<script>
+  (function () {
+    var ecran = document.getElementById('chargement'), message = ecran.querySelector('.message'), chemin = location.pathname
+    function lire(cle) { try { return localStorage.getItem(cle) } catch (e) { return null } }
+    function dire(texte) { message.firstChild.textContent = texte; message.hidden = false }
+    var espace = /^\/(connexion|mot-de-passe|creer-mon-acces)/.test(chemin) ? '' : lire('edgvm-espace')
+    ecran.className = (espace === 'gestion' || espace === 'doctorant' ? espace : 'connexion')
+      + (lire('edgvm-menu-compact') === 'true' ? ' compact' : '') + (lire('edgvm-sombre') === '1' ? ' sombre' : '')
+    setTimeout(function () { if (message.hidden) dire('La connexion est lente, le chargement continue...') }, 12000)
+    /* Fichier de l'application introuvable (mise à jour de la plateforme, coupure) : une relance automatique, puis un message. */
+    addEventListener('error', function (e) {
+      if (!e.target || e.target.tagName !== 'SCRIPT' || !document.getElementById('chargement')) return
+      var cle = 'edgvm-relance', avant = 0
+      try { avant = Number(sessionStorage.getItem(cle)) || 0; sessionStorage.setItem(cle, String(Date.now())) } catch (x) { avant = Date.now() }
+      if (navigator.onLine && Date.now() - avant > 60000) return location.reload()
+      dire('La plateforme n\'a pas pu se charger. Vérifiez votre connexion, puis rechargez la page.')
+    }, true)
+  })()
+</script>

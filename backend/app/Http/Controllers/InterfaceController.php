@@ -21,6 +21,11 @@ class InterfaceController extends Controller
             return response()->json(['message' => 'Adresse introuvable.'], 404);
         }
 
+        // Fichier d'une ancienne version : une vraie erreur, que l'interface sait traiter (et non la page, qui bloquerait l'affichage).
+        if ($request->is('_nuxt/*')) {
+            return response()->json(['message' => 'Fichier introuvable.'], 404);
+        }
+
         $chemin = public_path(self::FICHIER);
 
         if (! is_file($chemin)) {

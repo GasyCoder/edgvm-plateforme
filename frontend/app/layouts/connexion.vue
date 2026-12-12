@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { application } = useApplication()
+onMounted(() => localStorage.removeItem('edgvm-espace'))
 </script>
 
 <template>

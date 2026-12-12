@@ -27,6 +27,12 @@ it('answers unknown API addresses in JSON, not with the interface', function ():
     $this->getJson('/api/inconnue')->assertNotFound()->assertJsonPath('message', 'Adresse introuvable.');
 });
 
+it('answers 404 for a file of a former version instead of the page', function (): void {
+    File::put(public_path(InterfaceController::FICHIER), '<div id="__nuxt"></div>');
+
+    $this->get('/_nuxt/ancien.js')->assertNotFound()->assertDontSee('__nuxt"></div>', false);
+});
+
 it('says when the interface has not been built yet', function (): void {
     $this->get('/doctorants')->assertServiceUnavailable();
 });

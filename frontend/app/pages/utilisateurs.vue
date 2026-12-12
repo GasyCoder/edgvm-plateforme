@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Pencil, Search, Send, ShieldCheck, ShieldOff, UserPlus } from '@lucide/vue'
+import { Loader2, Pencil, Search, Send, ShieldCheck, ShieldOff, UserCog, UserPlus, GraduationCap } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -118,8 +118,8 @@ async function envoyerLien(compte: Compte) {
     <div class="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <Tabs v-model="onglet">
         <TabsList>
-          <TabsTrigger value="personnel">Administration et équipes</TabsTrigger>
-          <TabsTrigger value="doctorant">Doctorants</TabsTrigger>
+          <TabsTrigger value="personnel" class="gap-1.5"><UserCog class="size-4" aria-hidden="true" />Administration et équipes</TabsTrigger>
+          <TabsTrigger value="doctorant" class="gap-1.5"><GraduationCap class="size-4" aria-hidden="true" />Doctorants</TabsTrigger>
         </TabsList>
       </Tabs>
       <div class="relative sm:w-72">

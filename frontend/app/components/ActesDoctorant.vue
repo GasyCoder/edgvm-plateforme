@@ -2,6 +2,7 @@
 import { ExternalLink, FileText, Stamp } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { Acte, Doctorant, Pagine } from '~/types'
 
 /** Actes délivrés à un doctorant, avec délivrance directe pour l'administration. */
@@ -9,7 +10,7 @@ const props = defineProps<{ doctorant: Doctorant }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
-const { data: actes, refresh } = useAsyncData(
+const { data: actes, status, refresh } = useAsyncData(
   () => `actes-${props.doctorant.id}`,
   () => api<Pagine<Acte>>('/api/actes', { query: { doctorant: props.doctorant.id, par_page: 50 } }).then(r => r.data),
   { lazy: true, default: () => [] as Acte[] },
@@ -28,7 +29,10 @@ defineExpose({ ouvrir: () => { delivrance.value = true } })
       <Button v-if="estSuperAdmin" variant="outline" size="sm" @click="delivrance = true"><Stamp /> Délivrer</Button>
     </CardHeader>
     <CardContent>
-      <p v-if="!actes.length" class="text-sm text-slate-400">Aucun acte délivré pour le moment.</p>
+      <div v-if="status === 'pending' && !actes.length" class="grid gap-4 py-2" aria-busy="true" aria-label="Chargement">
+        <div v-for="n in 2" :key="n" class="flex items-center gap-3"><Skeleton class="size-10 flex-none" /><div class="grid flex-1 gap-2"><Skeleton class="h-4 w-1/2" /><Skeleton class="h-3 w-1/3" /></div></div>
+      </div>
+      <p v-else-if="!actes.length" class="text-sm text-slate-400">Aucun acte délivré pour le moment.</p>
       <ul v-else class="divide-y divide-gray-200">
         <li v-for="acte in actes" :key="acte.id" class="flex items-center gap-3 py-3">
           <span class="flex size-10 flex-none items-center justify-center rounded-md" :class="acte.annule_le ? 'bg-gray-100 text-slate-400' : 'bg-brand-50 text-brand-700'"><FileText class="size-5" /></span>

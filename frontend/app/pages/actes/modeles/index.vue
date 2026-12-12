@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FilePlus2, FileText, ImageUp, Loader2, Pencil, Save, X } from '@lucide/vue'
+import { FilePlus2, FileText, ImageUp, Loader2, Pencil, Save, Signature, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -84,8 +84,8 @@ async function enregistrerReglages() {
 
     <Tabs v-model="onglet">
       <TabsList class="mb-5">
-        <TabsTrigger value="modeles">Modèles</TabsTrigger>
-        <TabsTrigger value="reglages">En-tête et signature</TabsTrigger>
+        <TabsTrigger value="modeles" class="gap-1.5"><FileText class="size-4" aria-hidden="true" />Modèles</TabsTrigger>
+        <TabsTrigger value="reglages" class="gap-1.5"><Signature class="size-4" aria-hidden="true" />En-tête et signature</TabsTrigger>
       </TabsList>
 
       <TabsContent value="modeles">

@@ -9,12 +9,15 @@ import { useLocalStorage, usePreferredReducedMotion, useWindowScroll } from '@vu
 const { liens, liensDuBas, estActif } = useNavigation()
 const { anneeCourante } = useReferentiels()
 const { application } = useApplication()
-const { estSuperAdmin, estDoctorant } = useAuth()
+const { utilisateur, estSuperAdmin, estDoctorant } = useAuth()
 /* Espace doctorant : ni hamburger ni barre latérale sur l'accueil, ses cartes servent de menu ; les autres pages ont un menu à gauche sur ordinateur (AppMenuLateral), la barre du bas sur mobile. */
 const avecMenu = computed(() => !estDoctorant.value)
 /* Maintenance : l'administration continue à travailler (avec un bandeau), les autres voient le message. */
 const enMaintenance = computed(() => application.value.maintenance.active)
 const route = useRoute()
+/* Forme du squelette de démarrage à la prochaine ouverture (spa-loading-template.html) */
+const espace = useLocalStorage('edgvm-espace', '')
+watchEffect(() => { if (utilisateur.value) espace.value = estDoctorant.value ? 'doctorant' : 'gestion' })
 
 const compact = useLocalStorage('edgvm-menu-compact', false)
 const survol = ref(false)

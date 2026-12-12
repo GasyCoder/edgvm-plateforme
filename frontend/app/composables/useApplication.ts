@@ -46,7 +46,10 @@ export function useApplication() {
 
   async function charger() {
     try {
-      const reponse = await $fetch<{ data: Application }>('/api/application', { credentials: 'include' })
+      const anticipee = await reponseAnticipee('application')
+      const reponse = anticipee?.statut === 200
+        ? anticipee.corps as { data: Application }
+        : await $fetch<{ data: Application }>('/api/application', { credentials: 'include' })
       application.value = reponse.data
     }
     catch {
@@ -58,6 +61,7 @@ export function useApplication() {
   function appliquer() {
     const racine = document.documentElement
     racine.classList.toggle('dark', estSombre.value)
+    localStorage.setItem('edgvm-sombre', estSombre.value ? '1' : '0') // lu par le squelette de démarrage
     racine.style.colorScheme = estSombre.value ? 'dark' : 'light'
     const nuances = PALETTES[application.value.apparence.couleur]?.nuances ?? PALETTES.vert.nuances
     const ordre = estSombre.value ? [...nuances].reverse() : nuances

@@ -146,8 +146,8 @@ const couleurFrais = (situation: string) => ({ solde: 'text-leaf-600', partiel: 
 
         <Tabs default-value="frais">
           <TabsList>
-            <TabsTrigger value="frais">Frais ({{ finances.frais.length }})</TabsTrigger>
-            <TabsTrigger value="paiements">Paiements ({{ finances.paiements.length }})</TabsTrigger>
+            <TabsTrigger value="frais" class="gap-1.5"><ReceiptText class="size-4" aria-hidden="true" />Frais ({{ finances.frais.length }})</TabsTrigger>
+            <TabsTrigger value="paiements" class="gap-1.5"><Wallet class="size-4" aria-hidden="true" />Paiements ({{ finances.paiements.length }})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="frais">

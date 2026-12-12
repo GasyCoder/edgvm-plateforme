@@ -10,8 +10,13 @@ export function useAuth() {
 
   async function charger(): Promise<Utilisateur | null> {
     try {
-      const reponse = await api<Ressource<Utilisateur>>('/api/moi')
-      utilisateur.value = reponse.data
+      const anticipee = await reponseAnticipee('moi')
+      if (anticipee?.statut === 200 || anticipee?.statut === 401) {
+        utilisateur.value = anticipee.statut === 200 ? (anticipee.corps as Ressource<Utilisateur>).data : null
+      }
+      else {
+        utilisateur.value = (await api<Ressource<Utilisateur>>('/api/moi')).data
+      }
     }
     catch {
       utilisateur.value = null

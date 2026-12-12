@@ -31,6 +31,7 @@ Chaque accès passe par une **Policy** Laravel. Un doctorant ne doit jamais pouv
 | Interface | `frontend/` | Nuxt 4 en SPA (`ssr: false`), Vue 3, TypeScript, Tailwind CSS v4, shadcn-vue (module `shadcn-nuxt`) |
 
 - En production, l'interface est construite en fichiers statiques (`scripts/construire.sh`) et copiée dans `backend/public` ; Laravel la sert pour toute adresse qui n'est pas l'API (`InterfaceController`). Interface et API partagent donc le même domaine : la session Sanctum fonctionne sans CORS.
+- Démarrage (jamais de page blanche, la liaison avec le serveur est lente) : squelette autonome `frontend/app/spa-loading-template.html`, visible avant l'application et sans attendre la feuille de style ; `/api/application` et `/api/moi` demandés dès la tête de page (`reponseAnticipee`). Un fichier de l'interface introuvable répond 404, relance la page une fois, puis affiche un message. Le déploiement garde 30 jours les fichiers `_nuxt` des versions précédentes : ne pas les effacer. Tout bloc qui charge des données a son squelette, jamais « Aucun... » pendant le chargement.
 - En local, Nuxt redirige `/api` et `/sanctum` vers Laravel (`nitro.devProxy` dans `nuxt.config.ts`).
 - Ne pas ajouter ni changer de dépendance (Composer ou npm) sans l'accord de l'utilisateur. Les dépendances déjà prévues sont listées dans les skills.
 - Pas de SSR : la plateforme est privée (pas de SEO), et l'interface doit pouvoir être servie en fichiers statiques sur un hébergement mutualisé cPanel (o2switch), comme le site vitrine.

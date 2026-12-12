@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, ChevronRight, MapPin, Plus, Presentation, Users, Wallet } from '@lucide/vue'
+import { CalendarCheck, CalendarClock, ChevronRight, MapPin, Plus, Presentation, Users, Wallet } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import type { Pagine, Seance } from '~/types'
@@ -31,7 +31,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
     <Tabs :model-value="periode" class="mb-4" @update:model-value="v => router.replace({ query: { periode: v === 'passees' ? 'passees' : undefined } })">
       <TabsList>
         <TabsTrigger value="a_venir" class="gap-1.5"><CalendarClock class="size-4" aria-hidden="true" />À venir</TabsTrigger>
-        <TabsTrigger value="passees">Passées</TabsTrigger>
+        <TabsTrigger value="passees" class="gap-1.5"><CalendarCheck class="size-4" aria-hidden="true" />Passées</TabsTrigger>
       </TabsList>
     </Tabs>
 

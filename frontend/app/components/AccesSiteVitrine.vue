@@ -3,6 +3,7 @@ import { Check, Copy, Globe, KeyRound, Loader2, ShieldOff } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 
 /**
@@ -12,7 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 interface Etat { actif: boolean, cree_le: string | null, url: string, jeton?: string }
 
 const api = useApi()
-const { data: etat, refresh } = useAsyncData('api-publique', () => api<{ data: Etat }>('/api/api-publique').then(r => r.data), { lazy: true })
+const { data: etat, status, refresh } = useAsyncData('api-publique', () => api<{ data: Etat }>('/api/api-publique').then(r => r.data), { lazy: true })
 const jeton = ref<string | null>(null)
 const envoi = ref(false)
 const confirmation = ref<'generer' | 'revoquer' | null>(null)
@@ -85,6 +86,7 @@ function demanderGeneration() {
         </div>
         <p class="text-xs text-slate-400">À mettre dans le réglage SCOLARITE_API_URL du site.</p>
       </div>
+      <div v-else-if="status === 'pending'" class="grid gap-2" aria-busy="true" aria-label="Chargement"><Skeleton class="h-4 w-32" /><Skeleton class="h-9 w-full" /><Skeleton class="h-3 w-64 max-w-full" /></div>
 
       <div v-if="jeton" class="grid gap-1.5 rounded-md border border-sun-300 bg-sun-50 p-4">
         <p class="text-sm font-semibold text-slate-700">Nouveau jeton : copiez-le maintenant, il ne sera plus affiché.</p>

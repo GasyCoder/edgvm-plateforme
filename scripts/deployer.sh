@@ -18,16 +18,26 @@ if [ "${1:-}" != "--sans-construire" ]; then
   "$racine/scripts/construire.sh"
 fi
 
+# Les fichiers de la nouvelle version arrivent avant la page qui les demande, et ceux des versions précédentes restent 30 jours :
+# une plateforme déjà ouverte, ou ouverte pendant l'envoi, trouve toujours ses fichiers (sinon : page blanche).
+echo "Envoi de l'interface ..."
+rsync -az --chmod=D755,F644 -e "ssh -o RemoteCommand=none -o RequestTTY=no" "$racine/backend/public/_nuxt/" "$hote:$dossier/public/_nuxt/"
+
 echo "Envoi du code vers $hote:~/$dossier ..."
 rsync -az --delete --chmod=D755,F644 \
   -e "ssh -o RemoteCommand=none -o RequestTTY=no" \
   --exclude='.env' --exclude='.env.*' \
   --exclude='/storage/' --exclude='/vendor/' --exclude='/node_modules/' --exclude='/tests/' \
   --exclude='/bootstrap/cache/*.php' --exclude='/database/*.sqlite*' \
-  --exclude='/public/hot' --exclude='/public/storage' --exclude='/public/.well-known/' --exclude='/public/application/' \
+  --exclude='/public/_nuxt/' --exclude='/public/hot' --exclude='/public/storage' --exclude='/public/.well-known/' --exclude='/public/application/' \
   --exclude='.phpunit*' --exclude='phpunit.xml' --exclude='.git*' --exclude='.idea' --exclude='.vscode' \
   --exclude='AGENTS.md' --exclude='CLAUDE.md' --exclude='.claude' --exclude='.agents' --exclude='boost.json' --exclude='.mcp.json' \
   "$racine/backend/" "$hote:$dossier/"
+
+# Ménage seulement après une construction : les fichiers de la version en ligne viennent d'être renouvelés.
+if [ "${1:-}" != "--sans-construire" ]; then
+  "${ssh_cmd[@]}" "find $dossier/public/_nuxt -type f -mtime +30 -delete"
+fi
 
 "${ssh_cmd[@]}" bash -s -- "$dossier" <<'DISTANT'
 set -euo pipefail
