@@ -83,7 +83,21 @@ const pret = computed(() => !id.value || chargement.value === 'success')
 
 /* Depuis la fiche d'un doctorant ou d'un candidat, ou la liste des membres d'équipe : l'e-mail leur est adressé */
 onMounted(async () => {
-  const { doctorant, membres, equipe, cible } = route.query
+  const { doctorant, membres, equipe, cible, seance, qui, passages } = route.query
+  if (!id.value && typeof seance === 'string' && /^\d+$/.test(seance)) {
+    formulaire.sujet = 'seance'
+    formulaire.seance = seance
+    try {
+      const { data } = await api<{ data: PersonneChoisie[] }>('/api/diffusions/personnes', { query: { seance, qui: typeof qui === 'string' ? qui : undefined, passages: typeof passages === 'string' ? passages : undefined } })
+      formulaire.cible = 'personnes'
+      personnes.value = data
+      if (!data.length) toast.warning('Personne à prévenir dans cette séance pour ce choix.')
+    }
+    catch (e) {
+      toast.error(messageErreur(e))
+    }
+    return
+  }
   if (!id.value && typeof equipe === 'string' && /^\d+$/.test(equipe)) {
     formulaire.cible = cible === 'doctorants' || cible === 'membres' ? cible : 'tous'
     formulaire.equipe = equipe
@@ -103,9 +117,22 @@ onMounted(async () => {
   }
 })
 
-/* Séances à venir, pour un e-mail qui en parle */
-const { data: seances } = useAsyncData('diffusion-seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: 'a_venir' } })
+/* Séances à venir, pour un e-mail qui en parle ; une séance déjà passée choisie ailleurs (fiche, brouillon) s'y ajoute */
+const { data: seancesAVenir } = useAsyncData('diffusion-seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: 'a_venir' } })
   .then(r => r.data.filter(s => s.statut !== 'annulee')), { default: () => [] as Seance[], lazy: true })
+const seanceChoisie = ref<Seance | null>(null)
+const seances = computed(() => seanceChoisie.value && !seancesAVenir.value.some(s => s.id === seanceChoisie.value!.id)
+  ? [seanceChoisie.value, ...seancesAVenir.value]
+  : seancesAVenir.value)
+watch(() => formulaire.seance, async (valeur) => {
+  if (valeur === 'aucune' || seances.value.some(s => String(s.id) === valeur)) return
+  try {
+    seanceChoisie.value = (await api<Ressource<Seance>>(`/api/seances/${valeur}`)).data
+  }
+  catch {
+    seanceChoisie.value = null
+  }
+})
 
 /* Nombre de personnes qui recevront l'e-mail, recalculé à chaque choix */
 const compte = ref<CompteDestinataires | null>(null)

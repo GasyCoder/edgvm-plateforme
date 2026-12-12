@@ -9,6 +9,7 @@ use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\Inscription;
 use App\Models\MembreEquipe;
+use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\InformationEcole;
@@ -149,7 +150,6 @@ it('sends the e-mail once, spaced out, with the bell for accounts', function ():
 
     $this->actingAs(superAdmin())->postJson(route('diffusions.envoyer', $diffusion))->assertConflict();
     $this->actingAs(superAdmin())->post(route('diffusions.update', $diffusion), ['sujet' => 'information', 'cible' => 'tous'], ['Accept' => 'application/json'])->assertConflict();
-    $this->actingAs(superAdmin())->deleteJson(route('diffusions.destroy', $diffusion))->assertConflict();
     Queue::assertPushed(EnvoyerDiffusion::class, 2);
 });
 
@@ -340,4 +340,57 @@ it('prepares an e-mail to chosen team members from their list', function (): voi
     $this->actingAs(superAdmin())->getJson(route('diffusions.personnes', ['membres' => "{$un->id},{$deux->id},{$sansAdresse->id}"]))->assertOk()
         ->assertJsonCount(2, 'data')->assertJsonPath('data.0.cle', "membre:{$un->id}")->assertJsonPath('data.1.type', 'membre');
     $this->actingAs(User::factory()->membreEad()->create())->getJson(route('diffusions.personnes', ['membres' => (string) $un->id]))->assertForbidden();
+});
+
+it('deletes several e-mails at once, sent ones included, with their files', function (): void {
+    $brouillon = brouillon();
+    $envoye = brouillon(['statut' => 'envoyee', 'envoyee_le' => now()]);
+    $garde = brouillon(['objet' => 'À garder']);
+    Storage::disk('local')->put('diffusions/x/a.pdf', '%PDF');
+    $envoye->pieces()->create(['chemin' => 'diffusions/x/a.pdf', 'nom_original' => 'a.pdf', 'type_mime' => 'application/pdf', 'taille' => 4]);
+    $envoye->destinataires()->create(['type' => 'adresse', 'nom' => 'A', 'email' => 'a@exemple.mg', 'statut' => 'envoye']);
+
+    $this->actingAs(superAdmin())->postJson(route('diffusions.supprimer'), ['ids' => [$brouillon->id, $envoye->id]])
+        ->assertOk()->assertJsonPath('message', '2 e-mails supprimés.');
+
+    expect(Diffusion::query()->pluck('id')->all())->toBe([$garde->id]);
+    Storage::disk('local')->assertMissing('diffusions/x/a.pdf');
+});
+
+it('refuses bulk deletion to others and without a valid list', function (): void {
+    $diffusion = brouillon();
+    $this->actingAs(User::factory()->doctorant()->create())->postJson(route('diffusions.supprimer'), ['ids' => [$diffusion->id]])->assertForbidden();
+    $this->actingAs(superAdmin())->postJson(route('diffusions.supprimer'), ['ids' => []])->assertUnprocessable()->assertJsonValidationErrors('ids');
+    $this->actingAs(superAdmin())->postJson(route('diffusions.supprimer'), ['ids' => ['abc']])->assertUnprocessable();
+    expect(Diffusion::query()->count())->toBe(1);
+});
+
+it('reuses an e-mail as a new draft, attachments copied', function (): void {
+    $envoye = brouillon(['statut' => 'envoyee', 'envoyee_le' => now(), 'cible' => 'personnes', 'personnes' => ['adresse:a@exemple.mg']]);
+    Storage::disk('local')->put('diffusions/y/a.pdf', '%PDF');
+    $envoye->pieces()->create(['chemin' => 'diffusions/y/a.pdf', 'nom_original' => 'note.pdf', 'type_mime' => 'application/pdf', 'taille' => 4]);
+
+    $reponse = $this->actingAs(superAdmin())->postJson(route('diffusions.dupliquer', $envoye))->assertCreated()
+        ->assertJsonPath('data.statut', 'brouillon')->assertJsonPath('data.objet', 'Réunion de rentrée')->assertJsonPath('data.personnes.0.email', 'a@exemple.mg');
+
+    $copie = Diffusion::query()->findOrFail($reponse->json('data.id'));
+    expect($copie->pieces)->toHaveCount(1)->and($copie->pieces->first()->chemin)->not->toBe('diffusions/y/a.pdf');
+    Storage::disk('local')->assertExists($copie->pieces->first()->chemin);
+    $this->actingAs(User::factory()->doctorant()->create())->postJson(route('diffusions.dupliquer', $envoye))->assertForbidden();
+});
+
+it('prepares an e-mail to the people of a session', function (): void {
+    $seance = Seance::factory()->create();
+    $passage = Passage::factory()->create(['seance_id' => $seance->id]);
+    $autre = Passage::factory()->create(['seance_id' => $seance->id, 'ordre' => 2]);
+    $jury = MembreEquipe::factory()->create();
+    $passage->intervenants()->attach($jury->id, ['role' => 'jury']);
+    $admin = superAdmin();
+
+    $this->actingAs($admin)->getJson(route('diffusions.personnes', ['seance' => $seance->id]))->assertOk()->assertJsonCount(3, 'data');
+    $this->actingAs($admin)->getJson(route('diffusions.personnes', ['seance' => $seance->id, 'qui' => 'doctorants']))->assertOk()->assertJsonCount(2, 'data');
+    $this->actingAs($admin)->getJson(route('diffusions.personnes', ['seance' => $seance->id, 'qui' => 'intervenants']))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.cle', "membre:{$jury->id}");
+    $this->actingAs($admin)->getJson(route('diffusions.personnes', ['seance' => $seance->id, 'passages' => (string) $autre->id]))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.cle', "doctorant:{$autre->doctorant_id}");
 });

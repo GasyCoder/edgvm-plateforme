@@ -228,11 +228,13 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/diffusions/personnes', [DiffusionController::class, 'personnes'])->name('diffusions.personnes');
     Route::get('/diffusions/destinataires', [DiffusionController::class, 'destinataires'])->name('diffusions.destinataires');
     Route::post('/diffusions', [DiffusionController::class, 'store'])->name('diffusions.store');
+    Route::post('/diffusions/supprimer', [DiffusionController::class, 'supprimer'])->name('diffusions.supprimer');
     Route::get('/diffusions/{diffusion}', [DiffusionController::class, 'show'])->name('diffusions.show');
     Route::post('/diffusions/{diffusion}', [DiffusionController::class, 'update'])->name('diffusions.update');
     Route::delete('/diffusions/{diffusion}', [DiffusionController::class, 'destroy'])->name('diffusions.destroy');
     Route::post('/diffusions/{diffusion}/essai', [DiffusionController::class, 'essai'])->middleware('throttle:10,1')->name('diffusions.essai');
     Route::post('/diffusions/{diffusion}/envoyer', [DiffusionController::class, 'envoyer'])->middleware('throttle:10,1')->name('diffusions.envoyer');
+    Route::post('/diffusions/{diffusion}/dupliquer', [DiffusionController::class, 'dupliquer'])->name('diffusions.dupliquer');
     Route::post('/diffusions/{diffusion}/relancer', [DiffusionController::class, 'relancer'])->middleware('throttle:10,1')->name('diffusions.relancer');
 
     // Cloche

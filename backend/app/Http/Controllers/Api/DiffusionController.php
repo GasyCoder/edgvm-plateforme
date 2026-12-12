@@ -12,7 +12,9 @@ use App\Http\Resources\DiffusionResource;
 use App\Jobs\EnvoyerDiffusion;
 use App\Models\Diffusion;
 use App\Models\Doctorant;
+use App\Models\Passage;
 use App\Models\PieceDiffusion;
+use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\InformationEcole;
 use App\Support\DestinatairesDiffusion;
@@ -22,6 +24,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -84,7 +87,9 @@ class DiffusionController extends Controller
         $this->authorize('create', Diffusion::class);
         $texte = trim($request->string('recherche')->toString());
 
-        if ($request->filled('membres')) {
+        if ($request->filled('seance')) {
+            $trouvees = $this->personnesDeSeance($request);
+        } elseif ($request->filled('membres')) {
             $cles = collect(explode(',', $request->string('membres')->toString()))->map(fn (string $id) => (int) $id)->filter()->unique()
                 ->take(DestinatairesDiffusion::CHOISIES_MAX)->map(fn (int $id) => "membre:{$id}")->values()->all();
             $trouvees = DestinatairesDiffusion::choisies($cles)->filter(fn (array $p): bool => $p['email'] !== '')->values();
@@ -97,6 +102,27 @@ class DiffusionController extends Controller
 
         return response()->json(['data' => $trouvees
             ->map(fn (array $personne): array => array_intersect_key($personne, array_flip(['cle', 'type', 'nom', 'email', 'detail'])))->values()]);
+    }
+
+    /**
+     * Personnes d'une séance : doctorants programmés et intervenants (modérateurs, jury), ou une partie (« qui », « passages »).
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function personnesDeSeance(Request $request): Collection
+    {
+        $seance = Seance::query()->findOrFail($request->integer('seance'));
+        $qui = $request->string('qui', 'tous')->toString();
+        $passages = $seance->passages()->with('intervenants')->orderBy('debut')
+            ->when($request->filled('passages'), fn ($q) => $q->whereKey(array_map('intval', explode(',', $request->string('passages')->toString()))))
+            ->get();
+
+        $cles = collect()
+            ->concat($qui === 'intervenants' ? [] : $passages->map(fn (Passage $passage) => "doctorant:{$passage->doctorant_id}"))
+            ->concat($qui === 'doctorants' ? [] : $passages->flatMap(fn (Passage $passage) => $passage->intervenants->map(fn ($membre) => "membre:{$membre->id}")))
+            ->unique()->take(DestinatairesDiffusion::CHOISIES_MAX)->values()->all();
+
+        return DestinatairesDiffusion::choisies($cles)->filter(fn (array $p): bool => $p['email'] !== '')->values();
     }
 
     public function show(Request $request, Diffusion $diffusion): DiffusionResource
@@ -129,10 +155,56 @@ class DiffusionController extends Controller
     public function destroy(Diffusion $diffusion): Response
     {
         $this->authorize('delete', $diffusion);
-        abort_unless($diffusion->estBrouillon(), 409, 'Un e-mail envoyé reste dans l\'historique.');
         $diffusion->delete();
+        JournalSecurite::noter('diffusion.supprimee', ['diffusions' => [$diffusion->id]]);
 
         return response()->noContent();
+    }
+
+    /**
+     * Supprime plusieurs e-mails (brouillons ou envoyés), avec leurs pièces jointes et leur suivi.
+     */
+    public function supprimer(Request $request): JsonResponse
+    {
+        $this->authorize('create', Diffusion::class);
+        $ids = $request->validate(
+            ['ids' => ['required', 'array', 'min:1', 'max:100'], 'ids.*' => ['integer', 'distinct']],
+            ['ids.required' => 'Choisissez au moins un e-mail.', 'ids.min' => 'Choisissez au moins un e-mail.', 'ids.max' => '100 e-mails au plus à la fois.'],
+        )['ids'];
+
+        $diffusions = Diffusion::query()->whereKey($ids)->get();
+        $diffusions->each(function (Diffusion $diffusion): void {
+            $this->authorize('delete', $diffusion);
+            $diffusion->delete();
+        });
+        JournalSecurite::noter('diffusion.supprimee', ['diffusions' => $diffusions->modelKeys()]);
+        $nombre = $diffusions->count();
+
+        return response()->json(['message' => $nombre > 1 ? "{$nombre} e-mails supprimés." : ($nombre ? 'E-mail supprimé.' : 'Aucun e-mail à supprimer.')]);
+    }
+
+    /**
+     * Reprend un e-mail (envoyé ou non) dans un nouveau brouillon, pièces jointes comprises.
+     */
+    public function dupliquer(Request $request, Diffusion $diffusion): JsonResponse
+    {
+        $this->authorize('update', $diffusion);
+
+        $copie = DB::transaction(function () use ($request, $diffusion): Diffusion {
+            $copie = $diffusion->replicate(['statut', 'envoyee_le', 'cree_par'])->fill(['statut' => StatutDiffusion::Brouillon, 'cree_par' => $request->user()->id]);
+            $copie->save();
+
+            foreach ($diffusion->pieces as $piece) {
+                $chemin = "diffusions/{$copie->id}/".Str::uuid().'.'.pathinfo($piece->chemin, PATHINFO_EXTENSION);
+                if (Storage::disk(PieceDiffusion::DISQUE)->copy($piece->chemin, $chemin)) {
+                    $copie->pieces()->create([...$piece->only(['nom_original', 'type_mime', 'taille']), 'chemin' => $chemin]);
+                }
+            }
+
+            return $copie;
+        });
+
+        return (new DiffusionResource($copie->load(['pieces', 'seance'])->loadCount(Diffusion::suivi())))->response()->setStatusCode(201);
     }
 
     /**

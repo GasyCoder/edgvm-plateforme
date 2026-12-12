@@ -59,10 +59,10 @@ const effacer = () => {
 const MAX_SELECTION = 300
 const selection = ref<number[]>([])
 
-/* E-mail aux membres choisis : la page d'écriture s'ouvre, déjà adressée à eux (50 au plus) */
+/* E-mail aux membres choisis : la page d'écriture s'ouvre, déjà adressée à eux (200 au plus) */
 function ecrire(ids: number[]) {
-  if (ids.length > 50) {
-    toast.error('50 personnes au plus par e-mail : réduisez la sélection, ou écrivez à toute l\'équipe depuis « E-mails ».')
+  if (ids.length > 200) {
+    toast.error('200 personnes au plus par e-mail : réduisez la sélection, ou écrivez à toute l\'équipe depuis « E-mails ».')
     return
   }
   navigateTo({ path: '/messages/ecrire', query: { membres: ids.join(',') } })

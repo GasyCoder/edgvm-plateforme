@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Download, Loader2, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Award, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -29,6 +29,11 @@ const mettreAJour = (nouvelle: Seance) => { seance.value = nouvelle }
 
 /* Sélection multiple des passages */
 const selection = ref<number[]>([])
+
+/* E-mail aux personnes de la séance (doctorants programmés, intervenants, ou passages cochés), déjà lié à la séance */
+function ecrire(qui: 'tous' | 'doctorants' | 'intervenants', passagesChoisis: number[] = []) {
+  navigateTo({ path: '/messages/ecrire', query: { seance: String(seance.value!.id), qui, ...(passagesChoisis.length ? { passages: passagesChoisis.join(',') } : {}) } })
+}
 watch(passages, liste => { selection.value = selection.value.filter(id => liste.some(p => p.id === id)) })
 const toutCoche = computed<boolean | 'indeterminate'>(() => passages.value.length > 0 && passages.value.every(p => selection.value.includes(p.id)) ? true : selection.value.length ? 'indeterminate' : false)
 const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? passages.value.map(p => p.id) : [] }
@@ -262,6 +267,16 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
               <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
             </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger as-child>
+                <Button variant="outline" class="bg-white" :disabled="!passages.length"><Mail /> E-mail <ChevronDown class="size-4 text-slate-400" /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem @select="ecrire('tous')"><UsersRound /> À tous les participants</DropdownMenuItem>
+                <DropdownMenuItem @select="ecrire('doctorants')"><Users /> {{ seance.pour_candidats ? 'Aux candidats programmés' : 'Aux doctorants programmés' }}</DropdownMenuItem>
+                <DropdownMenuItem @select="ecrire('intervenants')"><Contact /> {{ seance.est_soutenance ? 'Au jury' : 'Aux modérateurs et au jury' }}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button :disabled="!passages.length || occupe" @click="confirmationConvocation = true">
               <Send /> Envoyer les convocations
               <span v-if="aEnvoyer" class="rounded-full bg-white/20 px-1.5 text-xs font-bold tabular-nums">{{ aEnvoyer }}</span>
@@ -291,6 +306,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
             <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
+            <Button size="sm" variant="outline" @click="ecrire('tous', selection)"><Mail /> E-mail à la sélection</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
           </template>
           <template v-else>
@@ -376,6 +392,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</DropdownMenuItem>
+                        <DropdownMenuItem @select="ecrire('tous', [passage.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                         <DropdownMenuItem @select="convoquer('passages', [passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem class="text-destructive" @select="retirerPassage(passage)"><Trash2 /> Retirer de la séance</DropdownMenuItem>

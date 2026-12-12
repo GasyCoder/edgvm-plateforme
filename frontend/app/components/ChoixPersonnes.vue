@@ -12,7 +12,7 @@ defineProps<{ erreur?: string }>()
 const modele = defineModel<PersonneChoisie[]>({ required: true })
 const api = useApi()
 
-const MAX = 50
+const MAX = 200
 const TYPES: Record<PersonneChoisie['type'], string> = { doctorant: 'Doctorant', candidat: 'Candidat', membre: "Membre d'équipe", adresse: 'Adresse saisie' }
 
 const texte = ref('')

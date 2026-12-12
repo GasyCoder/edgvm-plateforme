@@ -20,7 +20,7 @@ use Illuminate\Support\Collection;
 final readonly class DestinatairesDiffusion
 {
     /** Personnes choisies une à une, au plus */
-    public const CHOISIES_MAX = 50;
+    public const CHOISIES_MAX = 200;
 
     /**
      * @param  array<int, string>  $choisies  « doctorant:12 », « membre:5 », « adresse:nom@exemple.mg »
