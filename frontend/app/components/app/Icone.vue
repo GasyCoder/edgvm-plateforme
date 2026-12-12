@@ -3,7 +3,7 @@
  * Icônes réalistes des pages (espace doctorant et administration), dessinées pour l'École (objets en relief, comme sur un téléphone).
  * « date » (AAAA-MM-JJ) : jour affiché par le calendrier, aujourd'hui par défaut.
  */
-export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte' | 'evaluations'
+export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte' | 'evaluations' | 'membres'
 const props = defineProps<{ nom: NomIcone, date?: string | null }>()
 
 /* Identifiants propres à chaque icône : les dégradés ne se mélangent pas dans la page. */
@@ -19,6 +19,7 @@ const FONDS: Record<NomIcone, [string, string]> = {
   documents: ['#ffb65c', '#ea6a1e'],
   compte: ['#f5f7f9', '#bcc5cf'],
   evaluations: ['#5cc4c9', '#17707f'],
+  membres: ['#9d95ee', '#4a41a6'],
 }
 
 const jour = computed(() => props.date ? new Date(`${props.date}T00:00:00`) : new Date())
@@ -67,6 +68,12 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b87a4b" /><stop offset="1" stop-color="#7a4522" /></linearGradient>
         <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f8" /><stop offset="1" stop-color="#8b95a1" /></linearGradient>
         <linearGradient :id="`${u}c`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd65c" /><stop offset=".5" stop-color="#f7b92c" /><stop offset="1" stop-color="#d98f12" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'membres'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9a74" /><stop offset="1" stop-color="#14563f" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c65a" /><stop offset="1" stop-color="#d18a1c" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb4ea" /><stop offset="1" stop-color="#2a6bab" /></linearGradient>
+        <linearGradient :id="`${u}d`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b97b52" /><stop offset="1" stop-color="#8a5433" /></linearGradient>
       </template>
       <template v-else>
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2d9" /><stop offset="1" stop-color="#33648f" /></linearGradient>
@@ -190,6 +197,23 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
           <rect x="42.800" y="28" width="6.400" height="20" :fill="url('c')" />
           <path d="M42.800 48h6.400L46 55z" fill="#f6dfbd" />
           <path d="M44.800 52.400h2.400L46 55z" fill="#2c343d" />
+        </g>
+      </template>
+
+      <!-- Trois personnes, la responsable devant -->
+      <template v-else-if="nom === 'membres'">
+        <g v-for="(p, i) in [{ x: 18, teinte: 'b' }, { x: 46, teinte: 'c' }]" :key="i" :filter="url('ombre')">
+          <rect :x="p.x - 2.600" y="30" width="5.200" height="9" fill="#8a5433" />
+          <path :d="`M${p.x - 12} 66V48c0-7.500 4.500-12 12-12s12 4.500 12 12v18z`" :fill="url(p.teinte)" />
+          <circle :cx="p.x" cy="26.500" r="6.600" :fill="url('d')" />
+          <path :d="`M${p.x - 6.900} 26.500a6.900 6.900 0 0 1 13.800 0c-2.500-.4-4-1.600-5-3.200-1.800 2-5 3.100-8.800 3.200z`" fill="#2b211c" />
+        </g>
+        <g :filter="url('ombre')">
+          <path d="M16.500 66V56c0-9.500 5.800-14.500 15.500-14.500S47.500 46.500 47.500 56v10z" :fill="url('a')" />
+          <path d="M26 42.200 32 51l6-8.800c-1.700-.5-3.700-.7-6-.7s-4.300.2-6 .7z" :fill="url('papier')" />
+          <path d="M28.700 34h6.600v7.800L32 46l-3.300-4.200z" fill="#8a5433" />
+          <circle cx="32" cy="29" r="8.600" :fill="url('d')" />
+          <path d="M23 29.500a9 9 0 0 1 18 0c-3.200-.5-5.200-2-6.500-4.200-2.300 2.600-6.500 4-11.500 4.200z" fill="#2b211c" />
         </g>
       </template>
 

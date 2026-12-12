@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Contact, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, MoreHorizontal, Pencil, Phone, Plus, Search, Trash2, Upload, X } from '@lucide/vue'
+import { CalendarDays, Contact, Crown, Download, FileDown, FileSpreadsheet, FileText, GraduationCap, Loader2, Mail, MoreHorizontal, Network, Pencil, Phone, Plus, Search, Trash2, Upload, UserRound, UsersRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -162,13 +162,21 @@ const description = computed(() => {
   if (!data.value) return 'Chargement de la liste...'
   return `${total.value} personne${total.value > 1 ? 's' : ''}${filtresActifs.value ? ' correspondant aux filtres' : ''}. Réutilisables comme modérateurs ou membres du jury.`
 })
+const ICONES_FONCTION = { responsable: Crown, encadrant: GraduationCap, membre: UserRound }
+const COLONNES = [
+  { libelle: 'Nom', icone: UsersRound, classe: '' },
+  { libelle: 'Fonction', icone: GraduationCap, classe: '' },
+  { libelle: 'Équipe', icone: Network, classe: '' },
+  { libelle: 'Contact', icone: Mail, classe: 'hidden lg:table-cell' },
+  { libelle: 'Séances', icone: CalendarDays, classe: 'hidden xl:table-cell' },
+]
 const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-6 last:pe-6'
 const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
 </script>
 
 <template>
   <div>
-    <EnTetePage titre="Membres d'équipe" :description="description">
+    <EnTetePage icone="membres" titre="Membres d'équipe" :description="description">
       <template #actions>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
@@ -220,7 +228,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
         </div>
         <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ms-auto">
           <Select :model-value="filtres.equipe" @update:model-value="valeur => filtrer({ equipe: String(valeur) })">
-            <SelectTrigger class="w-full sm:w-48" aria-label="Équipe d'accueil"><SelectValue /></SelectTrigger>
+            <SelectTrigger class="w-full sm:w-56" aria-label="Équipe d'accueil"><span class="flex min-w-0 items-center gap-2"><Network class="size-4 text-slate-400 max-sm:hidden" aria-hidden="true" /><SelectValue class="truncate" /></span></SelectTrigger>
             <SelectContent>
               <SelectItem value="toutes">Toutes les équipes</SelectItem>
               <SelectItem value="sans">Personnes extérieures</SelectItem>
@@ -228,7 +236,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
             </SelectContent>
           </Select>
           <Select :model-value="filtres.fonction" @update:model-value="valeur => filtrer({ fonction: String(valeur) })">
-            <SelectTrigger class="w-full sm:w-44" aria-label="Fonction"><SelectValue /></SelectTrigger>
+            <SelectTrigger class="w-full sm:w-48" aria-label="Fonction"><span class="flex min-w-0 items-center gap-2"><GraduationCap class="size-4 text-slate-400 max-sm:hidden" aria-hidden="true" /><SelectValue class="truncate" /></span></SelectTrigger>
             <SelectContent>
               <SelectItem value="toutes">Toutes fonctions</SelectItem>
               <SelectItem value="responsable">Responsables</SelectItem>
@@ -258,8 +266,8 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
             <Checkbox class="mt-1" :model-value="selection.includes(m.id)" :aria-label="`Sélectionner ${m.nom_avec_titre}`" @update:model-value="coche => basculer([m.id], coche)" />
             <div class="min-w-0 flex-1">
               <p class="font-semibold text-slate-700">{{ m.nom_avec_titre }}</p>
-              <p class="text-sm text-slate-500">{{ m.fonction_libelle }}, {{ m.equipe?.sigle ?? 'extérieur' }}</p>
-              <p v-if="m.email" class="truncate text-sm text-slate-400">{{ m.email }}</p>
+              <p class="flex items-center gap-1.5 text-sm text-slate-500"><component :is="ICONES_FONCTION[m.fonction]" class="size-3.5 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}, {{ m.equipe?.sigle ?? 'extérieur' }}</p>
+              <p v-if="m.email" class="flex items-center gap-1.5 text-sm text-slate-400"><Mail class="size-3.5 flex-none" aria-hidden="true" /><span class="truncate">{{ m.email }}</span></p>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
@@ -278,11 +286,9 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
           <thead>
             <tr>
               <th :class="th" class="w-12"><Checkbox class="align-middle" :model-value="etatEntete" aria-label="Tout sélectionner sur cette page" @update:model-value="coche => basculer(membres.map(m => m.id), coche)" /></th>
-              <th :class="th">Nom</th>
-              <th :class="th">Fonction</th>
-              <th :class="th">Équipe</th>
-              <th :class="th" class="hidden lg:table-cell">Contact</th>
-              <th :class="th" class="hidden xl:table-cell">Séances</th>
+              <th v-for="c in COLONNES" :key="c.libelle" :class="[th, c.classe]">
+                <span class="inline-flex items-center gap-1.5"><component :is="c.icone" class="size-4 flex-none text-brand-600" aria-hidden="true" />{{ c.libelle }}</span>
+              </th>
               <th :class="th" class="text-end"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -293,7 +299,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
                 <p class="font-semibold text-slate-700">{{ m.nom_avec_titre }}</p>
                 <p class="text-sm text-slate-400">{{ [m.specialite, m.etablissement].filter(Boolean).join(', ') }}</p>
               </td>
-              <td :class="td" class="text-sm text-slate-600">{{ m.fonction_libelle }}</td>
+              <td :class="td" class="text-sm text-slate-600"><span class="inline-flex items-center gap-1.5"><component :is="ICONES_FONCTION[m.fonction]" class="size-4 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}</span></td>
               <td :class="td" class="text-sm">
                 <span v-if="m.equipe" class="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-bold text-brand-800">{{ m.equipe.sigle }}</span>
                 <span v-else class="text-slate-400">Extérieur</span>
