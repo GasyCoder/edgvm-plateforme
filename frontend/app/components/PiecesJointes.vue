@@ -116,7 +116,7 @@ const icone = (piece: PieceJointe) => piece.type_mime === 'application/pdf' ? Fi
   <Card id="pieces" class="scroll-mt-24">
     <CardHeader class="flex flex-row items-start justify-between gap-3">
       <div class="grid gap-1.5">
-        <CardTitle>Pièces jointes <span v-if="pieces.length" class="font-normal text-slate-400">({{ pieces.length }})</span></CardTitle>
+        <CardTitle class="flex items-center gap-2"><Paperclip class="size-[1.1rem] flex-none text-brand-600" aria-hidden="true" /> Pièces jointes <span v-if="pieces.length" class="font-normal text-slate-400">({{ pieces.length }})</span></CardTitle>
         <CardDescription>Diplômes, pièce d'identité, attestations, publications...</CardDescription>
       </div>
       <Button v-if="peutAjouter" variant="outline" size="sm" @click="ouvrir"><Plus /> Ajouter</Button>

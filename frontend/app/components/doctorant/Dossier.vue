@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { BadgeCheck, BookOpenText, CalendarCheck, GraduationCap, IdCard, Mail, Network, Paperclip, Phone, TriangleAlert, UserRound, UsersRound } from '@lucide/vue'
+import { BadgeCheck, BookOpenText, Cake, CalendarCheck, Flag, GraduationCap, HandCoins, Hash, IdCard, Mail, MapPin, Network, Paperclip, Phone, TriangleAlert, UserRound, UsersRound, VenusAndMars } from '@lucide/vue'
 import type { Component } from 'vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Doctorant, Inscription, Ressource } from '~/types'
 
 /**
- * « Mon dossier » : la carte de doctorat, puis quatre volets (thèse, inscriptions, pièces jointes, identité).
+ * « Mon dossier » : la carte de doctorat, le contact et l'essentiel de l'identité,
+ * puis quatre volets (thèse, inscriptions, pièces jointes, identité).
  * Les paiements, les actes et les documents ont leur propre page. L'API ne renvoie que ce que le doctorant peut voir.
  */
 const props = defineProps<{ id: string }>()
@@ -51,19 +52,37 @@ const parcoursVisible = computed(() => {
   return enD3 || !!(t.livre_depose_le || t.lecture_le || t.corrections_validees_le || t.livre_final_depose_le || t.soutenance || t.commission?.length)
 })
 
-const identite = computed(() => {
+type Info = [icone: Component, libelle: string, valeur: string]
+const remplies = (infos: Array<[Component, string, string | null | undefined | false]>) => infos.filter(([, , valeur]) => valeur) as Info[]
+const naissance = computed(() => [formaterDate(doctorant.value?.date_naissance), doctorant.value?.lieu_naissance].filter(Boolean).join(' à '))
+
+/* Sous la carte : toujours le contact ; la naissance et la nationalité quand la colonne est à part (sinon, volet « Identité »). */
+const contact = computed(() => {
+  const d = doctorant.value
+  return d ? [[Mail, 'E-mail', d.email || 'Non renseigné'], [Phone, 'Téléphone', d.telephone || 'Non renseigné'], ...remplies([[MapPin, 'Adresse', d.adresse]])] as Info[] : []
+})
+const essentiel = computed(() => remplies([[Cake, 'Naissance', naissance.value], [Flag, 'Nationalité', doctorant.value?.nationalite]]))
+
+const etatCivil = computed(() => {
   const d = doctorant.value
   if (!d) return []
-  return [
-    ['Genre', d.genre === 'F' ? 'Féminin' : d.genre === 'M' ? 'Masculin' : ''],
-    ['Naissance', [formaterDate(d.date_naissance), d.lieu_naissance].filter(Boolean).join(' à ')],
-    ['Nationalité', d.nationalite],
-    ['Mère', d.nom_mere],
-    ["Pièce d'identité", [d.numero_piece, [d.piece_delivree_le && `délivrée le ${formaterDate(d.piece_delivree_le)}`, d.piece_delivree_a && `à ${d.piece_delivree_a}`].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
-    ['Baccalauréat', [d.bac_serie && `Série ${d.bac_serie}`, d.bac_annee && String(d.bac_annee)].filter(Boolean).join(', ')],
-    ['Bourse', d.est_boursier ? ['Boursier', d.taux_bourse !== null && d.taux_bourse !== undefined && `${d.taux_bourse} %`, d.bourse_demandee_le && `demandée le ${formaterDate(d.bourse_demandee_le)}`, d.bourse_reference && `réf. ${d.bourse_reference}`].filter(Boolean).join(', ') : ''],
-    ['Adresse', d.adresse],
-  ].filter(([, valeur]) => valeur) as [string, string][]
+  return remplies([
+    [UserRound, 'Nom', d.nom_complet],
+    [VenusAndMars, 'Genre', d.genre === 'F' ? 'Féminin' : d.genre === 'M' ? 'Masculin' : ''],
+    [Cake, 'Naissance', naissance.value],
+    [Flag, 'Nationalité', d.nationalite],
+    [UsersRound, 'Mère', d.nom_mere],
+    [IdCard, "Pièce d'identité", [d.numero_piece, [d.piece_delivree_le && `délivrée le ${formaterDate(d.piece_delivree_le)}`, d.piece_delivree_a && `à ${d.piece_delivree_a}`].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
+  ])
+})
+const etudes = computed(() => {
+  const d = doctorant.value
+  if (!d) return []
+  return remplies([
+    [Hash, 'Matricule', d.matricule],
+    [GraduationCap, 'Baccalauréat', [d.bac_serie && `Série ${d.bac_serie}`, d.bac_annee && String(d.bac_annee)].filter(Boolean).join(', ')],
+    [HandCoins, 'Bourse', d.est_boursier ? ['Boursier', d.taux_bourse !== null && d.taux_bourse !== undefined && `${d.taux_bourse} %`, d.bourse_demandee_le && `demandée le ${formaterDate(d.bourse_demandee_le)}`, d.bourse_reference && `réf. ${d.bourse_reference}`].filter(Boolean).join(', ') : ''],
+  ])
 })
 
 const detailInscription = (i: Inscription) => [
@@ -87,6 +106,10 @@ const detailInscription = (i: Inscription) => [
           <AppPastille :icone="TriangleAlert" teinte="attention" />
           <p><span class="font-semibold">Dérogation en attente de décision</span> pour {{ doctorant.inscription_courante.annee?.libelle }}. Aucune attestation ne pourra être délivrée avant la décision.</p>
         </div>
+        <AppGroupe titre="Contact et identité" :icone="IdCard">
+          <AppLigne v-for="[icone, libelle, valeur] in contact" :key="libelle" :icone="icone" fiche :titre="libelle" :detail="valeur" />
+          <AppLigne v-for="[icone, libelle, valeur] in essentiel" :key="libelle" class="@max-4xl/page:hidden" :icone="icone" fiche :titre="libelle" :detail="valeur" />
+        </AppGroupe>
       </div>
 
       <div class="grid gap-6">
@@ -94,15 +117,12 @@ const detailInscription = (i: Inscription) => [
 
         <template v-if="volet === 'these'">
           <div class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
-            <AppGroupe titre="Sujet de thèse">
-              <div class="flex gap-3 p-4">
-                <AppPastille :icone="BookOpenText" />
-                <p class="min-w-0 pt-0.5 text-[1.02rem] font-semibold leading-relaxed text-slate-800">{{ doctorant.sujet_these || 'Sujet non renseigné' }}</p>
-              </div>
+            <AppGroupe titre="Sujet de thèse" :icone="BookOpenText">
+              <p class="p-4 text-[1.02rem] font-semibold leading-relaxed text-slate-800">{{ doctorant.sujet_these || 'Sujet non renseigné' }}</p>
             </AppGroupe>
-            <AppGroupe titre="Encadrement">
+            <AppGroupe titre="Encadrement" :icone="UsersRound">
               <AppLigne :icone="Network" :titre="doctorant.equipe?.sigle ?? `Équipe d'accueil`" :detail="doctorant.equipe?.nom ?? 'Non renseignée'" />
-              <AppLigne v-for="([role, nom], i) in encadrants" :key="role" :icone="i ? UsersRound : GraduationCap" :titre="nom" :detail="role" />
+              <AppLigne v-for="([role, nom], i) in encadrants" :key="role" :icone="i ? UserRound : GraduationCap" :titre="nom" :detail="role" />
               <AppLigne v-if="!encadrants.length" :icone="GraduationCap" titre="Directeur de thèse" detail="Non renseigné" />
             </AppGroupe>
           </div>
@@ -112,7 +132,7 @@ const detailInscription = (i: Inscription) => [
 
         <template v-else-if="volet === 'inscriptions'">
           <AppVide v-if="!doctorant.inscriptions?.length" icone="dossier" titre="Aucune inscription" texte="Vos inscriptions annuelles s'afficheront ici." />
-          <AppGroupe v-else titre="Années universitaires">
+          <AppGroupe v-else titre="Années universitaires" :icone="CalendarCheck">
             <template v-for="i in doctorant.inscriptions" :key="i.id">
               <AppLigne :icone="i.statut === 'validee' ? BadgeCheck : CalendarCheck" :teinte="i.statut === 'validee' ? 'positif' : i.statut === 'annulee' ? 'neutre' : 'attention'" :class="i.statut === 'annulee' ? 'opacity-60' : ''">
                 <span class="flex flex-wrap items-center gap-2"><span class="text-base font-semibold text-slate-800">{{ i.annee?.libelle }}</span><BadgeNiveau :inscription="i" /></span>
@@ -128,14 +148,11 @@ const detailInscription = (i: Inscription) => [
         <PiecesJointes v-else-if="volet === 'pieces'" :doctorant-id="doctorant.id" peut-ajouter />
 
         <div v-else class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
-          <AppGroupe titre="Contact">
-            <AppLigne v-if="doctorant.email" :icone="Mail"><span class="block text-xs text-slate-500">E-mail</span><span class="block break-all text-[0.95rem] font-semibold text-slate-800">{{ doctorant.email }}</span></AppLigne>
-            <AppLigne :icone="Phone" fiche titre="Téléphone" :detail="doctorant.telephone || 'Non renseigné'" />
+          <AppGroupe titre="État civil" :icone="UserRound">
+            <AppLigne v-for="[icone, libelle, valeur] in etatCivil" :key="libelle" :icone="icone" fiche :titre="libelle" :detail="valeur" />
           </AppGroupe>
-          <AppGroupe titre="Identité" note="Une information est inexacte ? Signalez-la à la scolarité de l'École.">
-            <AppLigne :icone="UserRound" fiche titre="Nom" :detail="doctorant.nom_complet" />
-            <AppLigne :icone="IdCard" fiche titre="Matricule" :detail="doctorant.matricule" />
-            <AppLigne v-for="[libelle, valeur] in identite" :key="libelle" fiche :titre="libelle" :detail="valeur" />
+          <AppGroupe titre="Études et bourse" :icone="GraduationCap" note="Une information est inexacte ? Signalez-la à la scolarité de l'École.">
+            <AppLigne v-for="[icone, libelle, valeur] in etudes" :key="libelle" :icone="icone" fiche :titre="libelle" :detail="valeur" />
           </AppGroupe>
         </div>
       </div>

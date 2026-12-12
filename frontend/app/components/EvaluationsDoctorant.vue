@@ -36,7 +36,7 @@ function saisir(pv: ProcesVerbal | null = null) {
   <Card>
     <CardHeader class="flex flex-row items-start justify-between gap-3">
       <div class="grid gap-1.5">
-        <CardTitle>Évaluations <span v-if="proces.length" class="font-normal text-slate-400">({{ proces.length }})</span></CardTitle>
+        <CardTitle class="flex items-center gap-2"><ClipboardCheck class="size-[1.1rem] flex-none text-brand-600" aria-hidden="true" /> Évaluations <span v-if="proces.length" class="font-normal text-slate-400">({{ proces.length }})</span></CardTitle>
         <CardDescription>PV des séminaires et états d'avancement.</CardDescription>
       </div>
       <Button v-if="estSuperAdmin" variant="outline" size="sm" @click="saisir()"><ClipboardCheck /> Saisir un PV</Button>

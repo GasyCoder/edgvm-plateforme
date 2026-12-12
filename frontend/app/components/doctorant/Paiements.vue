@@ -65,7 +65,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
         <template v-if="onglet === 'frais'">
           <AppVide v-if="!finances.frais.length" icone="paiements" titre="Aucun frais" texte="Vos droits d'inscription s'afficheront ici." />
           <div v-else class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
-            <AppGroupe v-for="groupe in [{ titre: 'À régler', frais: aRegler }, { titre: 'Réglés', frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre">
+            <AppGroupe v-for="groupe in [{ titre: 'À régler', icone: CalendarClock, frais: aRegler }, { titre: 'Réglés', icone: Check, frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre" :icone="groupe.icone">
               <AppLigne v-for="f in groupe.frais" :key="f.id" :icone="icone(f)" :teinte="teinte(f)" :class="f.annule_le ? 'opacity-60' : ''">
                 <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800" :class="f.annule_le ? 'line-through' : ''">{{ f.libelle }}</span>
                 <span class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ [f.annee, f.echeance && f.reste > 0 ? `avant le ${formaterDate(f.echeance)}` : '', f.motif_ajustement, f.motif_annulation].filter(Boolean).join(', ') }}</span>

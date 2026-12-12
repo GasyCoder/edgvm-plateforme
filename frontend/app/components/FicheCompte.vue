@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleHelp, FolderOpen, KeyRound, Loader2, LogOut, Mail, Monitor, Moon, Network, Phone, RotateCcw, ShieldCheck, Sun } from '@lucide/vue'
+import { CircleHelp, FolderOpen, KeyRound, Link2, Loader2, LogOut, Mail, Monitor, Moon, Network, Palette, Phone, RotateCcw, ShieldCheck, Sun } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import type { Component } from 'vue'
 import { Button } from '@/components/ui/button'
@@ -95,12 +95,12 @@ function clicDehors(evenement: Event) {
 
     <div class="mt-7 grid gap-7 @4xl/page:grid-cols-2 @4xl/page:items-start">
       <div class="grid gap-7">
-        <AppGroupe titre="Sécurité">
+        <AppGroupe titre="Sécurité" :icone="ShieldCheck">
           <AppLigne bouton :icone="KeyRound" titre="Mot de passe" detail="En choisir un nouveau" @click="ouvrirMotDePasse" />
           <AppLigne bouton :icone="ShieldCheck" :teinte="utilisateur.deux_facteurs ? 'positif' : 'attention'" titre="Double authentification" :detail="utilisateur.deux_facteurs ? 'Un code est demandé à chaque connexion' : 'Ajoutez un code sur votre téléphone'" :valeur="utilisateur.deux_facteurs ? 'Activée' : 'Désactivée'" @click="feuille = 'deux-facteurs'" />
         </AppGroupe>
 
-        <AppGroupe titre="Session">
+        <AppGroupe titre="Session" :icone="LogOut">
           <AppLigne bouton @click="deconnecter()">
             <template #avant><AppPastille :icone="LogOut" teinte="alerte" /></template>
             <span class="block text-[0.95rem] font-medium leading-snug text-destructive">Se déconnecter</span>
@@ -110,7 +110,7 @@ function clicDehors(evenement: Event) {
       </div>
 
       <div class="grid gap-7">
-        <AppGroupe titre="Affichage" note="Pour vous seulement, sur cet appareil.">
+        <AppGroupe titre="Affichage" :icone="Palette" note="Pour vous seulement, sur cet appareil.">
           <div class="grid gap-3 p-4">
             <p class="flex items-center gap-4 text-[0.95rem] font-medium text-slate-800"><AppPastille :icone="iconeApparence" /> Apparence</p>
             <AppSegments v-model="apparence" :options="APPARENCES" libelle="Apparence" boutons />
@@ -118,7 +118,7 @@ function clicDehors(evenement: Event) {
           <AppLigne v-if="themePersonnel" bouton class="border-t border-gray-200" :icone="RotateCcw" titre="Revenir au réglage de l'École" @click="themePersonnel = ''" />
         </AppGroupe>
 
-        <AppGroupe v-if="estDoctorant" titre="Raccourcis">
+        <AppGroupe v-if="estDoctorant" titre="Raccourcis" :icone="Link2">
           <AppLigne v-if="utilisateur.doctorant_id" vers="/mon-dossier" :icone="FolderOpen" titre="Mon dossier" detail="Thèse, inscriptions, identité" />
           <AppLigne vers="/?guide=1" :icone="CircleHelp" titre="Revoir le guide" detail="Les points importants de votre espace" />
         </AppGroupe>
