@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\FonctionMembre;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\LotMembresEquipeRequest;
 use App\Http\Requests\MembreEquipeRequest;
 use App\Http\Resources\MembreEquipeResource;
 use App\Models\EquipeAccueil;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -38,7 +40,8 @@ class MembreEquipeController extends Controller
     }
 
     /**
-     * Liste filtrée, partagée avec l'export : recherche, équipe (`sans` pour les personnes extérieures), fonction.
+     * Liste filtrée, partagée avec l'export : recherche, équipe (`sans` pour les personnes extérieures), fonction,
+     * ou les personnes cochées (`ids`).
      *
      * @return Builder<MembreEquipe>
      */
@@ -46,6 +49,7 @@ class MembreEquipeController extends Controller
     {
         return MembreEquipe::query()
             ->when($request->string('recherche')->trim()->toString(), fn (Builder $q, string $terme) => $q->recherche($terme))
+            ->when($request->array('ids'), fn (Builder $q, array $ids) => $q->whereIn('id', $ids))
             ->when($request->input('equipe') === 'sans', fn (Builder $q) => $q->whereNull('equipe_accueil_id'))
             ->when($request->integer('equipe'), fn (Builder $q, int $equipe) => $q->where('equipe_accueil_id', $equipe))
             ->when($request->input('fonction'), fn (Builder $q, string $fonction) => $q->where('fonction', $fonction))
@@ -87,5 +91,43 @@ class MembreEquipeController extends Controller
         $membre->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Même équipe, fonction ou grade pour les personnes cochées ; ce qui n'est pas envoyé ne change pas.
+     */
+    public function modifierLot(LotMembresEquipeRequest $request): JsonResponse
+    {
+        $membres = $request->selection()->get();
+        DB::transaction(fn () => $membres->each->update($request->modifications()));
+        $nombre = $membres->count();
+
+        return response()->json([
+            'modifies' => $nombre,
+            'message' => $nombre > 1 ? "{$nombre} membres d'équipe modifiés." : "{$nombre} membre d'équipe modifié.",
+        ]);
+    }
+
+    /**
+     * Supprime les personnes cochées, sauf celles d'une séance ou d'une commission de lecture : elles sont gardées et nommées.
+     */
+    public function supprimerLot(LotMembresEquipeRequest $request): JsonResponse
+    {
+        [$gardes, $libres] = $request->selection()->withExists(['passages', 'commissionsLecture'])->get()
+            ->partition(fn (MembreEquipe $membre): bool => $membre->passages_exists || $membre->commissions_lecture_exists);
+        DB::transaction(fn () => $libres->each->delete());
+
+        $nombre = $libres->count();
+        $noms = $gardes->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre())->values();
+        $messages = array_filter([
+            $nombre > 0 ? ($nombre > 1 ? "{$nombre} membres d'équipe supprimés." : "1 membre d'équipe supprimé.") : null,
+            $noms->isNotEmpty() ? ($noms->count() > 1 ? 'Gardés' : 'Gardé').', dans une séance ou une commission de lecture : '.$noms->implode(', ').'.' : null,
+        ]);
+
+        return response()->json([
+            'supprimes' => $nombre,
+            'gardes' => $noms,
+            'message' => implode(' ', $messages) ?: 'Ces personnes ont déjà été supprimées.',
+        ], $nombre === 0 && $noms->isNotEmpty() ? 409 : 200);
     }
 }

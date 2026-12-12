@@ -124,6 +124,8 @@ Route::middleware(['auth:sanctum', ModeMaintenance::class])->group(function (): 
     Route::get('/membres-equipe', [MembreEquipeController::class, 'index'])->name('membres-equipe.index');
     Route::post('/membres-equipe', [MembreEquipeController::class, 'store'])->name('membres-equipe.creer');
     Route::post('/membres-equipe/import', [ImportExportMembresEquipeController::class, 'importer'])->name('membres-equipe.import');
+    Route::post('/membres-equipe/modifier-lot', [MembreEquipeController::class, 'modifierLot'])->name('membres-equipe.modifier-lot');
+    Route::post('/membres-equipe/supprimer-lot', [MembreEquipeController::class, 'supprimerLot'])->name('membres-equipe.supprimer-lot');
     Route::post('/equipes/{equipe}/membres', [MembreEquipeController::class, 'store'])->name('membres-equipe.store');
     Route::put('/membres-equipe/{membre}', [MembreEquipeController::class, 'update'])->name('membres-equipe.update');
     Route::delete('/membres-equipe/{membre}', [MembreEquipeController::class, 'destroy'])->name('membres-equipe.destroy');

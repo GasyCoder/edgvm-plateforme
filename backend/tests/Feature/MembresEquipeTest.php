@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
@@ -207,6 +208,59 @@ it('refuses an import file without the name column', function (): void {
         ->assertUnprocessable()->assertJsonValidationErrors(['fichier' => 'Nom complet']);
 });
 
+it('changes the team, function and grade of several people at once', function (): void {
+    $autre = EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    $choisis = MembreEquipe::factory()->count(2)->for($this->equipe)->membre()->create(['titre' => 'Dr', 'specialite' => 'Chimie']);
+    $laisse = MembreEquipe::factory()->for($this->equipe)->membre()->create(['titre' => 'Dr']);
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.modifier-lot'), [
+        'ids' => $choisis->pluck('id')->all(), 'equipe_accueil_id' => $autre->id, 'fonction' => 'encadrant',
+    ])->assertOk()->assertJsonPath('modifies', 2)->assertJsonPath('message', "2 membres d'équipe modifiés.");
+
+    foreach ($choisis as $membre) {
+        expect($membre->refresh()->equipe_accueil_id)->toBe($autre->id)
+            ->and($membre->fonction->value)->toBe('encadrant')
+            ->and($membre->titre)->toBe('Dr')
+            ->and($membre->specialite)->toBe('Chimie');
+    }
+    expect($laisse->refresh()->equipe_accueil_id)->toBe($this->equipe->id);
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.modifier-lot'), ['ids' => [$laisse->id], 'equipe_accueil_id' => null, 'titre' => 'Pr'])->assertOk();
+    expect($laisse->refresh()->equipe_accueil_id)->toBeNull()->and($laisse->titre)->toBe('Pr')->and($laisse->fonction->value)->toBe('membre');
+});
+
+it('refuses an invalid change of several people', function (array $corps, string $champ): void {
+    $membre = MembreEquipe::factory()->for($this->equipe)->membre()->create();
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.modifier-lot'), ['ids' => [$membre->id], ...$corps])
+        ->assertUnprocessable()->assertJsonValidationErrors($champ);
+    expect($membre->refresh()->fonction->value)->toBe('membre');
+})->with([
+    'personne' => [['ids' => [], 'fonction' => 'encadrant'], 'ids'],
+    'rien à changer' => [[], 'ids'],
+    'équipe inconnue' => [['equipe_accueil_id' => 9999], 'equipe_accueil_id'],
+    'responsable en lot' => [['fonction' => 'responsable'], 'fonction'],
+]);
+
+it('deletes several people at once but keeps those used in a session or a reading committee', function (): void {
+    [$libre, $programme, $lecteur] = MembreEquipe::factory()->count(3)->for($this->equipe)->sequence(['nom' => 'AAA'], ['nom' => 'BBB'], ['nom' => 'CCC'])->create(['titre' => 'Dr']);
+    Passage::factory()->create()->intervenants()->attach($programme->id, ['role' => 'jury']);
+    Doctorant::factory()->create()->commissionLecture()->attach($lecteur->id);
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.supprimer-lot'), ['ids' => [$libre->id, $programme->id, $lecteur->id]])
+        ->assertOk()->assertJsonPath('supprimes', 1)->assertJsonPath('gardes', ['Dr BBB', 'Dr CCC']);
+    expect(MembreEquipe::query()->orderBy('nom')->pluck('nom')->all())->toBe(['BBB', 'CCC']);
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.supprimer-lot'), ['ids' => [$programme->id]])->assertConflict();
+});
+
+it('exports only the selected people', function (): void {
+    [$a, $b] = MembreEquipe::factory()->count(2)->for($this->equipe)->sequence(['nom' => 'AAA'], ['nom' => 'BBB'])->create();
+
+    $csv = $this->actingAs($this->admin)->get(route('membres-equipe.export', ['format' => 'csv', 'ids' => [$b->id]]))->assertOk()->streamedContent();
+    expect($csv)->toContain('BBB')->not->toContain('AAA');
+});
+
 it('keeps the team members directory for the school only', function (string $role): void {
     $utilisateur = User::factory()->{$role}()->create();
     $membre = MembreEquipe::factory()->for($this->equipe)->create();
@@ -215,6 +269,8 @@ it('keeps the team members directory for the school only', function (string $rol
     $this->actingAs($utilisateur)->postJson(route('membres-equipe.creer'), ['nom' => 'RABE Hery', 'fonction' => 'membre'])->assertForbidden();
     $this->actingAs($utilisateur)->putJson(route('membres-equipe.update', $membre), ['nom' => 'RABE Hery', 'fonction' => 'membre'])->assertForbidden();
     $this->actingAs($utilisateur)->deleteJson(route('membres-equipe.destroy', $membre))->assertForbidden();
+    $this->actingAs($utilisateur)->postJson(route('membres-equipe.modifier-lot'), ['ids' => [$membre->id], 'fonction' => 'membre'])->assertForbidden();
+    $this->actingAs($utilisateur)->postJson(route('membres-equipe.supprimer-lot'), ['ids' => [$membre->id]])->assertForbidden();
     $this->actingAs($utilisateur)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([])], ['Accept' => 'application/json'])->assertForbidden();
     $this->actingAs($utilisateur)->get(route('membres-equipe.export', ['format' => 'csv']))->assertForbidden();
 })->with(['membreEad', 'doctorant']);
