@@ -83,7 +83,12 @@ const pret = computed(() => !id.value || chargement.value === 'success')
 
 /* Depuis la fiche d'un doctorant ou d'un candidat, ou la liste des membres d'équipe : l'e-mail leur est adressé */
 onMounted(async () => {
-  const { doctorant, membres } = route.query
+  const { doctorant, membres, equipe, cible } = route.query
+  if (!id.value && typeof equipe === 'string' && /^\d+$/.test(equipe)) {
+    formulaire.cible = cible === 'doctorants' || cible === 'membres' ? cible : 'tous'
+    formulaire.equipe = equipe
+    return
+  }
   const query = typeof membres === 'string' && membres ? { membres } : typeof doctorant === 'string' && doctorant ? { doctorant } : null
   if (id.value || !query) return
   try {

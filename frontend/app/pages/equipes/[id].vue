@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, BookOpen, ChevronRight, KeyRound, Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserPlus, Users } from '@lucide/vue'
+import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Contact, KeyRound, Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserPlus, Users, UsersRound } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -16,6 +16,11 @@ const route = useRoute()
 const api = useApi()
 const { estSuperAdmin } = useAuth()
 const id = computed(() => route.params.id as string)
+/* E-mail à l'équipe : la page d'écriture s'ouvre avec l'équipe et les destinataires choisis */
+function ecrire(cible: 'tous' | 'doctorants' | 'membres') {
+  navigateTo({ path: '/messages/ecrire', query: { equipe: String(id.value), cible } })
+}
+
 const { data: equipe, status, error, refresh } = useDonnees(`equipe-${id.value}`, () => api<{ data: Equipe }>(`/api/equipes/${id.value}`).then(r => r.data))
 useHead({ title: () => equipe.value ? `${equipe.value.sigle}, équipe d'accueil` : "Équipe d'accueil" })
 
@@ -91,7 +96,19 @@ const niveaux = computed(() => {
             <h1 class="mt-1 text-2xl font-bold leading-tight tracking-tight text-brand-900">{{ equipe.nom }}</h1>
           </div>
         </div>
-        <Button v-if="estSuperAdmin" variant="outline" class="bg-white" @click="dialogueEquipe = true"><Pencil /> Modifier</Button>
+        <div v-if="estSuperAdmin" class="flex flex-wrap gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+              <Button variant="outline" class="bg-white"><Mail /> Envoyer un e-mail <ChevronDown class="text-slate-400" /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem @select="ecrire('tous')"><UsersRound /> À toute l'équipe</DropdownMenuItem>
+              <DropdownMenuItem @select="ecrire('doctorants')"><Users /> Aux doctorants de l'équipe</DropdownMenuItem>
+              <DropdownMenuItem @select="ecrire('membres')"><Contact /> Aux membres de l'équipe</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="outline" class="bg-white" @click="dialogueEquipe = true"><Pencil /> Modifier</Button>
+        </div>
       </header>
 
       <!-- Doctorants par niveau -->
@@ -171,6 +188,7 @@ const niveaux = computed(() => {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="ouvrirMembre(personne)"><Pencil /> Modifier</DropdownMenuItem>
+                        <DropdownMenuItem v-if="personne.email" @select="navigateTo({ path: '/messages/ecrire', query: { membres: String(personne.id) } })"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem class="text-destructive" @select="demanderSuppression({ type: 'membre', element: personne })"><Trash2 /> Retirer de l'équipe</DropdownMenuItem>
                       </DropdownMenuContent>
