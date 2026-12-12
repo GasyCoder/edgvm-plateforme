@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { NuxtLink } from '#components'
+
 /**
  * Barres horizontales pour comparer des catégories (niveaux, équipes, statuts).
  * Chaque barre porte sa valeur écrite à côté ; une ligne peut mener à la liste filtrée.
@@ -26,7 +28,7 @@ const part = (v: number) => somme.value ? Math.round(v / somme.value * 100) : 0
   <ul v-else class="grid grid-cols-[max-content_1fr_auto] gap-x-3 gap-y-1">
     <li v-for="e in elements" :key="e.cle" class="col-span-3 grid grid-cols-subgrid">
       <component
-        :is="e.lien ? resolveComponent('NuxtLink') : 'div'"
+        :is="e.lien ? NuxtLink : 'div'"
         :to="e.lien"
         class="col-span-3 grid grid-cols-subgrid items-center rounded px-1 py-1.5"
         :class="e.lien ? 'hover:bg-gray-50' : ''"

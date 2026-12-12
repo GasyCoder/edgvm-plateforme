@@ -216,6 +216,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
 <template>
   <div>
     <NuxtLink v-if="!estDoctorant" to="/seances" class="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-brand-700"><ArrowLeft class="size-4" /> Séances</NuxtLink>
+    <AppRetour v-else class="mb-5 sm:mb-7" />
 
     <SqueletteFiche v-if="status === 'pending' && !seance" />
     <EtatVide v-else-if="error" :icone="Presentation" titre="Séance introuvable" texte="Elle a peut-être été supprimée, ou vous n'y avez pas accès." />

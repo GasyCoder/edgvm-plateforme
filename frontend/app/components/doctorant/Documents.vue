@@ -8,7 +8,7 @@ defineProps<{ documents: DocumentEcole[] }>()
 
 <template>
   <AppVide v-if="!documents.length" icone="documents" titre="Aucun document" texte="Les documents de l'École s'afficheront ici." />
-  <div v-else class="grid gap-3.5 sm:grid-cols-2 lg:gap-5">
+  <div v-else class="grid gap-3.5 md:grid-cols-2 lg:gap-5 xl:grid-cols-3">
     <div v-for="d in documents" :key="d.id" class="carte-app relative flex items-center gap-4 p-4 transition has-[a.ouvrir:active]:scale-[0.985] sm:p-5">
       <AppFichier :nom="d.nom_original" :type="d.type_mime" class="h-15 w-12.5" />
       <div class="min-w-0 flex-1">

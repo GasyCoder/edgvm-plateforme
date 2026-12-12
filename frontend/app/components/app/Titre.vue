@@ -6,11 +6,12 @@ defineProps<{ icone: NomIcone, titre: string, texte?: string, date?: string | nu
 </script>
 
 <template>
-  <div class="mb-5 flex items-center gap-4 px-1 sm:mb-6">
-    <AppIcone :nom="icone" :date="date" class="size-14 sm:size-16" />
+  <div class="mb-6 flex items-center gap-3 sm:mb-8 sm:gap-5">
+    <AppRetour court />
+    <AppIcone :nom="icone" :date="date" class="size-12 sm:size-16" />
     <div class="min-w-0 flex-1">
-      <h1 class="text-[1.65rem] font-extrabold leading-tight tracking-tight text-slate-800 sm:text-[2rem]">{{ titre }}</h1>
-      <p v-if="texte" class="mt-0.5 text-sm leading-snug text-slate-500">{{ texte }}</p>
+      <h1 class="text-[1.4rem] font-extrabold leading-tight tracking-tight text-slate-800 sm:text-[2rem]">{{ titre }}</h1>
+      <p v-if="texte" class="mt-0.5 text-[0.82rem] sm:text-[0.95rem] leading-snug text-slate-500">{{ texte }}</p>
     </div>
   </div>
 </template>

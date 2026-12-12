@@ -35,7 +35,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
     <div v-if="status === 'pending' && !finances" class="grid gap-5" aria-busy="true"><Skeleton class="h-48 rounded-3xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-56 rounded-3xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
 
-    <div v-else-if="finances && situation" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7">
+    <div v-else-if="finances && situation" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
       <div class="grid gap-5 lg:sticky lg:top-24">
         <!-- Solde -->
         <section class="carte-pass p-6" :class="situation.en_retard ? 'carte-pass-retard' : ''" aria-label="Solde">
@@ -64,19 +64,21 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
 
         <template v-if="onglet === 'frais'">
           <AppVide v-if="!finances.frais.length" icone="paiements" titre="Aucun frais" texte="Vos droits d'inscription s'afficheront ici." />
-          <AppGroupe v-for="groupe in [{ titre: 'À régler', frais: aRegler }, { titre: 'Réglés', frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre">
-            <AppLigne v-for="f in groupe.frais" :key="f.id" :icone="icone(f)" :teinte="teinte(f)" :class="f.annule_le ? 'opacity-60' : ''">
-              <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800" :class="f.annule_le ? 'line-through' : ''">{{ f.libelle }}</span>
-              <span class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ [f.annee, f.echeance && f.reste > 0 ? `avant le ${formaterDate(f.echeance)}` : '', f.motif_ajustement, f.motif_annulation].filter(Boolean).join(', ') }}</span>
-              <template #apres>
-                <span class="flex-none text-end text-sm tabular-nums">
-                  <span class="block font-bold text-slate-800">{{ formaterMontant(f.annule_le || f.reste <= 0 ? f.montant : f.reste) }}</span>
-                  <span class="block text-xs font-semibold" :class="couleur(f)">{{ f.situation_libelle }}</span>
-                  <span v-if="f.paye && f.reste > 0" class="block text-xs text-slate-500">sur {{ formaterMontant(f.montant) }}</span>
-                </span>
-              </template>
-            </AppLigne>
-          </AppGroupe>
+          <div v-else class="grid gap-6 xl:grid-cols-2 xl:items-start">
+            <AppGroupe v-for="groupe in [{ titre: 'À régler', frais: aRegler }, { titre: 'Réglés', frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre">
+              <AppLigne v-for="f in groupe.frais" :key="f.id" :icone="icone(f)" :teinte="teinte(f)" :class="f.annule_le ? 'opacity-60' : ''">
+                <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800" :class="f.annule_le ? 'line-through' : ''">{{ f.libelle }}</span>
+                <span class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ [f.annee, f.echeance && f.reste > 0 ? `avant le ${formaterDate(f.echeance)}` : '', f.motif_ajustement, f.motif_annulation].filter(Boolean).join(', ') }}</span>
+                <template #apres>
+                  <span class="flex-none text-end text-sm tabular-nums">
+                    <span class="block font-bold text-slate-800">{{ formaterMontant(f.annule_le || f.reste <= 0 ? f.montant : f.reste) }}</span>
+                    <span class="block text-xs font-semibold" :class="couleur(f)">{{ f.situation_libelle }}</span>
+                    <span v-if="f.paye && f.reste > 0" class="block text-xs text-slate-500">sur {{ formaterMontant(f.montant) }}</span>
+                  </span>
+                </template>
+              </AppLigne>
+            </AppGroupe>
+          </div>
         </template>
 
         <template v-else-if="onglet === 'versements'">

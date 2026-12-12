@@ -79,7 +79,7 @@ const detailInscription = (i: Inscription) => [
     <div v-if="status === 'pending' && !doctorant" class="grid gap-5" aria-busy="true"><Skeleton class="h-52 rounded-3xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-60 rounded-3xl" /></div>
     <AppVide v-else-if="error" icone="dossier" titre="Dossier inaccessible" :texte="messageErreur(error, 'Ce dossier est introuvable.')" />
 
-    <div v-else-if="doctorant" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7">
+    <div v-else-if="doctorant" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
       <div class="grid gap-4 lg:sticky lg:top-24">
         <AppCartePass class="min-h-52" :nom="doctorant.nom_complet" :matricule="doctorant.matricule" :photo-url="doctorant.photo_url ?? utilisateur?.photo_url" :niveau="doctorant.inscription_courante?.niveau_aff" :reperes="reperes" />
         <div v-if="doctorant.inscription_courante?.derogation_en_attente" class="carte-app flex gap-3 p-4 text-sm text-slate-700">
@@ -92,17 +92,19 @@ const detailInscription = (i: Inscription) => [
         <AppSegments v-model="volet" :options="VOLETS" libelle="Volets du dossier" />
 
         <template v-if="volet === 'these'">
-          <AppGroupe titre="Sujet de thèse">
-            <div class="flex gap-3 p-4">
-              <AppPastille :icone="BookOpenText" teinte="orange" />
-              <p class="min-w-0 pt-0.5 text-[1.02rem] font-semibold leading-relaxed text-slate-800">{{ doctorant.sujet_these || 'Sujet non renseigné' }}</p>
-            </div>
-          </AppGroupe>
-          <AppGroupe titre="Encadrement">
-            <AppLigne :icone="Network" teinte="turquoise" :titre="doctorant.equipe?.sigle ?? `Équipe d'accueil`" :detail="doctorant.equipe?.nom ?? 'Non renseignée'" />
-            <AppLigne v-for="([role, nom], i) in encadrants" :key="role" :icone="i ? UsersRound : GraduationCap" :teinte="i ? 'gris' : 'vert'" :titre="nom" :detail="role" />
-            <AppLigne v-if="!encadrants.length" :icone="GraduationCap" teinte="gris" titre="Directeur de thèse" detail="Non renseigné" />
-          </AppGroupe>
+          <div class="grid gap-6 xl:grid-cols-2 xl:items-start">
+            <AppGroupe titre="Sujet de thèse">
+              <div class="flex gap-3 p-4">
+                <AppPastille :icone="BookOpenText" teinte="orange" />
+                <p class="min-w-0 pt-0.5 text-[1.02rem] font-semibold leading-relaxed text-slate-800">{{ doctorant.sujet_these || 'Sujet non renseigné' }}</p>
+              </div>
+            </AppGroupe>
+            <AppGroupe titre="Encadrement">
+              <AppLigne :icone="Network" teinte="turquoise" :titre="doctorant.equipe?.sigle ?? `Équipe d'accueil`" :detail="doctorant.equipe?.nom ?? 'Non renseignée'" />
+              <AppLigne v-for="([role, nom], i) in encadrants" :key="role" :icone="i ? UsersRound : GraduationCap" :teinte="i ? 'gris' : 'vert'" :titre="nom" :detail="role" />
+              <AppLigne v-if="!encadrants.length" :icone="GraduationCap" teinte="gris" titre="Directeur de thèse" detail="Non renseigné" />
+            </AppGroupe>
+          </div>
           <CarteThese v-if="parcoursVisible" :doctorant="doctorant" @change="refresh()" />
           <EvaluationsDoctorant :doctorant="doctorant" />
         </template>
@@ -124,7 +126,7 @@ const detailInscription = (i: Inscription) => [
 
         <PiecesJointes v-else-if="volet === 'pieces'" :doctorant-id="doctorant.id" peut-ajouter />
 
-        <template v-else>
+        <div v-else class="grid gap-6 xl:grid-cols-2 xl:items-start">
           <AppGroupe titre="Contact">
             <AppLigne v-if="doctorant.email" :icone="Mail" teinte="bleu"><span class="block text-xs text-slate-500">E-mail</span><span class="block break-all text-[0.95rem] font-semibold text-slate-800">{{ doctorant.email }}</span></AppLigne>
             <AppLigne :icone="Phone" teinte="vert" fiche titre="Téléphone" :detail="doctorant.telephone || 'Non renseigné'" />
@@ -134,7 +136,7 @@ const detailInscription = (i: Inscription) => [
             <AppLigne :icone="IdCard" teinte="gris" fiche titre="Matricule" :detail="doctorant.matricule" />
             <AppLigne v-for="[libelle, valeur] in identite" :key="libelle" fiche :titre="libelle" :detail="valeur" />
           </AppGroupe>
-        </template>
+        </div>
       </div>
     </div>
   </div>

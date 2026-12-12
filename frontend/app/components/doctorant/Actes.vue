@@ -34,15 +34,17 @@ const toutEnUn = computed(() => `/telechargements/actes.pdf?${valides.value.map(
         <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
         <AppVide v-else-if="!groupes.length" icone="actes" titre="Aucun acte" texte="Les actes délivrés par l'École apparaîtront ici." />
         <template v-else>
-          <AppGroupe v-for="([annee, actes]) in groupes" :key="annee" :titre="annee">
-            <AppLigne v-for="acte in actes" :key="acte.id" :href="acte.url_pdf" :aria-label="`Ouvrir ${acte.modele?.nom ?? acte.titre}, n° ${acte.numero}`">
-              <template #avant><AppFichier nom="acte.pdf" :pale="!!acte.annule_le" class="my-2.5" /></template>
-              <span class="block text-[0.95rem] font-semibold leading-snug" :class="acte.annule_le ? 'text-slate-500 line-through' : 'text-slate-800'">{{ acte.modele?.nom ?? acte.titre }}</span>
-              <span class="mt-0.5 block text-[0.8rem] text-slate-500">{{ formaterDate(acte.delivre_le) }}</span>
-              <span class="block text-[0.8rem] tabular-nums text-slate-500">N° {{ acte.numero }}</span>
-              <span v-if="acte.annule_le" class="block text-[0.8rem] font-semibold text-destructive">Annulé{{ acte.motif_annulation ? ` : ${acte.motif_annulation}` : '' }}</span>
-            </AppLigne>
-          </AppGroupe>
+          <div class="grid gap-6" :class="groupes.length > 1 ? 'xl:grid-cols-2 xl:items-start' : ''">
+            <AppGroupe v-for="([annee, actes]) in groupes" :key="annee" :titre="annee">
+              <AppLigne v-for="acte in actes" :key="acte.id" :href="acte.url_pdf" :aria-label="`Ouvrir ${acte.modele?.nom ?? acte.titre}, n° ${acte.numero}`">
+                <template #avant><AppFichier nom="acte.pdf" :pale="!!acte.annule_le" class="my-2.5" /></template>
+                <span class="block text-[0.95rem] font-semibold leading-snug" :class="acte.annule_le ? 'text-slate-500 line-through' : 'text-slate-800'">{{ acte.modele?.nom ?? acte.titre }}</span>
+                <span class="mt-0.5 block text-[0.8rem] text-slate-500">{{ formaterDate(acte.delivre_le) }}</span>
+                <span class="block text-[0.8rem] tabular-nums text-slate-500">N° {{ acte.numero }}</span>
+                <span v-if="acte.annule_le" class="block text-[0.8rem] font-semibold text-destructive">Annulé{{ acte.motif_annulation ? ` : ${acte.motif_annulation}` : '' }}</span>
+              </AppLigne>
+            </AppGroupe>
+          </div>
 
           <div class="flex flex-wrap items-center justify-center gap-3">
             <Button v-if="valides.length > 1" variant="outline" class="bg-white" as-child><a :href="toutEnUn" target="_blank" rel="noopener"><Printer /> Tout ouvrir en un seul PDF</a></Button>

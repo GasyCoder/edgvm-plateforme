@@ -51,7 +51,7 @@ async function changer() {
   <div v-if="utilisateur">
     <AppTitre icone="compte" titre="Mon compte" texte="Vos informations, la sécurité et l'affichage." />
 
-    <div class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-7">
+    <div class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-7 xl:grid-cols-3">
       <div class="grid gap-6">
         <section class="carte-app p-5">
           <h2 class="mb-4 text-lg font-extrabold leading-snug text-slate-800">{{ utilisateur.name }}</h2>
@@ -65,27 +65,31 @@ async function changer() {
         </AppGroupe>
       </div>
 
-      <div class="grid gap-6">
-        <AppGroupe titre="Sécurité">
-          <AppLigne bouton :icone="KeyRound" teinte="gris" titre="Mot de passe" detail="En choisir un nouveau" @click="ouvrirMotDePasse" />
-          <AppLigne bouton :icone="ShieldCheck" teinte="vert" titre="Double authentification" :detail="utilisateur.deux_facteurs ? 'Activée : un code est demandé à chaque connexion' : 'Désactivée : ajoutez un code sur votre téléphone'" @click="feuille = 'deux-facteurs'" />
-        </AppGroupe>
+      <div class="grid gap-6 lg:gap-7 xl:contents">
+        <div class="grid gap-6">
+          <AppGroupe titre="Sécurité">
+            <AppLigne bouton :icone="KeyRound" teinte="gris" titre="Mot de passe" detail="En choisir un nouveau" @click="ouvrirMotDePasse" />
+            <AppLigne bouton :icone="ShieldCheck" teinte="vert" titre="Double authentification" :detail="utilisateur.deux_facteurs ? 'Activée : un code est demandé à chaque connexion' : 'Désactivée : ajoutez un code sur votre téléphone'" @click="feuille = 'deux-facteurs'" />
+          </AppGroupe>
 
-        <AppGroupe titre="Affichage" note="Pour vous seulement, sur cet appareil.">
-          <div class="grid gap-3 p-4">
-            <p class="flex items-center gap-3 text-[0.95rem] font-semibold text-slate-800"><AppPastille :icone="iconeApparence" teinte="jaune" /> Apparence</p>
-            <AppSegments v-model="apparence" :options="APPARENCES" libelle="Apparence" />
-          </div>
-          <AppLigne v-if="themePersonnel" bouton :icone="RotateCcw" teinte="gris" titre="Revenir au réglage de l'École" @click="themePersonnel = ''" />
-        </AppGroupe>
+        </div>
+        <div class="grid gap-6">
+          <AppGroupe titre="Affichage" note="Pour vous seulement, sur cet appareil.">
+            <div class="grid gap-3 p-4">
+              <p class="flex items-center gap-3 text-[0.95rem] font-semibold text-slate-800"><AppPastille :icone="iconeApparence" teinte="jaune" /> Apparence</p>
+              <AppSegments v-model="apparence" :options="APPARENCES" libelle="Apparence" />
+            </div>
+            <AppLigne v-if="themePersonnel" bouton :icone="RotateCcw" teinte="gris" titre="Revenir au réglage de l'École" @click="themePersonnel = ''" />
+          </AppGroupe>
 
-        <AppGroupe titre="Aide">
-          <AppLigne vers="/?guide=1" :icone="CircleHelp" teinte="turquoise" titre="Revoir le guide" detail="Les points importants de votre espace" />
-        </AppGroupe>
+          <AppGroupe titre="Aide">
+            <AppLigne vers="/?guide=1" :icone="CircleHelp" teinte="turquoise" titre="Revoir le guide" detail="Les points importants de votre espace" />
+          </AppGroupe>
 
-        <button type="button" class="carte-app flex min-h-14 items-center justify-center gap-2 text-[0.95rem] font-semibold text-destructive transition active:scale-[0.985]" @click="deconnecter()">
-          <LogOut class="size-5" aria-hidden="true" /> Se déconnecter
-        </button>
+          <button type="button" class="carte-app flex min-h-14 items-center justify-center gap-2 text-[0.95rem] font-semibold text-destructive transition active:scale-[0.985]" @click="deconnecter()">
+            <LogOut class="size-5" aria-hidden="true" /> Se déconnecter
+          </button>
+        </div>
       </div>
     </div>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft, ChevronsLeft, ChevronsRight, Menu, X } from '@lucide/vue'
+import { ChevronsLeft, ChevronsRight, Menu, X } from '@lucide/vue'
 import { useLocalStorage, usePreferredReducedMotion, useWindowScroll } from '@vueuse/core'
 
 /*
@@ -41,17 +41,14 @@ function sortir() {
 watch(() => route.fullPath, () => { menuMobile.value = false })
 
 /*
- * Espace doctorant, comme une application de téléphone : barre du haut avec retour et titre (affiché quand
- * le grand titre de la page a défilé), barre flottante en bas, pages qui glissent. Habillage : espace-app.css.
+ * Espace doctorant, comme une application de téléphone : barre du haut avec logo et titre (affiché quand
+ * le grand titre de la page a défilé ; le retour est à côté de ce titre, AppRetour), barre flottante en bas, pages qui glissent. Habillage : espace-app.css.
  */
 watchEffect(() => document.documentElement.classList.toggle('espace-app', !avecMenu.value))
 onBeforeUnmount(() => document.documentElement.classList.remove('espace-app'))
 
 const surAccueil = computed(() => route.path === '/')
 const pageDuMenu = computed(() => liens.value.filter(l => l.vers !== '/' && (route.path === l.vers || route.path.startsWith(`${l.vers}/`))).sort((a, b) => b.vers.length - a.vers.length)[0])
-const retour = computed(() => pageDuMenu.value && pageDuMenu.value.vers !== route.path
-  ? { vers: pageDuMenu.value.vers, libelle: pageDuMenu.value.court ?? pageDuMenu.value.libelle }
-  : { vers: '/', libelle: 'Accueil' })
 const { y: defilement } = useWindowScroll()
 
 const contenu = ref<HTMLElement | null>(null)
@@ -136,17 +133,14 @@ watch(() => route.path, async (nouveau, ancien) => {
         class="fixed inset-x-0 top-0 z-30 h-[calc(3.5rem+var(--haut-securise))] pt-[var(--haut-securise)] backdrop-blur-xl transition-[background-color,box-shadow] duration-200"
         :class="defilement > 8 ? 'bg-page/80 shadow-[0_1px_0_rgb(15_23_42/0.08)]' : 'bg-page/60'"
       >
-        <div class="relative mx-auto flex h-full max-w-[90rem] items-center gap-2 px-3 sm:px-6">
-          <NuxtLink v-if="surAccueil" to="/" data-guide="logo" class="flex items-center gap-2.5">
+        <div class="relative mx-auto flex h-full max-w-[90rem] items-center gap-2 px-4 sm:px-6">
+          <NuxtLink to="/" data-guide="logo" class="flex items-center gap-2.5 rounded-full" :aria-label="`${application.nom}, accueil`">
             <img :src="application.logos.edgvm" alt="" class="size-9 object-contain">
             <span class="text-lg font-extrabold tracking-tight text-brand-800">{{ application.nom }}</span>
           </NuxtLink>
-          <NuxtLink v-else :to="retour.vers" class="-ms-1.5 inline-flex h-10 items-center rounded-full pe-3.5 ps-1 text-base font-semibold text-brand-700 transition-colors hover:bg-brand-50 active:bg-brand-100">
-            <ChevronLeft class="size-6" :stroke-width="2.4" aria-hidden="true" /> {{ retour.libelle }}
-          </NuxtLink>
           <p
             v-if="!surAccueil && pageDuMenu"
-            class="pointer-events-none absolute left-1/2 max-w-[38%] -translate-x-1/2 truncate text-base font-bold text-slate-800 transition-opacity duration-200"
+            class="pointer-events-none absolute left-1/2 hidden max-w-[38%] -translate-x-1/2 truncate text-base sm:block font-bold text-slate-800 transition-opacity duration-200"
             :class="defilement > 56 ? 'opacity-100' : 'opacity-0'"
             aria-hidden="true"
           >{{ pageDuMenu.vers === route.path ? pageDuMenu.libelle : 'Séance' }}</p>
@@ -162,7 +156,7 @@ watch(() => route.path, async (nouveau, ancien) => {
         class="flex-1 sm:px-6"
         :class="avecMenu
           ? 'px-3 pb-[calc(5.5rem+var(--bas-securise))] pt-[calc(5.5rem+var(--haut-securise))] sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-8'
-          : ['mx-auto w-full px-4 pb-[calc(7.5rem+var(--bas-securise))] pt-[calc(4.5rem+var(--haut-securise))] sm:pt-[calc(5.5rem+var(--haut-securise))] xl:pb-12', surAccueil ? 'max-w-[90rem]' : 'max-w-5xl']"
+          : 'mx-auto w-full max-w-[90rem] px-4 pb-[calc(7.5rem+var(--bas-securise))] pt-[calc(5rem+var(--haut-securise))] sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-12'"
       >
         <EcranMaintenance v-if="enMaintenance && !estSuperAdmin" />
         <template v-else>

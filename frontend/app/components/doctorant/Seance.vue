@@ -13,7 +13,7 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
 </script>
 
 <template>
-  <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7">
+  <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
     <div class="grid gap-5">
       <section class="carte-app flex flex-col items-center px-6 pb-6 pt-7 text-center">
         <AppIcone nom="seances" :date="seance.date" class="size-24" />
