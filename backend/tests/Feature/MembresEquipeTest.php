@@ -312,3 +312,56 @@ it('lists the people without an e-mail address', function (): void {
     $this->actingAs(superAdmin())->getJson(route('membres-equipe.index', ['email' => 'sans']))->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.nom', 'SANS Adresse');
 });
+
+it('moves one or several people to another team, or out of any team', function (): void {
+    $cible = EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    $deux = MembreEquipe::factory()->count(2)->for($this->equipe)->create(['specialite' => 'Chimie']);
+    $sansEquipe = MembreEquipe::factory()->exterieur()->create();
+    $deja = MembreEquipe::factory()->for($cible)->create();
+    $ids = [...$deux->pluck('id'), $sansEquipe->id, $deja->id];
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.changer-equipe'), ['ids' => $ids, 'equipe_accueil_id' => $cible->id])->assertOk()
+        ->assertJsonPath('deplaces', 3)->assertJsonPath('message', '3 personnes placées dans EAD 5. 1 y était déjà.');
+    expect(MembreEquipe::query()->whereKey($ids)->pluck('equipe_accueil_id')->unique()->all())->toBe([$cible->id])
+        ->and($deux->first()->refresh()->specialite)->toBe('Chimie')->and($deux->first()->fonction->value)->toBe('encadrant');
+
+    $this->postJson(route('membres-equipe.changer-equipe'), ['ids' => [$deja->id], 'equipe_accueil_id' => null])->assertOk()
+        ->assertJsonPath('message', '1 personne sans équipe d\'accueil (extérieure).');
+    expect($deja->refresh()->equipe_accueil_id)->toBeNull();
+});
+
+it('does not make a team leader the leader of the new team', function (string $route): void {
+    $cible = EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    $chef = MembreEquipe::factory()->responsable()->for($this->equipe)->create(['nom' => 'RAKOTO Jean', 'titre' => 'Pr']);
+
+    $reponse = $this->actingAs($this->admin)->postJson(route($route), ['ids' => [$chef->id], 'equipe_accueil_id' => $cible->id])->assertOk();
+
+    expect($chef->refresh()->fonction->value)->toBe('encadrant')->and($chef->equipe_accueil_id)->toBe($cible->id);
+    if ($route === 'membres-equipe.changer-equipe') {
+        expect($reponse->json('avertissements'))->toBe(['Pr RAKOTO Jean n\'est plus responsable : choisissez un nouveau responsable pour EAD 1.']);
+    }
+})->with(['membres-equipe.changer-equipe', 'membres-equipe.modifier-lot']);
+
+it('warns that the account of a moved person still follows the former team', function (): void {
+    $cible = EquipeAccueil::factory()->create(['sigle' => 'EAD 5']);
+    $compte = User::factory()->membreEad($this->equipe)->create(['email' => 'hery@exemple.mg']);
+    $membre = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'HERY Paul', 'titre' => 'Dr', 'email' => 'Hery@exemple.mg']);
+
+    $this->actingAs($this->admin)->postJson(route('membres-equipe.changer-equipe'), ['ids' => [$membre->id], 'equipe_accueil_id' => $cible->id])->assertOk()
+        ->assertJsonPath('avertissements.0', 'Le compte de Dr HERY Paul voit encore les doctorants d\'EAD 1 : changez ses équipes dans « Utilisateurs ».');
+    expect($compte->idsEquipesSuivies())->toBe([$this->equipe->id]);
+});
+
+it('refuses to move people without a valid team or without the right', function (): void {
+    $membre = MembreEquipe::factory()->for($this->equipe)->create();
+    $route = route('membres-equipe.changer-equipe');
+
+    $this->actingAs($this->admin)->postJson($route, ['ids' => [$membre->id]])->assertUnprocessable()->assertJsonValidationErrors('equipe_accueil_id');
+    $this->postJson($route, ['ids' => [$membre->id], 'equipe_accueil_id' => 9999])->assertUnprocessable()->assertJsonValidationErrors('equipe_accueil_id');
+    $this->postJson($route, ['ids' => [], 'equipe_accueil_id' => $this->equipe->id])->assertUnprocessable()->assertJsonValidationErrors('ids');
+
+    foreach ([User::factory()->membreEad($this->equipe)->create(), User::factory()->doctorant()->create()] as $compte) {
+        $this->actingAs($compte)->postJson($route, ['ids' => [$membre->id], 'equipe_accueil_id' => null])->assertForbidden();
+    }
+    expect($membre->refresh()->equipe_accueil_id)->toBe($this->equipe->id);
+});

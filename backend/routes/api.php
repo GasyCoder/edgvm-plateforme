@@ -131,6 +131,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/membres-equipe', [MembreEquipeController::class, 'store'])->name('membres-equipe.creer');
     Route::post('/membres-equipe/import', [ImportExportMembresEquipeController::class, 'importer'])->name('membres-equipe.import');
     Route::post('/membres-equipe/modifier-lot', [MembreEquipeController::class, 'modifierLot'])->name('membres-equipe.modifier-lot');
+    Route::post('/membres-equipe/changer-equipe', [MembreEquipeController::class, 'changerEquipe'])->name('membres-equipe.changer-equipe');
     Route::post('/membres-equipe/supprimer-lot', [MembreEquipeController::class, 'supprimerLot'])->name('membres-equipe.supprimer-lot');
     Route::post('/equipes/{equipe}/membres', [MembreEquipeController::class, 'store'])->name('membres-equipe.store');
     Route::put('/membres-equipe/{membre}', [MembreEquipeController::class, 'update'])->name('membres-equipe.update');

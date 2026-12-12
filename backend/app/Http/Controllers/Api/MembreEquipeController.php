@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\ChangerEquipeMembres;
 use App\Enums\FonctionMembre;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\LotMembresEquipeRequest;
@@ -122,13 +123,37 @@ class MembreEquipeController extends Controller
     public function modifierLot(LotMembresEquipeRequest $request): JsonResponse
     {
         $membres = $request->selection()->get();
-        DB::transaction(fn () => $membres->each->update($request->modifications()));
+        $modifications = $request->modifications();
+        DB::transaction(fn () => $membres->each(function (MembreEquipe $membre) use ($modifications): void {
+            if (array_key_exists('equipe_accueil_id', $modifications)) {
+                $membre->changerEquipe($modifications['equipe_accueil_id'] === null ? null : (int) $modifications['equipe_accueil_id']);
+            }
+            $membre->update($modifications);
+        }));
         $nombre = $membres->count();
 
         return response()->json([
             'modifies' => $nombre,
             'message' => $nombre > 1 ? "{$nombre} membres d'équipe modifiés." : "{$nombre} membre d'équipe modifié.",
         ]);
+    }
+
+    /**
+     * Place une ou plusieurs personnes dans une autre équipe d'accueil, ou hors de toute équipe.
+     */
+    public function changerEquipe(LotMembresEquipeRequest $request, ChangerEquipeMembres $changer): JsonResponse
+    {
+        $id = $request->validated('equipe_accueil_id');
+        $equipe = $id === null ? null : EquipeAccueil::query()->findOrFail($id);
+        $resultat = $changer($request->selection()->get(), $equipe);
+        $nombre = $resultat['deplaces'];
+        $personnes = $nombre > 1 ? "{$nombre} personnes" : "{$nombre} personne";
+
+        return response()->json([...$resultat, 'message' => match (true) {
+            $nombre === 0 => 'Aucun changement : '.($equipe ? "déjà dans {$equipe->sigle}." : 'déjà sans équipe.'),
+            $equipe === null => "{$personnes} sans équipe d'accueil (extérieure".($nombre > 1 ? 's' : '').').',
+            default => $personnes.($nombre > 1 ? ' placées' : ' placée')." dans {$equipe->sigle}.".($resultat['deja'] ? " {$resultat['deja']} y ".($resultat['deja'] > 1 ? 'étaient' : 'était').' déjà.' : ''),
+        }]);
     }
 
     /**

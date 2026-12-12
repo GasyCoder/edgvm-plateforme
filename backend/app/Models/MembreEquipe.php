@@ -88,6 +88,20 @@ class MembreEquipe extends Model
         return trim(($this->titre ? $this->titre.' ' : '').$this->nom);
     }
 
+    /**
+     * Place la personne dans une autre équipe (sans enregistrer). Un responsable l'était de son ancienne équipe :
+     * il devient encadrant dans la nouvelle.
+     */
+    public function changerEquipe(?int $equipe): static
+    {
+        if ($this->equipe_accueil_id !== $equipe && $this->fonction === FonctionMembre::Responsable) {
+            $this->fonction = FonctionMembre::Encadrant;
+        }
+        $this->equipe_accueil_id = $equipe;
+
+        return $this;
+    }
+
     protected function casts(): array
     {
         return ['fonction' => FonctionMembre::class];

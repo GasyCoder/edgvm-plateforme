@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, Contact, Crown, Download, FileDown, FileSpreadsheet, FileText, GraduationCap, Loader2, Mail, MoreHorizontal, Network, Pencil, Phone, Plus, Search, Trash2, Upload, UserRound, UsersRound, X } from '@lucide/vue'
+import { ArrowRightLeft, CalendarDays, Contact, Crown, Download, FileDown, FileSpreadsheet, FileText, GraduationCap, Loader2, Mail, MoreHorizontal, Network, Pencil, Phone, Plus, Search, Trash2, Upload, UserRound, UsersRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -118,6 +118,15 @@ async function apresLot() {
   await refresh()
   const derniere = data.value?.meta.last_page ?? 1
   if (filtres.value.page > derniere) router.replace({ query: { ...route.query, page: derniere > 1 ? String(derniere) : undefined } })
+}
+
+/* Changer d'équipe : les personnes cochées, ou une seule depuis sa ligne */
+const changement = ref(false)
+const aDeplacer = ref<MembreEquipe | null>(null)
+const idsADeplacer = computed(() => aDeplacer.value ? [aDeplacer.value.id] : selection.value)
+function changerEquipe(membre: MembreEquipe | null = null) {
+  aDeplacer.value = membre
+  changement.value = true
 }
 
 const modificationLot = ref(false)
@@ -254,7 +263,8 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
             <Loader2 v-if="chargementTout" class="size-3.5 animate-spin" /> Sélectionner les {{ total }}
           </button>
         </p>
-        <Button size="sm" @click="modificationLot = true"><Pencil /> Modifier</Button>
+        <Button size="sm" @click="changerEquipe()"><ArrowRightLeft /> Changer d'équipe</Button>
+        <Button size="sm" variant="outline" @click="modificationLot = true"><Pencil /> Modifier</Button>
         <Button size="sm" variant="outline" @click="ecrire(selection)"><Mail /> Envoyer un e-mail</Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
@@ -325,6 +335,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem @select="ouvrir(m)"><Pencil /> Modifier</DropdownMenuItem>
+                <DropdownMenuItem @select="changerEquipe(m)"><ArrowRightLeft /> {{ m.equipe ? 'Changer d\'équipe' : 'Affecter à une équipe' }}</DropdownMenuItem>
                 <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                 <DropdownMenuItem class="text-destructive" @select="demanderSuppression(m)"><Trash2 /> Supprimer</DropdownMenuItem>
               </DropdownMenuContent>
@@ -370,6 +381,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem @select="ouvrir(m)"><Pencil /> Modifier</DropdownMenuItem>
+                <DropdownMenuItem @select="changerEquipe(m)"><ArrowRightLeft /> {{ m.equipe ? 'Changer d\'équipe' : 'Affecter à une équipe' }}</DropdownMenuItem>
                 <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                     <DropdownMenuItem class="text-destructive" @select="demanderSuppression(m)"><Trash2 /> Supprimer</DropdownMenuItem>
                   </DropdownMenuContent>
@@ -385,6 +397,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
     <DialogueMembreEquipe v-model:open="dialogue" :membre="modifie" @enregistre="refresh()" />
     <DialogueImportMembres v-model:open="importOuvert" @importe="refresh()" />
 
+    <DialogueChangerEquipe v-model:open="changement" :ids="idsADeplacer" :membre="aDeplacer" @enregistre="apresLot" />
     <DialogueMembresLot v-model:open="modificationLot" :ids="selection" @enregistre="apresLot" />
 
     <AlertDialog v-model:open="confirmationLot">

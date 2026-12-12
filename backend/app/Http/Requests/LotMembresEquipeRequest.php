@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * Action sur plusieurs membres d'équipe cochés dans la liste : suppression, ou modification de l'équipe,
+ * Action sur plusieurs membres d'équipe cochés dans la liste : suppression, changement d'équipe, ou modification de l'équipe,
  * de la fonction et du grade (seuls les champs envoyés changent). Le responsable se choisit personne par personne.
  */
 class LotMembresEquipeRequest extends FormRequest
@@ -44,6 +44,9 @@ class LotMembresEquipeRequest extends FormRequest
                 'fonction' => ['sometimes', 'required', Rule::enum(FonctionMembre::class)->except([FonctionMembre::Responsable])],
                 'titre' => ['sometimes', 'required', 'string', 'max:120'],
             ] : [],
+            ...$this->routeIs('membres-equipe.changer-equipe') ? [
+                'equipe_accueil_id' => ['present', 'nullable', 'integer', Rule::exists('equipes_accueil', 'id')],
+            ] : [],
         ];
     }
 
@@ -68,6 +71,7 @@ class LotMembresEquipeRequest extends FormRequest
             'ids.required' => 'Cochez au moins une personne.',
             'ids.min' => 'Cochez au moins une personne.',
             'ids.max' => 'Pas plus de 300 personnes à la fois.',
+            'equipe_accueil_id.present' => "Choisissez l'équipe d'accueil.",
             'equipe_accueil_id.exists' => "Cette équipe d'accueil n'existe plus.",
             'fonction.*' => 'Choisissez encadrant ou membre : le responsable se choisit personne par personne.',
             'titre.max' => 'Le grade ne doit pas dépasser 120 caractères.',

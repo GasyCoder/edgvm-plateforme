@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, BookOpen, ChevronDown, ChevronRight, Contact, KeyRound, Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserPlus, Users, UsersRound } from '@lucide/vue'
+import { ArrowLeft, ArrowRightLeft, BookOpen, ChevronDown, ChevronRight, Contact, KeyRound, Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserPlus, Users, UsersRound } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -33,6 +33,12 @@ const membreModifie = ref<MembreEquipe | null>(null)
 function ouvrirProgramme(programme: ProgrammeDoctoral | null = null) {
   programmeModifie.value = programme
   dialogueProgramme.value = true
+}
+const changement = ref(false)
+const aDeplacer = ref<MembreEquipe | null>(null)
+function changerEquipe(personne: MembreEquipe) {
+  aDeplacer.value = personne
+  changement.value = true
 }
 function ouvrirMembre(membre: MembreEquipe | null = null) {
   membreModifie.value = membre
@@ -188,6 +194,7 @@ const niveaux = computed(() => {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="ouvrirMembre(personne)"><Pencil /> Modifier</DropdownMenuItem>
+                        <DropdownMenuItem @select="changerEquipe(personne)"><ArrowRightLeft /> Changer d'équipe</DropdownMenuItem>
                         <DropdownMenuItem v-if="personne.email" @select="navigateTo({ path: '/messages/ecrire', query: { membres: String(personne.id) } })"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem class="text-destructive" @select="demanderSuppression({ type: 'membre', element: personne })"><Trash2 /> Retirer de l'équipe</DropdownMenuItem>
@@ -219,6 +226,7 @@ const niveaux = computed(() => {
 
       <DialogueEquipe v-model:open="dialogueEquipe" :equipe="equipe" @enregistre="refresh()" />
       <DialogueProgramme v-model:open="dialogueProgramme" :equipe="equipe" :programme="programmeModifie" @enregistre="refresh()" />
+      <DialogueChangerEquipe v-model:open="changement" :ids="aDeplacer ? [aDeplacer.id] : []" :membre="aDeplacer" :equipe-actuelle="equipe" @enregistre="refresh()" />
       <DialogueMembreEquipe v-model:open="dialogueMembre" :equipe="equipe" :membre="membreModifie" @enregistre="refresh()" />
 
       <AlertDialog v-model:open="confirmation">
