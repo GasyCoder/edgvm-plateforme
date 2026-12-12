@@ -38,7 +38,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
     <div v-else-if="finances && situation" class="grid gap-6 @4xl/page:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @6xl/page:gap-8">
       <div class="grid gap-5 @4xl/page:sticky @4xl/page:top-24">
         <!-- Solde -->
-        <section class="carte-app bord-gauche p-4 sm:p-5" :class="situation.en_retard ? 'etat-alerte' : situation.reste ? 'etat-attention' : 'etat-positif'" aria-label="Solde">
+        <section class="carte-app p-4 sm:p-5" :class="situation.en_retard ? 'bord-gauche etat-alerte' : situation.reste ? 'bord-gauche etat-attention' : ''" aria-label="Solde">
           <div class="flex items-center justify-between gap-3">
             <p class="text-sm text-slate-500">Reste à payer</p>
             <span class="rounded-full px-3 py-1 text-xs font-medium" :class="situation.en_retard ? 'bg-red-50 text-destructive' : situation.reste ? 'bg-gray-100 text-slate-600' : 'bg-leaf-50 text-leaf-600'">{{ situation.statut_libelle }}</span>

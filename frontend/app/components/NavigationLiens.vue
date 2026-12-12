@@ -43,7 +43,6 @@ const pastilles = computed<Record<string, { nombre: number, libelle: string }>>(
             :title="compact ? lien.libelle : undefined"
             @click="emit('choisi')"
           >
-            <span v-if="estActif(lien.vers)" class="absolute inset-y-1.5 start-0 w-1 rounded-full bg-brand-600" aria-hidden="true" />
             <component
               :is="lien.icone"
               class="me-3 size-5 flex-none transition-colors"

@@ -110,7 +110,7 @@ defineExpose({ ouvrir })
             <span v-if="erreurs.libelle_libre" class="font-normal text-destructive">{{ erreurs.libelle_libre }}</span>
           </label>
 
-          <div v-if="dejaDisponible" class="carte-app bord-gauche etat-positif flex items-center justify-between gap-3 py-2.5 pe-2.5 ps-4 text-sm">
+          <div v-if="dejaDisponible" class="carte-app flex items-center justify-between gap-3 py-2.5 pe-2.5 ps-4 text-sm">
             <span class="min-w-0"><span class="block font-medium text-slate-800">PDF déjà disponible</span><span class="block text-xs tabular-nums text-slate-500">N° {{ dejaDisponible.numero }}</span></span>
             <Button variant="outline" size="sm" as-child><a :href="dejaDisponible.pdf_url" target="_blank" rel="noopener"><Download /> Télécharger</a></Button>
           </div>

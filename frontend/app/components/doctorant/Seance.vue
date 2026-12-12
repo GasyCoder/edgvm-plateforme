@@ -15,7 +15,7 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
 <template>
   <div class="grid gap-6 @4xl/page:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @6xl/page:gap-8">
     <div class="grid gap-5">
-      <section class="carte-app bord-gauche flex items-start gap-4 p-4 sm:p-5" :class="seance.statut === 'annulee' ? 'etat-alerte' : passee ? 'etat-neutre' : 'etat-marque'">
+      <section class="carte-app flex items-start gap-4 p-4 sm:p-5" :class="seance.statut === 'annulee' ? 'bord-gauche etat-alerte' : ''">
         <AppIcone nom="seances" :date="seance.date" class="size-14" />
         <div class="min-w-0 flex-1">
           <p class="text-sm font-medium text-brand-700">{{ seance.type_libelle }}</p>
@@ -39,7 +39,7 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
         <p class="mt-1.5 whitespace-pre-line text-[0.95rem] leading-relaxed text-slate-600">{{ seance.description }}</p>
       </section>
 
-      <article v-for="passage in passages" :key="passage.id" class="carte-app overflow-hidden" :class="estLeMien(passage) ? 'bord-gauche etat-marque' : ''">
+      <article v-for="passage in passages" :key="passage.id" class="carte-app overflow-hidden">
         <div class="flex items-center gap-3.5 p-4 sm:px-5">
           <AvatarCompte :nom="passage.doctorant.nom_complet" :photo-url="passage.doctorant.photo_url" class="size-12 text-sm" />
           <div class="min-w-0 flex-1">

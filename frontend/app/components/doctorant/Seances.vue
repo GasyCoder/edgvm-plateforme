@@ -28,8 +28,8 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
         v-for="seance in data.data"
         :key="seance.id"
         :to="`/seances/${seance.id}`"
-        class="carte-app carte-lien bord-gauche flex items-start gap-3.5 p-4"
-        :class="seance.statut === 'annulee' ? 'etat-alerte opacity-60' : periode === 'a_venir' ? 'etat-marque' : 'etat-neutre'"
+        class="carte-app carte-lien flex items-start gap-3.5 p-4"
+        :class="seance.statut === 'annulee' ? 'bord-gauche etat-alerte opacity-60' : ''"
       >
         <AppIcone nom="seances" :date="seance.date" class="size-12" />
         <span class="min-w-0 flex-1">

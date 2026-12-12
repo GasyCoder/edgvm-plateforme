@@ -15,7 +15,7 @@ const { liens, estActif } = useNavigation()
             :to="lien.vers"
             :aria-current="estActif(lien.vers) ? 'page' : undefined"
             class="menu-lateral-lien outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-            :class="estActif(lien.vers) ? 'bord-gauche etat-marque est-actif' : ''"
+            :class="estActif(lien.vers) ? 'est-actif' : ''"
           >
             <AppIcone v-if="lien.image" :nom="lien.image" class="size-7" />
             <component :is="lien.icone" v-else class="size-5" aria-hidden="true" />
