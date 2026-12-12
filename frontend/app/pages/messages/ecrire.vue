@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { CibleDiffusion, CompteDestinataires, Diffusion, Pagine, PieceDiffusion, Ressource, Seance, SujetDiffusion } from '~/types'
+import type { CibleDiffusion, CompteDestinataires, Diffusion, Pagine, PersonneChoisie, PieceDiffusion, Ressource, Seance, SujetDiffusion } from '~/types'
 
 /*
  * Écrire un e-mail de l'École : destinataires (doctorants, membres d'équipe ou les deux), ce qu'il concerne,
@@ -33,8 +33,9 @@ const SUJETS: { valeur: SujetDiffusion, libelle: string }[] = [
 ]
 const CIBLES: { valeur: CibleDiffusion, libelle: string }[] = [
   { valeur: 'doctorants', libelle: 'Doctorants' },
-  { valeur: 'membres', libelle: 'Membres' },
+  { valeur: 'membres', libelle: "Membres d'équipe" },
   { valeur: 'tous', libelle: 'Les deux' },
+  { valeur: 'personnes', libelle: 'Personnes choisies' },
 ]
 const NIVEAUX = [{ valeur: 'tous', libelle: 'Tous les niveaux' }, { valeur: 'D1', libelle: 'D1' }, { valeur: 'D2', libelle: 'D2' }, { valeur: 'D3', libelle: 'D3' }, { valeur: 'derogation', libelle: 'En dérogation' }]
 const PIECES_MAX = 5
@@ -50,6 +51,8 @@ const formulaire = reactive({
   equipe: 'toutes',
   niveau: 'tous',
 })
+const personnes = ref<PersonneChoisie[]>([])
+const auChoix = computed(() => formulaire.cible === 'personnes')
 const gardees = ref<PieceDiffusion[]>([])
 const nouvelles = ref<File[]>([])
 const erreurs = ref<Record<string, string>>({})
@@ -72,6 +75,7 @@ const { status: chargement } = useAsyncData(`diffusion-brouillon-${id.value ?? '
     niveau: data.niveau ?? 'tous',
   })
   gardees.value = data.pieces ?? []
+  personnes.value = data.personnes ?? []
   return data
 })
 const pret = computed(() => !id.value || chargement.value === 'success')
@@ -84,6 +88,7 @@ const { data: seances } = useAsyncData('diffusion-seances', () => api<Pagine<Sea
 const compte = ref<CompteDestinataires | null>(null)
 const compteEnCours = ref(false)
 const compter = useDebounceFn(async () => {
+  if (auChoix.value) return
   compteEnCours.value = true
   try {
     const { data } = await api<Ressource<CompteDestinataires>>('/api/diffusions/destinataires', { query: requeteDestinataires() })
@@ -114,6 +119,8 @@ const resumeCompte = computed(() => {
   ].filter(Boolean)
   return parts.join(' et ')
 })
+/* Nombre de personnes qui recevront l'e-mail, quel que soit le choix */
+const total = computed(() => auChoix.value ? personnes.value.length : compte.value?.total ?? 0)
 const sansAdresse = computed(() => (formulaire.cible === 'doctorants' ? 0 : compte.value?.sans_adresse.membres ?? 0) + (formulaire.cible === 'membres' ? 0 : compte.value?.sans_adresse.doctorants ?? 0))
 
 /* Pièces jointes : 5 au plus, 10 Mo en tout */
@@ -147,7 +154,8 @@ async function enregistrer(): Promise<number | null> {
   corps.append('cible', formulaire.cible)
   if (formulaire.sujet === 'seance' && formulaire.seance !== 'aucune') corps.append('seance_id', formulaire.seance)
   if (formulaire.equipe !== 'toutes') corps.append('equipe_accueil_id', formulaire.equipe)
-  if (formulaire.cible !== 'membres' && formulaire.niveau !== 'tous') corps.append('niveau', formulaire.niveau)
+  if (!['membres', 'personnes'].includes(formulaire.cible) && formulaire.niveau !== 'tous') corps.append('niveau', formulaire.niveau)
+  if (auChoix.value) personnes.value.forEach(p => corps.append('personnes[]', p.cle))
   gardees.value.forEach(p => corps.append('pieces_gardees[]', String(p.id)))
   nouvelles.value.forEach(f => corps.append('pieces[]', f))
 
@@ -200,7 +208,8 @@ function demanderEnvoi() {
   if (!formulaire.objet.trim()) erreurs.value.objet = 'Indiquez l\'objet de l\'e-mail.'
   if (!formulaire.contenu.replace(/<[^>]+>/g, '').trim()) erreurs.value.contenu = 'Écrivez le message.'
   if (formulaire.sujet === 'seance' && formulaire.seance === 'aucune') erreurs.value.seance_id = 'Choisissez la séance concernée.'
-  if (compte.value && compte.value.total === 0) erreurs.value.cible = 'Personne à prévenir : aucune adresse e-mail pour ce choix.'
+  if (auChoix.value && !personnes.value.length) erreurs.value.personnes = 'Ajoutez au moins une personne.'
+  if (!auChoix.value && compte.value && compte.value.total === 0) erreurs.value.cible = 'Personne à prévenir : aucune adresse e-mail pour ce choix.'
   if (Object.keys(erreurs.value).length) {
     toast.error('Vérifiez les champs signalés.')
     return
@@ -302,10 +311,25 @@ async function envoyer() {
         <section class="carte-app grid gap-4 p-4 sm:p-5" aria-label="Destinataires">
           <div class="grid gap-2">
             <span class="text-sm font-medium">Destinataires</span>
-            <AppSegments v-model="formulaire.cible" :options="CIBLES" libelle="Destinataires" boutons />
+            <div role="radiogroup" aria-label="Destinataires" class="grid grid-cols-2 gap-2">
+              <button
+                v-for="c in CIBLES"
+                :key="c.valeur"
+                type="button"
+                role="radio"
+                :aria-checked="formulaire.cible === c.valeur"
+                class="min-h-10 rounded-md border px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                :class="formulaire.cible === c.valeur ? 'border-brand-600 bg-brand-50 text-brand-900' : 'border-gray-300 bg-white text-slate-600 hover:bg-gray-50'"
+                @click="formulaire.cible = c.valeur"
+              >
+                {{ c.libelle }}
+              </button>
+            </div>
           </div>
 
-          <ChampFormulaire libelle="Équipe d'accueil" pour="equipe">
+          <ChoixPersonnes v-if="auChoix" v-model="personnes" :erreur="erreurs.personnes || Object.entries(erreurs).find(([c]) => c.startsWith('personnes.'))?.[1]" />
+
+          <ChampFormulaire v-if="!auChoix" libelle="Équipe d'accueil" pour="equipe">
             <Select v-model="formulaire.equipe">
               <SelectTrigger id="equipe" class="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -315,7 +339,7 @@ async function envoyer() {
             </Select>
           </ChampFormulaire>
 
-          <ChampFormulaire v-if="formulaire.cible !== 'membres'" libelle="Niveau des doctorants" pour="niveau">
+          <ChampFormulaire v-if="!['membres', 'personnes'].includes(formulaire.cible)" libelle="Niveau des doctorants" pour="niveau">
             <Select v-model="formulaire.niveau">
               <SelectTrigger id="niveau" class="w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -324,7 +348,11 @@ async function envoyer() {
             </Select>
           </ChampFormulaire>
 
-          <div class="rounded-md bg-gray-50 px-3 py-3 text-sm" aria-live="polite">
+          <p v-if="auChoix && personnes.length" class="flex items-start gap-2 rounded-md bg-gray-50 px-3 py-3 text-sm text-slate-700" aria-live="polite">
+            <Users class="mt-0.5 size-4 flex-none text-slate-400" aria-hidden="true" />
+            <span><strong class="tabular-nums">{{ personnes.length }}</strong> personne{{ personnes.length > 1 ? 's' : '' }} recevr{{ personnes.length > 1 ? 'ont' : 'a' }} l'e-mail.</span>
+          </p>
+          <div v-if="!auChoix" class="rounded-md bg-gray-50 px-3 py-3 text-sm" aria-live="polite">
             <p class="flex items-start gap-2 text-slate-700">
               <Users class="mt-0.5 size-4 flex-none text-slate-400" aria-hidden="true" />
               <span v-if="compte" :class="compteEnCours ? 'opacity-60' : ''">
@@ -359,8 +387,8 @@ async function envoyer() {
         <AlertDialogHeader>
           <AlertDialogTitle>Envoyer cet e-mail ?</AlertDialogTitle>
           <AlertDialogDescription>
-            « {{ formulaire.objet }} » à {{ compte?.total }} personne{{ (compte?.total ?? 0) > 1 ? 's' : '' }} ({{ resumeCompte }}).
-            Les e-mails partent l'un après l'autre<template v-if="(compte?.total ?? 0) > 20">, en {{ Math.ceil((compte?.total ?? 0) * 3 / 60) }} minutes environ</template>. Un e-mail envoyé ne se modifie plus.
+            « {{ formulaire.objet }} » à {{ total }} personne{{ total > 1 ? 's' : '' }}<template v-if="!auChoix && resumeCompte"> ({{ resumeCompte }})</template>.
+            Les e-mails partent l'un après l'autre<template v-if="total > 20">, en {{ Math.ceil(total * 3 / 60) }} minutes environ</template>. Un e-mail envoyé ne se modifie plus.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

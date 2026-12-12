@@ -627,7 +627,16 @@ export interface PassageADecider {
 export type AvisProjet = 'valide' | 'non_valide' | 'valide_sous_reserve'
 
 export type SujetDiffusion = 'information' | 'inscription' | 'paiement' | 'seance' | 'evaluation' | 'these' | 'acte' | 'document'
-export type CibleDiffusion = 'doctorants' | 'membres' | 'tous'
+export type CibleDiffusion = 'doctorants' | 'membres' | 'tous' | 'personnes'
+
+/** Destinataire choisi un à un (« doctorant:12 », « membre:5 », « adresse:nom@exemple.mg ») */
+export interface PersonneChoisie {
+  cle: string
+  type: 'doctorant' | 'candidat' | 'membre' | 'adresse'
+  nom: string
+  email: string
+  detail: string | null
+}
 export type StatutEnvoi = 'en_attente' | 'envoye' | 'echec'
 
 export interface PieceDiffusion {
@@ -657,10 +666,11 @@ export interface Diffusion {
   equipe_accueil_id?: number | null
   equipe?: string | null
   niveau?: string | null
+  personnes?: PersonneChoisie[]
   auteur?: string | null
   modifiee_le?: string | null
   suivi?: { total: number, envoyes: number, echecs: number }
-  destinataires?: { id: number, type: 'doctorant' | 'membre', nom: string, email: string, statut: StatutEnvoi, statut_libelle: string, erreur: string | null, envoye_le: string | null }[]
+  destinataires?: { id: number, type: PersonneChoisie['type'], nom: string, email: string, statut: StatutEnvoi, statut_libelle: string, erreur: string | null, envoye_le: string | null }[]
 }
 
 export interface CompteDestinataires {

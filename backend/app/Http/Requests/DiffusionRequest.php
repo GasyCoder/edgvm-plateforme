@@ -6,7 +6,10 @@ use App\Enums\CibleDiffusion;
 use App\Enums\StatutSeance;
 use App\Enums\SujetDiffusion;
 use App\Models\Diffusion;
+use App\Models\Doctorant;
+use App\Models\MembreEquipe;
 use App\Models\PieceDiffusion;
+use App\Support\DestinatairesDiffusion;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -41,6 +44,8 @@ class DiffusionRequest extends FormRequest
             'niveau' => ['nullable', Rule::in(['D1', 'D2', 'D3', 'derogation'])],
             'pieces' => ['nullable', 'array', 'max:'.PieceDiffusion::NOMBRE_MAX],
             'pieces.*' => ['file', 'mimes:'.implode(',', PieceDiffusion::EXTENSIONS), 'max:'.PieceDiffusion::TAILLE_TOTALE_KO],
+            'personnes' => ['nullable', 'array', 'max:'.DestinatairesDiffusion::CHOISIES_MAX],
+            'personnes.*' => ['string', 'max:200'],
             'pieces_gardees' => ['nullable', 'array'],
             'pieces_gardees.*' => ['integer'],
         ];
@@ -54,6 +59,8 @@ class DiffusionRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            $this->verifierPersonnes($validator);
+
             $diffusion = $this->route('diffusion');
             $gardees = $diffusion instanceof Diffusion ? $diffusion->pieces()->whereKey((array) $this->input('pieces_gardees', []))->get() : collect();
             $nouvelles = collect((array) $this->file('pieces', []))->filter(fn (mixed $fichier) => $fichier instanceof UploadedFile && $fichier->isValid());
@@ -67,6 +74,33 @@ class DiffusionRequest extends FormRequest
     }
 
     /**
+     * Chaque personne choisie est un doctorant ou un membre existant, ou une adresse e-mail valable.
+     */
+    private function verifierPersonnes(Validator $validator): void
+    {
+        $cles = collect((array) $this->input('personnes', []))->filter(fn (mixed $cle) => is_string($cle));
+        $ids = fn (string $prefixe) => $cles->filter(fn (string $cle) => preg_match("/^{$prefixe}:\\d+$/", $cle))->map(fn (string $cle) => (int) substr($cle, strlen($prefixe) + 1));
+        $doctorants = Doctorant::query()->whereKey($ids('doctorant')->all())->pluck('id');
+        $membres = MembreEquipe::query()->whereKey($ids('membre')->all())->pluck('id');
+
+        foreach ($cles as $cle) {
+            [$type, $valeur] = explode(':', $cle, 2) + [1 => ''];
+            $valable = match ($type) {
+                'doctorant' => $doctorants->contains((int) $valeur),
+                'membre' => $membres->contains((int) $valeur),
+                'adresse' => filter_var(trim($valeur), FILTER_VALIDATE_EMAIL) !== false,
+                default => false,
+            };
+
+            if (! $valable) {
+                $validator->errors()->add('personnes', $type === 'adresse' ? "Adresse e-mail non valable : {$valeur}." : 'Une personne choisie n\'existe plus. Retirez-la de la liste.');
+
+                return;
+            }
+        }
+    }
+
+    /**
      * @return array<string, string>
      */
     public function messages(): array
@@ -77,6 +111,7 @@ class DiffusionRequest extends FormRequest
             'sujet.required' => 'Précisez ce que concerne l\'e-mail.',
             'seance_id.exists' => 'Cette séance n\'existe plus ou est annulée.',
             'cible.required' => 'Choisissez les destinataires.',
+            'personnes.max' => DestinatairesDiffusion::CHOISIES_MAX.' personnes au plus.',
             'pieces.max' => PieceDiffusion::NOMBRE_MAX.' pièces jointes au plus.',
             'pieces.*.mimes' => 'Pièces acceptées : PDF, Word, Excel, PowerPoint, JPG et PNG.',
             'pieces.*.max' => 'Pièce jointe trop lourde (10 Mo au plus).',

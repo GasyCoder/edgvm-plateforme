@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * une seule fois (il ne se modifie plus, l'historique est gardé).
  */
 #[Table('diffusions')]
-#[Fillable(['objet', 'contenu', 'sujet', 'seance_id', 'cible', 'equipe_accueil_id', 'niveau', 'statut', 'cree_par', 'envoyee_le'])]
+#[Fillable(['objet', 'contenu', 'sujet', 'seance_id', 'cible', 'equipe_accueil_id', 'niveau', 'personnes', 'statut', 'cree_par', 'envoyee_le'])]
 class Diffusion extends Model
 {
     protected static function booted(): void
@@ -38,6 +38,7 @@ class Diffusion extends Model
             'cible' => CibleDiffusion::class,
             'statut' => StatutDiffusion::class,
             'envoyee_le' => 'datetime',
+            'personnes' => 'array',
         ];
     }
 
@@ -117,6 +118,7 @@ class Diffusion extends Model
             'objet' => blank($this->objet) ? 'Indiquez l\'objet de l\'e-mail.' : null,
             'contenu' => $this->texte() === '' ? 'Écrivez le message.' : null,
             'seance_id' => $this->sujet === SujetDiffusion::Seance && $this->seance_id === null ? 'Choisissez la séance concernée.' : null,
+            'personnes' => $this->cible === CibleDiffusion::Personnes && blank($this->personnes) ? 'Ajoutez au moins une personne.' : null,
         ]);
     }
 

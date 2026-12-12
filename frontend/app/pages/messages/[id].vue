@@ -38,6 +38,7 @@ const filtre = ref<'tous' | StatutEnvoi>('tous')
 /* Les nombres sont déjà au dessus : les onglets restent courts */
 const options = FILTRES
 const destinataires = computed(() => (data.value?.destinataires ?? []).filter(d => filtre.value === 'tous' || d.statut === filtre.value))
+const TYPES = { doctorant: 'doctorant', candidat: 'candidat', membre: 'membre d\'équipe', adresse: 'adresse saisie' }
 const ICONES = { envoye: CircleCheck, echec: CircleAlert, en_attente: Clock4 }
 const COULEURS = { envoye: 'text-leaf-600', echec: 'text-destructive', en_attente: 'text-slate-400' }
 
@@ -130,7 +131,7 @@ async function relancer() {
             <component :is="ICONES[d.statut]" class="mt-0.5 size-4 flex-none" :class="COULEURS[d.statut]" :aria-label="d.statut_libelle" />
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-medium text-slate-800">{{ d.nom }}</p>
-              <p class="truncate text-xs text-slate-500">{{ d.email }}, {{ d.type === 'doctorant' ? 'doctorant' : 'membre d\'équipe' }}</p>
+              <p class="truncate text-xs text-slate-500">{{ d.email }}, {{ TYPES[d.type] }}</p>
               <p v-if="d.erreur" class="text-xs text-destructive">{{ d.erreur }}</p>
             </div>
             <span v-if="d.envoye_le" class="flex-none text-xs tabular-nums text-slate-500">{{ new Date(d.envoye_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) }}</span>

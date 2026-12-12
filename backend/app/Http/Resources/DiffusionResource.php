@@ -2,9 +2,11 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\CibleDiffusion;
 use App\Models\DestinataireDiffusion;
 use App\Models\Diffusion;
 use App\Models\PieceDiffusion;
+use App\Support\DestinatairesDiffusion;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Str;
@@ -46,6 +48,9 @@ class DiffusionResource extends JsonResource
                 'equipe_accueil_id' => $this->equipe_accueil_id,
                 'equipe' => $this->whenLoaded('equipeAccueil', fn () => $this->equipeAccueil?->sigle),
                 'niveau' => $this->niveau,
+                'personnes' => $this->cible === CibleDiffusion::Personnes
+                    ? DestinatairesDiffusion::choisies($this->personnes ?? [])->map(fn (array $p) => array_intersect_key($p, array_flip(['cle', 'type', 'nom', 'email', 'detail'])))->values()
+                    : [],
                 'auteur' => $this->whenLoaded('auteur', fn () => $this->auteur?->name),
                 'modifiee_le' => $this->updated_at?->toIso8601String(),
                 'suivi' => $this->whenCounted('destinataires', fn () => [

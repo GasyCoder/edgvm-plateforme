@@ -267,3 +267,58 @@ it('builds the e-mail with what it is about, the text and the attachments', func
         ->toContain('plan.pdf')->toContain('/messages/'.$diffusion->id)
         ->and($message->rawAttachments + $message->attachments)->toHaveCount(1);
 });
+
+it('finds doctoral students, candidates and team members to write to', function (): void {
+    $candidat = Doctorant::factory()->create(['nom' => 'RASOA', 'statut' => 'candidat', 'user_id' => User::factory()->doctorant()->inactif()]);
+    $membre = MembreEquipe::factory()->create(['nom' => 'RASOAMANANA Hery']);
+    MembreEquipe::factory()->create(['nom' => 'RASOANIRINA Sans', 'email' => null]);
+
+    $reponse = $this->actingAs(superAdmin())->getJson(route('diffusions.personnes', ['recherche' => 'raso']))->assertOk();
+
+    expect(collect($reponse->json('data'))->pluck('cle')->all())
+        ->toContain("doctorant:{$candidat->id}", "membre:{$membre->id}")
+        ->and(collect($reponse->json('data'))->firstWhere('cle', "doctorant:{$candidat->id}")['type'])->toBe('candidat')
+        ->and(collect($reponse->json('data'))->pluck('nom')->implode(','))->not->toContain('RASOANIRINA');
+});
+
+it('refuses the people search to anyone but the school', function (): void {
+    $this->actingAs(User::factory()->doctorant()->create())->getJson(route('diffusions.personnes', ['recherche' => 'ra']))->assertForbidden();
+});
+
+it('sends to chosen people: a candidate, a member and a typed address', function (): void {
+    Queue::fake();
+    Notification::fake();
+    $candidat = Doctorant::factory()->create(['statut' => 'candidat', 'user_id' => User::factory()->doctorant()->inactif()]);
+    $membre = MembreEquipe::factory()->create();
+    doctorantActif();
+    $admin = superAdmin();
+
+    $this->actingAs($admin)->post(route('diffusions.store'), [
+        'objet' => 'Votre dossier', 'contenu' => '<p>Bonjour</p>', 'sujet' => 'information', 'cible' => 'personnes',
+        'personnes' => ["doctorant:{$candidat->id}", "membre:{$membre->id}", 'adresse:Invite@Exemple.mg', 'adresse:invite@exemple.mg'],
+    ], ['Accept' => 'application/json'])->assertCreated()
+        ->assertJsonPath('data.personnes.0.type', 'candidat')->assertJsonCount(3, 'data.personnes');
+    $diffusion = Diffusion::query()->sole();
+
+    $this->actingAs($admin)->postJson(route('diffusions.envoyer', $diffusion))->assertOk()->assertJsonPath('data.suivi.total', 3);
+
+    expect($diffusion->destinataires()->pluck('email')->sort()->values()->all())
+        ->toBe(collect([$candidat->user->email, $membre->email, 'invite@exemple.mg'])->map(fn ($e) => mb_strtolower($e))->sort()->values()->all())
+        ->and($diffusion->destinataires()->where('type', 'candidat')->value('user_id'))->toBeNull();
+    Queue::assertPushed(EnvoyerDiffusion::class, 3);
+    Notification::assertNothingSentTo($candidat->user);
+});
+
+it('rejects unknown people and bad addresses', function (array $personnes): void {
+    $this->actingAs(superAdmin())->post(route('diffusions.store'), ['sujet' => 'information', 'cible' => 'personnes', 'personnes' => $personnes], ['Accept' => 'application/json'])
+        ->assertUnprocessable()->assertJsonValidationErrors('personnes');
+})->with([
+    'adresse invalide' => [['adresse:pas-une-adresse']],
+    'doctorant inconnu' => [['doctorant:99999']],
+    'forme inconnue' => [['parent:3']],
+]);
+
+it('asks for at least one person before sending to chosen people', function (): void {
+    $this->actingAs(superAdmin())->postJson(route('diffusions.envoyer', brouillon(['cible' => 'personnes', 'personnes' => []])))
+        ->assertUnprocessable()->assertJsonValidationErrors('personnes');
+});

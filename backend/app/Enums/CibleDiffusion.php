@@ -10,6 +10,7 @@ enum CibleDiffusion: string
     case Doctorants = 'doctorants';
     case Membres = 'membres';
     case Tous = 'tous';
+    case Personnes = 'personnes';
 
     public function libelle(): string
     {
@@ -17,6 +18,7 @@ enum CibleDiffusion: string
             self::Doctorants => 'Doctorants',
             self::Membres => 'Membres d\'équipe',
             self::Tous => 'Doctorants et membres d\'équipe',
+            self::Personnes => 'Personnes choisies',
         };
     }
 }

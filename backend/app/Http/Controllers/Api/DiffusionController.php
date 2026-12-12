@@ -73,6 +73,18 @@ class DiffusionController extends Controller
         ))->compteurs()]);
     }
 
+    /**
+     * Doctorants, candidats et membres d'équipe à choisir un à un.
+     */
+    public function personnes(Request $request): JsonResponse
+    {
+        $this->authorize('create', Diffusion::class);
+        $texte = trim($request->string('recherche')->toString());
+
+        return response()->json(['data' => mb_strlen($texte) < 2 ? [] : DestinatairesDiffusion::rechercher(mb_substr($texte, 0, 100))
+            ->map(fn (array $personne): array => array_intersect_key($personne, array_flip(['cle', 'type', 'nom', 'email', 'detail'])))->values()]);
+    }
+
     public function show(Request $request, Diffusion $diffusion): DiffusionResource
     {
         $this->authorize('view', $diffusion);
@@ -206,7 +218,10 @@ class DiffusionController extends Controller
             'contenu' => NettoyeurHtml::nettoyer((string) $request->validated('contenu'), liens: true),
             'seance_id' => $champs['sujet'] === SujetDiffusion::Seance->value ? ($champs['seance_id'] ?? null) : null,
             'equipe_accueil_id' => $champs['equipe_accueil_id'] ?? null,
-            'niveau' => $champs['cible'] === CibleDiffusion::Membres->value ? null : ($champs['niveau'] ?? null),
+            'niveau' => in_array($champs['cible'], [CibleDiffusion::Membres->value, CibleDiffusion::Personnes->value], true) ? null : ($champs['niveau'] ?? null),
+            'personnes' => $champs['cible'] === CibleDiffusion::Personnes->value
+                ? DestinatairesDiffusion::choisies(array_map(fn (string $cle) => str_starts_with($cle, 'adresse:') ? 'adresse:'.mb_strtolower(trim(substr($cle, 8))) : $cle, (array) $request->validated('personnes')))->pluck('cle')->unique()->values()->all()
+                : null,
         ])->save();
 
         $diffusion->pieces()->whereKeyNot((array) $request->validated('pieces_gardees'))->get()->each->delete();
