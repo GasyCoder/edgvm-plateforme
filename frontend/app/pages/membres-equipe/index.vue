@@ -8,6 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { MembreEquipe, Pagine } from '~/types'
 
 /**
@@ -27,19 +28,35 @@ const filtres = computed(() => ({
   recherche: (route.query.recherche as string) || '',
   equipe: (route.query.equipe as string) || 'toutes',
   fonction: (route.query.fonction as string) || 'toutes',
+  email: (route.query.email as string) || 'toutes',
   page: Number(route.query.page) || 1,
 }))
 const parametresApi = computed(() => ({
   recherche: filtres.value.recherche || undefined,
   equipe: filtres.value.equipe !== 'toutes' ? filtres.value.equipe : undefined,
   fonction: filtres.value.fonction !== 'toutes' ? filtres.value.fonction : undefined,
+  email: filtres.value.email === 'sans' ? 'sans' : undefined,
 }))
 
 const { data, status, refresh } = useDonnees(
   'membres-equipe',
-  () => api<Pagine<MembreEquipe>>('/api/membres-equipe', { query: { ...parametresApi.value, page: filtres.value.page } }),
+  () => api<Pagine<MembreEquipe> & { compteurs: CompteursMembres }>('/api/membres-equipe', { query: { ...parametresApi.value, page: filtres.value.page } }),
   { watch: [() => route.query] },
 )
+
+/* Compteurs de tout le répertoire (total, chaque équipe, extérieurs, sans e-mail) : un clic filtre la liste */
+interface CompteursMembres { total: number, sans_equipe: number, sans_email: number, equipes: { id: number, sigle: string, nombre: number }[] }
+const compteurs = computed(() => {
+  const c = data.value?.compteurs
+  if (!c) return []
+  const sansFiltre = filtres.value.equipe === 'toutes' && filtres.value.email !== 'sans'
+  return [
+    { cle: 'total', libelle: 'Total', nombre: c.total, actif: sansFiltre, attention: false, action: () => filtrer({ equipe: undefined, email: undefined }) },
+    ...c.equipes.map(e => ({ cle: `e${e.id}`, libelle: e.sigle, nombre: e.nombre, actif: filtres.value.equipe === String(e.id), attention: false, action: () => filtrer({ equipe: filtres.value.equipe === String(e.id) ? undefined : String(e.id), email: undefined }) })),
+    ...(c.sans_equipe ? [{ cle: 'sans', libelle: 'Extérieurs', nombre: c.sans_equipe, actif: filtres.value.equipe === 'sans', attention: false, action: () => filtrer({ equipe: filtres.value.equipe === 'sans' ? undefined : 'sans', email: undefined }) }] : []),
+    ...(c.sans_email ? [{ cle: 'email', libelle: 'Sans e-mail', nombre: c.sans_email, actif: filtres.value.email === 'sans', attention: true, action: () => filtrer({ email: filtres.value.email === 'sans' ? undefined : 'sans', equipe: undefined }) }] : []),
+  ]
+})
 const membres = computed(() => data.value?.data ?? [])
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {
@@ -205,6 +222,28 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
         <Button @click="ouvrir()"><Plus /> Ajouter</Button>
       </template>
     </EnTetePage>
+
+    <!-- Compteurs : total, chaque équipe, extérieurs, sans e-mail ; un clic filtre la liste -->
+    <div class="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10" aria-label="Nombre de personnes par équipe">
+      <template v-if="compteurs.length">
+        <button
+          v-for="c in compteurs"
+          :key="c.cle"
+          type="button"
+          class="min-w-0 rounded-md border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+          :class="c.actif ? 'border-brand-600 bg-brand-50' : c.attention ? 'border-sun-300 bg-sun-50 hover:border-sun-400' : 'border-gray-300 bg-white hover:border-brand-400'"
+          :aria-pressed="c.actif"
+          :title="c.cle === 'total' ? 'Toutes les personnes' : c.attention ? 'Personnes sans adresse e-mail : elles ne reçoivent ni convocation ni e-mail' : `Afficher ${c.libelle}`"
+          @click="c.action()"
+        >
+          <span class="block truncate text-xs font-medium" :class="c.actif ? 'text-brand-800' : c.attention ? 'text-sun-800' : 'text-slate-500'">{{ c.libelle }}</span>
+          <span class="block text-xl font-bold tabular-nums" :class="c.actif ? 'text-brand-900' : 'text-slate-800'">{{ c.nombre }}</span>
+        </button>
+      </template>
+      <template v-else>
+        <Skeleton v-for="n in 6" :key="n" class="h-[3.75rem] rounded-md" />
+      </template>
+    </div>
 
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <!-- Actions sur la sélection, à la place des filtres -->

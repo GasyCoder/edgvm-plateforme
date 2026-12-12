@@ -36,7 +36,29 @@ class MembreEquipeController extends Controller
             ->paginate($request->integer('par_page', 20))
             ->withQueryString();
 
-        return MembreEquipeResource::collection($membres);
+        return MembreEquipeResource::collection($membres)->additional(['compteurs' => self::compteurs()]);
+    }
+
+    /**
+     * Compteurs de tout le répertoire, quels que soient les filtres : total, chaque équipe (même vide, EAD 2 avant EAD 10),
+     * personnes extérieures et personnes sans adresse e-mail.
+     *
+     * @return array{total: int, sans_equipe: int, sans_email: int, equipes: array<int, array{id: int, sigle: string, nombre: int}>}
+     */
+    private static function compteurs(): array
+    {
+        $parEquipe = MembreEquipe::query()->selectRaw('equipe_accueil_id, COUNT(*) as nombre')->groupBy('equipe_accueil_id')
+            ->pluck('nombre', 'equipe_accueil_id');
+
+        return [
+            'total' => (int) $parEquipe->sum(),
+            'sans_equipe' => (int) MembreEquipe::query()->whereNull('equipe_accueil_id')->count(),
+            'sans_email' => (int) MembreEquipe::query()->sansEmail()->count(),
+            'equipes' => EquipeAccueil::query()->get(['id', 'sigle'])
+                ->sortBy('sigle', SORT_NATURAL)->values()
+                ->map(fn (EquipeAccueil $equipe): array => ['id' => $equipe->id, 'sigle' => $equipe->sigle, 'nombre' => (int) $parEquipe->get($equipe->id, 0)])
+                ->all(),
+        ];
     }
 
     /**
@@ -53,6 +75,7 @@ class MembreEquipeController extends Controller
             ->when($request->input('equipe') === 'sans', fn (Builder $q) => $q->whereNull('equipe_accueil_id'))
             ->when($request->integer('equipe'), fn (Builder $q, int $equipe) => $q->where('equipe_accueil_id', $equipe))
             ->when($request->input('fonction'), fn (Builder $q, string $fonction) => $q->where('fonction', $fonction))
+            ->when($request->input('email') === 'sans', fn (Builder $q) => $q->sansEmail())
             ->orderBy('nom');
     }
 

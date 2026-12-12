@@ -92,4 +92,14 @@ class MembreEquipe extends Model
     {
         return ['fonction' => FonctionMembre::class];
     }
+
+    /**
+     * Personnes sans adresse e-mail : elles ne reçoivent ni les convocations ni les e-mails de l'École.
+     *
+     * @param  Builder<MembreEquipe>  $query
+     */
+    public function scopeSansEmail(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull('email')->orWhere('email', ''));
+    }
 }

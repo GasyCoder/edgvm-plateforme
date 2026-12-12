@@ -288,3 +288,27 @@ it('adds an e-mail from the list without touching the other fields, and refuses 
     expect($membre->fresh()->only(['titre', 'specialite', 'telephone', 'equipe_accueil_id']))
         ->toBe(['titre' => 'Pr', 'specialite' => 'Biochimie', 'telephone' => '+261341234567', 'equipe_accueil_id' => $this->equipe->id]);
 });
+
+it('counts the people of each team, the outsiders and those without an e-mail, whatever the filter', function (): void {
+    $ead2 = EquipeAccueil::factory()->create(['sigle' => 'EAD 2']);
+    $ead10 = EquipeAccueil::factory()->create(['sigle' => 'EAD 10']);
+    EquipeAccueil::factory()->create(['sigle' => 'EAD 3']);
+    MembreEquipe::factory()->count(2)->create(['equipe_accueil_id' => $ead2->id]);
+    MembreEquipe::factory()->create(['equipe_accueil_id' => $ead10->id, 'email' => null]);
+    MembreEquipe::factory()->exterieur()->create(['email' => '']);
+
+    $reponse = $this->actingAs(superAdmin())->getJson(route('membres-equipe.index', ['equipe' => $ead2->id]))->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('compteurs.total', 4)->assertJsonPath('compteurs.sans_equipe', 1)->assertJsonPath('compteurs.sans_email', 2);
+
+    expect(collect($reponse->json('compteurs.equipes'))->map(fn (array $e) => "{$e['sigle']}:{$e['nombre']}")->all())
+        ->toBe(['EAD 1:0', 'EAD 2:2', 'EAD 3:0', 'EAD 10:1']);
+});
+
+it('lists the people without an e-mail address', function (): void {
+    MembreEquipe::factory()->create(['nom' => 'AVEC Adresse']);
+    MembreEquipe::factory()->create(['nom' => 'SANS Adresse', 'email' => null]);
+
+    $this->actingAs(superAdmin())->getJson(route('membres-equipe.index', ['email' => 'sans']))->assertOk()
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.nom', 'SANS Adresse');
+});
