@@ -61,11 +61,7 @@ class AvisSoutenance
     public static function jury(Passage $passage): array
     {
         $membres = $passage->intervenants->filter(fn (MembreEquipe $membre) => RoleIntervenant::from($membre->pivot->role)->estJury());
-        $lignes = $membres->toBase()->map(fn (MembreEquipe $membre): array => [
-            'role' => self::role(RoleIntervenant::from($membre->pivot->role)),
-            'nom' => $membre->nom,
-            'qualite' => collect([$membre->titre, $membre->etablissement])->filter()->implode(', '),
-        ]);
+        $lignes = $membres->toBase()->map(fn (MembreEquipe $membre): array => self::ligneJury(RoleIntervenant::from($membre->pivot->role), $membre->nom, $membre->titre, $membre->etablissement));
 
         $dossier = [
             'directeur_these' => RoleIntervenant::Directeur,
@@ -73,15 +69,31 @@ class AvisSoutenance
             'co_encadrant' => RoleIntervenant::CoEncadrant,
         ];
         foreach ($dossier as $champ => $role) {
-            $nom = Str::squish((string) $passage->doctorant->{$champ});
-            $connu = $membres->contains(fn (MembreEquipe $membre) => $membre->pivot->role === $role->value || str_contains(self::normaliser($nom), self::normaliser($membre->nom)));
+            $saisie = Str::squish((string) $passage->doctorant->{$champ});
+            $cle = DirecteurThese::cle($saisie);
+            $connu = $membres->contains(fn (MembreEquipe $membre) => $membre->pivot->role === $role->value || DirecteurThese::cle($membre->nom) === $cle);
 
-            if ($nom !== '' && ! $connu) {
-                $lignes->push(['role' => self::role($role), 'nom' => $nom, 'qualite' => '']);
+            if ($cle !== '' && ! $connu) {
+                ['titre' => $titre, 'nom' => $nom] = DirecteurThese::decouper($saisie);
+                $fiche = DirecteurThese::trouver($saisie);
+                $lignes->push(self::ligneJury($role, $nom, $fiche?->titre ?: $titre, $fiche?->etablissement));
             }
         }
 
-        return $lignes->values()->all();
+        return $lignes->sortBy('ordre')->map(fn (array $ligne): array => ['role' => $ligne['role'], 'nom' => $ligne['nom'], 'qualite' => $ligne['qualite']])->values()->all();
+    }
+
+    /**
+     * @return array{ordre: int, role: string, nom: string, qualite: string}
+     */
+    private static function ligneJury(RoleIntervenant $role, string $nom, ?string $titre, ?string $etablissement): array
+    {
+        return [
+            'ordre' => (int) array_search($role, RoleIntervenant::cases(), true),
+            'role' => self::role($role),
+            'nom' => $nom,
+            'qualite' => collect([$titre, $etablissement])->filter()->implode(', '),
+        ];
     }
 
     public static function adresseVerification(Passage $passage): string
@@ -238,10 +250,5 @@ class AvisSoutenance
         ];
 
         return substr(hash_hmac('sha256', (string) json_encode($contenu), (string) config('app.key')), 0, 12);
-    }
-
-    private static function normaliser(string $texte): string
-    {
-        return Str::squish(mb_strtolower(Str::ascii($texte)));
     }
 }

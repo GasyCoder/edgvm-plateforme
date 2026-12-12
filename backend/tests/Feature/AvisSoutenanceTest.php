@@ -99,8 +99,20 @@ it('takes the supervisors of the file when they are not in the jury, without nam
 
     $jury = collect(AvisSoutenance::jury($passage));
 
-    expect($jury->firstWhere('nom', 'Docteur FAHARANO Marcel')['role'])->toBe('Co-Directeur')
+    expect($jury->firstWhere('nom', 'FAHARANO Marcel'))->toBe(['role' => 'Co-Directeur', 'nom' => 'FAHARANO Marcel', 'qualite' => 'Docteur'])
         ->and($jury->filter(fn (array $m) => str_contains($m['nom'], 'RANARIJAONA')))->toHaveCount(1);
+});
+
+it('keeps the official order of the jury, and completes a supervisor known as a team member', function (): void {
+    $passage = soutenancePrete(doctorant: ['directeur_these' => 'Professeur RASOANARIVO Rivoharinala']);
+    $passage->intervenants()->wherePivot('role', 'directeur')->detach();
+    MembreEquipe::factory()->create(['nom' => 'RASOANARIVO Rivoharinala', 'titre' => 'Professeur Titulaire Émérite', 'etablissement' => 'Université de Mahajanga']);
+    jure($passage, 'RANDRIANARIVELO Luc', RoleIntervenant::CoDirecteur);
+
+    $jury = collect(AvisSoutenance::jury($passage->fresh()));
+
+    expect($jury->pluck('role')->all())->toBe(['Président', 'Rapporteur interne', 'Rapporteur externe', 'Directeur de Thèse', 'Co-Directeur'])
+        ->and($jury[3])->toBe(['role' => 'Directeur de Thèse', 'nom' => 'RASOANARIVO Rivoharinala', 'qualite' => 'Professeur Titulaire Émérite, Université de Mahajanga']);
 });
 
 it('refuses an incomplete notice and says what is missing', function (): void {
