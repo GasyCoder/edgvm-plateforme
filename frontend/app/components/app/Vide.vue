@@ -7,8 +7,8 @@ defineProps<{ icone: NomIcone, titre: string, texte?: string }>()
 
 <template>
   <div class="carte-app flex flex-col items-center gap-1 px-6 py-12 text-center">
-    <AppIcone :nom="icone" class="mb-3 size-16 opacity-90" />
-    <p class="text-base font-bold text-slate-800">{{ titre }}</p>
+    <AppIcone :nom="icone" class="mb-3 size-14" />
+    <p class="text-base font-semibold text-slate-800">{{ titre }}</p>
     <p v-if="texte" class="max-w-sm text-sm text-slate-500">{{ texte }}</p>
     <slot />
   </div>

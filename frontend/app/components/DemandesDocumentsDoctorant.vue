@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import type { DemandeDocument, DocumentDemandable, StatutDemande } from '~/types'
+import type { Teinte } from '~/components/app/Pastille.vue'
 
 /**
  * Espace du doctorant : demander un document (version électronique ou original papier avec cachet) et suivre ses demandes.
@@ -84,13 +85,13 @@ async function annuler(demande: DemandeDocument) {
 }
 
 const ICONES: Record<StatutDemande, Component> = { en_attente: Clock, prete: PackageCheck, delivree: Check, remise: Check, refusee: CircleX, annulee: Ban }
-const TEINTES: Record<StatutDemande, 'jaune' | 'vert' | 'gris' | 'rouge'> = { en_attente: 'jaune', prete: 'vert', delivree: 'vert', remise: 'gris', refusee: 'rouge', annulee: 'gris' }
+const TEINTES: Record<StatutDemande, Teinte> = { en_attente: 'attention', prete: 'positif', delivree: 'positif', remise: 'neutre', refusee: 'alerte', annulee: 'neutre' }
 </script>
 
 <template>
   <div class="grid gap-6">
     <AppGroupe>
-      <AppLigne bouton :icone="FilePlus2" teinte="bleu" titre="Demander un document" detail="Attestation en PDF, ou original papier avec cachet" @click="ouvrir" />
+      <AppLigne bouton :icone="FilePlus2" titre="Demander un document" detail="Attestation en PDF, ou original papier avec cachet" @click="ouvrir" />
     </AppGroupe>
 
     <AppGroupe v-if="demandes.length" titre="Mes demandes">

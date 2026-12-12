@@ -130,7 +130,7 @@ defineExpose({ demarrer })
         <!-- Voile, avec la zone concernée découpée -->
         <div
           v-if="zone"
-          class="pointer-events-none fixed rounded-[1.75rem] ring-2 ring-sun-300 transition-all duration-300"
+          class="pointer-events-none fixed rounded-2xl ring-2 ring-brand-300 transition-all duration-300"
           :style="{ top: `${zone.top}px`, left: `${zone.left}px`, width: `${zone.width}px`, height: `${zone.height}px`, boxShadow: '0 0 0 9999px rgb(15 23 42 / 0.6)' }"
         />
         <div v-else class="fixed inset-0 bg-slate-900/60" />
@@ -142,14 +142,14 @@ defineExpose({ demarrer })
           aria-labelledby="titre-guide"
           aria-describedby="texte-guide"
           tabindex="-1"
-          class="fixed rounded-[1.6rem] bg-card p-5 text-card-foreground shadow-2xl outline-none transition-[top,left] duration-300"
+          class="fixed rounded-2xl bg-card p-5 text-card-foreground shadow-lg outline-none transition-[top,left] duration-300"
           :style="styleBulle"
         >
           <button type="button" class="absolute right-3 top-3 rounded-full p-1.5 text-slate-400 hover:bg-gray-100 hover:text-slate-600" aria-label="Fermer le guide" @click="terminer">
             <X class="size-4" />
           </button>
           <p class="text-xs font-semibold text-brand-600">{{ index + 1 }} sur {{ ETAPES.length }}</p>
-          <h2 id="titre-guide" class="mt-1 pr-6 text-lg font-bold text-slate-700">{{ etape.titre }}</h2>
+          <h2 id="titre-guide" class="mt-1 pr-6 text-lg font-semibold text-slate-800">{{ etape.titre }}</h2>
           <p id="texte-guide" class="mt-1.5 text-sm leading-relaxed text-slate-500">{{ etape.texte }}</p>
 
           <div class="mt-4 flex items-center gap-1.5" aria-hidden="true">

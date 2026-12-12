@@ -42,7 +42,7 @@ watch(() => route.fullPath, () => { menuMobile.value = false })
 
 /*
  * Espace doctorant, comme une application de téléphone : barre du haut avec logo et titre (affiché quand
- * le grand titre de la page a défilé ; le retour est à côté de ce titre, AppRetour), barre flottante en bas, pages qui glissent. Habillage : espace-app.css.
+ * le grand titre de la page a défilé ; le retour est à côté de ce titre, AppRetour), barre de navigation en bas. L'accueil occupe exactement la hauteur de l'écran. Habillage : espace-app.css.
  */
 watchEffect(() => document.documentElement.classList.toggle('espace-app', !avecMenu.value))
 onBeforeUnmount(() => document.documentElement.classList.remove('espace-app'))
@@ -53,12 +53,10 @@ const { y: defilement } = useWindowScroll()
 
 const contenu = ref<HTMLElement | null>(null)
 const mouvement = usePreferredReducedMotion()
-const profondeur = (chemin: string) => chemin.split('/').filter(Boolean).length
-watch(() => route.path, async (nouveau, ancien) => {
+watch(() => route.path, async () => {
   if (avecMenu.value || mouvement.value === 'reduce') return
   await nextTick()
-  const sens = profondeur(nouveau) < profondeur(ancien) ? -1 : 1
-  contenu.value?.animate([{ opacity: 0, transform: `translateX(${sens * 18}px)` }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' })
+  contenu.value?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' })
 })
 </script>
 
@@ -130,17 +128,16 @@ watch(() => route.path, async (nouveau, ancien) => {
       <!-- Barre du haut de l'application (doctorant) -->
       <header
         v-else
-        class="fixed inset-x-0 top-0 z-30 h-[calc(3.5rem+var(--haut-securise))] pt-[var(--haut-securise)] backdrop-blur-xl transition-[background-color,box-shadow] duration-200"
-        :class="defilement > 8 ? 'bg-page/80 shadow-[0_1px_0_rgb(15_23_42/0.08)]' : 'bg-page/60'"
+        class="fixed inset-x-0 top-0 z-30 h-[calc(3.5rem+var(--haut-securise))] pt-[var(--haut-securise)] border-b border-gray-200 bg-white"
       >
-        <div class="relative mx-auto flex h-full max-w-[90rem] items-center gap-2 px-4 sm:px-6">
+        <div class="relative mx-auto flex h-full max-w-[100rem] items-center gap-2 px-4 sm:px-6">
           <NuxtLink to="/" data-guide="logo" class="flex items-center gap-2.5 rounded-full" :aria-label="`${application.nom}, accueil`">
-            <img :src="application.logos.edgvm" alt="" class="size-9 object-contain">
-            <span class="text-lg font-extrabold tracking-tight text-brand-800">{{ application.nom }}</span>
+            <img :src="application.logos.edgvm" alt="" class="size-8 object-contain">
+            <span class="text-lg font-semibold text-brand-800">{{ application.nom }}</span>
           </NuxtLink>
           <p
             v-if="!surAccueil && pageDuMenu"
-            class="pointer-events-none absolute left-1/2 hidden max-w-[38%] -translate-x-1/2 truncate text-base sm:block font-bold text-slate-800 transition-opacity duration-200"
+            class="pointer-events-none absolute left-1/2 hidden max-w-[38%] -translate-x-1/2 truncate text-base font-medium text-slate-800 transition-opacity sm:block duration-200"
             :class="defilement > 56 ? 'opacity-100' : 'opacity-0'"
             aria-hidden="true"
           >{{ pageDuMenu.vers === route.path ? pageDuMenu.libelle : 'Séance' }}</p>
@@ -156,7 +153,7 @@ watch(() => route.path, async (nouveau, ancien) => {
         class="flex-1 sm:px-6"
         :class="avecMenu
           ? 'px-3 pb-[calc(5.5rem+var(--bas-securise))] pt-[calc(5.5rem+var(--haut-securise))] sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-8'
-          : 'mx-auto w-full max-w-[90rem] px-4 pb-[calc(7.5rem+var(--bas-securise))] pt-[calc(5rem+var(--haut-securise))] sm:pt-[calc(6rem+var(--haut-securise))] xl:pb-12'"
+          : ['mx-auto w-full max-w-[100rem] px-4', surAccueil ? 'page-accueil flex flex-col' : 'pb-[calc(6rem+var(--bas-securise))] pt-[calc(4.75rem+var(--haut-securise))] sm:pt-[calc(5.25rem+var(--haut-securise))] lg:pb-10']"
       >
         <EcranMaintenance v-if="enMaintenance && !estSuperAdmin" />
         <template v-else>
@@ -194,17 +191,19 @@ watch(() => route.path, async (nouveau, ancien) => {
       </ul>
     </nav>
 
-    <!-- Barre flottante de l'application (doctorant, mobile et tablette) -->
-    <nav v-else class="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+var(--bas-securise))] xl:hidden" aria-label="Menu rapide">
-      <ul data-guide="menu-bas" class="pointer-events-auto mx-auto grid max-w-lg rounded-full bg-white/95 p-1.5 shadow-[0_0_0_1px_rgb(15_23_42/0.06),0_14px_34px_-10px_rgb(15_23_42/0.38)] backdrop-blur-xl dark:bg-[#222a27] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.1),0_14px_34px_-10px_rgb(0_0_0/0.8)]" :style="{ gridTemplateColumns: `repeat(${liensDuBas.length}, minmax(0, 1fr))` }">
+    <!-- Barre de navigation (doctorant, mobile et tablette) -->
+    <nav v-else class="barre-basse fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white pb-[var(--bas-securise)] lg:hidden" aria-label="Menu rapide">
+      <ul data-guide="menu-bas" class="mx-auto grid h-16 max-w-xl px-1" :style="{ gridTemplateColumns: `repeat(${liensDuBas.length}, minmax(0, 1fr))` }">
         <li v-for="lien in liensDuBas" :key="lien.libelle">
           <NuxtLink
             :to="lien.vers"
             :aria-current="estActif(lien.vers) ? 'page' : undefined"
-            class="flex h-13 flex-col items-center justify-center gap-0.5 rounded-full text-[0.68rem] font-semibold transition active:scale-95"
-            :class="estActif(lien.vers) ? 'bg-brand-100/80 text-brand-800' : 'text-slate-500'"
+            class="flex h-full flex-col items-center justify-center gap-1 text-xs font-medium outline-none focus-visible:bg-brand-50"
+            :class="estActif(lien.vers) ? 'text-brand-800' : 'text-slate-500'"
           >
-            <component :is="lien.icone" class="size-[1.35rem]" :class="estActif(lien.vers) ? 'fill-brand-300/60' : ''" :stroke-width="estActif(lien.vers) ? 2.2 : 1.9" aria-hidden="true" />
+            <span class="flex h-7 w-13 items-center justify-center rounded-full transition-colors" :class="estActif(lien.vers) ? 'bg-brand-100' : ''">
+              <component :is="lien.icone" class="size-5" :stroke-width="1.9" aria-hidden="true" />
+            </span>
             {{ lien.court ?? lien.libelle }}
           </NuxtLink>
         </li>

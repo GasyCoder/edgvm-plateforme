@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronLeft } from '@lucide/vue'
+import { ArrowLeft } from '@lucide/vue'
 
 /**
  * Bouton de retour de l'espace doctorant, posé à côté du titre de la page : vers l'accueil, ou vers la liste
@@ -19,10 +19,10 @@ const retour = computed(() => {
   <NuxtLink
     :to="retour.vers"
     :aria-label="`Retour : ${retour.libelle}`"
-    class="bouton-retour inline-flex h-11 flex-none items-center rounded-full text-[0.95rem] font-semibold text-brand-800 outline-none transition hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500 active:scale-95"
-    :class="court ? 'w-11 justify-center sm:w-auto sm:gap-1 sm:pe-5 sm:ps-3' : 'gap-1 pe-5 ps-3'"
+    class="inline-flex h-10 flex-none items-center rounded-full border border-gray-300 bg-white text-sm font-medium text-brand-800 outline-none transition-colors hover:bg-brand-50 focus-visible:ring-2 focus-visible:ring-brand-500"
+    :class="court ? 'w-10 justify-center sm:w-auto sm:gap-2 sm:pe-5 sm:ps-4' : 'gap-2 pe-5 ps-4'"
   >
-    <ChevronLeft class="size-5.5 flex-none" :class="court ? 'max-sm:-ms-0.5' : ''" :stroke-width="2.5" aria-hidden="true" />
+    <ArrowLeft class="size-[1.15rem] flex-none" aria-hidden="true" />
     <span :class="court ? 'max-sm:hidden' : ''">{{ retour.libelle }}</span>
   </NuxtLink>
 </template>

@@ -54,39 +54,39 @@ async function changer() {
     <div class="grid gap-6 lg:grid-cols-2 lg:items-start lg:gap-7 xl:grid-cols-3">
       <div class="grid gap-6">
         <section class="carte-app p-5">
-          <h2 class="mb-4 text-lg font-extrabold leading-snug text-slate-800">{{ utilisateur.name }}</h2>
+          <h2 class="mb-4 text-lg font-semibold leading-snug text-slate-800">{{ utilisateur.name }}</h2>
           <ChampAvatar :nom="utilisateur.name" :photo-url="utilisateur.photo_url" adresse="/api/moi/photo" @change="url => { if (utilisateur) utilisateur.photo_url = url }" />
         </section>
 
         <AppGroupe titre="Informations" note="Pour corriger ces informations, contactez la scolarité de l'École.">
-          <AppLigne :icone="Mail" teinte="bleu"><span class="block text-xs text-slate-500">E-mail (identifiant de connexion)</span><span class="block break-all text-[0.95rem] font-semibold text-slate-800">{{ utilisateur.email }}</span></AppLigne>
-          <AppLigne :icone="Phone" teinte="vert" fiche titre="Téléphone" :detail="utilisateur.telephone || 'Non renseigné'" />
-          <AppLigne v-if="utilisateur.doctorant_id" vers="/mon-dossier" :icone="FolderOpen" teinte="orange" titre="Mon dossier" detail="Thèse, inscriptions, identité" />
+          <AppLigne :icone="Mail"><span class="block text-xs text-slate-500">E-mail (identifiant de connexion)</span><span class="block break-all text-[0.95rem] font-semibold text-slate-800">{{ utilisateur.email }}</span></AppLigne>
+          <AppLigne :icone="Phone" fiche titre="Téléphone" :detail="utilisateur.telephone || 'Non renseigné'" />
+          <AppLigne v-if="utilisateur.doctorant_id" vers="/mon-dossier" :icone="FolderOpen" titre="Mon dossier" detail="Thèse, inscriptions, identité" />
         </AppGroupe>
       </div>
 
       <div class="grid gap-6 lg:gap-7 xl:contents">
         <div class="grid gap-6">
           <AppGroupe titre="Sécurité">
-            <AppLigne bouton :icone="KeyRound" teinte="gris" titre="Mot de passe" detail="En choisir un nouveau" @click="ouvrirMotDePasse" />
-            <AppLigne bouton :icone="ShieldCheck" teinte="vert" titre="Double authentification" :detail="utilisateur.deux_facteurs ? 'Activée : un code est demandé à chaque connexion' : 'Désactivée : ajoutez un code sur votre téléphone'" @click="feuille = 'deux-facteurs'" />
+            <AppLigne bouton :icone="KeyRound" titre="Mot de passe" detail="En choisir un nouveau" @click="ouvrirMotDePasse" />
+            <AppLigne bouton :icone="ShieldCheck" :teinte="utilisateur.deux_facteurs ? 'positif' : 'neutre'" titre="Double authentification" :detail="utilisateur.deux_facteurs ? 'Activée : un code est demandé à chaque connexion' : 'Désactivée : ajoutez un code sur votre téléphone'" @click="feuille = 'deux-facteurs'" />
           </AppGroupe>
 
         </div>
         <div class="grid gap-6">
           <AppGroupe titre="Affichage" note="Pour vous seulement, sur cet appareil.">
             <div class="grid gap-3 p-4">
-              <p class="flex items-center gap-3 text-[0.95rem] font-semibold text-slate-800"><AppPastille :icone="iconeApparence" teinte="jaune" /> Apparence</p>
-              <AppSegments v-model="apparence" :options="APPARENCES" libelle="Apparence" />
+              <p class="flex items-center gap-3 text-[0.95rem] font-semibold text-slate-800"><AppPastille :icone="iconeApparence" /> Apparence</p>
+              <AppSegments v-model="apparence" :options="APPARENCES" libelle="Apparence" boutons />
             </div>
-            <AppLigne v-if="themePersonnel" bouton :icone="RotateCcw" teinte="gris" titre="Revenir au réglage de l'École" @click="themePersonnel = ''" />
+            <AppLigne v-if="themePersonnel" bouton :icone="RotateCcw" titre="Revenir au réglage de l'École" @click="themePersonnel = ''" />
           </AppGroupe>
 
           <AppGroupe titre="Aide">
-            <AppLigne vers="/?guide=1" :icone="CircleHelp" teinte="turquoise" titre="Revoir le guide" detail="Les points importants de votre espace" />
+            <AppLigne vers="/?guide=1" :icone="CircleHelp" titre="Revoir le guide" detail="Les points importants de votre espace" />
           </AppGroupe>
 
-          <button type="button" class="carte-app flex min-h-14 items-center justify-center gap-2 text-[0.95rem] font-semibold text-destructive transition active:scale-[0.985]" @click="deconnecter()">
+          <button type="button" class="carte-app flex min-h-14 items-center justify-center gap-2 text-[0.95rem] font-semibold text-destructive transition" @click="deconnecter()">
             <LogOut class="size-5" aria-hidden="true" /> Se déconnecter
           </button>
         </div>

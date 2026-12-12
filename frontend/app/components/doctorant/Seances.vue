@@ -17,9 +17,9 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
 <template>
   <div>
     <AppTitre icone="seances" titre="Mes séances" texte="Vos passages et les soutenances annoncées." />
-    <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir' }, { valeur: 'passees', libelle: 'Passées' }]" libelle="Période" class="mb-5 sm:max-w-sm" />
+    <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir' }, { valeur: 'passees', libelle: 'Passées' }]" libelle="Période" class="mb-5" />
 
-    <div v-if="status === 'pending'" class="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-3xl" /></div>
+    <div v-if="status === 'pending'" class="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-2xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
     <AppVide v-else-if="!data?.data.length" icone="seances" :titre="periode === 'a_venir' ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="periode === 'a_venir' ? 'Vous serez prévenu par e-mail et dans la cloche dès que votre passage est programmé.' : undefined" />
 
@@ -28,17 +28,17 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
         v-for="seance in data.data"
         :key="seance.id"
         :to="`/seances/${seance.id}`"
-        class="carte-app flex items-start gap-4 p-4 transition active:scale-[0.985] sm:p-5"
+        class="carte-app carte-lien flex items-start gap-4 p-4 sm:p-5"
         :class="seance.statut === 'annulee' ? 'opacity-60' : ''"
       >
-        <AppIcone nom="seances" :date="seance.date" class="size-16" />
+        <AppIcone nom="seances" :date="seance.date" class="size-14" />
         <span class="min-w-0 flex-1">
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
             <span class="text-brand-700">{{ seance.type_libelle }}</span>
             <span v-if="seance.statut === 'annulee'" class="rounded-full bg-red-50 px-2 py-0.5 text-destructive">Annulée</span>
             <span v-else-if="periode === 'a_venir'" class="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{{ formaterDelai(seance.date) }}</span>
           </span>
-          <span class="mt-1 line-clamp-2 block text-base font-bold leading-snug text-slate-800">{{ seance.titre }}</span>
+          <span class="mt-1 line-clamp-2 block text-base font-semibold leading-snug text-slate-800">{{ seance.titre }}</span>
           <span class="mt-1.5 grid gap-0.5 text-[0.8rem] text-slate-500">
             <span class="flex items-start gap-1.5"><Clock class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />{{ formaterJour(seance.date) }}, {{ seance.heure_debut }}</span>
             <span v-if="seance.lieu" class="flex items-start gap-1.5"><MapPin class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />{{ seance.lieu }}</span>

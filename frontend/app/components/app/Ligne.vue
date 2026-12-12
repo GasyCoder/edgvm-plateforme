@@ -34,7 +34,7 @@ const active = computed(() => !!(props.vers || props.href || props.bouton))
   <component
     :is="balise"
     v-bind="attributs"
-    class="ligne-app flex w-full items-center gap-3 ps-4 text-start"
+    class="ligne-app flex w-full items-center gap-4 ps-4 text-start"
     :class="active ? 'transition-colors hover:bg-gray-50 active:bg-gray-100' : ''"
   >
     <slot name="avant"><AppPastille v-if="icone" :icone="icone" :teinte="teinte" /></slot>
@@ -43,10 +43,10 @@ const active = computed(() => !!(props.vers || props.href || props.bouton))
         <slot>
           <template v-if="fiche">
             <span class="block text-xs text-slate-500">{{ titre }}</span>
-            <span class="block break-words text-[0.95rem] font-semibold text-slate-800">{{ detail }}</span>
+            <span class="block break-words text-[0.95rem] font-medium text-slate-800">{{ detail }}</span>
           </template>
           <template v-else>
-            <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800">{{ titre }}</span>
+            <span class="block text-[0.95rem] font-medium leading-snug text-slate-800">{{ titre }}</span>
             <span v-if="detail" class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ detail }}</span>
           </template>
         </slot>
