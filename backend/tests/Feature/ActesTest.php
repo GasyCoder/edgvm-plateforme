@@ -301,3 +301,27 @@ it('fills the examiners of the evaluation sheet from the team members, or freely
         'champs' => [['libelle' => 'Président', 'type' => 'membre', 'obligatoire' => true]],
     ])->assertCreated()->assertJsonPath('data.champs.0.type', 'membre');
 });
+
+it('lays out an evaluation sheet as a table of fields, without the empty ones, and leaves a letter as it is', function (): void {
+    $acte = fn (array $valeurs): Acte => new Acte(['numero' => 'EDGVM/2026/000001', 'code_verification' => 'abc', 'signataire' => [], 'delivre_le' => now(), ...$valeurs]);
+    $fiche = $acte([
+        'titre' => "FICHE D'EVALUATION DU DOCTORANT",
+        'contenu' => '<p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>'
+            .'<p>Doctorant : <strong>RABE Hery</strong></p><p>Examinateurs : </p><p>Crédits accordés : 120 sur 150</p>'
+            .'<p><strong>Examinateurs :</strong></p><p>Examinateur 1 : Pr RASOA</p><p>Examinateur 2 : </p>'
+            .'<p>Décision : <strong>Admis en D3</strong></p><p>L\'audition s\'est déroulée en PRESENTIEL</p>',
+    ]);
+    $lettre = $acte(['titre' => 'ADMISSION EN DOCTORAT', 'contenu' => '<p>Doctorant : RABE Hery, à la suite de votre présentation.</p>']);
+
+    $html = GenerateurPdfActes::html(collect([$fiche]));
+    expect($html)->toContain('<table class="champs">')
+        ->toContain('<th>Doctorant</th><td><strong>RABE Hery</strong></td>')
+        ->toContain('<th>Crédits accordés</th><td>120 sur 150</td>')
+        ->toContain('<tr class="section"><th colspan="2">Examinateurs</th></tr>')
+        ->toContain('<th>Examinateur 1</th><td>Pr RASOA</td>')
+        ->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
+        ->toContain('déroulée en PRESENTIEL')
+        ->not->toContain('Examinateur 2')
+        ->not->toContain('Examinateurs : </p>');
+    expect(GenerateurPdfActes::html(collect([$lettre])))->not->toContain('class="champs"')->toContain('<p>Doctorant : RABE Hery, à la suite de votre présentation.</p>');
+});

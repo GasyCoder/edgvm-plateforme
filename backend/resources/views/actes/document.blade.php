@@ -5,7 +5,7 @@
 <style>
     @page { margin: 1.2cm 1.9cm 1.3cm 1.9cm; }
     body { font-family: 'Times-Roman', 'Times New Roman', serif; font-size: 12.5pt; color: #111; margin: 0; }
-    .page { position: relative; height: 26.9cm; page-break-after: always; }
+    .page { position: relative; height: 26.3cm; page-break-after: always; }
     .page.derniere { page-break-after: auto; }
     table { border-collapse: collapse; }
     .entete { width: 100%; border-bottom: 2.4pt solid #1b1b1b; }
@@ -23,12 +23,21 @@
     .corps p { margin: 0 0 10pt; }
     .corps h2, .corps h3, .corps h4 { margin: 12pt 0 8pt; font-size: 13pt; }
     .corps ul, .corps ol { margin: 0 0 10pt 18pt; padding: 0; }
+    /* Fiche : lignes « Libellé : valeur » en tableau (MiseEnFormeFiche) */
+    .corps table.champs { width: 100%; margin: 2pt 0 8pt; line-height: 1.35; }
+    .corps table.champs th { width: 33%; text-align: left; vertical-align: top; font-family: 'Helvetica', sans-serif; font-weight: normal; font-size: 9.5pt; color: #555; padding: 6pt 10pt 5pt 0; border-bottom: 0.5pt solid #d6d6d6; }
+    .corps table.champs td { vertical-align: top; padding: 5pt 0; border-bottom: 0.5pt solid #d6d6d6; }
+    .corps table.champs tr.section th { width: auto; font-weight: bold; font-size: 9.5pt; color: #111; text-transform: uppercase; letter-spacing: 0.6pt; padding: 12pt 0 4pt; border-bottom: 0.9pt solid #111; }
+    .compact .corps table.champs { line-height: 1.22; margin-bottom: 4pt; }
+    .compact .corps table.champs th { padding-top: 3.5pt; padding-bottom: 2.5pt; }
+    .compact .corps table.champs td { padding-top: 2.5pt; padding-bottom: 2.5pt; }
+    .compact .corps table.champs tr.section th { padding-top: 7pt; padding-bottom: 3pt; }
     .bloc-signature { width: 100%; margin-top: 26pt; }
-    .bloc-signature .vide { width: 40%; }
+    .bloc-signature .vide { width: 34%; }
     .bloc-signature .contenu { text-align: center; }
     .fait { text-align: right; margin-bottom: 6pt; }
-    .image-signature { height: 5.4cm; margin: 2pt 0; }
-    .espace-signature { height: 5.4cm; }
+    .image-signature { height: 6.2cm; margin: 2pt 0; }
+    .espace-signature { height: 6.2cm; }
     .nom-signataire { font-weight: bold; }
     .titre-signataire { font-style: italic; font-size: 11pt; }
     .pied { position: absolute; bottom: 0; left: 0; width: 100%; border-top: 0.6pt solid #999; padding-top: 5pt; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; }
@@ -38,8 +47,8 @@
     .compact .corps { line-height: 1.38; font-size: 12pt; }
     .compact .corps p { margin: 0 0 5.5pt; }
     .compact .bloc-signature { margin-top: 12pt; }
-    .compact .image-signature { height: 4.8cm; }
-    .compact .espace-signature { height: 4.8cm; }
+    .compact .image-signature { height: 5.8cm; }
+    .compact .espace-signature { height: 5.8cm; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
 </style>
@@ -52,7 +61,7 @@
 
         <h1 class="titre">{{ $acte->titre }}</h1>
 
-        <div class="corps">{!! $acte->contenu !!}</div>
+        <div class="corps">{!! $page['contenu'] !!}</div>
 
         <table class="bloc-signature">
             <tr>

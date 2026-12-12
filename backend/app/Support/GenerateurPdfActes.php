@@ -49,6 +49,8 @@ class GenerateurPdfActes
                 'qr' => $apercu ? null : self::qr($acte->urlVerification()),
                 'date' => GabaritActe::dateLongue($acte->delivre_le),
                 'compact' => self::estLong($acte->contenu),
+                /* Une fiche (« FICHE D'EVALUATION... ») se lit en tableau ; une lettre ou une attestation reste en paragraphes. */
+                'contenu' => str_starts_with(mb_strtoupper(trim((string) $acte->titre)), 'FICHE') ? MiseEnFormeFiche::tableau($acte->contenu) : $acte->contenu,
             ];
         });
 
