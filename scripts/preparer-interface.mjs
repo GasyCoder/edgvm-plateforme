@@ -1,6 +1,8 @@
 /**
  * Après la construction de l'interface (construire.sh) :
- * - compresse au maximum les scripts et les styles (.br, servis par .htaccess) : la première visite télécharge moins ;
+ * - compresse au maximum les scripts et les styles (.br) : la première visite télécharge un quart de moins ;
+ * - avec « --compresse » (déploiement), la page d'entrée demande directement les .br des fichiers de démarrage : le serveur
+ *   frontal d'o2switch ne transmet pas Accept-Encoding, il ne peut donc pas choisir. .htaccess annonce leur encodage.
  * - écrit sw.js (frontend/service-worker.js) avec la liste des fichiers de cette version.
  */
 import { createHash } from 'node:crypto'
@@ -8,8 +10,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
 
-const [racine, sortie] = process.argv.slice(2)
-const page = readFileSync(join(sortie, 'app.html'), 'utf8')
+const [racine, sortie, option] = process.argv.slice(2)
+let page = readFileSync(join(sortie, 'app.html'), 'utf8')
 const fichiers = readdirSync(join(sortie, '_nuxt')).filter(nom => /\.(js|css)$/.test(nom))
 
 let avant = 0
@@ -28,11 +30,24 @@ const essentiels = adresses.filter(adresse => page.includes(adresse))
 const suite = adresses.filter(adresse => !essentiels.includes(adresse) && statSync(join(sortie, adresse)).size < 200_000)
 if (!essentiels.some(a => a.endsWith('.js')) || !essentiels.some(a => a.endsWith('.css'))) throw new Error('Scripts de démarrage introuvables dans app.html')
 
+let demarrage = essentiels
+if (option === '--compresse') {
+  demarrage = essentiels.map(adresse => `${adresse}.br`)
+  /* Les imports entre fichiers (« ./X.js ») passent par la carte d'imports : chaque fichier n'est chargé que sous un seul nom. */
+  const carte = page.match(/<script type="importmap">(.*?)<\/script>/)
+  if (!carte) throw new Error('Carte d\'imports introuvable dans app.html')
+  const imports = { ...JSON.parse(carte[1]).imports, ...Object.fromEntries(essentiels.filter(a => a.endsWith('.js')).map(a => [a, a])) }
+  page = page.replace(carte[0], `<script type="importmap">${JSON.stringify({ imports })}</script>`)
+  for (const adresse of essentiels) page = page.replaceAll(`"${adresse}"`, `"${adresse}.br"`)
+  for (const adresse of essentiels) page = page.replace(`"${adresse}.br":"`, `"${adresse}":"`)
+  writeFileSync(join(sortie, 'app.html'), page)
+}
+
 const version = createHash('sha256').update(page).update(suite.join()).digest('hex').slice(0, 12)
 const modele = readFileSync(join(racine, 'frontend/service-worker.js'), 'utf8')
 writeFileSync(join(sortie, 'sw.js'), modele
   .replace('\'__VERSION__\'', JSON.stringify(version))
-  .replace('[\'__ESSENTIELS__\']', JSON.stringify(essentiels))
+  .replace('[\'__ESSENTIELS__\']', JSON.stringify(demarrage))
   .replace('[\'__SUITE__\']', JSON.stringify(['/fonts/open-sans-latin.woff2', ...suite])))
 
 console.log(`Fichiers compressés : ${Math.round(avant / 1024)} Ko, ${Math.round(apres / 1024)} Ko envoyés. Version ${version} : ${essentiels.length} fichiers pour démarrer, ${suite.length} ensuite.`)

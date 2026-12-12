@@ -15,7 +15,7 @@ dossier="${DOSSIER_DEPLOIEMENT:-edgvm-plateforme-app}"
 ssh_cmd=(ssh -o RemoteCommand=none -o RequestTTY=no "$hote")
 
 if [ "${1:-}" != "--sans-construire" ]; then
-  "$racine/scripts/construire.sh"
+  "$racine/scripts/construire.sh" --compresse
 fi
 
 # Les fichiers de la nouvelle version arrivent avant la page qui les demande, et ceux des versions précédentes restent 30 jours :

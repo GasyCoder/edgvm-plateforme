@@ -27,7 +27,7 @@ async function installer() {
   const page = await fetch(PAGE, { cache: 'reload', credentials: 'omit' })
   const texte = await page.clone().text()
   /* La page doit être celle de cette version : sinon (déploiement en cours), nouvel essai à la prochaine ouverture. */
-  if (!page.ok || !ESSENTIELS.filter(a => a.endsWith('.js')).every(a => texte.includes(a))) throw new Error('Version incomplète')
+  if (!page.ok || !ESSENTIELS.filter(a => /\.js(\.br)?$/.test(a)).every(a => texte.includes(a))) throw new Error('Version incomplète')
   for (const adresse of ESSENTIELS) await garder(cache, adresse)
   await cache.put(PAGE, page)
   await self.skipWaiting()

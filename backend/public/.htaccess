@@ -23,11 +23,6 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
-    # Scripts et styles de l'interface déjà compressés à la construction (preparer-interface.mjs)
-    RewriteCond %{HTTP:Accept-Encoding} \bbr\b
-    RewriteCond %{DOCUMENT_ROOT}/$1.br -f
-    RewriteRule ^(_nuxt/[\w-]+(?:\.[\w-]+)*\.(?:js|css))$ /$1.br [L,E=no-gzip:1,E=no-brotli:1]
-
     # Send Requests To Front Controller...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -42,6 +37,7 @@
     <FilesMatch "\.(webp|png|svg|ico)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
+    # Fichiers de démarrage compressés à la construction (preparer-interface.mjs)
     <FilesMatch "\.js\.br$">
         Header set Content-Type "application/javascript"
         Header set Content-Encoding "br"
