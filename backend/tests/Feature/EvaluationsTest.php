@@ -115,6 +115,7 @@ it('finds the thesis director among the team members whatever the titles written
     'titres longs' => ['Professeur Tit RASOANANDRASANA Emilienne', 'emilienne@exemple.mg'],
     'abrégé et accents' => ['Pr. Rasoanandrasana Émilienne', 'emilienne@exemple.mg'],
     'docteur HDR' => ['Docteur HDR RASOANANDRASANA Emilienne', 'emilienne@exemple.mg'],
+    'professeur émérite' => ['Professeur Émérite RASOANANDRASANA Emilienne', 'emilienne@exemple.mg'],
     'autre personne' => ['Professeur RAKOTO Jean', null],
     'vide' => ['', null],
 ]);

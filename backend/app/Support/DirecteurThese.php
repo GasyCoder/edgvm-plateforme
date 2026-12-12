@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 class DirecteurThese
 {
     /** Titres et grades écrits devant le nom, ignorés pour comparer les personnes */
-    public const TITRES = ['professeur', 'prof', 'pr', 'docteur', 'dr', 'hdr', 'titulaire', 'tit', 'maitre', 'conferences', 'de', 'monsieur', 'madame', 'mr', 'mme'];
+    public const TITRES = ['professeur', 'prof', 'pr', 'docteur', 'dr', 'hdr', 'titulaire', 'tit', 'maitre', 'conferences', 'de', 'monsieur', 'madame', 'mr', 'mme', 'emerite'];
 
     /**
      * Titre (mots de titre en tête) et nom.
