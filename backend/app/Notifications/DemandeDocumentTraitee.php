@@ -2,8 +2,10 @@
 
 namespace App\Notifications;
 
+use App\Enums\FormatDemande;
 use App\Enums\StatutDemande;
 use App\Models\DemandeDocument;
+use App\Support\GabaritActe;
 
 /**
  * Au doctorant (cloche et e-mail) : sa demande de document est délivrée (PDF), prête à retirer (papier) ou refusée.
@@ -32,6 +34,38 @@ class DemandeDocumentTraitee extends NotificationPlateforme
             StatutDemande::Prete => "{$document} (original avec cachet".($this->demande->exemplaires > 1 ? ", {$this->demande->exemplaires} exemplaires" : '').') est prêt : à retirer à la scolarité.',
             default => "Votre demande « {$document} » est refusée. Motif : ".rtrim((string) $this->demande->motif_refus, '.').'.',
         };
+    }
+
+    protected function objetCourriel(): string
+    {
+        return $this->titre().' : '.$this->demande->document();
+    }
+
+    protected function introductionCourriel(): string
+    {
+        return match ($this->demande->statut) {
+            StatutDemande::Delivree => 'Le document que vous avez demandé est délivré. Vous pouvez le télécharger sur la plateforme, menu « Mes actes ».',
+            StatutDemande::Prete => 'Le document que vous avez demandé est prêt. Vous pouvez le retirer à la scolarité de l\'École.',
+            default => 'Votre demande de document n\'a pas pu être acceptée.',
+        };
+    }
+
+    /**
+     * @return array<string, ?string>
+     */
+    protected function detailsCourriel(): array
+    {
+        $demande = $this->demande->loadMissing(['acte', 'modele']);
+        $refusee = ! in_array($demande->statut, [StatutDemande::Delivree, StatutDemande::Prete], true);
+
+        return [
+            'Document' => $demande->document(),
+            'N° de l\'acte' => $demande->acte?->numero,
+            'Format' => $demande->format->libelle(),
+            'Exemplaires' => $demande->format === FormatDemande::Papier ? (string) $demande->exemplaires : null,
+            'Demandé le' => GabaritActe::dateLongue($demande->created_at),
+            'Motif du refus' => $refusee ? $demande->motif_refus : null,
+        ];
     }
 
     protected function lien(): string

@@ -3,7 +3,10 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Support\Courriel;
+use App\Support\GabaritActe;
 use App\Support\ReglagesApplication;
+use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -30,13 +33,16 @@ class InvitationPlateforme extends Notification implements ShouldQueue
 
     public function toMail(User $notifiable): MailMessage
     {
-        return (new MailMessage)
-            ->subject('Votre accès à la plateforme '.ReglagesApplication::nomPourCourriels())
-            ->greeting('Bonjour '.$notifiable->name.',')
-            ->line("Un compte a été créé pour vous sur la plateforme de l'École Doctorale Génie du Vivant et Modélisation.")
-            ->line('Choisissez votre mot de passe pour y accéder. Votre identifiant est votre adresse e-mail : '.$notifiable->email.'.')
+        $limite = now()->addMinutes((int) config('auth.passwords.invitations.expire'));
+
+        return Courriel::message('Votre accès à la plateforme', 'Bonjour '.$notifiable->name.',')
+            ->line('Un compte a été créé pour vous sur la plateforme de l\''.ReglagesApplication::texte('ecole.nom').'. Choisissez votre mot de passe pour y accéder.')
+            ->line(TableauCourriel::details([
+                'Votre identifiant' => $notifiable->email,
+                'Type de compte' => $notifiable->role->libelle(),
+                'Lien valable jusqu\'au' => GabaritActe::dateLongue($limite).' à '.$limite->format('H:i'),
+            ]))
             ->action('Choisir mon mot de passe', $this->lien($notifiable))
-            ->line('Ce lien est valable 7 jours. Passé ce délai, demandez-en un nouveau à la scolarité ou utilisez « Mot de passe oublié ».')
-            ->salutation("L'équipe de l'".ReglagesApplication::texte('app.nom'));
+            ->line('Passé ce délai, demandez un nouveau lien à la scolarité ou utilisez « Mot de passe oublié ».');
     }
 }

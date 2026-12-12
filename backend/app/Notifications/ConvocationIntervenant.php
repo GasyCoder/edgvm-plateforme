@@ -7,8 +7,8 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
+use App\Support\Courriel;
 use App\Support\GabaritActe;
-use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -72,29 +72,32 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $nom = ReglagesApplication::nomPourCourriels();
-        $message = (new MailMessage)
-            ->subject($this->titre().', '.$nom)
-            ->greeting('Bonjour '.$this->membre->nomAvecTitre().',')
-            ->line(TableauCourriel::phrase(
-                $this->seance->lieu
-                    ? 'Vous intervenez à la séance :seance le :date, :lieu. Voici les passages qui vous concernent.'
-                    : 'Vous intervenez à la séance :seance le :date. Voici les passages qui vous concernent.',
-                ['seance' => $this->seance->intitule(), 'date' => GabaritActe::dateLongue($this->seance->date), 'lieu' => $this->seance->lieu],
-            ))
-            ->line(TableauCourriel::tableau(['Horaire', 'Doctorant', 'Niveau', 'Sujet', 'Rôle'], $this->passages->map(fn (Passage $passage) => [
+        $debut = $this->passages->min('debut');
+        $message = Courriel::message($this->titre().', '.GabaritActe::dateLongue($this->seance->date).' à '.$debut->format('H:i'), 'Bonjour '.$this->membre->nomAvecTitre().',', $this->titre())
+            ->line(TableauCourriel::phrase('L\'École vous remercie d\'intervenir à la séance :seance le :date.', [
+                'seance' => $this->seance->intitule(),
+                'date' => GabaritActe::dateLongue($this->seance->date),
+            ]))
+            ->line(TableauCourriel::details([
+                'Date' => Courriel::date($this->seance->date),
+                'Horaire' => $debut->format('H:i').' à '.$this->passages->max('fin')->format('H:i'),
+                'Lieu' => $this->seance->lieu ?: 'Précisé par la scolarité',
+                'Vos passages' => $this->passages->count() > 1 ? $this->passages->count().' passages, ci-dessous' : '1 passage, ci-dessous',
+            ]))
+            ->line(TableauCourriel::tableau(['Horaire', $this->seance->pourCandidats() ? 'Nom' : 'Doctorant', 'Niveau', 'Sujet', 'Rôle'], $this->passages->map(fn (Passage $passage) => [
                 $passage->debut->format('H:i').'-'.$passage->fin->format('H:i'),
                 $passage->doctorant->nomComplet(),
-                $passage->doctorant->loadMissing('inscriptionCourante')->inscriptionCourante?->niveauAffiche() ?? 'Non inscrit',
-                $passage->sujet ?? $passage->doctorant->sujet_these,
+                $passage->doctorant->estCandidat() ? 'Candidat' : ($passage->doctorant->loadMissing('inscriptionCourante')->inscriptionCourante?->niveauAffiche() ?? 'Non inscrit'),
+                $passage->sujet ?: $passage->doctorant->sujet_these,
                 $this->role($passage),
-            ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']));
+            ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']))
+            ->line('En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.');
 
         if ($notifiable instanceof User && $notifiable->actif) {
-            $message->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').'/seances/'.$this->seance->id);
+            $message->action('Voir sur la plateforme', Courriel::lien('/seances/'.$this->seance->id));
         }
 
-        return $message->salutation("L'équipe de l'{$nom}");
+        return $message;
     }
 
     /** Rôle de la personne dans ce passage : « Modération », « Jury », « Président du jury »... */

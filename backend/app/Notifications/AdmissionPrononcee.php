@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Acte;
+use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\DocumentEcole;
 use App\Models\User;
@@ -55,7 +56,10 @@ class AdmissionPrononcee extends NotificationPlateforme
     {
         return [
             'Matricule' => $this->doctorant->matricule,
-            'Équipe d\'accueil' => $this->doctorant->equipeAccueil?->sigle,
+            'Année universitaire' => AnneeUniversitaire::courante()?->libelle,
+            'Équipe d\'accueil' => $this->doctorant->equipeAccueil ? $this->doctorant->equipeAccueil->sigle.', '.$this->doctorant->equipeAccueil->nom : null,
+            'Sujet de thèse' => $this->doctorant->sujet_these,
+            'Directeur de thèse' => $this->doctorant->directeur_these,
             'Attestation d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
             'Fiche d\'évaluation' => $this->fiche ? 'N° '.$this->fiche->numero.' (jointe à cet e-mail)' : null,
             'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,

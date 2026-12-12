@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Paiement;
+use App\Support\GabaritActe;
 use App\Support\SituationFinanciere;
 use App\Support\TableauCourriel;
 use Illuminate\Support\HtmlString;
@@ -43,8 +44,12 @@ class PaiementRecu extends NotificationPlateforme
         $reste = $this->paiement->reste_apres ?? SituationFinanciere::pour($this->paiement->doctorant)['reste'];
 
         return [
-            'Date du versement' => $this->paiement->date_paiement->format('d/m/Y'),
-            'Mode' => $this->paiement->mode->libelle(),
+            'N° de reçu' => $this->paiement->numero_recu,
+            'Montant versé' => self::ar($this->paiement->montant),
+            'Pour' => $this->paiement->loadMissing('imputations.frais')->imputations->map(fn ($imputation) => $imputation->frais?->libelle)->filter()->unique()->implode(', '),
+            'Date du versement' => GabaritActe::dateLongue($this->paiement->date_paiement),
+            'Mode' => $this->paiement->mode->libelle().($this->paiement->reference ? ', réf. '.$this->paiement->reference : ''),
+            'Matricule' => $this->paiement->doctorant->matricule,
             'Reste à payer' => $reste > 0 ? self::ar($reste) : 'Rien, vous êtes à jour',
         ];
     }

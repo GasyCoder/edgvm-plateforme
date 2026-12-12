@@ -21,6 +21,10 @@ interface Reglages {
   ecole_ministere: string
   ecole_arrete: string
   ecole_description: string
+  ecole_contact_email: string
+  ecole_contact_telephone: string
+  ecole_adresse: string
+  ecole_site: string
   ministere_localisation: string
   ministere_domaine: string
   ministere_mention: string
@@ -40,6 +44,7 @@ const api = useApi()
 const { application, charger } = useApplication()
 const formulaire = reactive<Omit<Reglages, 'logos'>>({
   app_nom: '', app_sous_titre: '', ecole_nom: '', ecole_universite: '', ecole_ministere: '', ecole_arrete: '', ecole_description: '',
+  ecole_contact_email: '', ecole_contact_telephone: '', ecole_adresse: '', ecole_site: '',
   ministere_localisation: '', ministere_domaine: '', ministere_mention: '', ministere_type_formation: '',
   maintenance_message: '', signataire_nom: '', signataire_grade: '', signataire_titre: '', indexation: false, maintenance_active: false, theme: 'clair', couleur: 'vert',
 })
@@ -158,6 +163,19 @@ const enTete = 'border-b border-gray-200 px-5 py-4'
         </ChampFormulaire>
         <ChampFormulaire libelle="Description de l'École" pour="ecole-description" :erreur="erreurs.ecole_description" aide="Présentation courte : mission, domaines, équipes." class="sm:col-span-2">
           <Textarea id="ecole-description" v-model="formulaire.ecole_description" rows="4" maxlength="3000" class="resize-y leading-relaxed" />
+        </ChampFormulaire>
+        <p class="text-sm text-slate-500 sm:col-span-2">Coordonnées écrites en bas de tous les e-mails. Les réponses des destinataires arrivent à l'e-mail de contact.</p>
+        <ChampFormulaire libelle="E-mail de contact" pour="ecole-email" :erreur="erreurs.ecole_contact_email">
+          <Input id="ecole-email" v-model="formulaire.ecole_contact_email" type="email" maxlength="190" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Téléphone" pour="ecole-telephone" :erreur="erreurs.ecole_contact_telephone">
+          <Input id="ecole-telephone" v-model="formulaire.ecole_contact_telephone" type="tel" maxlength="40" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Adresse" pour="ecole-adresse" :erreur="erreurs.ecole_adresse">
+          <Input id="ecole-adresse" v-model="formulaire.ecole_adresse" maxlength="190" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Site web" pour="ecole-site" :erreur="erreurs.ecole_site">
+          <Input id="ecole-site" v-model="formulaire.ecole_site" type="url" maxlength="190" />
         </ChampFormulaire>
       </div>
     </section>

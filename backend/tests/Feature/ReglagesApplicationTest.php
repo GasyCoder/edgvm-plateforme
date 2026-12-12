@@ -37,8 +37,10 @@ it('gives the public settings without login and the full settings to the school 
 it('saves the name, the school, the director with grade and the appearance', function (): void {
     $this->actingAs(superAdmin())->postJson(route('reglages-application.update'), reglagesApplication([
         'app_nom' => 'EDGVM Scolarité', 'ecole_arrete' => 'Décret N° 2026-001 du 2 janvier 2026.', 'ecole_description' => "L'École forme des docteurs.",
+        'ecole_contact_email' => 'scolarite@exemple.mg', 'ecole_contact_telephone' => '+261 34 00 000 01', 'ecole_adresse' => 'Ambondrona', 'ecole_site' => 'https://exemple.mg',
         'signataire_nom' => 'RAKOTO  Jean', 'signataire_grade' => 'Professeur', 'theme' => 'sombre', 'couleur' => 'bleu',
-    ]))->assertOk()->assertJsonPath('data.app_nom', 'EDGVM Scolarité')->assertJsonPath('data.theme', 'sombre');
+    ]))->assertOk()->assertJsonPath('data.app_nom', 'EDGVM Scolarité')->assertJsonPath('data.theme', 'sombre')
+        ->assertJsonPath('data.ecole_contact_email', 'scolarite@exemple.mg')->assertJsonPath('data.ecole_adresse', 'Ambondrona');
 
     expect(ReglagesApplication::directeurAvecGrade())->toBe('Professeur RAKOTO Jean')
         ->and(ReglagesApplication::public()['apparence'])->toBe(['theme' => 'sombre', 'couleur' => 'bleu'])
@@ -54,6 +56,8 @@ it('validates the settings', function (array $valeurs, string $champ): void {
 })->with([
     'nom vide' => [['app_nom' => ''], 'app_nom'],
     'directeur vide' => [['signataire_nom' => ''], 'signataire_nom'],
+    'e-mail de contact faux' => [['ecole_contact_email' => 'contact'], 'ecole_contact_email'],
+    'site sans adresse' => [['ecole_site' => 'javascript:alert(1)'], 'ecole_site'],
     'thème inconnu' => [['theme' => 'rose'], 'theme'],
     'couleur inconnue' => [['couleur' => 'fuchsia'], 'couleur'],
     'maintenance sans message' => [['maintenance_active' => true, 'maintenance_message' => ''], 'maintenance_message'],

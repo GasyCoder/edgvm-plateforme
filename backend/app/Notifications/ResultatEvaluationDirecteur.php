@@ -5,8 +5,8 @@ namespace App\Notifications;
 use App\Models\Acte;
 use App\Models\ProcesVerbal;
 use App\Models\User;
+use App\Support\Courriel;
 use App\Support\GabaritActe;
-use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -57,11 +57,7 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $nom = ReglagesApplication::nomPourCourriels();
-
-        $courriel = (new MailMessage)
-            ->subject('Résultat d\'évaluation de '.$this->pv->doctorant->nomComplet().', '.$nom)
-            ->greeting('Bonjour '.$this->directeur.',')
+        $courriel = Courriel::message('Résultat d\'évaluation de '.$this->pv->doctorant->nomComplet(), 'Bonjour '.$this->directeur.',')
             ->line(TableauCourriel::phrase(
                 'Pour information, voici le résultat de l\'évaluation du :date de :doctorant, dont vous dirigez la thèse. '.ResultatEvaluation::piecesJointes($this->fiche, $this->lettre, 'Sa'),
                 ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'doctorant' => $this->pv->doctorant->nomComplet()],
@@ -73,9 +69,9 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
         ResultatEvaluation::joindre($courriel, $this->pv, $this->fiche, $this->lettre);
 
         if ($notifiable instanceof User && $notifiable->actif) {
-            $courriel->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').'/doctorants/'.$this->pv->doctorant->uuid);
+            $courriel->action('Voir sur la plateforme', Courriel::lien('/doctorants/'.$this->pv->doctorant->uuid));
         }
 
-        return $courriel->salutation("L'équipe de l'{$nom}");
+        return $courriel;
     }
 }

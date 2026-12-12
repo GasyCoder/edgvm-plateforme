@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\RoleIntervenant;
 use App\Enums\TypeSeance;
 use App\Models\Passage;
+use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\TableauCourriel;
 use Illuminate\Support\HtmlString;
@@ -32,23 +33,23 @@ class ConvocationPassage extends NotificationPlateforme
             .(($j = $this->jury()) ? ' Jury : '.$j.'.' : '');
     }
 
+    protected function objetCourriel(): string
+    {
+        return $this->titre().', '.GabaritActe::dateLongue($this->passage->debut).' à '.$this->passage->debut->format('H:i');
+    }
+
     protected function introductionCourriel(): HtmlString
     {
-        $seance = $this->passage->seance;
+        $objet = match ($this->passage->seance->type) {
+            TypeSeance::Soutenance => 'pour soutenir votre thèse',
+            TypeSeance::PresentationProjet => 'pour présenter votre projet de thèse',
+            default => 'pour présenter vos travaux',
+        };
 
-        $objet = $seance->type === TypeSeance::Soutenance ? 'pour soutenir votre thèse' : 'pour présenter vos travaux';
-
-        return TableauCourriel::phrase(
-            $seance->lieu
-                ? 'Vous êtes convoqué(e) à la séance :seance le :date, de :horaire, :lieu, '.$objet.'.'
-                : 'Vous êtes convoqué(e) à la séance :seance le :date, de :horaire, '.$objet.'.',
-            [
-                'seance' => $seance->intitule(),
-                'date' => GabaritActe::dateLongue($this->passage->debut),
-                'horaire' => $this->passage->debut->format('H:i').' à '.$this->passage->fin->format('H:i'),
-                'lieu' => $seance->lieu,
-            ],
-        );
+        return TableauCourriel::phrase('Vous êtes convoqué(e) le :date à :heure, '.$objet.'. Voici les informations de votre passage.', [
+            'date' => GabaritActe::dateLongue($this->passage->debut),
+            'heure' => $this->passage->debut->format('H:i'),
+        ]);
     }
 
     /**
@@ -56,11 +57,25 @@ class ConvocationPassage extends NotificationPlateforme
      */
     protected function detailsCourriel(): array
     {
+        $seance = $this->passage->seance;
+        $doctorant = $this->passage->doctorant;
+        $candidat = $seance->pourCandidats();
+
         return [
-            'Sujet présenté' => $this->passage->sujet ?? $this->passage->doctorant->sujet_these,
+            'Séance' => $seance->intitule(),
+            'Date' => Courriel::date($this->passage->debut),
+            'Horaire' => $this->passage->debut->format('H:i').' à '.$this->passage->fin->format('H:i').' ('.(int) $this->passage->debut->diffInMinutes($this->passage->fin).' minutes)',
+            'Lieu' => $seance->lieu ?: 'Précisé par la scolarité',
+            $candidat ? 'N° de candidature' : 'Matricule' => $doctorant->matricule,
+            $candidat ? 'Projet présenté' : 'Sujet présenté' => $this->passage->sujet ?: $doctorant->sujet_these,
             'Modération' => $this->passage->nomsIntervenants([RoleIntervenant::Moderateur]),
             'Jury' => $this->jury(),
         ];
+    }
+
+    protected function suiteCourriel(): string
+    {
+        return 'En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.';
     }
 
     /** Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle. */

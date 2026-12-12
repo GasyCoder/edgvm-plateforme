@@ -15,7 +15,7 @@
 <td valign="middle" style="padding-right: 12px;"><img src="{{ $base.$application['logos']['edgvm'] }}" class="logo" width="52" height="52" alt="{{ $application['nom'] }}"></td>
 <td valign="middle">
 <span class="header-nom">{{ $application['nom'] }}</span><br>
-<span class="header-ecole-nom">{{ $application['ecole'] }}</span>
+<span class="header-ecole-nom">{{ $application['ecole'] }}<br>{{ $application['universite'] }}</span>
 </td>
 </tr>
 </table>

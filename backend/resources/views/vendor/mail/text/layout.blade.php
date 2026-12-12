@@ -1,9 +1,5 @@
-{!! strip_tags($header ?? '') !!}
+{!! \App\Support\Courriel::enTexte((string) ($header ?? '')) !!}
 
-{!! strip_tags($slot) !!}
-@isset($subcopy)
+{!! \App\Support\Courriel::enTexte((string) $slot) !!}
 
-{!! strip_tags($subcopy) !!}
-@endisset
-
-{!! strip_tags($footer ?? '') !!}
+{!! \App\Support\Courriel::enTexte((string) ($footer ?? '')) !!}

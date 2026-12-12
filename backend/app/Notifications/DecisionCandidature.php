@@ -62,6 +62,9 @@ class DecisionCandidature extends NotificationPlateforme
         $avis = $this->passage->avis_projet?->libelle();
 
         return [
+            'N° de candidature' => $this->passage->doctorant->matricule,
+            'Projet présenté' => $this->passage->sujet ?: $this->passage->doctorant->sujet_these,
+            'Décision du jury' => $this->passage->decision?->libelle(),
             'Évaluation du projet de thèse' => $avis ? "{$avis} (pertinence, originalité et faisabilité du projet)" : null,
             'Remarques et recommandations' => $this->passage->remarques_projet,
             'Remarques générales du jury' => $this->passage->decision_observation,

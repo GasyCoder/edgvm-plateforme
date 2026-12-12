@@ -5,8 +5,8 @@ namespace App\Notifications;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\User;
+use App\Support\Courriel;
 use App\Support\GabaritActe;
-use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -62,18 +62,15 @@ class TransmissionLivreCommission extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $doctorant = $this->doctorant->loadMissing('equipeAccueil');
-        $nom = ReglagesApplication::nomPourCourriels();
-
-        $message = (new MailMessage)
-            ->subject($this->titre().', '.$nom)
-            ->greeting('Bonjour '.$this->membre->nomAvecTitre().',')
+        $message = Courriel::message($this->titre(), 'Bonjour '.$this->membre->nomAvecTitre().',')
             ->line(TableauCourriel::phrase(
                 'Vous êtes membre de la commission de lecture de la thèse de :doctorant. Son livre a été déposé à la scolarité le :date.',
                 ['doctorant' => $doctorant->nomComplet(), 'date' => GabaritActe::dateLongue($doctorant->livre_depose_le)],
             ))
             ->line(TableauCourriel::details([
-                'Sujet' => $doctorant->sujet_these,
-                'Équipe d\'accueil' => $doctorant->equipeAccueil?->sigle,
+                'Doctorant' => $doctorant->nomComplet(),
+                'Sujet de thèse' => $doctorant->sujet_these,
+                'Équipe d\'accueil' => $doctorant->equipeAccueil ? $doctorant->equipeAccueil->sigle.', '.$doctorant->equipeAccueil->nom : null,
                 'Directeur de thèse' => $doctorant->directeur_these,
             ]));
 
@@ -82,7 +79,6 @@ class TransmissionLivreCommission extends Notification implements ShouldQueue
         }
 
         return $message
-            ->line('Merci de prendre contact avec la scolarité pour la lecture du livre et la date de la commission.')
-            ->salutation("L'équipe de l'{$nom}");
+            ->line('Merci de prendre contact avec la scolarité pour la lecture du livre et la date de la commission.');
     }
 }

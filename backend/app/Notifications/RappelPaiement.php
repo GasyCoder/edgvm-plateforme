@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Support\GabaritActe;
 use Carbon\CarbonInterface;
 
 /** Au doctorant en retard (au plus une fois par semaine), ou envoyé à la main depuis la situation des paiements. */
@@ -26,6 +27,32 @@ class RappelPaiement extends NotificationPlateforme
         return 'Il vous reste '.self::ar($this->reste).' à payer'
             .($this->prochaineEcheance ? ', prochaine échéance le '.$this->prochaineEcheance->locale('fr')->translatedFormat('d F Y') : '')
             .'. Vous pouvez régler en un ou plusieurs versements auprès de la scolarité de l\'École.';
+    }
+
+    protected function introductionCourriel(): string
+    {
+        return $this->enRetard > 0
+            ? 'Sauf erreur de notre part, une partie de vos frais a dépassé son échéance. Merci de régulariser votre situation.'
+            : 'Voici le point sur vos frais de l\'année. Merci de penser à la prochaine échéance.';
+    }
+
+    /**
+     * @return array<string, ?string>
+     */
+    protected function detailsCourriel(): array
+    {
+        return [
+            'Échéance dépassée' => $this->enRetard > 0 ? self::ar($this->enRetard) : null,
+            'Reste total à payer' => self::ar($this->reste),
+            'Prochaine échéance' => $this->prochaineEcheance ? GabaritActe::dateLongue($this->prochaineEcheance) : null,
+            'Matricule' => $this->destinataire?->doctorant?->matricule,
+            'Situation au' => GabaritActe::dateLongue(now()),
+        ];
+    }
+
+    protected function suiteCourriel(): string
+    {
+        return 'Vous pouvez régler en un ou plusieurs versements auprès de la scolarité de l\'École. Si vous avez déjà payé, répondez à ce message avec votre justificatif.';
     }
 
     protected function lien(): string

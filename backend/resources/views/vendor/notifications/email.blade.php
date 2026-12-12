@@ -1,10 +1,10 @@
 <x-mail::message>
-{{-- Salutation d'ouverture --}}
-@if (! empty($greeting))
-# {{ $greeting }}
-@else
-# Bonjour,
-@endif
+{{-- Titre, puis salutation --}}
+@isset($titre)
+<h1 class="titre">{{ $titre }}</h1>
+@endisset
+
+{{ $greeting ?: 'Bonjour,' }}
 
 {{-- Texte --}}
 @foreach ($introLines as $line)
@@ -30,7 +30,8 @@
 {{ $salutation }}
 @else
 Cordialement,<br>
-{{ \App\Support\ReglagesApplication::texte('app.nom') }}
+**La scolarité**<br>
+{{ \App\Support\ReglagesApplication::texte('ecole.nom') }}
 @endif
 
 {{-- Lien de secours --}}

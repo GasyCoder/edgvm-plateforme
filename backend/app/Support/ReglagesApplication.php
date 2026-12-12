@@ -19,6 +19,11 @@ class ReglagesApplication
         'ecole.ministere' => "MINISTERE DE L'ENSEIGNEMENT SUPERIEUR ET DE LA RECHERCHE SCIENTIFIQUE",
         'ecole.arrete' => "Arrêté d'habilitation N° 12259-2022-MESupRES du 29 Avril 2022.",
         'ecole.description' => '',
+        /* Coordonnées publiques de l'École : pied des e-mails, réponses des destinataires */
+        'ecole.contact_email' => 'contact@edgvm.mahajanga-univ.mg',
+        'ecole.contact_telephone' => '+261 32 42 887 65',
+        'ecole.adresse' => "Campus d'Ambondrona, Mahajanga, Madagascar",
+        'ecole.site' => 'https://edgvm.mahajanga-univ.mg',
         /* En-tête de la liste du Ministère (canevas annuel) */
         'ministere.localisation' => 'Mahajanga',
         'ministere.domaine' => "(STECH) Science et Technologie, Sciences Sociales et Sciences de l'Homme",

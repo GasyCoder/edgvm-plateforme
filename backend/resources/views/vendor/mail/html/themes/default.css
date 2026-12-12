@@ -49,6 +49,13 @@ h1 {
     text-align: left;
 }
 
+h1.titre {
+    color: #14563f;
+    font-size: 21px;
+    line-height: 1.35;
+    margin-bottom: 18px;
+}
+
 h2 {
     color: #14563f;
     font-size: 16px;
@@ -199,18 +206,19 @@ img {
 }
 
 .footer p {
-    color: #8a968f;
+    color: #6b7a72;
     font-size: 12px;
-    line-height: 1.5em;
-    text-align: center;
+    line-height: 1.6em;
+    margin: 0 0 10px;
+    text-align: left;
 }
 
 .footer p strong {
-    color: #55625b;
+    color: #33413a;
 }
 
 .footer a {
-    color: #8a968f;
+    color: #1d6049;
     text-decoration: underline;
 }
 
@@ -299,7 +307,7 @@ img {
 /* Encadré (informations importantes) */
 
 .panel {
-    border-left: #14563f solid 3px;
+    border: 1px solid #d9dfdc;
     margin: 21px 0;
 }
 

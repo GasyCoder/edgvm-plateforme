@@ -136,6 +136,8 @@ Règles métier :
 Canaux : plateforme (base de données), e-mail, SMS, WhatsApp. Voir le skill `edgvm-notifications`.
 Les numéros sont en E.164. SMS et WhatsApp passent par des canaux maison derrière une interface, avec un pilote `log` en local et dans les tests (aucun envoi réel hors production).
 
+E-mails : toute notification part de `App\Support\Courriel::message()` (objet suivi de « EDGVM », titre, réponse vers le contact de l'École) et du gabarit `resources/views/vendor/mail` (logos, coordonnées, version texte). Les coordonnées viennent de Paramètres > Application (`ecole.contact_email`, `ecole.contact_telephone`, `ecole.adresse`, `ecole.site`) : jamais en dur. Un e-mail donne les faits précis (date, heure, lieu, montant, échéance) et une seule action.
+
 ## Créer mon accès (activation par code)
 
 - Page publique `/creer-mon-acces` (lien depuis la connexion). Un doctorant ou membre d'équipe déjà enregistré, actif et jamais connecté saisit son e-mail ou son numéro : code à 4 chiffres par e-mail ou par WhatsApp (`CodeActivation`, envoyé sans file d'attente), puis mot de passe, puis connexion (`ActivationCompteController`).
@@ -172,6 +174,7 @@ Les numéros sont en E.164. SMS et WhatsApp passent par des canaux maison derri�
 - `App\Support\Disponibilites` : une personne ou un doctorant ne peut pas être à deux passages qui se chevauchent (toutes séances non annulées). Toute affectation, modification d'horaire ou replanification passe par ce contrôle ; en cas de conflit, rien n'est enregistré.
 - Paiement : si `exige_paiement_solde`, un doctorant dont le reste à payer est supérieur à 0 ne peut pas être programmé (`Seance::raisonInadmissible`).
 - Convocations (`SeanceController::convoquer`) : `ConvocationPassage` au doctorant (cloche et e-mail), `ConvocationIntervenant` à chaque modérateur ou jury (e-mail ; cloche aussi si un compte a la même adresse).
+- Fiche de programme (`App\Support\ProgrammeSeance`, vue `seances/programme.blade.php`, route `/telechargements/seances/{id}/programme.{pdf|xlsx}`, `SeancePolicy::programme`) : PDF A4 paysage et Excel tirés des passages placés. Administration : programme complet ; membre d'équipe : extrait limité à `Seance::passagesVisiblesPour()` ; jamais un doctorant. « Programme provisoire » tant que la séance est en brouillon, « À désigner » sans modérateur ou jury.
 - Modes d'envoi : `intelligent` (par défaut : jamais convoqués, ou modifiés depuis l'envoi d'après `passages.convocation_empreinte`), `tous`, `passages` (un ou plusieurs). Un modérateur ou jury reçoit toujours la liste complète de ses passages dans la séance.
 
 ## Soutenances de thèse

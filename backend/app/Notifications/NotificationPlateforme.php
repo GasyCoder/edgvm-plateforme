@@ -3,7 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\User;
-use App\Support\ReglagesApplication;
+use App\Support\Courriel;
 use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -25,6 +25,9 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
     /** Bouton « Voir sur la plateforme » dans l'e-mail (pas pour qui n'y a pas encore accès) */
     protected bool $avecBouton = true;
 
+    /** Personne à qui l'e-mail est en train d'être écrit */
+    protected ?User $destinataire = null;
+
     abstract protected function titre(): string;
 
     abstract protected function message(): string;
@@ -32,6 +35,14 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
     abstract protected function lien(): string;
 
     abstract protected function categorie(): string;
+
+    /**
+     * Objet de l'e-mail, quand il peut en dire plus que le titre (une date, un numéro).
+     */
+    protected function objetCourriel(): string
+    {
+        return $this->titre();
+    }
 
     /**
      * Phrase d'introduction de l'e-mail (par défaut, le message de la cloche).
@@ -49,6 +60,14 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
     protected function detailsCourriel(): array
     {
         return [];
+    }
+
+    /**
+     * Ce qu'il reste à faire, sous les détails, facultatif.
+     */
+    protected function suiteCourriel(): ?string
+    {
+        return null;
     }
 
     /**
@@ -77,23 +96,25 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
 
     public function toMail(User $notifiable): MailMessage
     {
-        $nom = ReglagesApplication::nomPourCourriels();
+        $this->destinataire = $notifiable;
 
-        $courriel = (new MailMessage)
-            ->subject($this->titre().', '.$nom)
-            ->greeting('Bonjour '.$notifiable->name.',')
+        $courriel = Courriel::message($this->objetCourriel(), 'Bonjour '.$notifiable->name.',', $this->titre())
             ->line($this->introductionCourriel());
 
         if ($details = array_filter($this->detailsCourriel(), fn (?string $valeur) => filled($valeur))) {
             $courriel->line(TableauCourriel::details($details));
         }
 
-        /* Un candidat n'a pas encore accès à la plateforme : pas de bouton vers une page qu'il ne peut pas ouvrir */
-        if ($this->avecBouton && $notifiable->actif) {
-            $courriel->action('Voir sur la plateforme', rtrim((string) config('app.frontend_url'), '/').$this->lien());
+        if (filled($suite = $this->suiteCourriel())) {
+            $courriel->line($suite);
         }
 
-        return $courriel->salutation("L'équipe de l'{$nom}");
+        /* Un candidat n'a pas encore accès à la plateforme : pas de bouton vers une page qu'il ne peut pas ouvrir */
+        if ($this->avecBouton && $notifiable->actif) {
+            $courriel->action('Voir sur la plateforme', Courriel::lien($this->lien()));
+        }
+
+        return $courriel;
     }
 
     protected static function ar(int $montant): string

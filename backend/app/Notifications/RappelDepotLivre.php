@@ -21,6 +21,26 @@ class RappelDepotLivre extends NotificationPlateforme
             .'Merci de le déposer auprès de la scolarité de l\'École : il est exigé avant de programmer votre soutenance.';
     }
 
+    /**
+     * @return array<string, ?string>
+     */
+    protected function detailsCourriel(): array
+    {
+        $doctorant = $this->destinataire?->doctorant?->loadMissing('equipeAccueil');
+
+        return [
+            'Matricule' => $doctorant?->matricule,
+            'Sujet de thèse' => $doctorant?->sujet_these,
+            'Directeur de thèse' => $doctorant?->directeur_these,
+            'Équipe d\'accueil' => $doctorant?->equipeAccueil?->nom,
+        ];
+    }
+
+    protected function suiteCourriel(): string
+    {
+        return 'Après le dépôt, une commission de lecture examine votre livre. Si vous rencontrez une difficulté, répondez à ce message.';
+    }
+
     protected function lien(): string
     {
         return '/';

@@ -8,14 +8,17 @@ use App\Models\EquipeAccueil;
 use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\ProgrammeDoctoral;
+use App\Models\User;
 use App\Notifications\Canaux\Contrats\EnvoiWhatsApp;
 use App\Notifications\Canaux\Pilotes\WhatsAppJournal;
 use App\Notifications\Canaux\Pilotes\WhatsAppMeta;
+use App\Support\Courriel;
 use App\Support\SiteVitrine;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -39,6 +42,14 @@ class AppServiceProvider extends ServiceProvider
         // Les liens de mot de passe ouvrent l'interface Nuxt, pas une page Laravel.
         ResetPassword::createUrlUsing(fn ($user, string $token): string => config('app.frontend_url')
             .'/mot-de-passe/'.$token.'?email='.urlencode($user->getEmailForPasswordReset()));
+
+        ResetPassword::toMailUsing(function (User $user, string $jeton): MailMessage {
+            return Courriel::message('Nouveau mot de passe', 'Bonjour '.$user->name.',')
+                ->line('Vous avez demandé un nouveau mot de passe pour votre compte '.$user->email.'.')
+                ->action('Choisir un nouveau mot de passe', call_user_func(ResetPassword::$createUrlCallback, $user, $jeton))
+                ->line('Ce lien est valable '.config('auth.passwords.users.expire').' minutes et ne sert qu\'une fois.')
+                ->line('Si vous n\'avez rien demandé, ignorez ce message : votre mot de passe actuel reste valable.');
+        });
 
         // Ce que le site vitrine publie (équipes, programmes, membres, annuaire, effectifs) : il est prévenu à chaque changement.
         foreach ([EquipeAccueil::class, ProgrammeDoctoral::class, MembreEquipe::class, Doctorant::class, Inscription::class] as $modele) {
