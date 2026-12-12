@@ -32,21 +32,21 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
   <div>
     <AppTitre icone="paiements" titre="Mes paiements" texte="Vos frais, vos versements et vos reçus." />
 
-    <div v-if="status === 'pending' && !finances" class="grid gap-5" aria-busy="true"><Skeleton class="h-48 rounded-2xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-56 rounded-2xl" /></div>
+    <div v-if="status === 'pending' && !finances" class="grid gap-5" aria-busy="true"><Skeleton class="h-48 rounded-xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-56 rounded-xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
 
     <div v-else-if="finances && situation" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
       <div class="grid gap-5 lg:sticky lg:top-24">
         <!-- Solde -->
-        <section class="carte-app p-5 sm:p-6" aria-label="Solde">
+        <section class="carte-app bord-gauche p-4 sm:p-5" :class="situation.en_retard ? 'etat-alerte' : situation.reste ? 'etat-attention' : 'etat-positif'" aria-label="Solde">
           <div class="flex items-center justify-between gap-3">
             <p class="text-sm text-slate-500">Reste à payer</p>
             <span class="rounded-full px-3 py-1 text-xs font-medium" :class="situation.en_retard ? 'bg-red-50 text-destructive' : situation.reste ? 'bg-gray-100 text-slate-600' : 'bg-leaf-50 text-leaf-600'">{{ situation.statut_libelle }}</span>
           </div>
-          <p class="mt-1 text-3xl font-semibold leading-tight tabular-nums text-slate-800">{{ formaterMontant(situation.reste) }}</p>
+          <p class="mt-1 text-2xl font-semibold leading-tight tabular-nums text-slate-800">{{ formaterMontant(situation.reste) }}</p>
           <p v-if="situation.en_retard" class="mt-1 text-sm font-medium text-destructive">dont {{ formaterMontant(situation.en_retard) }} en retard</p>
           <template v-if="situation.du">
-            <div class="mt-5 h-1.5 overflow-hidden rounded-full bg-gray-200" role="progressbar" :aria-valuenow="part" aria-valuemin="0" aria-valuemax="100" aria-label="Part déjà payée">
+            <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-gray-200" role="progressbar" :aria-valuenow="part" aria-valuemin="0" aria-valuemax="100" aria-label="Part déjà payée">
               <div class="h-full rounded-full bg-brand-600" :style="{ width: `${part}%` }" />
             </div>
             <div class="mt-2 flex flex-wrap justify-between gap-x-3 text-[0.8rem] tabular-nums text-slate-500">

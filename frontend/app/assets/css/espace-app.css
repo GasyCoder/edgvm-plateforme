@@ -8,10 +8,52 @@
     font-size: max(100%, min(69% + 0.36vw, 160%));
 }
 
+/*
+ * Bords de couleur : à gauche, l'état d'un élément (à venir, réglé, à surveiller, en retard) ; en bas, les menus de l'accueil.
+ * Les repères d'une carte sont séparés par un simple filet à droite.
+ */
+.etat-neutre {
+    --etat: var(--color-gray-300);
+}
+
+.etat-marque {
+    --etat: var(--color-brand-600);
+}
+
+.etat-positif {
+    --etat: var(--color-leaf-400);
+}
+
+.etat-attention {
+    --etat: var(--color-sun-400);
+}
+
+.etat-alerte {
+    --etat: var(--destructive);
+}
+
+.bord-gauche {
+    background-image: linear-gradient(var(--etat), var(--etat));
+    background-position: left;
+    background-repeat: no-repeat;
+    background-size: 4px 100%;
+}
+
+.bord-bas {
+    background-image: linear-gradient(var(--etat), var(--etat));
+    background-position: bottom;
+    background-repeat: no-repeat;
+    background-size: 100% 3px;
+}
+
+.icone-app {
+    filter: drop-shadow(0 1px 2px rgb(15 23 42 / 0.16));
+}
+
 .carte-app {
-    background: var(--color-white);
+    background-color: var(--color-white);
     border: 1px solid var(--color-gray-200);
-    border-radius: 1rem;
+    border-radius: 0.75rem;
 }
 
 .carte-lien {
@@ -20,7 +62,7 @@
 
 .carte-lien:hover {
     border-color: var(--color-brand-300);
-    background: color-mix(in oklab, var(--color-brand-50) 45%, var(--color-white));
+    background-color: color-mix(in oklab, var(--color-brand-50) 45%, var(--color-white));
 }
 
 /* Filet en retrait entre les lignes, sauf après la dernière */
@@ -50,7 +92,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(5rem, 1fr));
     gap: 0.625rem;
-    max-height: 31.25rem;
+    max-height: 23.75rem;
 }
 
 .tuile-app {
@@ -59,12 +101,12 @@
     justify-content: space-between;
     gap: 0.25rem;
     overflow: hidden;
-    padding: 0.75rem 0.875rem;
+    padding: 0.625rem 0.75rem 0.75rem;
 }
 
 .tuile-icone {
-    width: 2rem;
-    height: 2rem;
+    width: 2.5rem;
+    height: 2.5rem;
 }
 
 .accueil-identite,
@@ -131,7 +173,7 @@
     .accueil-menus {
         grid-template-columns: repeat(3, minmax(0, 1fr));
         grid-template-rows: repeat(2, minmax(4.25rem, 1fr));
-        max-height: 28rem;
+        max-height: 16.5rem;
     }
 
     .page-accueil {
@@ -168,9 +210,9 @@
     }
 
     .accueil {
-        grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
+        grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
         grid-template-rows: auto auto minmax(0, 1fr);
-        gap: 1rem 1.25rem;
+        gap: 1rem;
     }
 
     .accueil > header {
@@ -180,9 +222,10 @@
     .accueil-menus {
         grid-column: 1;
         grid-row: 2 / 4;
-        grid-template-rows: repeat(2, minmax(8rem, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(5.5rem, 1fr));
         gap: 1rem;
-        max-height: 35rem;
+        max-height: 23rem;
     }
 
     .accueil-identite {
@@ -197,12 +240,20 @@
     }
 
     .tuile-app {
-        padding: 1.125rem 1.25rem;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 1rem;
+        padding: 0.875rem 1rem 1rem;
     }
 
     .tuile-icone {
-        width: 2.75rem;
-        height: 2.75rem;
+        width: 3.25rem;
+        height: 3.25rem;
+    }
+
+    .accueil-detail {
+        display: block;
     }
 
     /* Petit portable : la carte d'identité se réduit au nom */
@@ -211,20 +262,13 @@
             display: none;
         }
     }
+}
 
-    @media (min-height: 700px) {
-        .tuile-app {
-            padding: 1.5rem;
-        }
-
-        .tuile-icone {
-            width: 3.25rem;
-            height: 3.25rem;
-        }
-
-        .accueil-detail {
-            display: block;
-        }
+@media (min-width: 1280px) {
+    .accueil-menus {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: repeat(2, minmax(6rem, 1fr));
+        max-height: 16rem;
     }
 }
 
@@ -235,7 +279,7 @@
 /* Cartes, champs et boutons des composants communs */
 .espace-app [data-slot='card'] {
     border: 1px solid var(--color-gray-200);
-    border-radius: 1rem;
+    border-radius: 0.75rem;
     box-shadow: none;
 }
 

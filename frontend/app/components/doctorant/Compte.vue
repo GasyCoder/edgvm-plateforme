@@ -110,7 +110,7 @@ async function changer() {
             <ChampFormulaire libelle="Confirmer le nouveau mot de passe" pour="confirmation">
               <ChampMotDePasse id="confirmation" v-model="formulaire.password_confirmation" autocomplete="new-password" />
             </ChampFormulaire>
-            <div class="rounded-2xl bg-gray-50 px-4 py-3"><ReglesMotDePasse :mot-de-passe="formulaire.password" :confirmation="formulaire.password_confirmation" /></div>
+            <div class="rounded-xl bg-gray-50 px-4 py-3"><ReglesMotDePasse :mot-de-passe="formulaire.password" :confirmation="formulaire.password_confirmation" /></div>
             <Button type="submit" class="h-12 text-base" :disabled="envoi || !pret"><Loader2 v-if="envoi" class="animate-spin" /> Changer le mot de passe</Button>
           </form>
         </template>

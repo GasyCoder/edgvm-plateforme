@@ -15,12 +15,14 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
 <template>
   <div class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
     <div class="grid gap-5">
-      <section class="carte-app flex flex-col items-center px-6 pb-6 pt-7 text-center">
-        <AppIcone nom="seances" :date="seance.date" class="size-20" />
-        <p class="mt-4 text-sm font-semibold text-brand-700">{{ seance.type_libelle }}</p>
-        <h1 class="mt-0.5 text-xl font-semibold leading-snug text-slate-800 sm:text-2xl">{{ seance.titre }}</h1>
-        <span v-if="seance.statut === 'annulee'" class="mt-3 rounded-full bg-red-50 px-3.5 py-1 text-sm font-semibold text-destructive">Séance annulée</span>
-        <span v-else class="mt-3 rounded-full px-3.5 py-1 text-sm font-semibold" :class="passee ? 'bg-gray-100 text-slate-600' : 'bg-brand-50 text-brand-800'">{{ formaterDelai(seance.date) }}</span>
+      <section class="carte-app bord-gauche flex items-start gap-4 p-4 sm:p-5" :class="seance.statut === 'annulee' ? 'etat-alerte' : passee ? 'etat-neutre' : 'etat-marque'">
+        <AppIcone nom="seances" :date="seance.date" class="size-14" />
+        <div class="min-w-0 flex-1">
+          <p class="text-sm font-medium text-brand-700">{{ seance.type_libelle }}</p>
+          <h1 class="text-lg font-semibold leading-snug text-slate-800">{{ seance.titre }}</h1>
+          <span v-if="seance.statut === 'annulee'" class="mt-2 inline-block rounded-full bg-red-50 px-3 py-0.5 text-[0.8rem] font-medium text-destructive">Séance annulée</span>
+          <span v-else class="mt-2 inline-block rounded-full px-3 py-0.5 text-[0.8rem] font-medium" :class="passee ? 'bg-gray-100 text-slate-600' : 'bg-brand-50 text-brand-800'">{{ formaterDelai(seance.date) }}</span>
+        </div>
       </section>
 
       <AppGroupe>
@@ -37,23 +39,23 @@ const passee = computed(() => props.seance.date < new Date().toLocaleDateString(
         <p class="mt-1.5 whitespace-pre-line text-[0.95rem] leading-relaxed text-slate-600">{{ seance.description }}</p>
       </section>
 
-      <article v-for="passage in passages" :key="passage.id" class="carte-app overflow-hidden">
-        <div class="flex items-center gap-3.5 p-5">
+      <article v-for="passage in passages" :key="passage.id" class="carte-app overflow-hidden" :class="estLeMien(passage) ? 'bord-gauche etat-marque' : ''">
+        <div class="flex items-center gap-3.5 p-4 sm:px-5">
           <AvatarCompte :nom="passage.doctorant.nom_complet" :photo-url="passage.doctorant.photo_url" class="size-12 text-sm" />
           <div class="min-w-0 flex-1">
             <h2 class="text-base font-semibold leading-snug text-slate-800">{{ estLeMien(passage) ? 'Votre passage' : passage.doctorant.nom_complet }}</h2>
             <p class="text-[0.8rem] text-slate-500">{{ [`${passage.heure_debut} à ${passage.heure_fin}`, passage.doctorant.niveau, passage.doctorant.equipe].filter(Boolean).join(', ') }}</p>
           </div>
         </div>
-        <div v-if="passage.mention_libelle || passage.proces_verbal" class="-mt-1 px-5 pb-4">
+        <div v-if="passage.mention_libelle || passage.proces_verbal" class="-mt-1 px-4 pb-3 sm:px-5">
           <span v-if="passage.mention_libelle" class="inline-block rounded-full bg-leaf-50 px-3 py-1 text-[0.8rem] font-semibold text-leaf-600">Mention {{ passage.mention_libelle }}</span>
           <span v-if="passage.proces_verbal" class="inline-block rounded-full px-3 py-1 text-[0.8rem] font-semibold" :class="classeAvis(passage.proces_verbal.avis_comite)">{{ passage.proces_verbal.avis_comite_libelle }}</span>
         </div>
-        <div v-if="passage.sujet" class="border-t border-gray-200 px-5 py-4">
+        <div v-if="passage.sujet" class="border-t border-gray-200 px-4 py-3 sm:px-5">
           <p class="text-xs text-slate-500">Sujet</p>
           <p class="mt-0.5 text-[0.95rem] font-medium leading-relaxed text-slate-700">{{ passage.sujet }}</p>
         </div>
-        <div class="border-t border-gray-200 px-5 py-4">
+        <div class="border-t border-gray-200 px-4 py-3 sm:px-5">
           <p class="text-xs text-slate-500">{{ seance.est_soutenance ? 'Jury' : 'Modération et jury' }}</p>
           <ul v-if="passage.intervenants.length" class="mt-2 grid gap-3">
             <li v-for="i in passage.intervenants" :key="`${i.role}-${i.id}`" class="flex items-center gap-3">

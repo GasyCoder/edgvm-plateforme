@@ -19,7 +19,7 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
     <AppTitre icone="seances" titre="Mes séances" texte="Vos passages et les soutenances annoncées." />
     <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir' }, { valeur: 'passees', libelle: 'Passées' }]" libelle="Période" class="mb-5" />
 
-    <div v-if="status === 'pending'" class="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-2xl" /></div>
+    <div v-if="status === 'pending'" class="grid gap-3.5 md:grid-cols-2 xl:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
     <AppVide v-else-if="!data?.data.length" icone="seances" :titre="periode === 'a_venir' ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="periode === 'a_venir' ? 'Vous serez prévenu par e-mail et dans la cloche dès que votre passage est programmé.' : undefined" />
 
@@ -28,10 +28,10 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
         v-for="seance in data.data"
         :key="seance.id"
         :to="`/seances/${seance.id}`"
-        class="carte-app carte-lien flex items-start gap-4 p-4 sm:p-5"
-        :class="seance.statut === 'annulee' ? 'opacity-60' : ''"
+        class="carte-app carte-lien bord-gauche flex items-start gap-3.5 p-4"
+        :class="seance.statut === 'annulee' ? 'etat-alerte opacity-60' : periode === 'a_venir' ? 'etat-marque' : 'etat-neutre'"
       >
-        <AppIcone nom="seances" :date="seance.date" class="size-14" />
+        <AppIcone nom="seances" :date="seance.date" class="size-12" />
         <span class="min-w-0 flex-1">
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
             <span class="text-brand-700">{{ seance.type_libelle }}</span>

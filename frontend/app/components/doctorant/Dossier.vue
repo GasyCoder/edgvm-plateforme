@@ -76,13 +76,13 @@ const detailInscription = (i: Inscription) => [
   <div>
     <AppTitre icone="dossier" titre="Mon dossier" texte="Votre parcours à l'École doctorale." />
 
-    <div v-if="status === 'pending' && !doctorant" class="grid gap-5" aria-busy="true"><Skeleton class="h-52 rounded-2xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-60 rounded-2xl" /></div>
+    <div v-if="status === 'pending' && !doctorant" class="grid gap-5" aria-busy="true"><Skeleton class="h-52 rounded-xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-60 rounded-xl" /></div>
     <AppVide v-else-if="error" icone="dossier" titre="Dossier inaccessible" :texte="messageErreur(error, 'Ce dossier est introuvable.')" />
 
     <div v-else-if="doctorant" class="grid gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start lg:gap-7 xl:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] xl:gap-8">
       <div class="grid gap-4 lg:sticky lg:top-24">
         <AppCartePass :nom="doctorant.nom_complet" :matricule="doctorant.matricule" :photo-url="doctorant.photo_url ?? utilisateur?.photo_url" :niveau="doctorant.inscription_courante?.niveau_aff" :reperes="reperes" />
-        <div v-if="doctorant.inscription_courante?.derogation_en_attente" class="carte-app flex gap-3 p-4 text-sm text-slate-700">
+        <div v-if="doctorant.inscription_courante?.derogation_en_attente" class="carte-app bord-gauche etat-attention flex gap-3 p-4 text-sm text-slate-700">
           <AppPastille :icone="TriangleAlert" teinte="attention" />
           <p><span class="font-semibold">Dérogation en attente de décision</span> pour {{ doctorant.inscription_courante.annee?.libelle }}. Aucune attestation ne pourra être délivrée avant la décision.</p>
         </div>

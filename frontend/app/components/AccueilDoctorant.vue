@@ -46,7 +46,7 @@ const tuiles = computed<Tuile[]>(() => {
       titre: 'Mon dossier',
       vers: '/mon-dossier',
       resume: [e.doctorant.niveau ?? e.doctorant.statut_libelle, e.doctorant.annee].filter(Boolean).join(', '),
-      detail: 'Thèse, inscriptions, pièces jointes et identité',
+      detail: 'Thèse, inscriptions, pièces',
     },
     {
       cle: 'paiements',
@@ -61,7 +61,7 @@ const tuiles = computed<Tuile[]>(() => {
       titre: 'Mes séances',
       vers: '/seances',
       resume: s ? `${dateCourte(s.date)}, ${s.heure}` : 'Aucune prévue',
-      detail: s ? s.intitule : 'Vos passages et les soutenances annoncées',
+      detail: s ? s.intitule : 'Passages et soutenances',
     },
     {
       cle: 'actes',
@@ -75,14 +75,14 @@ const tuiles = computed<Tuile[]>(() => {
       titre: 'Documents',
       vers: '/documents',
       resume: e.documents ? pluriel(e.documents, 'document') : 'Aucun document',
-      detail: 'Charte de thèse et fiches à télécharger',
+      detail: 'Charte, fiches à télécharger',
     },
     {
       cle: 'compte',
       titre: 'Mon compte',
       vers: '/mon-compte',
       resume: 'Profil et sécurité',
-      detail: 'Photo, mot de passe et affichage',
+      detail: 'Photo, mot de passe',
     },
   ]
 })
@@ -125,17 +125,17 @@ watch(espace, async (valeur) => {
       </header>
 
       <template v-if="espace">
-        <NuxtLink to="/mon-dossier" class="accueil-identite rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-brand-500" aria-label="Ouvrir mon dossier">
+        <NuxtLink to="/mon-dossier" class="accueil-identite rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand-500" aria-label="Ouvrir mon dossier">
           <AppCartePass class="carte-lien" :nom="espace.doctorant.nom_complet" :matricule="espace.doctorant.matricule" :photo-url="utilisateur?.photo_url" :niveau="espace.doctorant.niveau" :reperes="reperes" />
         </NuxtLink>
 
         <AppGroupe class="accueil-suivi" titre="À suivre">
           <AppLigne v-if="espace.paiements.en_retard > 0" vers="/paiements" :icone="TriangleAlert" teinte="alerte" :titre="`${formaterMontant(espace.paiements.en_retard)} en retard`" detail="À régler auprès de la scolarité" />
-          <AppLigne v-if="espace.seances.prochaine" :vers="`/seances/${espace.seances.prochaine.id}`" :icone="CalendarDays">
+          <AppLigne v-if="espace.seances.prochaine" :vers="`/seances/${espace.seances.prochaine.id}`" :icone="CalendarDays" teinte="marque">
             <span class="block truncate text-[0.95rem] font-medium leading-snug text-slate-800">{{ espace.seances.prochaine.intitule }}</span>
             <span class="mt-0.5 block truncate text-[0.8rem] text-slate-500">{{ formaterDelai(espace.seances.prochaine.date) }}, {{ espace.seances.prochaine.heure }}{{ espace.seances.prochaine.lieu ? `, ${espace.seances.prochaine.lieu}` : '' }}</span>
           </AppLigne>
-          <AppLigne v-if="espace.demandes_en_cours" vers="/actes" :icone="Inbox" :titre="`${pluriel(espace.demandes_en_cours, 'demande')} en cours`" detail="Vous serez prévenu quand c'est prêt" />
+          <AppLigne v-if="espace.demandes_en_cours" vers="/actes" :icone="Inbox" teinte="attention" :titre="`${pluriel(espace.demandes_en_cours, 'demande')} en cours`" detail="Vous serez prévenu quand c'est prêt" />
           <AppLigne v-if="rienASuivre" :icone="CheckCheck" teinte="positif" titre="Tout est en ordre" detail="Aucun retard, aucune séance prévue" />
         </AppGroupe>
 
@@ -145,22 +145,23 @@ watch(espace, async (valeur) => {
             :key="tuile.cle"
             :to="tuile.vers"
             :data-guide="`tuile-${tuile.cle}`"
-            class="carte-app carte-lien tuile-app outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            class="carte-app carte-lien tuile-app bord-bas outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            :class="tuile.ton === 'alerte' ? 'etat-alerte' : 'etat-marque'"
           >
-            <AppIcone :nom="tuile.cle" class="tuile-icone" />
+            <AppIcone :nom="tuile.cle" :date="tuile.cle === 'seances' ? espace.seances.prochaine?.date : null" class="tuile-icone" />
             <span class="block min-w-0">
-              <span class="block truncate text-[0.95rem] font-semibold leading-snug text-slate-800 lg:text-lg">{{ tuile.titre }}</span>
-              <span class="block truncate text-[0.8rem] leading-snug max-[359px]:text-[0.7rem] lg:mt-0.5 lg:text-sm" :class="tuile.ton === 'alerte' ? 'font-medium text-destructive' : 'text-slate-600'">{{ tuile.resume }}</span>
-              <span class="accueil-detail mt-1 truncate text-sm text-slate-500">{{ tuile.detail }}</span>
+              <span class="block truncate text-[0.95rem] font-semibold leading-snug text-slate-800 lg:text-base">{{ tuile.titre }}</span>
+              <span class="block truncate text-[0.8rem] leading-snug max-[359px]:text-[0.7rem] lg:text-sm" :class="tuile.ton === 'alerte' ? 'font-medium text-destructive' : 'text-slate-600'">{{ tuile.resume }}</span>
+              <span class="accueil-detail truncate text-[0.8rem] text-slate-500">{{ tuile.detail }}</span>
             </span>
           </NuxtLink>
         </nav>
       </template>
 
       <template v-else-if="status === 'pending' && lent">
-        <Skeleton class="accueil-identite h-36 rounded-2xl" aria-hidden="true" />
-        <Skeleton class="accueil-suivi h-14 rounded-2xl lg:h-44" aria-hidden="true" />
-        <div class="accueil-menus" aria-hidden="true"><Skeleton v-for="n in 6" :key="n" class="rounded-2xl" /></div>
+        <Skeleton class="accueil-identite h-32 rounded-xl" aria-hidden="true" />
+        <Skeleton class="accueil-suivi h-14 rounded-xl lg:h-44" aria-hidden="true" />
+        <div class="accueil-menus" aria-hidden="true"><Skeleton v-for="n in 6" :key="n" class="rounded-xl" /></div>
       </template>
     </div>
 

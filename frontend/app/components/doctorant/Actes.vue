@@ -30,7 +30,7 @@ const toutEnUn = computed(() => `/telechargements/actes.pdf?${valides.value.map(
       <DemandesDocumentsDoctorant class="lg:order-2" />
 
       <div class="grid gap-6">
-        <div v-if="status === 'pending' && !data" class="grid gap-4" aria-busy="true"><Skeleton v-for="n in 2" :key="n" class="h-36 rounded-2xl" /></div>
+        <div v-if="status === 'pending' && !data" class="grid gap-4" aria-busy="true"><Skeleton v-for="n in 2" :key="n" class="h-36 rounded-xl" /></div>
         <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
         <AppVide v-else-if="!groupes.length" icone="actes" titre="Aucun acte" texte="Les actes délivrés par l'École apparaîtront ici." />
         <template v-else>

@@ -9,10 +9,10 @@ defineProps<{ documents: DocumentEcole[] }>()
 <template>
   <AppVide v-if="!documents.length" icone="documents" titre="Aucun document" texte="Les documents de l'École s'afficheront ici." />
   <div v-else class="grid gap-3.5 md:grid-cols-2 lg:gap-5 xl:grid-cols-3">
-    <div v-for="d in documents" :key="d.id" class="carte-app carte-lien relative flex items-center gap-4 p-4 sm:p-5">
+    <div v-for="d in documents" :key="d.id" class="carte-app carte-lien relative flex items-center gap-3.5 p-3.5">
       <AppFichier :nom="d.nom_original" :type="d.type_mime"  />
       <div class="min-w-0 flex-1">
-        <a :href="d.affichable ? `${d.url}?afficher=1` : d.url" :target="d.affichable ? '_blank' : undefined" rel="noopener" class="ouvrir block text-base font-semibold leading-snug text-slate-800 outline-none after:absolute after:inset-0 after:rounded-2xl focus-visible:after:ring-2 focus-visible:after:ring-brand-500">{{ d.titre }}</a>
+        <a :href="d.affichable ? `${d.url}?afficher=1` : d.url" :target="d.affichable ? '_blank' : undefined" rel="noopener" class="ouvrir block text-base font-semibold leading-snug text-slate-800 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-brand-500">{{ d.titre }}</a>
         <p v-if="d.description" class="mt-0.5 line-clamp-2 text-[0.8rem] leading-snug text-slate-500">{{ d.description }}</p>
         <p class="mt-0.5 text-[0.8rem] text-slate-500">{{ formaterTaille(d.taille) }}</p>
       </div>

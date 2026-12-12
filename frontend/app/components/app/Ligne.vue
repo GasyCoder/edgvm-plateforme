@@ -7,6 +7,7 @@ import type { Teinte } from './Pastille.vue'
 /**
  * Ligne d'un groupe : icône, titre, détail, valeur. Toute la ligne se touche quand elle mène quelque part
  * (« vers » : page de la plateforme, « href » : fichier ouvert à part, « bouton » : action).
+ * Une teinte pose aussi un bord de couleur à gauche.
  */
 const props = defineProps<{
   titre?: string
@@ -35,10 +36,10 @@ const active = computed(() => !!(props.vers || props.href || props.bouton))
     :is="balise"
     v-bind="attributs"
     class="ligne-app flex w-full items-center gap-4 ps-4 text-start"
-    :class="active ? 'transition-colors hover:bg-gray-50 active:bg-gray-100' : ''"
+    :class="[active ? 'transition-colors hover:bg-gray-50 active:bg-gray-100' : '', teinte && teinte !== 'neutre' ? `bord-gauche etat-${teinte}` : '']"
   >
     <slot name="avant"><AppPastille v-if="icone" :icone="icone" :teinte="teinte" /></slot>
-    <span class="ligne-corps flex min-h-14 min-w-0 flex-1 items-center gap-3 py-2.5 pe-4">
+    <span class="ligne-corps flex min-h-13 min-w-0 flex-1 items-center gap-3 py-2 pe-4">
       <span class="min-w-0 flex-1">
         <slot>
           <template v-if="fiche">
