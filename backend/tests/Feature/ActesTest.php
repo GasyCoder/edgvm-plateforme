@@ -325,3 +325,11 @@ it('lays out an evaluation sheet as a table of fields, without the empty ones, a
         ->not->toContain('Examinateurs : </p>');
     expect(GenerateurPdfActes::html(collect([$lettre])))->not->toContain('class="champs"')->toContain('<p>Doctorant : RABE Hery, à la suite de votre présentation.</p>');
 });
+
+it('prints the signer title in bold above the signature', function (): void {
+    $acte = new Acte(['numero' => 'EDGVM/2026/000001', 'code_verification' => 'abc', 'titre' => 'ATTESTATION', 'contenu' => '<p>Texte</p>', 'signataire' => ['fonction' => 'Le Directeur,'], 'delivre_le' => now()]);
+
+    expect(GenerateurPdfActes::html(collect([$acte])))
+        ->toContain('<div class="fonction-signataire">Le Directeur,</div>')
+        ->toMatch('/\.fonction-signataire \{[^}]*font-weight: bold/');
+});

@@ -38,6 +38,7 @@
     .fait { text-align: right; margin-bottom: 6pt; }
     .image-signature { height: 6.2cm; margin: 2pt 0; }
     .espace-signature { height: 6.2cm; }
+    .fonction-signataire { font-weight: bold; }
     .nom-signataire { font-weight: bold; }
     .titre-signataire { font-style: italic; font-size: 11pt; }
     .pied { position: absolute; bottom: 0; left: 0; width: 100%; border-top: 0.6pt solid #999; padding-top: 5pt; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; }
@@ -68,7 +69,7 @@
                 <td class="vide"></td>
                 <td class="contenu">
                     <div class="fait">Fait à {{ $acte->signataire['ville'] ?? 'Mahajanga' }}, le {{ $page['date'] }}</div>
-                    <div>{{ $acte->signataire['fonction'] ?? '' }}</div>
+                    <div class="fonction-signataire">{{ $acte->signataire['fonction'] ?? '' }}</div>
                     @if ($page['signature'])
                         <img class="image-signature" src="{{ $page['signature'] }}" alt="">
                     @else
