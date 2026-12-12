@@ -13,6 +13,24 @@ use ZipArchive;
  */
 class FichierExcel
 {
+    /** Styles d'une feuille « document », après les quatre styles des listes : police, fond, bordure, alignement */
+    private const STYLES_DOCUMENT = [
+        'institution' => [4, 0, 0, 'center'],
+        'grand' => [3, 0, 0, 'center'],
+        'information' => [5, 0, 0, 'center'],
+        'avis' => [6, 0, 0, 'center'],
+        'entete' => [1, 2, 1, 'center'],
+        'texte' => [0, 0, 1, 'left'],
+        'gras' => [2, 0, 1, 'left'],
+        'centre' => [0, 0, 1, 'center'],
+        'pause' => [7, 3, 1, 'left'],
+        'pause_centre' => [7, 3, 1, 'center'],
+        'note' => [8, 0, 0, 'center'],
+    ];
+
+    /** Hauteur d'une ligne de texte, en points, quand elle n'est pas celle du tableau (16) */
+    private const HAUTEURS = ['institution' => 21, 'grand' => 30, 'information' => 19, 'avis' => 21];
+
     /**
      * @param  array<int, string>  $entetes
      * @param  iterable<array<int, mixed>>  $lignes
@@ -52,10 +70,10 @@ class FichierExcel
     /**
      * Classeur de plusieurs feuilles. Chaque feuille donne ses lignes indexées par numéro de ligne Excel (des lignes
      * peuvent manquer), la ligne d'en-tête (en gras sur fond vert, figée), les lignes en gras, et si les nombres
-     * prennent le séparateur de milliers. « libres » : lignes de titre, sans effet sur la largeur des colonnes.
-     * « a_imprimer » : A4 paysage, toutes les colonnes sur la page, cellules bordées où les textes longs passent à la ligne.
+     * prennent le séparateur de milliers.
+     * Une feuille avec « titres » est un document à lire et à imprimer : voir feuilleDocument().
      *
-     * @param  array<int, array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool, libres?: array<int, int>, a_imprimer?: bool}>  $feuilles
+     * @param  array<int, array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool}|array{nom: string, titres: array<int, array{style: string, texte: string, libelle?: string}>, colonnes: array<int, array{titre: string, largeur: int, centre?: bool, gras?: bool}>, rangees: array<int, array{valeurs: array<int, mixed>, gris?: bool}>, note?: array{texte: string, adresse: string}}>  $feuilles
      */
     public static function ecrireClasseur(array $feuilles): string
     {
@@ -76,7 +94,7 @@ class FichierExcel
             $types .= '<Override PartName="/xl/worksheets/sheet'.$numero.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
             $relations .= '<Relationship Id="rId'.$numero.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$numero.'.xml"/>';
             $declarations .= '<sheet name="'.self::texte(self::nomFeuille($feuille['nom'], $nomsPris)).'" sheetId="'.$numero.'" r:id="rId'.$numero.'"/>';
-            $archive->addFromString('xl/worksheets/sheet'.$numero.'.xml', self::feuille($feuille));
+            $archive->addFromString('xl/worksheets/sheet'.$numero.'.xml', isset($feuille['titres']) ? self::feuilleDocument($feuille) : self::feuille($feuille));
         }
 
         $archive->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -102,17 +120,19 @@ class FichierExcel
             .'</Relationships>');
         $archive->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-            .'<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F5132"/><bgColor indexed="64"/></patternFill></fill></fills>'
+            .'<fonts count="9"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>'
+            .'<font><b/><sz val="20"/><color rgb="FF0F5132"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font><font><sz val="12"/><name val="Calibri"/></font>'
+            .'<font><b/><sz val="12"/><color rgb="FFA33A00"/><name val="Calibri"/></font><font><i/><sz val="11"/><color rgb="FF444444"/><name val="Calibri"/></font><font><u/><sz val="10"/><color rgb="FF0F5132"/><name val="Calibri"/></font></fonts>'
+            .'<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0F5132"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F4F3"/><bgColor indexed="64"/></patternFill></fill></fills>'
             .'<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
             .'<border><left style="thin"><color rgb="FFB9C2BD"/></left><right style="thin"><color rgb="FFB9C2BD"/></right><top style="thin"><color rgb="FFB9C2BD"/></top><bottom style="thin"><color rgb="FFB9C2BD"/></bottom><diagonal/></border></borders>'
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-            .'<cellXfs count="5">'
+            .'<cellXfs count="'.(4 + count(self::STYLES_DOCUMENT)).'">'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
             .'<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
             .'<xf numFmtId="3" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
             .'<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf>'
+            .implode('', array_map(fn (array $style): string => sprintf('<xf numFmtId="0" fontId="%d" fillId="%d" borderId="%d" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="%s" vertical="center" wrapText="1"%s/></xf>', $style[0], $style[1], $style[2], $style[3], $style[3] === 'left' ? ' indent="1"' : ''), array_values(self::STYLES_DOCUMENT)))
             .'</cellXfs>'
             .'</styleSheet>');
 
@@ -122,15 +142,13 @@ class FichierExcel
     }
 
     /**
-     * @param  array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool, libres?: array<int, int>, a_imprimer?: bool}  $feuille
+     * @param  array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool}  $feuille
      */
     private static function feuille(array $feuille): string
     {
         $entete = $feuille['entete'] ?? null;
         $gras = $feuille['gras'] ?? [];
-        $aImprimer = $feuille['a_imprimer'] ?? false;
-        $milliers = ! $aImprimer && ($feuille['milliers'] ?? true);
-        $libres = $feuille['libres'] ?? [];
+        $milliers = $feuille['milliers'] ?? true;
         $lignes = $feuille['lignes'];
         ksort($lignes);
 
@@ -143,23 +161,14 @@ class FichierExcel
             $style = match (true) {
                 $numero === $entete => 1,
                 in_array($numero, $gras, true) => 3,
-                $aImprimer && ! in_array($numero, $libres, true) => 4,
                 default => 0,
             };
-            $mesurees = $largeurs;
             $rangees[] = self::rangee($numero, array_values($valeurs), $largeurs, $style, $milliers);
-            if (in_array($numero, $libres, true)) {
-                $largeurs = $mesurees;
-            }
             $derniere = max($derniere, $numero);
             $colonnesMax = max($colonnesMax, count($valeurs));
         }
 
-        $largeurs = array_map(fn (int $largeur): int => $aImprimer ? min(max($largeur + 2, 5), 48) : min(max($largeur + 2, 8), 60), $largeurs);
-        $colonnes = collect($largeurs)->map(fn (int $largeur, int $index) => sprintf('<col min="%1$d" max="%1$d" width="%2$d" customWidth="1"/>', $index + 1, $largeur))->implode('');
-        if ($aImprimer) {
-            $rangees = self::ajusterHauteurs($rangees, $lignes, $largeurs, [$entete, ...$libres]);
-        }
+        $colonnes = self::colonnes(array_map(fn (int $largeur): int => min(max($largeur + 2, 8), 60), $largeurs));
         $vue = $entete !== null
             ? '<sheetViews><sheetView workbookViewId="0"><pane ySplit="'.$entete.'" topLeftCell="A'.($entete + 1).'" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
             : '';
@@ -169,35 +178,110 @@ class FichierExcel
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .($aImprimer ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '')
             .$vue
             .($colonnes !== '' ? '<cols>'.$colonnes.'</cols>' : '')
             .'<sheetData>'.implode('', $rangees).'</sheetData>'
             .$filtre
-            .($aImprimer ? '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' : '')
             .'</worksheet>';
     }
 
     /**
-     * Hauteur de chaque ligne d'après son texte le plus long : tous les tableurs ne la calculent pas à l'ouverture.
+     * Feuille à lire et à imprimer (A4 paysage, toutes les colonnes sur la page) : titres centrés sur la largeur du tableau,
+     * tableau bordé où les textes longs passent à la ligne, rien de figé, et une note avec un lien en dessous.
      *
-     * @param  array<int, string>  $rangees
-     * @param  array<int, array<int, mixed>>  $lignes
-     * @param  array<int, int>  $largeurs
-     * @param  array<int, ?int>  $exceptions
-     * @return array<int, string>
+     * @param  array{nom: string, titres: array<int, array{style: string, texte: string, libelle?: string}>, colonnes: array<int, array{titre: string, largeur: int, centre?: bool, gras?: bool}>, rangees: array<int, array{valeurs: array<int, mixed>, gris?: bool}>, note?: array{texte: string, adresse: string}}  $feuille
      */
-    private static function ajusterHauteurs(array $rangees, array $lignes, array $largeurs, array $exceptions): array
+    private static function feuilleDocument(array $feuille): string
     {
-        foreach (array_keys($lignes) as $rang => $numero) {
-            if (in_array($numero, $exceptions, true)) {
-                continue;
-            }
-            $hauteur = collect(array_values($lignes[$numero]))->map(fn (mixed $valeur, int $index): int => count(explode("\n", wordwrap(Str::ascii((string) $valeur), max($largeurs[$index] - 3, 1), "\n", true))))->max();
-            $rangees[$rang] = str_replace('<row r="'.$numero.'">', '<row r="'.$numero.'" ht="'.(15 * $hauteur + 3).'" customHeight="1">', $rangees[$rang]);
+        $colonnes = $feuille['colonnes'];
+        $largeurs = array_column($colonnes, 'largeur');
+        $fin = self::colonne(count($colonnes));
+        $rangees = '';
+        $fusions = [];
+        $numero = 0;
+
+        foreach ($feuille['titres'] as $titre) {
+            $numero++;
+            $texte = self::texte($titre['texte']);
+            $contenu = isset($titre['libelle'])
+                ? '<r><rPr><sz val="12"/><color rgb="FF555555"/><rFont val="Calibri"/></rPr><t xml:space="preserve">'.self::texte($titre['libelle']).' : </t></r><r><rPr><b/><sz val="12"/><rFont val="Calibri"/></rPr><t xml:space="preserve">'.$texte.'</t></r>'
+                : '<t xml:space="preserve">'.$texte.'</t>';
+            /* Une police plus grande que celle du tableau tient moins de caractères sur la même largeur. */
+            $hauteur = self::HAUTEURS[$titre['style']] * self::lignesDeTexte($titre['texte'], (int) (array_sum($largeurs) * 0.6));
+            $rangees .= self::ligneHaute($numero, $hauteur, '<c r="A'.$numero.'" s="'.self::styleDocument($titre['style']).'" t="inlineStr"><is>'.$contenu.'</is></c>');
+            $fusions[] = 'A'.$numero.':'.$fin.$numero;
         }
 
-        return $rangees;
+        $numero += 2;
+        $rangees .= self::ligneHaute($numero, 24, implode('', array_map(fn (array $colonne, int $index): string => self::celluleDocument($index, $numero, $colonne['titre'], 'entete'), $colonnes, array_keys($colonnes))));
+
+        foreach ($feuille['rangees'] as $rangee) {
+            $numero++;
+            $cellules = '';
+            $hauteur = 1;
+            foreach (array_values($rangee['valeurs']) as $index => $valeur) {
+                $centre = $colonnes[$index]['centre'] ?? false;
+                $style = ($rangee['gris'] ?? false) ? ($centre ? 'pause_centre' : 'pause') : ($centre ? 'centre' : (($colonnes[$index]['gras'] ?? false) ? 'gras' : 'texte'));
+                $cellules .= self::celluleDocument($index, $numero, $valeur, $style);
+                $hauteur = max($hauteur, self::lignesDeTexte((string) $valeur, $largeurs[$index] - 4));
+            }
+            $rangees .= self::ligneHaute($numero, 16 * $hauteur + 10, $cellules);
+        }
+
+        if (isset($feuille['note'])) {
+            $numero += 2;
+            $note = $feuille['note'];
+            $formule = 'HYPERLINK("'.str_replace('"', '""', $note['adresse']).'","'.str_replace('"', '""', $note['texte']).'")';
+            $rangees .= self::ligneHaute($numero, 18, '<c r="A'.$numero.'" s="'.self::styleDocument('note').'" t="str"><f>'.self::texte($formule).'</f><v>'.self::texte($note['texte']).'</v></c>');
+            $fusions[] = 'A'.$numero.':'.$fin.$numero;
+        }
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+            .'<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
+            .'<cols>'.self::colonnes($largeurs).'</cols>'
+            .'<sheetData>'.$rangees.'</sheetData>'
+            .'<mergeCells count="'.count($fusions).'">'.implode('', array_map(fn (string $zone): string => '<mergeCell ref="'.$zone.'"/>', $fusions)).'</mergeCells>'
+            .'<printOptions horizontalCentered="1"/>'
+            .'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+            .'</worksheet>';
+    }
+
+    private static function celluleDocument(int $index, int $numero, mixed $valeur, string $style): string
+    {
+        $debut = '<c r="'.self::colonne($index + 1).$numero.'" s="'.self::styleDocument($style).'"';
+
+        return $debut.match (true) {
+            $valeur === null, $valeur === '' => '/>',
+            is_int($valeur) => '><v>'.$valeur.'</v></c>',
+            default => ' t="inlineStr"><is><t xml:space="preserve">'.self::texte((string) $valeur).'</t></is></c>',
+        };
+    }
+
+    private static function styleDocument(string $nom): int
+    {
+        return 4 + (int) array_search($nom, array_keys(self::STYLES_DOCUMENT), true);
+    }
+
+    /** Ligne dont la hauteur est écrite : tous les tableurs ne la calculent pas à l'ouverture. */
+    private static function ligneHaute(int $numero, int $hauteur, string $cellules): string
+    {
+        return '<row r="'.$numero.'" ht="'.$hauteur.'" customHeight="1">'.$cellules.'</row>';
+    }
+
+    /** Nombre de lignes qu'occupe un texte dans une colonne de cette largeur */
+    private static function lignesDeTexte(string $texte, int $largeur): int
+    {
+        return count(explode("\n", wordwrap(Str::ascii($texte), max($largeur, 1), "\n", true)));
+    }
+
+    /**
+     * @param  array<int, int>  $largeurs
+     */
+    private static function colonnes(array $largeurs): string
+    {
+        return collect($largeurs)->map(fn (int $largeur, int $index): string => sprintf('<col min="%1$d" max="%1$d" width="%2$d" customWidth="1"/>', $index + 1, $largeur))->implode('');
     }
 
     /**
@@ -232,8 +316,6 @@ class FichierExcel
             $largeurs[$index] = max($largeurs[$index] ?? 0, mb_strlen((string) $valeur) + (is_int($valeur) || is_float($valeur) ? 3 : 0));
 
             if ($valeur === null || $valeur === '') {
-                $cellules .= $style === 4 ? '<c r="'.$reference.'" s="4"/>' : '';
-
                 continue;
             }
 

@@ -214,29 +214,41 @@ class ProgrammeSeance
     {
         $candidats = $this->seance->pourCandidats();
         $soutenance = $this->seance->estSoutenance();
-        $lignes = [
-            1 => [ReglagesApplication::texte('ecole.universite').', '.ReglagesApplication::texte('ecole.nom')],
-            2 => ['Programme : '.$this->seance->titre],
+        $adresse = $this->adresseVerification();
+        $titres = [
+            ['style' => 'institution', 'texte' => ReglagesApplication::texte('ecole.universite')],
+            ['style' => 'institution', 'texte' => ReglagesApplication::texte('ecole.nom')],
+            ['style' => 'grand', 'texte' => 'PROGRAMME'],
+            ['style' => 'institution', 'texte' => $this->seance->titre],
         ];
-        $numero = 3;
         foreach (array_filter([$this->mention(), $this->extrait ? self::texteExtrait() : null]) as $avis) {
-            $lignes[$numero++] = [$avis];
+            $titres[] = ['style' => 'avis', 'texte' => $avis];
         }
         foreach ($this->informations() as $libelle => $valeur) {
-            $lignes[$numero++] = [$libelle.' : '.$valeur];
+            $titres[] = ['style' => 'information', 'libelle' => $libelle, 'texte' => $valeur];
         }
-        $lignes[$numero++] = ['Vérifier l\'authenticité : '.$this->adresseVerification()];
 
-        $entete = $numero + 1;
-        $rangee = fn (array $colonnes): array => array_values(array_filter($colonnes, fn (mixed $valeur) => $valeur !== false));
-        $lignes[$entete] = $rangee(['N°', 'Début', 'Fin', $candidats ? 'Candidat' : 'Doctorant', $candidats ? false : 'Niveau', 'Équipe', 'Sujet', $soutenance ? false : 'Modération', 'Jury']);
-        $libres = range(1, $entete - 1);
-        foreach ($this->lignes() as $index => $ligne) {
-            $lignes[$entete + 1 + $index] = $rangee([$ligne['numero'], $ligne['debut'], $ligne['fin'], $ligne['nom'], $candidats ? false : $ligne['niveau'], $ligne['equipe'], $ligne['sujet'], $soutenance ? false : $ligne['moderation'], $ligne['jury']]);
-        }
+        $colonnes = array_filter([
+            'numero' => ['titre' => 'N°', 'largeur' => 6, 'centre' => true],
+            'debut' => ['titre' => 'Début', 'largeur' => 9, 'centre' => true],
+            'fin' => ['titre' => 'Fin', 'largeur' => 9, 'centre' => true],
+            'nom' => ['titre' => $candidats ? 'Candidat' : 'Doctorant', 'largeur' => 28, 'gras' => true],
+            'niveau' => $candidats ? null : ['titre' => 'Niveau', 'largeur' => 12, 'centre' => true],
+            'equipe' => ['titre' => 'Équipe', 'largeur' => 11, 'centre' => true],
+            'sujet' => ['titre' => $candidats ? 'Projet de thèse' : 'Sujet', 'largeur' => 52],
+            'moderation' => $soutenance ? null : ['titre' => 'Modération', 'largeur' => 28],
+            'jury' => ['titre' => 'Jury', 'largeur' => $soutenance ? 44 : 28],
+        ]);
 
         return FichierExcel::ecrireClasseur([[
-            'nom' => 'Programme', 'lignes' => $lignes, 'entete' => $entete, 'gras' => [1, 2], 'libres' => $libres, 'a_imprimer' => true,
+            'nom' => 'Programme',
+            'titres' => $titres,
+            'colonnes' => array_values($colonnes),
+            'rangees' => $this->lignes()->map(fn (array $ligne): array => [
+                'valeurs' => array_map(fn (string $cle): mixed => $ligne[$cle], array_keys($colonnes)),
+                'gris' => $ligne['pause'],
+            ])->all(),
+            'note' => ['texte' => 'Vérifier l\'authenticité : '.$adresse, 'adresse' => $adresse],
         ]]);
     }
 

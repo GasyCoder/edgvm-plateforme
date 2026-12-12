@@ -207,3 +207,13 @@ it('keeps the verification code out of the API', function (): void {
 
     expect($this->actingAs($this->admin)->getJson(route('seances.show', $this->seance))->assertOk()->getContent())->not->toContain($code);
 });
+
+it('lays the Excel programme out as a readable sheet: centred titles, nothing frozen, rows tall enough', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30', passage: ['sujet' => str_repeat('Les lémuriens de la forêt sèche. ', 8)]);
+
+    $feuille = feuilleExcel(file_get_contents(ProgrammeSeance::pour($this->seance, $this->admin)->excel()));
+    preg_match('/<row r="(\d+)" ht="(\d+)"[^>]*><c r="A\1" s="\d+"><v>1</', $feuille, $ligne);
+
+    expect($feuille)->toContain('<mergeCell ref="A1:I1"/>')->toContain('horizontalCentered="1"')->not->toContain('state="frozen"')
+        ->and((int) $ligne[2])->toBeGreaterThan(80);
+});
