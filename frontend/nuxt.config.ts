@@ -43,7 +43,7 @@ export default defineNuxtConfig({
         { rel: 'icon', href: '/favicon.ico' },
         { rel: 'manifest', href: '/manifest.json' },
         { rel: 'apple-touch-icon', href: '/icones/apple-touch-icon.png' },
-        { rel: 'preload', href: '/fonts/open-sans-latin.woff2', as: 'font', type: 'font/woff2', crossorigin: '' },
+        /* Police non préchargée : elle retarderait l'application sur une liaison lente (le texte s'affiche sans l'attendre, font-display: swap) */
       ],
     },
   },
