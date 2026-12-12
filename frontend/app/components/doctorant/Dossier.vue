@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { BadgeCheck, BookOpenText, CalendarCheck, GraduationCap, IdCard, Mail, Network, Paperclip, Phone, TriangleAlert, UserRound, UsersRound } from '@lucide/vue'
+import type { Component } from 'vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Doctorant, Inscription, Ressource } from '~/types'
 
@@ -18,11 +19,11 @@ const { data: doctorant, status, error, refresh } = useAsyncData(
 )
 
 type Volet = 'these' | 'inscriptions' | 'pieces' | 'identite'
-const VOLETS: Array<{ valeur: Volet, libelle: string }> = [
-  { valeur: 'these', libelle: 'Thèse' },
-  { valeur: 'inscriptions', libelle: 'Inscriptions' },
-  { valeur: 'pieces', libelle: 'Pièces' },
-  { valeur: 'identite', libelle: 'Identité' },
+const VOLETS: Array<{ valeur: Volet, libelle: string, icone: Component }> = [
+  { valeur: 'these', libelle: 'Thèse', icone: BookOpenText },
+  { valeur: 'inscriptions', libelle: 'Inscriptions', icone: CalendarCheck },
+  { valeur: 'pieces', libelle: 'Pièces', icone: Paperclip },
+  { valeur: 'identite', libelle: 'Identité', icone: IdCard },
 ]
 /* Le volet ouvert reste dans l'adresse : le retour et le rechargement le retrouvent. */
 const route = useRoute()

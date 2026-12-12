@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CircleHelp, FolderOpen, KeyRound, Loader2, LogOut, Mail, Monitor, Moon, Network, Phone, RotateCcw, ShieldCheck, Sun } from '@lucide/vue'
 import { toast } from 'vue-sonner'
+import type { Component } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { Theme } from '~/composables/useApplication'
@@ -16,7 +17,7 @@ const { themePersonnel, theme } = useApplication()
 const TEXTE = "Vos informations, la sécurité et l'affichage."
 
 const apparence = computed<Theme>({ get: () => theme.value, set: (v) => { themePersonnel.value = v } })
-const APPARENCES: Array<{ valeur: Theme, libelle: string }> = [{ valeur: 'clair', libelle: 'Clair' }, { valeur: 'sombre', libelle: 'Sombre' }, { valeur: 'systeme', libelle: 'Système' }]
+const APPARENCES: Array<{ valeur: Theme, libelle: string, icone: Component }> = [{ valeur: 'clair', libelle: 'Clair', icone: Sun }, { valeur: 'sombre', libelle: 'Sombre', icone: Moon }, { valeur: 'systeme', libelle: 'Système', icone: Monitor }]
 const iconeApparence = computed(() => ({ clair: Sun, sombre: Moon, systeme: Monitor })[theme.value])
 
 /* Mot de passe : règles cochées en direct */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, Download, FileStack, Loader2, Printer, Search, Settings2, Stamp, X } from '@lucide/vue'
+import { BadgeCheck, Ban, Download, Files, FileStack, Loader2, Printer, Search, Settings2, Stamp, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -84,7 +84,7 @@ async function annuler() {
   }
 }
 
-const ETATS = [{ valeur: 'tous', libelle: 'Tous' }, { valeur: 'valide', libelle: 'Valides' }, { valeur: 'annule', libelle: 'Annulés' }]
+const ETATS = [{ valeur: 'tous', libelle: 'Tous', icone: Files }, { valeur: 'valide', libelle: 'Valides', icone: BadgeCheck }, { valeur: 'annule', libelle: 'Annulés', icone: Ban }]
 const etat = computed({ get: () => filtres.value.statut, set: v => filtrer({ statut: v }) })
 const filtre = computed(() => !!filtres.value.recherche || filtres.value.modele !== 'tous' || filtres.value.annee !== 'toutes')
 function effacerFiltres() {

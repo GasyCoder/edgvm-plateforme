@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarClock, ChartPie, Check, Paperclip, ReceiptText, School, TriangleAlert, X } from '@lucide/vue'
+import { Banknote, CalendarClock, ChartPie, Check, Paperclip, ReceiptText, School, TriangleAlert, X } from '@lucide/vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Finances, FraisDoctorant } from '~/types'
 
@@ -17,7 +17,7 @@ const situation = computed(() => finances.value?.situation)
 const part = computed(() => situation.value?.du ? Math.min(100, Math.round(situation.value.paye / situation.value.du * 100)) : 0)
 
 const onglet = ref<'frais' | 'versements' | 'suivi'>('frais')
-const ONGLETS = [{ valeur: 'frais', libelle: 'Frais' }, { valeur: 'versements', libelle: 'Versements' }, { valeur: 'suivi', libelle: 'Graphiques' }] as const
+const ONGLETS = [{ valeur: 'frais', libelle: 'Frais', icone: ReceiptText }, { valeur: 'versements', libelle: 'Versements', icone: Banknote }, { valeur: 'suivi', libelle: 'Graphiques', icone: ChartPie }] as const
 
 /* À régler d'abord (échéance la plus proche en tête), puis ce qui est soldé ou annulé */
 const aRegler = computed(() => (finances.value?.frais ?? []).filter(f => !f.annule_le && f.reste > 0).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')))

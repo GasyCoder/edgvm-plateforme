@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Download, FilePlus2, Printer } from '@lucide/vue'
+import { Download, FileBadge, FilePlus2, Printer, Send } from '@lucide/vue'
+import type { Component } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Acte, DemandeDocument, Pagine } from '~/types'
@@ -34,9 +35,9 @@ const onglet = computed<Onglet>({
   get: () => route.query.onglet === 'demandes' ? 'demandes' : 'actes',
   set: valeur => navigateTo({ query: valeur === 'demandes' ? { onglet: valeur } : {} }, { replace: true }),
 })
-const onglets = computed<Array<{ valeur: Onglet, libelle: string }>>(() => [
-  { valeur: 'actes', libelle: data.value?.meta.total ? `Mes actes (${data.value.meta.total})` : 'Mes actes' },
-  { valeur: 'demandes', libelle: enCours.value ? `Mes demandes (${enCours.value})` : 'Mes demandes' },
+const onglets = computed<Array<{ valeur: Onglet, libelle: string, icone: Component }>>(() => [
+  { valeur: 'actes', libelle: data.value?.meta.total ? `Mes actes (${data.value.meta.total})` : 'Mes actes', icone: FileBadge },
+  { valeur: 'demandes', libelle: enCours.value ? `Mes demandes (${enCours.value})` : 'Mes demandes', icone: Send },
 ])
 function envoyee() {
   refresh()

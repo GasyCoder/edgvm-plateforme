@@ -24,9 +24,9 @@ const api = useApi()
 const { rafraichir: rafraichirPastille } = useDemandes()
 
 const ONGLETS = [
-  { valeur: 'en_attente', libelle: 'En attente' },
-  { valeur: 'pretes', libelle: 'Prêtes à retirer' },
-  { valeur: 'traitees', libelle: 'Traitées' },
+  { valeur: 'en_attente', libelle: 'En attente', icone: Inbox },
+  { valeur: 'pretes', libelle: 'Prêtes à retirer', icone: PackageCheck },
+  { valeur: 'traitees', libelle: 'Traitées', icone: CheckCheck },
 ]
 const onglet = computed({ get: () => (route.query.onglet as string) || 'en_attente', set: v => changer({ onglet: v }) })
 const page = computed(() => Number(route.query.page) || 1)
@@ -39,7 +39,7 @@ const { data, status, refresh } = useAsyncData('demandes', () => api<Pagine<Dema
   query: { onglet: onglet.value, page: page.value, recherche: terme.value || undefined },
 }), { lazy: true, watch: [() => route.query] })
 onMounted(rafraichirPastille)
-const onglets = computed(() => ONGLETS.map(o => ({ valeur: o.valeur, libelle: data.value ? `${o.libelle} (${data.value.compteurs[o.valeur] ?? 0})` : o.libelle })))
+const onglets = computed(() => ONGLETS.map(o => ({ ...o, libelle: data.value ? `${o.libelle} (${data.value.compteurs[o.valeur] ?? 0})` : o.libelle })))
 
 function changer(valeurs: Record<string, string | number | undefined>) {
   const query = Object.fromEntries(Object.entries({ ...route.query, page: undefined, ...valeurs })

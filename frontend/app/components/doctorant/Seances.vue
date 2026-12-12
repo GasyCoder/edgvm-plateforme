@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronRight, Clock, MapPin } from '@lucide/vue'
+import { CalendarClock, ChevronRight, Clock, History, MapPin } from '@lucide/vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Pagine, Seance } from '~/types'
 
@@ -17,7 +17,7 @@ const { data, status, error } = useAsyncData('seances', () => api<Pagine<Seance>
 <template>
   <div>
     <AppTitre icone="seances" titre="Mes séances" texte="Vos passages et les soutenances annoncées." />
-    <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir' }, { valeur: 'passees', libelle: 'Passées' }]" libelle="Période" class="mb-5" />
+    <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir', icone: CalendarClock }, { valeur: 'passees', libelle: 'Passées', icone: History }]" libelle="Période" class="mb-5" />
 
     <div v-if="status === 'pending'" class="grid gap-3.5 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
