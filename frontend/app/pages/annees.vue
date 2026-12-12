@@ -56,7 +56,7 @@ const rendreCourante = (annee: AnneeUniversitaire) => enregistrer({ libelle: ann
 
 <template>
   <div>
-    <EnTetePage titre="Années universitaires" description="L'année en cours sert aux inscriptions, aux filtres et au tableau de bord.">
+    <EnTetePage icone="annees" titre="Années universitaires" description="L'année en cours sert aux inscriptions, aux filtres et au tableau de bord.">
       <template #actions>
         <Button @click="ouvrir()"><Plus /> Nouvelle année</Button>
       </template>
@@ -66,7 +66,7 @@ const rendreCourante = (annee: AnneeUniversitaire) => enregistrer({ libelle: ann
     <EtatVide v-else-if="annees && !annees.length" :icone="CalendarRange" titre="Aucune année" texte="Créez l'année universitaire en cours." />
     <ul v-else-if="annees" class="overflow-hidden rounded-lg border bg-white">
       <li v-for="annee in annees" :key="annee.id" class="flex flex-wrap items-center gap-3 border-b p-4 last:border-b-0">
-        <div class="min-w-0 flex-1">
+        <div class="min-w-0 flex-1 max-sm:basis-full">
           <p class="font-medium">
             {{ annee.libelle }}
             <span v-if="annee.est_courante" class="ml-2 rounded-md bg-leaf-50 px-2 py-0.5 text-xs font-medium text-leaf-600">En cours</span>

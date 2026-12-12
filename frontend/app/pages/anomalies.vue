@@ -83,7 +83,7 @@ const apresAction = () => refresh()
 
 <template>
   <div>
-    <EnTetePage titre="Anomalies" description="Problèmes repérés dans les dossiers, à chaque saisie, à chaque import et chaque nuit.">
+    <EnTetePage icone="anomalies" titre="Anomalies" description="Problèmes repérés dans les dossiers, à chaque saisie, à chaque import et chaque nuit.">
       <template #actions>
         <Button v-if="automatiques > 0" :disabled="reparation" @click="confirmation = true">
           <Wrench /> Tout réparer ({{ automatiques }})

@@ -116,7 +116,7 @@ onBeforeUnmount(() => { if (apercuUrl.value) URL.revokeObjectURL(apercuUrl.value
     <NuxtLink to="/actes/modeles" class="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-700">
       <ArrowLeft class="size-4" /> Modèles d'actes
     </NuxtLink>
-    <EnTetePage :titre="nouveau ? 'Nouveau modèle d\'acte' : formulaire.nom || 'Modèle d\'acte'" :description="actesDelivres ? `${actesDelivres} acte(s) déjà délivré(s) avec ce modèle : ils gardent leur texte d'origine.` : 'Le texte, les variables et les champs à remplir lors de la délivrance.'">
+    <EnTetePage icone="actes" :titre="nouveau ? 'Nouveau modèle d\'acte' : formulaire.nom || 'Modèle d\'acte'" :description="actesDelivres ? `${actesDelivres} acte(s) déjà délivré(s) avec ce modèle : ils gardent leur texte d'origine.` : 'Le texte, les variables et les champs à remplir lors de la délivrance.'">
       <template #actions>
         <Button variant="outline" class="bg-white" :disabled="apercuEnCours || !charge" @click="apercu">
           <Loader2 v-if="apercuEnCours" class="animate-spin" /><Eye v-else /> Aperçu PDF

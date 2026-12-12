@@ -109,7 +109,7 @@ async function envoyerLien(compte: Compte) {
 
 <template>
   <div>
-    <EnTetePage titre="Utilisateurs" description="Personnes qui ont accès à la plateforme. Les doctorants sont ajoutés avec leur dossier.">
+    <EnTetePage icone="utilisateurs" titre="Utilisateurs" description="Personnes qui ont accès à la plateforme. Les doctorants sont ajoutés avec leur dossier.">
       <template #actions>
         <Button @click="ouvrir()"><UserPlus /> Nouvel utilisateur</Button>
       </template>

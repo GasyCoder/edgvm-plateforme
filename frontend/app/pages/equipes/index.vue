@@ -47,7 +47,7 @@ const pluriel = (nombre: number | undefined, mot: string) => `${nombre ?? 0} ${m
 
 <template>
   <div>
-    <EnTetePage titre="Équipes d'accueil" :description="estSuperAdmin ? 'Programmes, responsable, encadrants et membres de chaque équipe. Les sigles sont les mêmes que sur le site de l\'École.' : 'Les équipes dont vous êtes membre.'">
+    <EnTetePage icone="equipes" titre="Équipes d'accueil" :description="estSuperAdmin ? 'Programmes, responsable, encadrants et membres de chaque équipe. Les sigles sont les mêmes que sur le site de l\'École.' : 'Les équipes dont vous êtes membre.'">
       <template v-if="estSuperAdmin" #actions>
         <Button @click="ouvrir()"><Plus /> Nouvelle équipe</Button>
       </template>

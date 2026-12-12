@@ -23,7 +23,7 @@ useHead(() => ({ title: doctorant.value ? `Modifier ${doctorant.value.nom_comple
     <NuxtLink :to="`/candidats/${route.params.id}`" class="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-700">
       <ArrowLeft class="size-4" /> {{ doctorant?.nom_complet ?? 'Candidat' }}
     </NuxtLink>
-    <EnTetePage :titre="doctorant ? `Modifier ${doctorant.nom_complet}` : 'Modifier le candidat'" description="Les cinq étapes du dossier. Passez de l'une à l'autre librement, puis enregistrez." />
+    <EnTetePage icone="candidats" :titre="doctorant ? `Modifier ${doctorant.nom_complet}` : 'Modifier le candidat'" description="Les cinq étapes du dossier. Passez de l'une à l'autre librement, puis enregistrez." />
     <SqueletteFiche v-if="status === 'pending' && !doctorant" />
     <EtatVide v-else-if="error" titre="Dossier introuvable" />
     <AssistantDoctorant v-else-if="doctorant" :key="doctorant.id" :doctorant="doctorant" />

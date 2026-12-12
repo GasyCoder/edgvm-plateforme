@@ -75,7 +75,7 @@ async function enregistrerReglages() {
 
 <template>
   <div>
-    <EnTetePage titre="Modèles d'actes" description="Le texte des attestations et autres actes, et l'en-tête commun à tous les documents.">
+    <EnTetePage icone="actes" titre="Modèles d'actes" description="Le texte des attestations et autres actes, et l'en-tête commun à tous les documents.">
       <template #actions>
         <Button variant="outline" class="bg-white" as-child><NuxtLink to="/actes"><FileText /> Actes délivrés</NuxtLink></Button>
         <Button as-child><NuxtLink to="/actes/modeles/nouveau"><FilePlus2 /> Nouveau modèle</NuxtLink></Button>

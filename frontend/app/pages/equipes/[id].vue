@@ -84,9 +84,12 @@ const niveaux = computed(() => {
     <div v-else-if="equipe" class="grid gap-6">
       <!-- En-tête -->
       <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="min-w-0 max-w-4xl">
-          <p class="text-sm font-bold text-brand-700">{{ equipe.sigle }}<span v-if="equipe.domaine" class="font-normal text-slate-400">, {{ equipe.domaine }}</span></p>
-          <h1 class="mt-1 text-2xl font-bold leading-tight tracking-tight text-brand-900">{{ equipe.nom }}</h1>
+        <div class="flex min-w-0 max-w-4xl items-start gap-4">
+          <AppIcone nom="equipes" class="size-12" />
+          <div class="min-w-0">
+            <p class="text-sm font-bold text-brand-700">{{ equipe.sigle }}<span v-if="equipe.domaine" class="font-normal text-slate-400">, {{ equipe.domaine }}</span></p>
+            <h1 class="mt-1 text-2xl font-bold leading-tight tracking-tight text-brand-900">{{ equipe.nom }}</h1>
+          </div>
         </div>
         <Button v-if="estSuperAdmin" variant="outline" class="bg-white" @click="dialogueEquipe = true"><Pencil /> Modifier</Button>
       </header>

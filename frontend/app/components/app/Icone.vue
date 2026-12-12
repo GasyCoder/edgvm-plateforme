@@ -3,7 +3,7 @@
  * Icônes réalistes des pages (espace doctorant et administration), dessinées pour l'École (objets en relief, comme sur un téléphone).
  * « date » (AAAA-MM-JJ) : jour affiché par le calendrier, aujourd'hui par défaut.
  */
-export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte' | 'evaluations' | 'membres'
+export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte' | 'evaluations' | 'membres' | 'tableau' | 'doctorants' | 'candidats' | 'equipes' | 'annees' | 'anomalies' | 'utilisateurs' | 'parametres'
 const props = defineProps<{ nom: NomIcone, date?: string | null }>()
 
 /* Identifiants propres à chaque icône : les dégradés ne se mélangent pas dans la page. */
@@ -20,6 +20,14 @@ const FONDS: Record<NomIcone, [string, string]> = {
   compte: ['#f5f7f9', '#bcc5cf'],
   evaluations: ['#5cc4c9', '#17707f'],
   membres: ['#9d95ee', '#4a41a6'],
+  tableau: ['#5a7fb8', '#1f3a66'],
+  doctorants: ['#5fbf8f', '#14563f'],
+  candidats: ['#ffcf70', '#e0861f'],
+  equipes: ['#a9dcf2', '#4a94c2'],
+  annees: ['#f08a7d', '#b8362c'],
+  anomalies: ['#fff3cf', '#f3cf7a'],
+  utilisateurs: ['#74c6d6', '#1f6c86'],
+  parametres: ['#8793a1', '#3a4552'],
 }
 
 const jour = computed(() => props.date ? new Date(`${props.date}T00:00:00`) : new Date())
@@ -74,6 +82,42 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
         <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c65a" /><stop offset="1" stop-color="#d18a1c" /></linearGradient>
         <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb4ea" /><stop offset="1" stop-color="#2a6bab" /></linearGradient>
         <linearGradient :id="`${u}d`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b97b52" /><stop offset="1" stop-color="#8a5433" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'tableau'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ed29a" /><stop offset="1" stop-color="#238052" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd978" /><stop offset="1" stop-color="#e39a1d" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fbcf2" /><stop offset="1" stop-color="#2b6cb5" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'doctorants'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#465363" /><stop offset="1" stop-color="#19212b" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39444f" /><stop offset="1" stop-color="#10161d" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a" /><stop offset="1" stop-color="#d6930f" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'candidats'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2d9" /><stop offset="1" stop-color="#33648f" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4bc07f" /><stop offset="1" stop-color="#1b7a4b" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'equipes'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9a74" /><stop offset="1" stop-color="#14563f" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b87a4b" /><stop offset="1" stop-color="#7a4522" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d3dae2" /><stop offset="0.5" stop-color="#ffffff" /><stop offset="1" stop-color="#c3ccd6" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'annees'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9a74" /><stop offset="1" stop-color="#14563f" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8b95a1" /><stop offset="0.45" stop-color="#f4f6f8" /><stop offset="1" stop-color="#79838f" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'anomalies'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a6b" /><stop offset="1" stop-color="#cf2f22" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a" /><stop offset="1" stop-color="#f5b21f" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'utilisateurs'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4c6f9e" /><stop offset="1" stop-color="#233c62" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe597" /><stop offset="0.5" stop-color="#f3c23f" /><stop offset="1" stop-color="#b67f0c" /></linearGradient>
+        <linearGradient :id="`${u}d`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b97b52" /><stop offset="1" stop-color="#8a5433" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'parametres'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f9fb" /><stop offset="0.5" stop-color="#cbd3dc" /><stop offset="1" stop-color="#8d98a5" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd978" /><stop offset="1" stop-color="#d9901a" /></linearGradient>
       </template>
       <template v-else>
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2d9" /><stop offset="1" stop-color="#33648f" /></linearGradient>
@@ -215,6 +259,100 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
           <circle cx="32" cy="29" r="8.600" :fill="url('d')" />
           <path d="M23 29.500a9 9 0 0 1 18 0c-3.200-.5-5.200-2-6.500-4.200-2.300 2.600-6.500 4-11.500 4.200z" fill="#2b211c" />
         </g>
+      </template>
+
+      <!-- Panneau de chiffres : barres et courbe -->
+      <template v-else-if="nom === 'tableau'">
+        <g :filter="url('ombre')"><rect x="10" y="12" width="44" height="40" rx="3.6" :fill="url('papier')" /></g>
+        <path d="M15 24.5h34M15 32h34M15 39.5h34" stroke="#d5dde6" stroke-width=".9" />
+        <g :filter="url('fine')">
+          <rect x="17" y="35" width="7" height="12" rx="1.2" :fill="url('c')" />
+          <rect x="28.5" y="28.5" width="7" height="18.5" rx="1.2" :fill="url('b')" />
+          <rect x="40" y="22" width="7" height="25" rx="1.2" :fill="url('a')" />
+        </g>
+        <path d="M14.5 47.3h35" stroke="#8796a6" stroke-width="1.2" stroke-linecap="round" />
+        <path d="M15.5 17.5h12" stroke="#1f5d46" stroke-width="2" stroke-linecap="round" />
+      </template>
+
+      <!-- Toque de docteur et son gland doré -->
+      <template v-else-if="nom === 'doctorants'">
+        <g :filter="url('ombre')"><path d="M17.5 30v12.5c0 3.8 6.5 7 14.5 7s14.5-3.2 14.5-7V30z" :fill="url('b')" /></g>
+        <path d="M17.5 39.5c0 3.8 6.5 7 14.5 7s14.5-3.2 14.5-7" fill="none" stroke="#e8b73c" stroke-width="1.1" />
+        <g :filter="url('ombre')"><path d="M30.7 15.3a3.2 3.2 0 0 1 2.6 0l23 10.4a1.5 1.5 0 0 1 0 2.7l-23 10.4a3.2 3.2 0 0 1-2.6 0l-23-10.4a1.5 1.5 0 0 1 0-2.7z" :fill="url('a')" /></g>
+        <path d="M9 26.4 31.2 16.4a2 2 0 0 1 1.6 0L55 26.4" fill="none" stroke="#8fa0b2" stroke-width=".8" stroke-linecap="round" opacity=".8" />
+        <path d="M32 27 49.5 31.5c1.2.3 1.8 1.2 1.8 2.4v6.6" fill="none" stroke="#f3c23f" stroke-width="1.5" stroke-linecap="round" />
+        <ellipse cx="32" cy="27" rx="2.5" ry="1.3" :fill="url('c')" />
+        <g :filter="url('fine')"><path d="M49.2 42h4.2l1.1 9.5h-6.4z" :fill="url('c')" /><circle cx="51.3" cy="41" r="2.3" :fill="url('c')" /></g>
+        <path d="M50.3 44.5v6.5M52.3 44.5v6.5" stroke="#a8730a" stroke-width=".6" />
+      </template>
+
+      <!-- Dossier de candidature avec portrait, à ajouter -->
+      <template v-else-if="nom === 'candidats'">
+        <g :filter="url('ombre')"><rect x="14" y="10.5" width="32" height="42" rx="2.6" :fill="url('papier')" /></g>
+        <rect x="18.5" y="15.5" width="12" height="14" rx="1.2" :fill="url('a')" />
+        <path d="M19.5 29.5c0-4 2-5.8 5-5.8s5 1.8 5 5.8z" fill="#f4f7fa" />
+        <circle cx="24.5" cy="20.7" r="2.7" fill="#f4f7fa" />
+        <path d="M34 17.5h8M34 21.5h8M34 25.5h5M18.5 35h23M18.5 39h23M18.5 43h13M18.5 47h10" stroke="#a9b6c4" stroke-width="1.5" stroke-linecap="round" />
+        <g :filter="url('ombre')"><circle cx="45" cy="45" r="9" :fill="url('b')" stroke="#fff" stroke-width="1.6" /></g>
+        <path d="M45 40.7v8.6M40.7 45h8.6" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
+      </template>
+
+      <!-- Bâtiment de l'équipe : fronton et colonnes -->
+      <template v-else-if="nom === 'equipes'">
+        <path d="M0 51.5h64V64H0z" fill="#4fa866" />
+        <g :filter="url('ombre')"><rect x="13" y="27" width="38" height="23" fill="#e3e8ee" /></g>
+        <path d="M28 50V37.5a4 4 0 0 1 8 0V50z" :fill="url('b')" />
+        <g :filter="url('fine')"><rect v-for="x in [14.5, 21.5, 38, 45]" :key="x" :x="x" y="28.5" width="4.5" height="20" rx=".6" :fill="url('c')" /></g>
+        <g :filter="url('ombre')"><path d="M30.6 11.7a2.8 2.8 0 0 1 2.8 0l20 11.3c2 1.2 1.2 4.2-1.2 4.2H11.8c-2.4 0-3.2-3-1.2-4.2z" :fill="url('a')" /></g>
+        <circle cx="32" cy="20.5" r="3.2" fill="#f6d94c" stroke="#b8870f" stroke-width=".6" />
+        <g :filter="url('fine')"><rect x="10.5" y="48" width="43" height="3" rx=".8" :fill="url('papier')" /><rect x="8" y="51" width="48" height="3.4" rx=".8" :fill="url('papier')" /></g>
+      </template>
+
+      <!-- Calendrier de l'année, mois par mois -->
+      <template v-else-if="nom === 'annees'">
+        <g :filter="url('ombre')"><rect x="11" y="14" width="42" height="39" rx="3.6" :fill="url('papier')" /></g>
+        <path d="M11 24.5v-6.9a3.6 3.6 0 0 1 3.6-3.6h34.8a3.6 3.6 0 0 1 3.6 3.6v6.9z" :fill="url('a')" />
+        <g v-for="x in [21, 43]" :key="x" :filter="url('fine')"><rect :x="x - 1.5" y="9.5" width="3" height="9" rx="1.5" :fill="url('b')" /></g>
+        <template v-for="(y, l) in [28.5, 36.3, 44.1]" :key="y">
+          <rect v-for="(x, c) in [15.5, 24.2, 32.9, 41.6]" :key="x" :x="x" :y="y" width="6.9" height="5.6" rx="1.2" :fill="l * 4 + c === 5 ? '#e2574a' : l * 4 + c < 5 ? '#9fd2b5' : '#d3dbe4'" />
+        </template>
+      </template>
+
+      <!-- Panneau de danger -->
+      <template v-else-if="nom === 'anomalies'">
+        <g :filter="url('ombre')"><path d="M27.6 12.6a5.1 5.1 0 0 1 8.8 0l18.2 32a5.1 5.1 0 0 1-4.4 7.6H13.8a5.1 5.1 0 0 1-4.4-7.6z" :fill="url('a')" /></g>
+        <path d="M30.3 17.9a2 2 0 0 1 3.4 0l15.4 27a2 2 0 0 1-1.7 3H16.6a2 2 0 0 1-1.7-3z" :fill="url('b')" />
+        <path d="M29.2 27.4a2.8 2.8 0 0 1 5.6 0l-.9 9.3a1.9 1.9 0 0 1-3.8 0z" fill="#2c2a26" />
+        <circle cx="32" cy="42.7" r="2.5" fill="#2c2a26" />
+      </template>
+
+      <!-- Personne et clé d'accès -->
+      <template v-else-if="nom === 'utilisateurs'">
+        <g :filter="url('ombre')">
+          <path d="M8.5 66V56c0-9.5 6.5-15 17.5-15s17.5 5.5 17.5 15v10z" :fill="url('a')" />
+          <path d="M20 41.5 26 50l6-8.5c-1.8-.4-3.8-.5-6-.5s-4.2.1-6 .5z" :fill="url('papier')" />
+          <path d="M22.5 33h7v8.3L26 45.5l-3.5-4.2z" fill="#8a5433" />
+          <circle cx="26" cy="26" r="9.6" :fill="url('d')" />
+          <path d="M16 26.5a10 10 0 0 1 20 0c-3.5-.5-5.8-2.2-7.2-4.7-2.6 2.9-7.2 4.5-12.8 4.7z" fill="#2b211c" />
+        </g>
+        <g :filter="url('ombre')" transform="rotate(-38 45 42)">
+          <path d="M43.2 40h3.6v16.5l-1.8 1.8-1.8-1.8v-1.8h-3.6v-3h3.6v-1.7h-2.6v-3h2.6z" :fill="url('b')" />
+          <circle cx="45" cy="34" r="7.6" :fill="url('b')" />
+          <circle cx="45" cy="31.6" r="2.5" fill="#1f5a72" />
+        </g>
+      </template>
+
+      <!-- Roue de réglage en métal -->
+      <template v-else-if="nom === 'parametres'">
+        <g :filter="url('ombre')">
+          <g transform="translate(32 32)">
+            <rect v-for="a in DENTS" :key="a" x="-4.2" y="-21.5" width="8.4" height="11" rx="2" :fill="url('a')" :transform="`rotate(${a})`" />
+            <circle r="16" :fill="url('a')" />
+          </g>
+        </g>
+        <circle cx="32" cy="32" r="12.5" fill="none" stroke="#fff" stroke-width=".9" opacity=".7" />
+        <circle cx="32" cy="32" r="7.6" fill="#3a4552" stroke="#6b7683" stroke-width=".9" />
+        <circle cx="32" cy="32" r="4.2" :fill="url('b')" />
       </template>
 
       <!-- Portrait et roue de réglage en métal -->

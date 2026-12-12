@@ -106,10 +106,10 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
 
 <template>
   <div>
-    <EnTetePage titre="Paramètres" description="Réglages de l'application, matricule des doctorants, frais et tarifs, documents de l'École, connexion du site vitrine." />
+    <EnTetePage icone="parametres" titre="Paramètres" description="Réglages de l'application, matricule des doctorants, frais et tarifs, documents de l'École, connexion du site vitrine." />
 
     <Tabs :model-value="onglet" class="mb-6" @update:model-value="changerOnglet">
-      <TabsList>
+      <TabsList class="max-sm:h-auto max-sm:w-full max-sm:flex-wrap">
         <TabsTrigger value="application" class="gap-1.5"><Settings2 class="size-4" aria-hidden="true" />Application</TabsTrigger>
         <TabsTrigger value="matricule" class="gap-1.5"><Hash class="size-4" aria-hidden="true" />Matricule</TabsTrigger>
         <TabsTrigger value="frais" class="gap-1.5"><ReceiptText class="size-4" aria-hidden="true" />Frais et tarifs</TabsTrigger>

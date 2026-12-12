@@ -27,7 +27,7 @@ const apresChangement = () => { rafraichirStats(); refreshNuxtData(['paiements-s
   <AppVide v-else-if="!estSuperAdmin" icone="paiements" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
 
   <div v-else>
-    <EnTetePage titre="Paiements" :description="stats?.annee ? `Année universitaire ${stats.annee} : frais dus, encaissements et retards.` : 'Frais dus, encaissements et retards.'">
+    <EnTetePage icone="paiements" titre="Paiements" :description="stats?.annee ? `Année universitaire ${stats.annee} : frais dus, encaissements et retards.` : 'Frais dus, encaissements et retards.'">
       <template #actions>
         <Button variant="outline" class="bg-white" as-child><NuxtLink to="/parametres"><Settings2 /> Frais et tarifs</NuxtLink></Button>
         <Button @click="fraisGroupe = true"><ReceiptText /> Ajouter un frais à un groupe</Button>
@@ -61,7 +61,7 @@ const apresChangement = () => { rafraichirStats(); refreshNuxtData(['paiements-s
     </div>
 
     <Tabs :model-value="onglet" class="mb-4" @update:model-value="changerOnglet">
-      <TabsList>
+      <TabsList class="max-sm:h-auto max-sm:w-full max-sm:flex-wrap">
         <TabsTrigger value="situation" class="gap-1.5"><UsersRound class="size-4" aria-hidden="true" />Situation des doctorants</TabsTrigger>
         <TabsTrigger value="journal" class="gap-1.5"><ReceiptText class="size-4" aria-hidden="true" />Journal des paiements</TabsTrigger>
       </TabsList>

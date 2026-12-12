@@ -172,7 +172,7 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
 
 <template>
   <div>
-    <EnTetePage titre="Doctorants" :description="description">
+    <EnTetePage icone="doctorants" titre="Doctorants" :description="description">
       <template #actions>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
@@ -349,11 +349,11 @@ const td = 'border-b border-gray-200 px-1.5 py-3.5 sm:px-2 first:ps-4 last:pe-3 
                   <img v-if="doctorant.photo_url" :src="doctorant.photo_url" alt="" loading="lazy" class="size-9 flex-none rounded-full object-cover object-top sm:size-10">
                   <span v-else class="flex size-9 flex-none items-center justify-center rounded-full text-sm font-semibold text-white sm:size-10" :class="couleurAvatar(doctorant.nom_complet)">{{ initiales(doctorant.nom_complet) }}</span>
                   <span class="min-w-0">
-                    <span class="block max-w-[8.5rem] truncate text-sm font-semibold text-slate-700 group-hover:text-brand-700 sm:max-w-xs">
+                    <span class="block max-w-[8.5rem] truncate text-sm font-semibold text-slate-700 group-hover:text-brand-700 sm:max-w-60 lg:max-w-xs">
                       {{ doctorant.nom_complet }}
                       <span class="ms-1 inline-block size-2 rounded-full md:hidden" :class="{ 'bg-leaf-400': doctorant.statut === 'actif', 'bg-sun-500': doctorant.statut === 'suspendu', 'bg-destructive': doctorant.statut === 'abandon', 'bg-brand-600': doctorant.statut === 'diplome' }" />
                     </span>
-                    <span class="flex max-w-[8.5rem] items-center gap-1.5 text-xs text-slate-400 sm:max-w-xs">
+                    <span class="flex max-w-[8.5rem] items-center gap-1.5 text-xs text-slate-400 sm:max-w-60 lg:max-w-xs">
                       <span v-if="doctorant.est_boursier" class="flex-none rounded bg-brand-50 px-1 text-[11px] font-semibold text-brand-700">Boursier</span>
                       <span class="truncate">{{ doctorant.email }}</span>
                     </span>

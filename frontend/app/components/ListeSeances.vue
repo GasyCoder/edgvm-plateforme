@@ -22,7 +22,7 @@ const couleurStatut = (statut: Seance['statut']) => ({ brouillon: 'text-slate-50
 
 <template>
   <div>
-    <EnTetePage titre="Séances" description="États d'avancement, présentations de projet et autres séances : programme, jury, convocations.">
+    <EnTetePage icone="seances" titre="Séances" description="États d'avancement, présentations de projet et autres séances : programme, jury, convocations.">
       <template v-if="estSuperAdmin" #actions>
         <Button @click="dialogue = true"><Plus /> Nouvelle séance</Button>
       </template>

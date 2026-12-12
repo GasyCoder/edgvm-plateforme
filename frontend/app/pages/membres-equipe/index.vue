@@ -268,6 +268,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
               <p class="font-semibold text-slate-700">{{ m.nom_avec_titre }}</p>
               <p class="flex items-center gap-1.5 text-sm text-slate-500"><component :is="ICONES_FONCTION[m.fonction]" class="size-3.5 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}, {{ m.equipe?.sigle ?? 'extérieur' }}</p>
               <p v-if="m.email" class="flex items-center gap-1.5 text-sm text-slate-400"><Mail class="size-3.5 flex-none" aria-hidden="true" /><span class="truncate">{{ m.email }}</span></p>
+              <AjoutEmailMembre v-else :membre="m" class="mt-1" @enregistre="refresh()" />
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger as-child>
@@ -298,6 +299,8 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
               <td :class="td">
                 <p class="font-semibold text-slate-700">{{ m.nom_avec_titre }}</p>
                 <p class="text-sm text-slate-400">{{ [m.specialite, m.etablissement].filter(Boolean).join(', ') }}</p>
+                <p v-if="m.email" class="flex items-center gap-1.5 text-sm text-slate-500 lg:hidden"><Mail class="size-3.5 flex-none text-slate-400" aria-hidden="true" /><span class="min-w-0 break-all">{{ m.email }}</span></p>
+                <AjoutEmailMembre v-else :membre="m" class="mt-1 lg:hidden" @enregistre="refresh()" />
               </td>
               <td :class="td" class="text-sm text-slate-600"><span class="inline-flex items-center gap-1.5"><component :is="ICONES_FONCTION[m.fonction]" class="size-4 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}</span></td>
               <td :class="td" class="text-sm">
@@ -307,7 +310,7 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
               <td :class="td" class="hidden text-sm lg:table-cell">
                 <p v-if="m.email" class="flex items-center gap-1.5 text-slate-600"><Mail class="size-3.5 text-slate-400" />{{ m.email }}</p>
                 <p v-if="m.telephone" class="flex items-center gap-1.5 text-slate-500"><Phone class="size-3.5 text-slate-400" />{{ m.telephone }}</p>
-                <p v-if="!m.email" class="text-xs text-sun-700">Sans e-mail : pas de convocation possible.</p>
+                <AjoutEmailMembre v-if="!m.email" :membre="m" @enregistre="refresh()" />
               </td>
               <td :class="td" class="hidden text-sm tabular-nums text-slate-500 xl:table-cell">{{ m.passages_count ? `${m.passages_count} passage${m.passages_count > 1 ? 's' : ''}` : '' }}</td>
               <td :class="td" class="text-end">

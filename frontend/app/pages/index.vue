@@ -130,7 +130,7 @@ const carte = 'rounded-md border border-gray-300 bg-white p-4 sm:p-5'
   <AppVide v-else-if="estDoctorant" icone="dossier" titre="Dossier en préparation" texte="Votre dossier n'est pas encore relié à votre compte. Contactez la scolarité de l'École." />
 
   <div v-else>
-    <EnTetePage titre="Tableau de bord" :description="data?.annee ? `Année universitaire ${data.annee.libelle}` : 'Aucune année universitaire en cours'">
+    <EnTetePage icone="tableau" titre="Tableau de bord" :description="data?.annee ? `Année universitaire ${data.annee.libelle}` : 'Aucune année universitaire en cours'">
       <template v-if="estSuperAdmin" #actions>
         <Button as-child><NuxtLink to="/doctorants/nouveau"><UserPlus /> Nouveau doctorant</NuxtLink></Button>
       </template>

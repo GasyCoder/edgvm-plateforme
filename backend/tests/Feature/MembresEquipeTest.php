@@ -274,3 +274,17 @@ it('keeps the team members directory for the school only', function (string $rol
     $this->actingAs($utilisateur)->post(route('membres-equipe.import'), ['fichier' => fichierMembres([])], ['Accept' => 'application/json'])->assertForbidden();
     $this->actingAs($utilisateur)->get(route('membres-equipe.export', ['format' => 'csv']))->assertForbidden();
 })->with(['membreEad', 'doctorant']);
+
+it('adds an e-mail from the list without touching the other fields, and refuses an invalid or taken address', function (): void {
+    $membre = MembreEquipe::factory()->create(['equipe_accueil_id' => $this->equipe->id, 'nom' => 'RABE Hery', 'titre' => 'Pr', 'fonction' => 'encadrant', 'specialite' => 'Biochimie', 'telephone' => '+261341234567', 'email' => null]);
+    MembreEquipe::factory()->create(['email' => 'prise@exemple.mg']);
+    $envoyer = fn (string $email) => $this->actingAs($this->admin)->putJson(route('membres-equipe.update', $membre), ['nom' => 'RABE Hery', 'fonction' => 'encadrant', 'email' => $email]);
+
+    $envoyer('hery@')->assertUnprocessable()->assertJsonValidationErrors('email');
+    $envoyer('Prise@exemple.mg')->assertUnprocessable()->assertJsonValidationErrors('email');
+    expect($membre->fresh()->email)->toBeNull();
+
+    $envoyer(' Hery@Exemple.mg ')->assertOk()->assertJsonPath('data.email', 'hery@exemple.mg');
+    expect($membre->fresh()->only(['titre', 'specialite', 'telephone', 'equipe_accueil_id']))
+        ->toBe(['titre' => 'Pr', 'specialite' => 'Biochimie', 'telephone' => '+261341234567', 'equipe_accueil_id' => $this->equipe->id]);
+});

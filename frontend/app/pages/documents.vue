@@ -32,7 +32,7 @@ function format(d: DocumentEcole): string {
   </div>
 
   <div v-else>
-    <EnTetePage titre="Documents" description="Charte de thèse, fiche d'inscription et formulaires de l'École, à télécharger." />
+    <EnTetePage icone="documents" titre="Documents" description="Charte de thèse, fiche d'inscription et formulaires de l'École, à télécharger." />
 
     <SqueletteListe v-if="status === 'pending' && !documents" :lignes="3" />
 

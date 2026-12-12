@@ -153,7 +153,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
 
 <template>
   <div>
-    <EnTetePage titre="Candidats" description="Présentation du projet de thèse, décision du jury, admission en D1.">
+    <EnTetePage icone="candidats" titre="Candidats" description="Présentation du projet de thèse, décision du jury, admission en D1.">
       <template #actions>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
