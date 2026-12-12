@@ -237,7 +237,20 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <AppIcone nom="seances" :date="seance.date" class="size-12" />
           <div class="min-w-0">
             <p class="text-xs font-semibold uppercase tracking-wider text-brand-600">{{ seance.type_libelle }}</p>
-            <h1 class="text-2xl font-bold tracking-tight text-brand-900">{{ seance.titre }}</h1>
+            <div class="flex items-start gap-1.5">
+              <h1 class="text-2xl font-bold tracking-tight text-brand-900">{{ seance.titre }}</h1>
+              <Button
+                v-if="gerer"
+                variant="ghost"
+                size="icon-sm"
+                class="mt-0.5 flex-none text-slate-400 hover:bg-brand-50 hover:text-brand-700"
+                title="Modifier la séance"
+                aria-label="Modifier la séance"
+                @click="dialogueSeance = true"
+              >
+                <Pencil />
+              </Button>
+            </div>
             <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
               <span class="inline-flex items-center gap-1.5 first-letter:uppercase"><CalendarClock class="size-4" aria-hidden="true" />{{ jour(seance.date) }}, {{ seance.heure_debut }}{{ seance.heure_fin ? ` à ${seance.heure_fin}` : '' }}</span>
               <span v-if="seance.lieu" class="inline-flex items-center gap-1.5"><MapPin class="size-4" aria-hidden="true" />{{ seance.lieu }}</span>
@@ -261,7 +274,6 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             </DropdownMenuContent>
           </DropdownMenu>
           <template v-if="gerer">
-            <Button variant="outline" class="bg-white" @click="dialogueSeance = true"><Pencil /> Modifier</Button>
             <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
             <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
