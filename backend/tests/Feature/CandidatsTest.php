@@ -223,12 +223,12 @@ it('delivers the candidature evaluation form with the admission letter, filled f
     $fiche = $actes['fiche-evaluation-candidature'];
     $html = GenerateurPdfActes::html(collect([$fiche]));
     expect($html)->toContain(e("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT"))
-        ->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
+        ->not->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
         ->toContain('<th>Candidat</th><td><strong>'.e($admis->nomComplet()).'</strong></td>')
         ->toContain('<th>Examinateur 1</th><td>Pr ASSOUMACOU Elia Béatrice</td>')
         ->toContain('<th>Décision des examinateurs</th><td><strong>Projet de recherche validé, Bon projet de thèse, ambitieux</strong></td>')
         ->toContain("<th>Décision du Conseil de l'École Doctorale</th><td><strong>Admission</strong></td>")
-        ->toContain('PRESENTIEL')
+        ->toContain("<th>Modalité de l'audition</th><td>PRESENTIEL</td>")
         ->not->toContain('Avis du jury sur le projet :');
 });
 

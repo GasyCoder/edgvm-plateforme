@@ -76,7 +76,6 @@ HTML,
                     ['cle' => 'modalite_audition', 'libelle' => "Modalité de l'audition", 'type' => 'choix', 'options' => ['PRESENTIEL', 'EN LIGNE'], 'obligatoire' => true],
                 ],
                 'corps' => <<<'HTML'
-<p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>
 <p>Candidat : <strong>{{nom_complet}}</strong></p>
 <p>Titre de la thèse : {{sujet_these}}</p>
 <p>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></p>
@@ -85,13 +84,12 @@ HTML,
 <p>Équipe d'Accueil Doctorale : {{equipe}}</p>
 <p>Date d'audition : {{date_audition}}</p>
 <p>Heure d'audition : {{heure_audition}}</p>
-<p><strong>Examinateurs :</strong></p>
 <p>Examinateur 1 : {{examinateur_1}}</p>
 <p>Examinateur 2 : {{examinateur_2}}</p>
 <p>Examinateur 3 : {{examinateur_3}}</p>
 <p>Décision des examinateurs : <strong>{{decision_examinateurs}}</strong></p>
 <p>Décision du Conseil de l'École Doctorale : <strong>{{decision_conseil}}</strong></p>
-<p>L'audition s'est déroulée en {{modalite_audition}}</p>
+<p>Modalité de l'audition : {{modalite_audition}}</p>
 HTML,
             ],
             [
