@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FolderOpen, Loader2, Mail, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
+import { ClipboardCheck, FolderOpen, Loader2, Mail, MailCheck, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -38,9 +38,9 @@ const recherche = ref((route.query.recherche as string) || '')
 watch(recherche, useDebounceFn((terme: string) => filtrer({ recherche: terme.trim() || undefined }), 350))
 
 const SUIVIS = [
-  { valeur: 'a_evaluer', libelle: 'À évaluer', vide: 'Toutes les présentations passées sont évaluées.' },
-  { valeur: 'a_traiter', libelle: 'À admettre ou informer', vide: 'Toutes les décisions du jury ont été appliquées.' },
-  { valeur: 'envoyees', libelle: 'Décision envoyée', vide: 'Aucune décision envoyée pour le moment.' },
+  { valeur: 'a_evaluer', libelle: 'À évaluer', icone: ClipboardCheck, vide: 'Toutes les présentations passées sont évaluées.' },
+  { valeur: 'a_traiter', libelle: 'À admettre ou informer', icone: UserCheck, vide: 'Toutes les décisions du jury ont été appliquées.' },
+  { valeur: 'envoyees', libelle: 'Décision envoyée', icone: MailCheck, vide: 'Aucune décision envoyée pour le moment.' },
 ] as const
 /* Sur mobile, l'onglet actif reste visible dans la barre qui défile */
 const barreOnglets = ref<HTMLElement | null>(null)
@@ -191,6 +191,7 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
         :aria-selected="suivi === o.valeur"
         @click="choisirSuivi(o.valeur)"
       >
+        <component :is="o.icone" class="size-[1.15rem] flex-none" :stroke-width="1.9" aria-hidden="true" />
         {{ o.libelle }}
         <span v-if="data" class="rounded-full px-1.5 text-xs tabular-nums" :class="suivi === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ data.compteurs[o.valeur] }}</span>
       </button>

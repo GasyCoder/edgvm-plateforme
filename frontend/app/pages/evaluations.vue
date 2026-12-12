@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, FolderOpen, GraduationCap, Search, Send, UserRound, X } from '@lucide/vue'
+import { BellRing, ClipboardList, FileText, FolderOpen, GraduationCap, MailCheck, Search, Send, UserRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -24,9 +24,9 @@ const { rafraichir: rafraichirPastille } = useEvaluations()
 onMounted(rafraichirPastille)
 
 const ONGLETS = [
-  { valeur: 'a_notifier', libelle: 'À notifier' },
-  { valeur: 'notifies', libelle: 'Notifiés' },
-  { valeur: 'suites', libelle: 'Suites en attente' },
+  { valeur: 'a_notifier', libelle: 'À notifier', icone: BellRing },
+  { valeur: 'notifies', libelle: 'Notifiés', icone: MailCheck },
+  { valeur: 'suites', libelle: 'Suites en attente', icone: ClipboardList },
 ] as const
 
 const filtres = computed(() => ({
@@ -129,7 +129,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
 
 <template>
   <div>
-    <EnTetePage titre="Évaluations" description="Résultats envoyés aux doctorants et décisions annoncées aux candidats.">
+    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats envoyés aux doctorants et décisions annoncées aux candidats.">
       <template #actions>
         <Button v-if="selection.length && !pourCandidatures" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} la sélection ({{ selection.length }})</Button>
       </template>
@@ -170,6 +170,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
         :aria-selected="filtres.onglet === o.valeur"
         @click="choisirOnglet(o.valeur)"
       >
+        <component :is="o.icone" class="size-[1.15rem] flex-none" :stroke-width="1.9" aria-hidden="true" />
         {{ o.libelle }}
         <span v-if="data?.compteurs" class="rounded-full px-1.5 text-xs tabular-nums" :class="filtres.onglet === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ data.compteurs[o.valeur] }}</span>
       </button>

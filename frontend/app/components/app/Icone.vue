@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * Icônes d'application de l'espace doctorant, dessinées pour l'École (objets en relief, comme sur un téléphone).
+ * Icônes réalistes des pages (espace doctorant et administration), dessinées pour l'École (objets en relief, comme sur un téléphone).
  * « date » (AAAA-MM-JJ) : jour affiché par le calendrier, aujourd'hui par défaut.
  */
-export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte'
+export type NomIcone = 'accueil' | 'dossier' | 'paiements' | 'seances' | 'actes' | 'documents' | 'compte' | 'evaluations'
 const props = defineProps<{ nom: NomIcone, date?: string | null }>()
 
 /* Identifiants propres à chaque icône : les dégradés ne se mélangent pas dans la page. */
@@ -18,6 +18,7 @@ const FONDS: Record<NomIcone, [string, string]> = {
   actes: ['#62b0fb', '#1a58b8'],
   documents: ['#ffb65c', '#ea6a1e'],
   compte: ['#f5f7f9', '#bcc5cf'],
+  evaluations: ['#5cc4c9', '#17707f'],
 }
 
 const jour = computed(() => props.date ? new Date(`${props.date}T00:00:00`) : new Date())
@@ -61,6 +62,11 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
       <template v-else-if="nom === 'documents'">
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4bc07f" /><stop offset="1" stop-color="#1b7a4b" /></linearGradient>
         <linearGradient :id="`${u}b`" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c9d2dc" /><stop offset="1" stop-color="#f7f9fb" /></linearGradient>
+      </template>
+      <template v-else-if="nom === 'evaluations'">
+        <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b87a4b" /><stop offset="1" stop-color="#7a4522" /></linearGradient>
+        <linearGradient :id="`${u}b`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f8" /><stop offset="1" stop-color="#8b95a1" /></linearGradient>
+        <linearGradient :id="`${u}c`" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffd65c" /><stop offset=".5" stop-color="#f7b92c" /><stop offset="1" stop-color="#d98f12" /></linearGradient>
       </template>
       <template v-else>
         <linearGradient :id="`${u}a`" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb2d9" /><stop offset="1" stop-color="#33648f" /></linearGradient>
@@ -165,6 +171,26 @@ const DENTS = [0, 45, 90, 135, 180, 225, 270, 315]
         <path d="M18.8 26h19.4M18.8 30h19.4M18.8 34h19.4M18.8 38h10" stroke="#a9b6c4" stroke-width="1.5" stroke-linecap="round" />
         <g :filter="url('ombre')"><circle cx="44.5" cy="45" r="9" :fill="url('a')" stroke="#fff" stroke-width="1.6" /></g>
         <path d="M44.5 40.6v8M41 45.4l3.5 3.5 3.5-3.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+      </template>
+
+      <!-- Porte-bloc, grille cochée et crayon -->
+      <template v-else-if="nom === 'evaluations'">
+        <g :filter="url('ombre')"><rect x="13" y="12.5" width="34" height="42" rx="3.2" :fill="url('a')" /></g>
+        <g :filter="url('fine')"><rect x="16.2" y="16.5" width="27.6" height="35" rx="1.4" :fill="url('papier')" /></g>
+        <g v-for="(y, i) in [25.5, 33.5, 41.5]" :key="y">
+          <rect x="19.4" :y="y - 2.6" width="5.2" height="5.2" rx="1.1" :fill="i < 2 ? '#2f9a63' : '#ffffff'" :stroke="i < 2 ? '#1f7a55' : '#a9b6c4'" stroke-width=".8" />
+          <path v-if="i < 2" :d="`M20.600 ${y}l1.100 1.200 1.900-2.300`" fill="none" stroke="#fff" stroke-width="1.100" stroke-linecap="round" stroke-linejoin="round" />
+          <path :d="`M27.500 ${y}h${i === 1 ? 10 : 13}`" stroke="#a9b6c4" stroke-width="1.500" stroke-linecap="round" />
+        </g>
+        <g :filter="url('fine')"><path d="M23 13.500a2 2 0 0 1 2-2h1.700a3.400 3.400 0 0 1 6.600 0H35a2 2 0 0 1 2 2v3.500a1 1 0 0 1-1 1H24a1 1 0 0 1-1-1z" :fill="url('b')" /></g>
+        <circle cx="30" cy="12" r="1.200" fill="#5d6874" />
+        <g :filter="url('ombre')" transform="rotate(38 46 40)">
+          <rect x="42.800" y="22" width="6.400" height="4.500" rx="1.600" fill="#e8776a" />
+          <rect x="42.800" y="25.500" width="6.400" height="2.600" fill="#c9d2dc" />
+          <rect x="42.800" y="28" width="6.400" height="20" :fill="url('c')" />
+          <path d="M42.800 48h6.400L46 55z" fill="#f6dfbd" />
+          <path d="M44.800 52.400h2.400L46 55z" fill="#2c343d" />
+        </g>
       </template>
 
       <!-- Portrait et roue de réglage en métal -->
