@@ -10,6 +10,7 @@ use App\Models\Paiement;
 use App\Models\Reglage;
 use App\Models\TypeFrais;
 use App\Models\User;
+use App\Notifications\DeclarationVersementEnvoyee;
 use App\Notifications\DeclarationVersementRefusee;
 use App\Notifications\NouveauFrais;
 use App\Notifications\NouvelleDeclarationVersement;
@@ -315,4 +316,19 @@ it('tells the student by e-mail that the receipt is validated', function (): voi
         return in_array('mail', $canaux, true) && str_starts_with($courriel->subject, 'Versement validé')
             && str_contains(html_entity_decode((string) $courriel->render(), ENT_QUOTES), 'vérifié et validé');
     });
+});
+
+it('confirms to the student by e-mail that the receipt arrived, and only then', function (): void {
+    declarer(['montant' => 0])->assertUnprocessable();
+    Notification::assertNothingSent();
+
+    declarer()->assertCreated();
+    Notification::assertSentToTimes($this->doctorant->user, DeclarationVersementEnvoyee::class, 1);
+    Notification::assertSentTo($this->doctorant->user, DeclarationVersementEnvoyee::class, function ($n, array $canaux): bool {
+        $courriel = $n->toMail($this->doctorant->user);
+        $html = html_entity_decode((string) $courriel->render(), ENT_QUOTES);
+
+        return $canaux === ['mail'] && str_starts_with($courriel->subject, 'Reçu bien envoyé') && str_contains($html, 'en cours de vérification') && str_contains($html, '781245');
+    });
+    Notification::assertNotSentTo($this->admin, DeclarationVersementEnvoyee::class);
 });

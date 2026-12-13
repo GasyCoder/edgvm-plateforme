@@ -13,6 +13,7 @@ use App\Http\Resources\PaiementResource;
 use App\Models\DeclarationVersement;
 use App\Models\FraisDoctorant;
 use App\Models\User;
+use App\Notifications\DeclarationVersementEnvoyee;
 use App\Notifications\DeclarationVersementRefusee;
 use App\Notifications\NouvelleDeclarationVersement;
 use Illuminate\Database\Eloquent\Collection;
@@ -80,6 +81,7 @@ class DeclarationVersementController extends Controller
         });
 
         NouvelleDeclarationVersement::prevenir($declaration, User::query()->where('role', RoleUtilisateur::SuperAdmin)->where('actif', true)->get());
+        $request->user()->notify(new DeclarationVersementEnvoyee($declaration));
 
         return (new DeclarationVersementResource($declaration))->response()->setStatusCode(201);
     }
