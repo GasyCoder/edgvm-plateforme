@@ -7,6 +7,7 @@ use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
 use App\Models\Paiement;
+use App\Models\Reglage;
 use App\Models\TypeFrais;
 use App\Models\User;
 use App\Notifications\DeclarationVersementRefusee;
@@ -276,4 +277,42 @@ it('leaves everything unchanged when the added fee is refused', function (Closur
 it('lets only the administration add a fee while validating', function (): void {
     validerAvecFrais(50_000, [['libelle' => 'Essai', 'montant' => 50_000]], $this->doctorant->user)->assertForbidden();
     expect($this->doctorant->frais()->count())->toBe(2);
+});
+
+it('e-mails the school once for each receipt sent, and answers go to the student', function (): void {
+    superAdmin();
+    declarer(['message' => 'Payé à Mahajanga'])->assertCreated();
+
+    Notification::assertSentOnDemandTimes(NouvelleDeclarationVersement::class, 1);
+    Notification::assertSentOnDemand(NouvelleDeclarationVersement::class, function ($n, array $canaux, $destinataire): bool {
+        $courriel = $n->toMail($destinataire);
+        $html = html_entity_decode((string) $courriel->render(), ENT_QUOTES);
+
+        expect($destinataire->routes['mail'])->toBe('contact@edgvm.mahajanga-univ.mg')->and($canaux)->toBe(['mail'])
+            ->and($courriel->subject)->toContain('Versement à vérifier')->and($courriel->actionUrl)->toEndWith('/paiements?onglet=a_verifier')
+            ->and($courriel->replyTo[0][0])->toBe($this->doctorant->user->email)
+            ->and($html)->toContain($this->doctorant->matricule)->toContain('781245')->toContain('8452103')->toContain('Payé à Mahajanga')->not->toContain('Attention');
+
+        return true;
+    });
+    Notification::assertSentTo($this->admin, NouvelleDeclarationVersement::class, fn ($n, array $canaux) => $canaux === ['database']);
+});
+
+it('e-mails the administration itself when the school has no contact address', function (): void {
+    Reglage::definir('ecole.contact_email', '');
+    declarer()->assertCreated();
+
+    Notification::assertSentOnDemandTimes(NouvelleDeclarationVersement::class, 0);
+    Notification::assertSentTo($this->admin, NouvelleDeclarationVersement::class, fn ($n, array $canaux) => $canaux === ['database', 'mail']);
+});
+
+it('tells the student by e-mail that the receipt is validated', function (): void {
+    validerAvecFrais(50_000, [['libelle' => 'Cotisation', 'montant' => 50_000]])->assertCreated();
+
+    Notification::assertSentTo($this->doctorant->user, PaiementRecu::class, function ($n, array $canaux): bool {
+        $courriel = $n->toMail($this->doctorant->user);
+
+        return in_array('mail', $canaux, true) && str_starts_with($courriel->subject, 'Versement validé')
+            && str_contains(html_entity_decode((string) $courriel->render(), ENT_QUOTES), 'vérifié et validé');
+    });
 });

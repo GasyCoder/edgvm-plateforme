@@ -136,7 +136,7 @@ async function refuser() {
         <EtatVide
           :icone="Inbox"
           :titre="terme ? 'Aucun versement trouvé' : statut === 'a_verifier' ? 'Aucun reçu à vérifier' : statut === 'valides' ? 'Aucun versement validé' : 'Aucun versement refusé'"
-          :texte="terme ? 'Essayez un autre numéro, ou regardez dans les autres onglets.' : statut === 'a_verifier' ? 'Les reçus envoyés par les doctorants arrivent ici et dans la cloche.' : undefined"
+          :texte="terme ? 'Essayez un autre numéro, ou regardez dans les autres onglets.' : statut === 'a_verifier' ? 'Les reçus envoyés par les doctorants arrivent ici, dans la cloche et à l\'e-mail de contact de l\'École.' : undefined"
           class="border-none"
         />
       </div>

@@ -8,29 +8,33 @@ use App\Support\SituationFinanciere;
 use App\Support\TableauCourriel;
 use Illuminate\Support\HtmlString;
 
-/** Au doctorant : son versement est enregistré. */
+/** Au doctorant (cloche et e-mail) : son versement est enregistré, ou le reçu qu'il avait envoyé est validé. */
 class PaiementRecu extends NotificationPlateforme
 {
     protected bool $parEmail = true;
 
-    public function __construct(public Paiement $paiement) {}
+    public function __construct(public Paiement $paiement, public bool $declare = false) {}
 
     protected function titre(): string
     {
-        return 'Paiement reçu';
+        return $this->declare ? 'Versement validé' : 'Paiement reçu';
     }
 
     protected function message(): string
     {
         $reste = $this->paiement->reste_apres ?? SituationFinanciere::pour($this->paiement->doctorant)['reste'];
 
-        return 'Votre paiement de '.self::ar($this->paiement->montant).' est enregistré (reçu n° '.$this->paiement->numero_recu.'). '
+        return ($this->declare ? 'La scolarité a validé votre versement de '.self::ar($this->paiement->montant) : 'Votre paiement de '.self::ar($this->paiement->montant).' est enregistré').' (reçu n° '.$this->paiement->numero_recu.'). '
             .($reste > 0 ? 'Reste à payer : '.self::ar($reste).'.' : 'Vous êtes à jour de vos paiements.');
     }
 
     protected function introductionCourriel(): HtmlString
     {
-        return TableauCourriel::phrase('Votre versement de :montant a bien été enregistré par la scolarité (reçu :recu). Le reçu est disponible sur la plateforme.', [
+        $phrase = $this->declare
+            ? 'La scolarité a vérifié et validé votre versement de :montant (reçu :recu). Le reçu est disponible sur la plateforme.'
+            : 'Votre versement de :montant a bien été enregistré par la scolarité (reçu :recu). Le reçu est disponible sur la plateforme.';
+
+        return TableauCourriel::phrase($phrase, [
             'montant' => self::ar($this->paiement->montant),
             'recu' => 'n° '.$this->paiement->numero_recu,
         ]);

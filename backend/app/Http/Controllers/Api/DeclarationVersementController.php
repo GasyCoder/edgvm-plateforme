@@ -20,7 +20,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -80,7 +79,7 @@ class DeclarationVersementController extends Controller
             return $declaration;
         });
 
-        Notification::send(User::query()->where('role', RoleUtilisateur::SuperAdmin)->where('actif', true)->get(), new NouvelleDeclarationVersement($declaration));
+        NouvelleDeclarationVersement::prevenir($declaration, User::query()->where('role', RoleUtilisateur::SuperAdmin)->where('actif', true)->get());
 
         return (new DeclarationVersementResource($declaration))->response()->setStatusCode(201);
     }

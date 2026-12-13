@@ -24,10 +24,11 @@ class EnregistrerPaiement
 {
     /**
      * @param  array{date_paiement: string, mode: string, montant: int, reference?: ?string, observation?: ?string, imputations?: ?array<int, array{frais: int, montant: int}>}  $donnees
+     * @param  bool  $declare  versement envoyé par le doctorant, que la scolarité vient de valider
      *
      * @throws ValidationException
      */
-    public function __invoke(Doctorant $doctorant, array $donnees, User $par, ?UploadedFile $justificatif = null): Paiement
+    public function __invoke(Doctorant $doctorant, array $donnees, User $par, ?UploadedFile $justificatif = null, bool $declare = false): Paiement
     {
         $paiement = DB::transaction(function () use ($doctorant, $donnees, $par, $justificatif): Paiement {
             $impayes = $doctorant->frais()->impayes()->lockForUpdate()->orderByRaw('echeance is null')->orderBy('echeance')->orderBy('id')->get()->keyBy('id');
@@ -58,7 +59,7 @@ class EnregistrerPaiement
             return $paiement;
         });
 
-        $doctorant->user?->notify(new PaiementRecu($paiement));
+        $doctorant->user?->notify(new PaiementRecu($paiement, $declare));
         Notification::send(
             User::query()->where('role', RoleUtilisateur::SuperAdmin)->where('actif', true)->whereKeyNot($par->id)->get(),
             new PaiementEnregistre($paiement, $par),

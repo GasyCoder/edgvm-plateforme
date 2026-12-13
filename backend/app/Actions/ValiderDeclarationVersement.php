@@ -39,7 +39,7 @@ class ValiderDeclarationVersement
                 $donnees['imputations'] = [...($donnees['imputations'] ?? []), ...$this->ajouterFrais($declaration->doctorant, $donnees['nouveaux_frais'], $par)];
             }
 
-            $paiement = ($this->enregistrer)($declaration->doctorant, $donnees, $par);
+            $paiement = ($this->enregistrer)($declaration->doctorant, $donnees, $par, declare: true);
             $paiement->reprendreJustificatif($declaration);
             $declaration->update(['statut' => StatutDeclaration::Validee, 'paiement_id' => $paiement->id, 'traitee_le' => now(), 'traitee_par' => $par->id]);
 
