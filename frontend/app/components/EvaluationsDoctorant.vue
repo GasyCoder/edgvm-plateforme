@@ -11,7 +11,7 @@ import type { Doctorant, ProcesVerbal } from '~/types'
 const props = defineProps<{ doctorant: Doctorant }>()
 
 const api = useApi()
-const { estSuperAdmin } = useAuth()
+const { estSuperAdmin, estDoctorant } = useAuth()
 /** Un PV « Admis : Oui » peut créer l'inscription de l'année suivante : la fiche se recharge aussi. */
 const emit = defineEmits<{ enregistre: [] }>()
 const { data: proces, status, refresh } = useDonnees(
@@ -37,7 +37,7 @@ function saisir(pv: ProcesVerbal | null = null) {
     <CardHeader class="flex flex-row items-start justify-between gap-3">
       <div class="grid gap-1.5">
         <CardTitle class="flex items-center gap-2"><ClipboardCheck class="size-[1.1rem] flex-none text-brand-600" aria-hidden="true" /> Évaluations <span v-if="proces.length" class="font-normal text-slate-400">({{ proces.length }})</span></CardTitle>
-        <CardDescription>PV des séminaires et états d'avancement.</CardDescription>
+        <CardDescription v-if="!estDoctorant">PV des séminaires et états d'avancement.</CardDescription>
       </div>
       <Button v-if="estSuperAdmin" variant="outline" size="sm" @click="saisir()"><ClipboardCheck /> Saisir un PV</Button>
     </CardHeader>
@@ -54,7 +54,8 @@ function saisir(pv: ProcesVerbal | null = null) {
           </li>
         </ul>
 
-        <p v-if="!proces.length" class="text-sm text-slate-400">Aucune évaluation enregistrée pour le moment.</p>
+        <p v-if="!proces.length && estDoctorant" class="text-[0.9rem] leading-relaxed text-slate-600">Aucune évaluation pour le moment. Le procès-verbal s'affichera ici après votre séminaire ou votre état d'avancement.</p>
+        <p v-else-if="!proces.length" class="text-sm text-slate-400">Aucune évaluation enregistrée pour le moment.</p>
         <ul v-else class="divide-y divide-gray-200">
           <li v-for="pv in proces" :key="pv.id" class="py-3">
             <button type="button" class="flex w-full items-center gap-3 text-start" :aria-expanded="deplie === pv.id" @click="basculer(pv.id)">
