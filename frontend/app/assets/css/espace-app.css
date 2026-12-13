@@ -70,6 +70,157 @@
     border-top: 1px solid var(--color-gray-200);
 }
 
+/* Titre d'une partie de page, au dessus de sa carte */
+.titre-section {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.625rem;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5rem;
+    color: var(--color-slate-800);
+}
+
+.titre-section > svg {
+    width: 1.2rem;
+    height: 1.2rem;
+    flex: none;
+    color: var(--color-brand-600);
+}
+
+/*
+ * Tableau dans une carte : filets entre les lignes et les colonnes (largeurs dans --colonnes) quand la place le permet ;
+ * sinon chaque ligne devient une fiche, avec ses montants côte à côte (.tableau-montants).
+ */
+.tableau-app {
+    container: tableau / inline-size;
+    overflow: hidden;
+}
+
+.tableau-entete {
+    display: none;
+}
+
+.tableau-groupe {
+    border-bottom: 1px solid var(--color-gray-200);
+    background: var(--color-gray-50);
+    padding: 0.5rem 1rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-slate-700);
+}
+
+.tableau-app ul + .tableau-groupe {
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.tableau-ligne {
+    display: grid;
+    gap: 0.625rem;
+    padding: 0.875rem 1rem;
+}
+
+.tableau-ligne + .tableau-ligne {
+    border-top: 1px solid var(--color-gray-200);
+}
+
+.tableau-montants {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--color-gray-200);
+    border-radius: 0.5rem;
+}
+
+.tableau-montants > * {
+    padding: 0.5rem 0.625rem;
+}
+
+.tableau-montants > * + * {
+    border-inline-start: 1px solid var(--color-gray-200);
+}
+
+.tableau-montants dt {
+    font-size: 0.8rem;
+    color: var(--color-slate-600);
+}
+
+.tableau-montants dd {
+    font-size: 0.9rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
+@container tableau (max-width: 43.99rem) {
+    /* L'état à droite du nom, les montants dessous */
+    .tableau-ligne.avec-etat {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .avec-etat > .tableau-etat {
+        grid-row: 1;
+        grid-column: 2;
+    }
+
+    .avec-etat > .tableau-montants {
+        grid-column: 1 / -1;
+    }
+}
+
+@container tableau (min-width: 44rem) {
+    .tableau-libelle {
+        display: none;
+    }
+
+    .tableau-entete,
+    .tableau-ligne {
+        display: grid;
+        grid-template-columns: var(--colonnes);
+        gap: 0;
+        padding: 0;
+    }
+
+    .tableau-entete {
+        border-bottom: 1px solid var(--color-gray-200);
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--color-slate-600);
+    }
+
+    .tableau-entete > *,
+    .tableau-cellule {
+        padding: 0.75rem 1rem;
+    }
+
+    .tableau-entete > * + *,
+    .tableau-ligne > .tableau-cellule + .tableau-cellule,
+    .tableau-montants > .tableau-cellule,
+    .tableau-montants + .tableau-cellule {
+        border-inline-start: 1px solid var(--color-gray-200);
+    }
+
+    .tableau-montants {
+        display: contents;
+    }
+
+    .tableau-montants dt {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .tableau-montants dd {
+        font-size: 0.95rem;
+        text-align: end;
+    }
+
+    .tableau-chiffre {
+        text-align: end;
+    }
+}
+
 /* Menu à gauche des pages (AppMenuLateral) */
 .menu-lateral-lien {
     display: flex;
