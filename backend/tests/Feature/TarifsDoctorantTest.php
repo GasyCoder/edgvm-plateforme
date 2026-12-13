@@ -24,12 +24,12 @@ it('shows a doctoral student the fees the school chose to show', function (): vo
         ->and(($this->tarifs)()[0])->toMatchArray(['libelle' => 'Tee-shirt', 'montant' => 50_000, 'niveau' => null, 'montants_niveaux' => null]);
 });
 
-it('also gives the fees without an amount, in the order of the school, so that a receipt can name them', function (): void {
+it('gives the fees without an amount to the school only, in its order', function (): void {
     TypeFrais::factory()->create(['libelle' => 'Cotisation sociale', 'montant' => 0, 'ordre' => 2]);
     TypeFrais::factory()->create(['libelle' => "Droits d'inscription", 'montant' => 700_000, 'ordre' => 1]);
-    TypeFrais::factory()->create(['libelle' => 'Caché', 'montant' => 0, 'ordre' => 3, 'visible_doctorants' => false]);
 
-    expect(array_column(($this->tarifs)(), 'montant', 'libelle'))->toBe(["Droits d'inscription" => 700_000, 'Cotisation sociale' => 0]);
+    expect(array_column(($this->tarifs)(), 'libelle'))->toBe(["Droits d'inscription"])
+        ->and($this->actingAs(superAdmin())->getJson(route('doctorants.finances', $this->doctorant))->json('data.tarifs.*.libelle'))->toBe(["Droits d'inscription", 'Cotisation sociale']);
 });
 
 it('links each fee of the file to its type', function (): void {

@@ -24,7 +24,7 @@ const onglet = computed<Onglet>({
 })
 const declarations = computed(() => finances.value?.declarations ?? [])
 const enVerification = computed(() => declarations.value.filter(d => d.statut === 'en_attente').reduce((s, d) => s + d.montant, 0))
-/* Un frais sans montant fixé se choisit dans « Envoyer un reçu », mais n'est pas un tarif à afficher */
+/* Un frais sans montant fixé n'est ni un tarif à afficher ni une raison à cocher : il se nomme dans « Autres » */
 const tarifs = computed(() => (finances.value?.tarifs ?? []).filter(t => t.montant || t.montants_niveaux))
 const onglets = computed(() => [
   { valeur: 'frais' as const, libelle: tarifs.value.length ? 'Frais et tarifs' : 'Frais', icone: ReceiptText },
@@ -131,7 +131,7 @@ async function envoye() {
       </div>
     </template>
 
-    <DoctorantVersementFormulaire v-if="finances" ref="formulaire" :frais="finances.frais" :tarifs="finances.tarifs" @envoye="envoye" />
+    <DoctorantVersementFormulaire v-if="finances" ref="formulaire" :frais="finances.frais" :tarifs="tarifs" @envoye="envoye" />
   </div>
 </template>
 
