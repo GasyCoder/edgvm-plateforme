@@ -11,6 +11,7 @@ use App\Http\Requests\AjouterFraisRequest;
 use App\Http\Resources\DeclarationVersementResource;
 use App\Http\Resources\FraisDoctorantResource;
 use App\Http\Resources\PaiementResource;
+use App\Http\Resources\TarifFraisResource;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\FraisDoctorant;
@@ -28,7 +29,7 @@ use Illuminate\Http\Request;
 class FraisController extends Controller
 {
     /**
-     * Situation financière d'un doctorant : totaux, frais, paiements et versements déclarés.
+     * Situation financière d'un doctorant : totaux, frais, paiements, versements déclarés et tarifs de l'École.
      */
     public function finances(Request $request, Doctorant $doctorant): JsonResponse
     {
@@ -53,7 +54,23 @@ class FraisController extends Controller
             'frais' => FraisDoctorantResource::collection($frais),
             'paiements' => PaiementResource::collection($paiements),
             'declarations' => DeclarationVersementResource::collection($declarations),
+            'tarifs' => $this->tarifs($doctorant),
         ]]);
+    }
+
+    /**
+     * Tarifs que l'École a choisi de montrer, avec le montant du niveau du doctorant cette année.
+     *
+     * @return array<int, TarifFraisResource>
+     */
+    private function tarifs(Doctorant $doctorant): array
+    {
+        $inscription = $doctorant->inscriptionCourante()->where('statut', '!=', StatutInscription::Annulee->value)->first();
+
+        return TypeFrais::query()->visiblesDoctorants()->orderBy('ordre')->orderBy('libelle')->get()
+            ->filter(fn (TypeFrais $type) => $type->aUnMontant())
+            ->map(fn (TypeFrais $type) => new TarifFraisResource($type, $inscription))
+            ->values()->all();
     }
 
     public function store(AjouterFraisRequest $request, AjouterFrais $ajouter): JsonResponse

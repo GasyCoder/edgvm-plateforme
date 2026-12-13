@@ -225,6 +225,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/types-frais', [TypeFraisController::class, 'index'])->name('types-frais.index');
     Route::post('/types-frais', [TypeFraisController::class, 'store'])->name('types-frais.store');
     Route::put('/types-frais/{type}', [TypeFraisController::class, 'update'])->name('types-frais.update');
+    Route::patch('/types-frais/{type}/visibilite', [TypeFraisController::class, 'visibilite'])->name('types-frais.visibilite');
     Route::delete('/types-frais/{type}', [TypeFraisController::class, 'destroy'])->name('types-frais.destroy');
     Route::get('/doctorants/{doctorant}/finances', [FraisController::class, 'finances'])->name('doctorants.finances');
     Route::post('/doctorants/{doctorant}/paiements', [PaiementController::class, 'store'])->name('paiements.store');

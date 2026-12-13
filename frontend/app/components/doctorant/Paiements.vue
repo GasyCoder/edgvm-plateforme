@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Banknote, CalendarClock, ChartPie, Check, Paperclip, ReceiptText, School, Send, TriangleAlert, X } from '@lucide/vue'
+import { Banknote, CalendarClock, ChartPie, Check, Paperclip, ReceiptText, Send, TriangleAlert, X } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { DeclarationVersement, Finances, FraisDoctorant } from '~/types'
 
-/** « Mes paiements » : solde en grand, ce qui reste à régler, versements avec leur reçu, et envoi d'un reçu de banque à la scolarité, qui le vérifie. */
+/** « Mes paiements » : solde en grand, ce qui reste à régler, tarifs de l'École, versements avec leur reçu, et envoi d'un reçu de banque à la scolarité, qui le vérifie. */
 const props = defineProps<{ doctorantId: string }>()
 
 const api = useApi()
@@ -19,16 +19,24 @@ const part = computed(() => situation.value?.du ? Math.min(100, Math.round(situa
 type Onglet = 'frais' | 'versements' | 'suivi'
 const route = useRoute()
 const onglet = computed<Onglet>({
-  get: () => (['versements', 'suivi'] as const).find(o => o === route.query.onglet) ?? 'frais',
+  get: () => (['versements', 'suivi'] as const).find(o => o === route.query.onglet && (o !== 'suivi' || !!situation.value?.du)) ?? 'frais',
   set: valeur => navigateTo({ query: valeur === 'frais' ? {} : { onglet: valeur } }, { replace: true }),
 })
 const declarations = computed(() => finances.value?.declarations ?? [])
 const enVerification = computed(() => declarations.value.filter(d => d.statut === 'en_attente').reduce((s, d) => s + d.montant, 0))
+const tarifs = computed(() => finances.value?.tarifs ?? [])
 const onglets = computed(() => [
-  { valeur: 'frais' as const, libelle: 'Frais', icone: ReceiptText },
+  { valeur: 'frais' as const, libelle: tarifs.value.length ? 'Frais et tarifs' : 'Frais', icone: ReceiptText },
   { valeur: 'versements' as const, libelle: declarations.value.length ? `Versements (${declarations.value.length})` : 'Versements', icone: Banknote },
-  { valeur: 'suivi' as const, libelle: 'Graphiques', icone: ChartPie },
+  /* Les graphiques n'ont de sens qu'avec des frais */
+  ...(situation.value?.du ? [{ valeur: 'suivi' as const, libelle: 'Graphiques', icone: ChartPie }] : []),
 ])
+
+const ETAPES = [
+  ['Payez', 'à la banque, par Mobile Money ou par chèque, puis gardez le reçu.'],
+  ['Envoyez le reçu', 'en photo ou en PDF, avec le bouton « Envoyer un reçu ».'],
+  ['La scolarité vérifie', 'et le paiement s\'ajoute à votre dossier.'],
+] as const
 
 /* Reçu de banque envoyé à la scolarité */
 const formulaire = ref<{ ouvrir: (declaration?: DeclarationVersement) => void } | null>(null)
@@ -59,9 +67,10 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
 
     <div v-else-if="finances && situation" class="grid gap-6 @4xl/page:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] @4xl/page:items-start @4xl/page:gap-7 @6xl/page:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] @6xl/page:gap-8">
-      <div class="grid gap-5 @4xl/page:sticky @4xl/page:top-24">
+      <!-- Sur téléphone : le solde, puis les frais, et l'aide en dernier -->
+      <div class="contents @4xl/page:sticky @4xl/page:top-24 @4xl/page:grid @4xl/page:gap-5">
         <!-- Solde -->
-        <section class="carte-app p-4 sm:p-5" :class="situation.en_retard ? 'bord-gauche etat-alerte' : situation.reste ? 'bord-gauche etat-attention' : ''" aria-label="Solde">
+        <section class="carte-app order-1 p-4 sm:p-5" :class="situation.en_retard ? 'bord-gauche etat-alerte' : situation.reste ? 'bord-gauche etat-attention' : ''" aria-label="Solde">
           <div class="flex items-center justify-between gap-3">
             <p class="text-sm text-slate-500">Reste à payer</p>
             <span class="rounded-full px-3 py-1 text-xs font-medium" :class="situation.en_retard ? 'bg-red-50 text-destructive' : situation.reste ? 'bg-gray-100 text-slate-600' : 'bg-leaf-50 text-leaf-600'">{{ situation.statut_libelle }}</span>
@@ -78,17 +87,26 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
             </div>
           </template>
         </section>
-        <AppGroupe>
-          <AppLigne :icone="School" titre="Comment payer ?" detail="Après votre versement, envoyez la photo du reçu avec « Envoyer un reçu ». La scolarité le vérifie, puis il s'ajoute à vos paiements. Renseignements : scolarité de l'École." />
-        </AppGroupe>
-        <SpecimenRecu titre="Que regarder sur le reçu ?" class="bg-white max-sm:hidden" />
+        <section class="carte-app order-3 overflow-hidden" aria-labelledby="titre-payer">
+          <h2 id="titre-payer" class="px-4 pt-4 text-[0.95rem] font-semibold text-slate-800 sm:px-5">Comment payer ?</h2>
+          <ol class="grid gap-3 px-4 pb-4 pt-3 sm:px-5">
+            <li v-for="([titre, texte], rang) in ETAPES" :key="titre" class="flex gap-3">
+              <span class="flex size-6 flex-none items-center justify-center rounded-full border border-gray-300 text-xs font-semibold text-slate-600" aria-hidden="true">{{ rang + 1 }}</span>
+              <p class="text-sm leading-snug text-slate-500"><span class="font-medium text-slate-800">{{ titre }}</span> {{ texte }}</p>
+            </li>
+          </ol>
+          <SpecimenRecu titre="Que regarder sur le reçu ?" class="rounded-none! border-x-0! border-b-0! border-gray-200! px-4! hover:bg-gray-50 sm:px-5!" />
+        </section>
       </div>
 
-      <div class="grid gap-6">
+      <div class="order-2 grid min-w-0 gap-6">
         <AppSegments v-model="onglet" :options="onglets" libelle="Affichage" />
 
         <template v-if="onglet === 'frais'">
-          <AppVide v-if="!finances.frais.length" icone="paiements" titre="Aucun frais" texte="Vos droits d'inscription s'afficheront ici." />
+          <AppVide v-if="!finances.frais.length && !tarifs.length" icone="paiements" titre="Aucun frais" texte="Vos droits d'inscription s'afficheront ici." />
+          <AppGroupe v-else-if="!finances.frais.length">
+            <AppLigne :icone="Check" teinte="positif" titre="Aucun frais à votre nom" detail="La scolarité ajoute ici les frais que vous devez régler." />
+          </AppGroupe>
           <div v-else class="grid gap-6 @6xl/page:grid-cols-2 @6xl/page:items-start">
             <AppGroupe v-for="groupe in [{ titre: 'À régler', icone: CalendarClock, frais: aRegler }, { titre: 'Réglés', icone: Check, frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre" :icone="groupe.icone">
               <AppLigne v-for="f in groupe.frais" :key="f.id" :icone="icone(f)" :teinte="teinte(f)" :class="f.annule_le ? 'opacity-60' : ''">
@@ -104,6 +122,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
               </AppLigne>
             </AppGroupe>
           </div>
+          <DoctorantTarifs v-if="tarifs.length" :tarifs="tarifs" />
         </template>
 
         <template v-else-if="onglet === 'versements'">
@@ -127,12 +146,11 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
         </template>
 
         <template v-else>
-          <GraphiquesPaiements v-if="situation.du" :finances="finances" class="carte-app p-5" />
-          <AppGroupe v-else><AppLigne :icone="ChartPie" titre="Rien à afficher" detail="Les graphiques apparaissent avec vos premiers frais." /></AppGroupe>
+          <GraphiquesPaiements :finances="finances" class="carte-app p-5" />
         </template>
       </div>
     </div>
 
-    <DoctorantVersementFormulaire v-if="finances" ref="formulaire" :frais="finances.frais" @envoye="envoye" />
+    <DoctorantVersementFormulaire v-if="finances" ref="formulaire" :frais="finances.frais" :tarifs="tarifs" @envoye="envoye" />
   </div>
 </template>

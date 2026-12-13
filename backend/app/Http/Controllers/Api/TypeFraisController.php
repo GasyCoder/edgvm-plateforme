@@ -56,6 +56,17 @@ class TypeFraisController extends Controller
         return (new TypeFraisResource($this->avecComptes($type)))->additional(['application' => $resultat])->response();
     }
 
+    /**
+     * Montre ou cache le tarif dans « Mes paiements » des doctorants. Les frais déjà dus restent visibles.
+     */
+    public function visibilite(Request $request, TypeFrais $type): TypeFraisResource
+    {
+        $this->authorize('create', Paiement::class);
+        $type->update($request->validate(['visible_doctorants' => ['required', 'boolean']]));
+
+        return new TypeFraisResource($this->avecComptes($type));
+    }
+
     public function destroy(TypeFrais $type): Response|JsonResponse
     {
         $this->authorize('create', Paiement::class);

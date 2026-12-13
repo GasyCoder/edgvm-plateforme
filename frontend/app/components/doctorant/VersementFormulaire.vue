@@ -7,13 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { DeclarationVersement, FraisDoctorant } from '~/types'
+import type { DeclarationVersement, FraisDoctorant, TarifFrais } from '~/types'
 
 /**
  * Envoyer le reçu d'un versement : ce qui est payé, les numéros du reçu et sa photo. La scolarité vérifie avant
  * que le paiement compte. « ouvrir(declaration) » reprend un versement refusé pour le corriger.
  */
-const props = defineProps<{ frais: FraisDoctorant[] }>()
+const props = defineProps<{ frais: FraisDoctorant[], tarifs?: TarifFrais[] }>()
 const emit = defineEmits<{ envoye: [] }>()
 const api = useApi()
 const { utilisateur } = useAuth()
@@ -30,6 +30,12 @@ const vide = () => ({ autre_motif: '', montant: '' as number | '', date_versemen
 const formulaire = reactive(vide())
 
 const impayes = computed(() => props.frais.filter(f => !f.annule_le && f.reste > 0).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')))
+/* Tarifs de l'École pas encore demandés au doctorant : un clic remplit le motif et le montant */
+const propositions = computed(() => (props.tarifs ?? []).filter(t => !impayes.value.some(f => f.libelle.startsWith(t.libelle))))
+function proposer(tarif: TarifFrais) {
+  formulaire.autre_motif = tarif.libelle
+  if (!montantSaisi.value && !choisis.value.length && tarif.montant) formulaire.montant = tarif.montant
+}
 const auBanque = computed(() => formulaire.mode === 'virement')
 
 function ouvrir(declaration?: DeclarationVersement) {
@@ -118,6 +124,9 @@ defineExpose({ ouvrir })
             </label>
             <div class="px-3.5 py-3">
               <label class="flex cursor-pointer items-center gap-3 text-sm font-medium text-slate-800"><Checkbox v-model="autre" /> Autre paiement</label>
+              <div v-if="autre && propositions.length" class="mt-2.5 flex flex-wrap gap-2">
+                <button v-for="t in propositions" :key="t.id" type="button" class="min-h-9 rounded-full border px-3 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500" :class="formulaire.autre_motif === t.libelle ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-gray-300 text-slate-600 hover:bg-gray-50'" :aria-pressed="formulaire.autre_motif === t.libelle" @click="proposer(t)">{{ t.libelle }}</button>
+              </div>
               <Input v-if="autre" v-model="formulaire.autre_motif" maxlength="190" class="mt-2.5" placeholder="Ex. : frais de soutenance" aria-label="Quel paiement ?" />
             </div>
           </div>

@@ -25,7 +25,7 @@ const { data: types, status, refresh } = useDonnees('types-frais', () => api<Res
 const NIVEAUX = [['D1', 'D1'], ['D2', 'D2'], ['D3', 'D3'], ['derogation', 'Dérogation']] as const
 const ouvert = ref(false)
 const modifie = ref<TypeFrais | null>(null)
-const vide = () => ({ libelle: '', description: '', par_niveau: false, montant: 0 as number, montants_niveaux: { D1: 0, D2: 0, D3: 0, derogation: 0 } as Record<string, number>, obligatoire: false, echeance: 'delai' as 'fin_annee' | 'delai', delai_jours: 30, tranches: 1, actif: true, appliquer_aux_frais: true })
+const vide = () => ({ libelle: '', description: '', par_niveau: false, montant: 0 as number, montants_niveaux: { D1: 0, D2: 0, D3: 0, derogation: 0 } as Record<string, number>, obligatoire: false, echeance: 'delai' as 'fin_annee' | 'delai', delai_jours: 30, tranches: 1, actif: true, visible_doctorants: true, appliquer_aux_frais: true })
 const formulaire = reactive(vide())
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
@@ -33,7 +33,7 @@ const envoi = ref(false)
 function ouvrir(type: TypeFrais | null = null) {
   modifie.value = type
   Object.assign(formulaire, type
-    ? { libelle: type.libelle, description: type.description ?? '', par_niveau: type.par_niveau, montant: type.montant, montants_niveaux: { ...(type.montants_niveaux ?? { D1: type.montant, D2: type.montant, D3: type.montant, derogation: type.montant }) }, obligatoire: type.obligatoire, echeance: type.echeance, delai_jours: type.delai_jours, tranches: type.tranches, actif: type.actif, appliquer_aux_frais: true }
+    ? { libelle: type.libelle, description: type.description ?? '', par_niveau: type.par_niveau, montant: type.montant, montants_niveaux: { ...(type.montants_niveaux ?? { D1: type.montant, D2: type.montant, D3: type.montant, derogation: type.montant }) }, obligatoire: type.obligatoire, echeance: type.echeance, delai_jours: type.delai_jours, tranches: type.tranches, actif: type.actif, visible_doctorants: type.visible_doctorants, appliquer_aux_frais: true }
     : vide())
   erreurs.value = {}
   ouvert.value = true
@@ -64,6 +64,20 @@ async function enregistrer() {
   }
   finally {
     envoi.value = false
+  }
+}
+
+/* Interrupteur de la liste : répond tout de suite, revient en arrière si l'enregistrement échoue */
+async function montrer(type: TypeFrais, visible: boolean) {
+  const afficher = (valeur: boolean) => { types.value = types.value?.map(t => t.id === type.id ? { ...t, visible_doctorants: valeur } : t) }
+  afficher(visible)
+  try {
+    await api(`/api/types-frais/${type.id}/visibilite`, { method: 'PATCH', body: { visible_doctorants: visible } })
+    toast.success(visible ? `« ${type.libelle} » est affiché aux doctorants.` : `« ${type.libelle} » est caché aux doctorants.`)
+  }
+  catch (e) {
+    afficher(!visible)
+    toast.error(messageErreur(e))
   }
 }
 
@@ -131,9 +145,9 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
 
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-4 sm:px-6">
-        <div>
+        <div class="min-w-0 sm:flex-1">
           <h2 class="font-bold text-slate-700">Frais et tarifs</h2>
-          <p class="text-sm text-slate-400">Droits d'inscription par niveau, tee-shirt, cotisation sociale, communication... Un frais « automatique » est ajouté à chaque nouvelle inscription.</p>
+          <p class="text-sm text-slate-400">Droits d'inscription par niveau, tee-shirt, cotisation sociale, communication... Un frais « automatique » est ajouté à chaque nouvelle inscription. Un tarif affiché se lit dans « Mes paiements » des doctorants.</p>
         </div>
         <Button @click="ouvrir()"><Plus /> Nouveau frais</Button>
       </div>
@@ -150,7 +164,11 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
             <p class="text-sm" :class="type.montant || type.par_niveau ? 'text-slate-500' : 'text-sun-700'">{{ tarif(type) }}</p>
             <p class="text-xs text-slate-400">{{ type.echeance === 'fin_annee' ? 'À payer avant la fin de l\'année universitaire' : `À payer sous ${type.delai_jours} jours` }}{{ type.tranches > 1 ? `, en ${type.tranches} tranches` : '' }}<template v-if="type.frais_count"> · appliqué {{ type.frais_count }} fois</template><template v-if="type.description"> · {{ type.description }}</template></p>
           </div>
-          <div class="flex">
+          <label class="flex cursor-pointer items-center gap-2.5 text-sm text-slate-600 max-sm:order-last max-sm:w-full max-sm:ps-14 sm:w-60" :class="type.actif ? '' : 'pointer-events-none'">
+            <Switch :model-value="type.visible_doctorants && type.actif" :disabled="!type.actif" @update:model-value="v => montrer(type, v)" />
+            <span>Afficher aux doctorants<span v-if="type.actif && type.visible_doctorants && !type.a_un_montant" class="block text-xs text-sun-700">dès que le montant est défini</span></span>
+          </label>
+          <div class="flex sm:w-18">
             <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" :aria-label="`Modifier ${type.libelle}`" @click="ouvrir(type)"><Pencil /></Button>
             <Button v-if="!type.frais_count" variant="ghost" size="icon-sm" class="text-slate-400 hover:text-destructive" :aria-label="`Supprimer ${type.libelle}`" @click="supprimer(type)"><Trash2 /></Button>
           </div>
@@ -225,6 +243,10 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
               <p class="mt-1 text-xs text-slate-500">Chaque frais est recalculé au tarif de son niveau. Jamais touchés : frais soldés, montants ajustés à la main (bourse, remise), frais déjà payés au-delà du nouveau tarif.</p>
             </div>
             <Switch id="appliquer" v-model="formulaire.appliquer_aux_frais" />
+          </div>
+          <div class="flex items-start justify-between gap-4 rounded-md border p-4">
+            <div><Label for="visible">Afficher aux doctorants</Label><p class="mt-1 text-xs text-slate-400">Le tarif se lit dans « Mes paiements ». Les frais déjà demandés à un doctorant restent toujours visibles pour lui.</p></div>
+            <Switch id="visible" v-model="formulaire.visible_doctorants" />
           </div>
           <div class="flex items-center justify-between gap-4 rounded-md border p-4">
             <Label for="actif">Proposé dans les listes</Label>

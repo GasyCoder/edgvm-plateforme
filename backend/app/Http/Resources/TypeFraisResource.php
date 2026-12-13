@@ -29,6 +29,8 @@ class TypeFraisResource extends JsonResource
             'delai_jours' => $this->delai_jours,
             'tranches' => $this->tranches,
             'actif' => $this->actif,
+            'visible_doctorants' => $this->visible_doctorants,
+            'a_un_montant' => $this->aUnMontant(),
             'frais_count' => $this->whenCounted('frais'),
             'frais_non_soldes_count' => $this->whenCounted('frais_non_soldes'),
         ];

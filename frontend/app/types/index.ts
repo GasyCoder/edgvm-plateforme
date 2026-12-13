@@ -294,8 +294,27 @@ export interface TypeFrais {
   delai_jours: number
   tranches: number
   actif: boolean
+  /** Montré dans « Mes paiements » des doctorants (jamais sans montant) */
+  visible_doctorants: boolean
+  a_un_montant: boolean
   frais_count?: number
   frais_non_soldes_count?: number
+}
+
+/** Tarif de l'École vu par un doctorant */
+export interface TarifFrais {
+  id: number
+  libelle: string
+  description: string | null
+  /** null : dépend du niveau, et le doctorant n'est pas inscrit cette année */
+  montant: number | null
+  niveau: 'D1' | 'D2' | 'D3' | 'derogation' | null
+  /** Seulement si les niveaux n'ont pas tous le même tarif */
+  montants_niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number> | null
+  obligatoire: boolean
+  echeance: 'fin_annee' | 'delai'
+  delai_jours: number
+  tranches: number
 }
 
 export interface FraisDoctorant {
@@ -369,6 +388,8 @@ export interface Finances {
   paiements: Paiement[]
   /** En cours de vérification, ou refusés et encore à corriger */
   declarations: DeclarationVersement[]
+  /** Tarifs que l'École montre aux doctorants */
+  tarifs: TarifFrais[]
 }
 
 export interface NotificationPlateforme {

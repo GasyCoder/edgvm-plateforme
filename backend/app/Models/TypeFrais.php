@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property array{D1?: int, D2?: int, D3?: int, derogation?: int}|null $montants_niveaux
  */
 #[Table('types_frais')]
-#[Fillable(['code', 'libelle', 'description', 'montant', 'montants_niveaux', 'obligatoire', 'echeance', 'delai_jours', 'tranches', 'actif', 'ordre'])]
+#[Fillable(['code', 'libelle', 'description', 'montant', 'montants_niveaux', 'obligatoire', 'echeance', 'delai_jours', 'tranches', 'actif', 'visible_doctorants', 'ordre'])]
 class TypeFrais extends Model
 {
     use HasFactory;
@@ -42,6 +43,7 @@ class TypeFrais extends Model
             'delai_jours' => 'integer',
             'tranches' => 'integer',
             'actif' => 'boolean',
+            'visible_doctorants' => 'boolean',
         ];
     }
 
@@ -53,9 +55,37 @@ class TypeFrais extends Model
         return $this->hasMany(FraisDoctorant::class);
     }
 
+    /**
+     * Tarifs que l'École montre aux doctorants.
+     *
+     * @param  Builder<TypeFrais>  $query
+     */
+    public function scopeVisiblesDoctorants(Builder $query): void
+    {
+        $query->where('actif', true)->where('visible_doctorants', true);
+    }
+
     public function estParNiveau(): bool
     {
         return ! empty($this->montants_niveaux);
+    }
+
+    /**
+     * Vrai si au moins deux niveaux n'ont pas le même tarif.
+     */
+    public function varieSelonNiveau(): bool
+    {
+        return $this->estParNiveau() && count(array_unique($this->montants_niveaux)) > 1;
+    }
+
+    public function aUnMontant(): bool
+    {
+        return max([$this->montant, ...array_values($this->montants_niveaux ?? [])]) > 0;
+    }
+
+    public function cleNiveau(Inscription $inscription): string
+    {
+        return $inscription->est_derogation ? 'derogation' : $inscription->niveau->value;
     }
 
     /**
@@ -103,9 +133,7 @@ class TypeFrais extends Model
     public function montantPour(?Inscription $inscription): int
     {
         if ($inscription && $this->estParNiveau()) {
-            $cle = $inscription->est_derogation ? 'derogation' : $inscription->niveau->value;
-
-            return (int) ($this->montants_niveaux[$cle] ?? $this->montant);
+            return (int) ($this->montants_niveaux[$this->cleNiveau($inscription)] ?? $this->montant);
         }
 
         return $this->montant;

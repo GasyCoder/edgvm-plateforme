@@ -34,6 +34,7 @@ class TypeFraisRequest extends FormRequest
             'delai_jours' => ['required', 'integer', 'min:0', 'max:365'],
             'tranches' => ['sometimes', 'integer', 'min:1', 'max:'.TypeFrais::TRANCHES_MAX],
             'actif' => ['boolean'],
+            'visible_doctorants' => ['sometimes', 'boolean'],
             'appliquer_aux_frais' => ['boolean'],
         ];
     }
@@ -56,6 +57,7 @@ class TypeFraisRequest extends FormRequest
             'delai_jours' => $this->integer('delai_jours'),
             'tranches' => $this->integer('tranches', $this->route('type')?->tranches ?? 1),
             'actif' => $this->boolean('actif', true),
+            'visible_doctorants' => $this->boolean('visible_doctorants', $this->route('type')?->visible_doctorants ?? true),
         ];
     }
 
