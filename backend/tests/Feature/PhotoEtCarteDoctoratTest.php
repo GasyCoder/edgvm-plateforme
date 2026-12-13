@@ -105,7 +105,7 @@ it('keeps one page per card, even with very long details', function (): void {
         'nom' => 'Razafindrakotomanantsoa Andriamampianina', 'prenoms' => 'Marie Joséphine Emmanuelle Fenosoa Tahinjanahary',
         'lieu_naissance' => 'Centre Hospitalier Universitaire Androva, Mahajanga', 'adresse' => 'Lot II M 45 Bis Cité des Professeurs, Ambondrona, Commune urbaine de Mahajanga I, Région Boeny, 401',
     ]);
-    $pdf = CarteDoctorat::generer(collect([$long, Doctorant::factory()->create(), Doctorant::factory()->create()]));
+    $pdf = CarteDoctorat::generer(collect([$long, Doctorant::factory()->create(), Doctorant::factory()->create()]), planche: false);
 
     expect(preg_match_all('~/Type\s*/Page\b~', $pdf))->toBe(3);
 });
@@ -147,4 +147,20 @@ it('knows no card for a wrong code, not even the public id of the student', func
 
     $this->get('/verifier/carte/inconnu')->assertNotFound()->assertSee('Aucune carte ne correspond');
     $this->get('/verifier/carte/'.$doctorant->uuid)->assertNotFound()->assertDontSee($doctorant->nom);
+});
+
+it('prints two real size cards per a4 sheet, or one card per page on request', function (): void {
+    $ids = Doctorant::factory()->count(3)->create()->pluck('uuid')->all();
+    $admin = superAdmin();
+    $feuilles = fn (string $pdf): array => [preg_match_all('~/Type\s*/Page\b~', $pdf), preg_match('~/MediaBox \[0\.000 0\.000 ([\d.]+) ([\d.]+)\]~', $pdf, $m) ? [(float) $m[1], (float) $m[2]] : null];
+
+    $planche = $this->actingAs($admin)->get(route('doctorants.cartes', ['ids' => $ids]))->assertOk()->getContent();
+    expect($feuilles($planche))->toBe([2, [595.28, 841.89]]);
+    expect($feuilles($this->get(route('doctorants.carte', $ids[0]))->assertOk()->getContent()))->toBe([1, [595.28, 841.89]]);
+
+    $seules = $this->get(route('doctorants.cartes', ['ids' => $ids, 'format' => 'carte']))->assertOk()->getContent();
+    expect($feuilles($seules))->toBe([3, [481.89, 283.46]]);
+
+    $this->getJson(route('doctorants.cartes', ['ids' => $ids, 'format' => 'a3']))->assertUnprocessable()->assertJsonValidationErrors('format');
+    $this->getJson(route('doctorants.carte', [$ids[0], 'format' => 'a3']))->assertUnprocessable()->assertJsonValidationErrors('format');
 });

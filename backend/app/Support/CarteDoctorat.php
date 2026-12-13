@@ -11,14 +11,18 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * Carte de doctorat (une carte par page, format carte 17 x 10 cm), d'après le modèle papier de l'École.
+ * Carte de doctorat (17 x 10 cm), d'après le modèle papier de l'École : planche A4 de deux cartes en taille réelle
+ * avec repères de découpe, ou une carte par page au format de la carte.
  * Textes, directeur et logos viennent de Paramètres > Application : en-tête, photo et identité, numéro d'inscription
  * et QR code de vérification, années de thèse à viser chaque année.
  */
 class CarteDoctorat
 {
-    /** Largeur et hauteur en points (1 cm = 28,3465 pt) */
+    /** Largeur et hauteur de la carte en points (1 cm = 28,3465 pt) */
     public const FORMAT = [0, 0, 481.89, 283.46];
+
+    /** Position de chaque carte sur la feuille A4, en centimètres depuis le haut et la gauche */
+    private const PLANCHE = [[4.35, 2], [15.35, 2]];
 
     /**
      * Présentations de l'identité, de la plus grande à la plus serrée : taille des valeurs (points) et nombre de lignes
@@ -32,10 +36,10 @@ class CarteDoctorat
     /**
      * @param  Collection<int, Doctorant>  $doctorants
      */
-    public static function generer(Collection $doctorants): string
+    public static function generer(Collection $doctorants, bool $planche = true): string
     {
-        return Pdf::loadHTML(self::html($doctorants))
-            ->setPaper(self::FORMAT)
+        return Pdf::loadHTML(self::html($doctorants, $planche))
+            ->setPaper($planche ? 'a4' : self::FORMAT)
             ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica'])
             ->output();
     }
@@ -43,12 +47,14 @@ class CarteDoctorat
     /**
      * @param  Collection<int, Doctorant>  $doctorants
      */
-    public static function html(Collection $doctorants): string
+    public static function html(Collection $doctorants, bool $planche = true): string
     {
         @set_time_limit(300);
         (new EloquentCollection($doctorants->all()))->loadMissing(['inscriptions.anneeUniversitaire']);
 
         return view('cartes.carte', [
+            'planche' => $planche,
+            'positions' => $planche ? self::PLANCHE : [[0, 0]],
             'cartes' => $doctorants->map(fn (Doctorant $doctorant) => [
                 'doctorant' => $doctorant,
                 'photo' => PhotoDoctorant::dataUri($doctorant),

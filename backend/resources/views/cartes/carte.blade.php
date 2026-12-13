@@ -1,14 +1,19 @@
-{{-- Carte de doctorat : une carte par page. Blocs placés en centimètres (dompdf : ni flex ni grid), une carte ne déborde jamais. --}}
+{{-- Cartes de doctorat : deux par feuille A4 avec repères de découpe, ou une par page de 17 x 10 cm. Blocs placés en centimètres (dompdf : ni flex ni grid), une carte ne déborde jamais. --}}
 <!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <style>
-    @page { margin: 0.3cm; }
+    @page { margin: 0; }
     body { margin: 0; font-family: Helvetica, Arial, sans-serif; color: #1c2b25; font-size: 7.5pt; }
     table { border-collapse: collapse; }
-    .carte { position: relative; width: 16.36cm; height: 9.3cm; border: 0.8pt solid #14563f; overflow: hidden; }
+    .page { position: relative; width: {{ $planche ? '21cm' : '17cm' }}; height: {{ $planche ? '29.6cm' : '9.95cm' }}; overflow: hidden; }
+    .carte { position: absolute; width: 16.36cm; height: 9.3cm; border: 0.8pt solid #14563f; overflow: hidden; }
     .saut { page-break-after: always; }
+    .repere { position: absolute; width: 0; height: 0; }
+    .repere-h { width: 0.4cm; border-top: 0.4pt solid #555; }
+    .repere-v { height: 0.4cm; border-left: 0.4pt solid #555; }
+    .consigne { position: absolute; top: 2.6cm; left: 2cm; width: 17cm; text-align: center; font-size: 8pt; color: #5c6b64; }
     .bloc { position: absolute; overflow: hidden; }
 
     .entete { top: 0.18cm; left: 2.9cm; width: 10.56cm; height: 1.75cm; text-align: center; line-height: 1.3; }
@@ -50,8 +55,22 @@
 </style>
 </head>
 <body>
-@foreach ($cartes as $carte)
-    <div class="carte {{ $loop->last ? '' : 'saut' }}">
+@foreach ($cartes->chunk(count($positions)) as $feuille)
+<div class="page {{ $loop->last ? '' : 'saut' }}">
+    @if ($planche)<div class="consigne">Imprimez en taille réelle (échelle 100 %), puis découpez aux repères : chaque carte mesure 17 x 10 cm.</div>@endif
+    @foreach ($feuille->values() as $carte)
+    @php([$haut, $gauche] = $positions[$loop->index])
+    @if ($planche)
+        @foreach ([$haut, $haut + 10] as $y)
+            <div class="repere repere-h" style="top: {{ $y }}cm; left: {{ $gauche - 0.5 }}cm"></div>
+            <div class="repere repere-h" style="top: {{ $y }}cm; left: {{ $gauche + 17.1 }}cm"></div>
+        @endforeach
+        @foreach ([$gauche, $gauche + 17] as $x)
+            <div class="repere repere-v" style="top: {{ $haut - 0.5 }}cm; left: {{ $x }}cm"></div>
+            <div class="repere repere-v" style="top: {{ $haut + 10.1 }}cm; left: {{ $x }}cm"></div>
+        @endforeach
+    @endif
+    <div class="carte" style="top: {{ $haut + 0.3 }}cm; left: {{ $gauche + 0.3 }}cm">
         @if ($logo_gauche)<div class="bloc" style="top: 0.28cm; left: 0.3cm; width: 2.5cm"><img src="{{ $logo_gauche }}" style="height: 1.4cm" alt=""></div>@endif
         <div class="bloc entete">
             <div class="ministere">{{ $ministere }}</div>
@@ -94,6 +113,8 @@
         <div class="bloc directeur">Le Directeur</div>
         <div class="bloc nom-directeur">{{ $directeur }}</div>
     </div>
+    @endforeach
+</div>
 @endforeach
 </body>
 </html>
