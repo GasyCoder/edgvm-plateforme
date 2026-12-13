@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Banknote, ChartPie, CircleHelp, ReceiptText, Send } from '@lucide/vue'
+import { Banknote, ChartPie, ReceiptText, Send } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { DeclarationVersement, Finances } from '~/types'
@@ -110,24 +110,9 @@ async function envoye() {
           <GraphiquesPaiements v-else :finances="finances" class="carte-app p-5" />
         </div>
 
-        <!-- Aide : à côté, séparée par un filet ; en dernier sur téléphone -->
-        <aside class="border-gray-300 max-@5xl/page:border-t max-@5xl/page:pt-6 @5xl/page:border-s @5xl/page:ps-7" aria-labelledby="titre-payer">
-          <div class="@5xl/page:sticky @5xl/page:top-24">
-            <h2 id="titre-payer" class="titre-section"><CircleHelp aria-hidden="true" />Comment payer ?</h2>
-            <div class="carte-app overflow-hidden">
-              <ol class="divide-y divide-gray-200">
-                <li v-for="([titre, texte], rang) in ETAPES" :key="titre" class="flex gap-3 px-4 py-3.5">
-                  <span class="flex size-7 flex-none items-center justify-center rounded-full bg-brand-100 text-[0.85rem] font-semibold text-brand-800" aria-hidden="true">{{ rang + 1 }}</span>
-                  <div class="min-w-0">
-                    <p class="text-[0.95rem] font-semibold leading-7 text-slate-900">{{ titre }}</p>
-                    <p class="text-[0.85rem] leading-snug text-slate-600">{{ texte }}</p>
-                  </div>
-                </li>
-              </ol>
-              <SpecimenRecu titre="Voir un exemple de reçu" class="rounded-none! border-x-0! border-b-0! border-gray-200! px-4! py-3! hover:bg-gray-50" />
-            </div>
-          </div>
-        </aside>
+        <AppAide titre="Comment payer ?" :etapes="ETAPES">
+          <SpecimenRecu titre="Voir un exemple de reçu" class="rounded-none! border-x-0! border-b-0! border-gray-200! px-4! py-3! hover:bg-gray-50" />
+        </AppAide>
       </div>
     </template>
 

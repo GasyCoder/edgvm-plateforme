@@ -2,6 +2,7 @@
 import { BookOpenText, Cake, CalendarCheck, Flag, GraduationCap, HandCoins, Hash, IdCard, Mail, MapPin, Network, Paperclip, Phone, TriangleAlert, UserRound, UsersRound, VenusAndMars } from '@lucide/vue'
 import type { Component } from 'vue'
 import { Skeleton } from '@/components/ui/skeleton'
+import type { Repere } from '../app/Reperes.vue'
 import type { Doctorant, Inscription, Ressource } from '~/types'
 
 /**
@@ -38,9 +39,9 @@ const reperes = computed(() => {
   return d ? [['Niveau', d.inscription_courante?.niveau_aff ?? 'Non inscrit'], ['Année', d.inscription_courante?.annee?.libelle ?? 'Aucune']] as [string, string][] : []
 })
 /* Sous le sujet : l'équipe, puis les encadrants, côte à côte */
-const encadrement = computed<Array<{ role: string, nom: string, detail?: string | null, icone: Component }>>(() => [
-  { role: "Équipe d'accueil", nom: doctorant.value?.equipe?.sigle ?? 'Non renseignée', detail: doctorant.value?.equipe?.nom, icone: Network },
-  ...(encadrants.value.length ? encadrants.value : [['Directeur de thèse', 'Non renseigné']] as [string, string][]).map(([role, nom], i) => ({ role, nom, icone: i ? UserRound : GraduationCap })),
+const encadrement = computed<Repere[]>(() => [
+  { libelle: "Équipe d'accueil", valeur: doctorant.value?.equipe?.sigle ?? 'Non renseignée', detail: doctorant.value?.equipe?.nom, icone: Network },
+  ...(encadrants.value.length ? encadrants.value : [['Directeur de thèse', 'Non renseigné']] as [string, string][]).map(([libelle, valeur], i) => ({ libelle, valeur, icone: i ? UserRound : GraduationCap })),
 ])
 const encadrants = computed(() => {
   const d = doctorant.value
@@ -143,15 +144,7 @@ const detailInscription = (i: Inscription) => [
           <h2 id="titre-sujet" class="titre-section"><BookOpenText aria-hidden="true" />Sujet de thèse</h2>
           <div class="carte-app overflow-hidden">
             <p class="text-pretty px-4 py-5 text-lg font-semibold leading-relaxed @3xl/page:px-6 @3xl/page:py-6 @3xl/page:text-xl @3xl/page:leading-relaxed" :class="doctorant.sujet_these ? 'text-slate-900' : 'text-slate-500'">{{ doctorant.sujet_these || 'Sujet non renseigné' }}</p>
-            <dl class="grid divide-gray-200 border-t border-gray-200 @max-3xl/page:divide-y @3xl/page:auto-cols-fr @3xl/page:grid-flow-col @3xl/page:divide-x">
-              <div v-for="e in encadrement" :key="e.role" class="flex min-w-0 gap-3 px-4 py-3.5 @3xl/page:px-6 @3xl/page:py-4">
-                <component :is="e.icone" class="mt-0.5 size-5 flex-none text-slate-500" :stroke-width="1.8" aria-hidden="true" />
-                <div class="min-w-0">
-                  <dt class="text-[0.85rem] text-slate-600">{{ e.role }}</dt>
-                  <dd class="mt-0.5 text-[0.95rem] font-semibold leading-snug text-slate-900">{{ e.nom }}<span v-if="e.detail" class="mt-0.5 block text-[0.85rem] font-normal text-slate-600">{{ e.detail }}</span></dd>
-                </div>
-              </div>
-            </dl>
+            <AppReperes :reperes="encadrement" />
           </div>
         </section>
         <div class="grid gap-6" :class="parcoursVisible ? '@5xl/page:grid-cols-2 @5xl/page:items-start' : ''">

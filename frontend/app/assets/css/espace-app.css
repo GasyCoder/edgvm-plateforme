@@ -132,6 +132,10 @@
     border-radius: 0.5rem;
 }
 
+.tableau-montants.en-deux {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 .tableau-montants > * {
     padding: 0.5rem 0.625rem;
 }

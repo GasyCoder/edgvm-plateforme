@@ -264,6 +264,20 @@ it('shows a student only their own passage, and a team member those of their stu
     $this->actingAs($rabe->user)->postJson(route('seances.passages', $seance), ['doctorants' => [$rabe->uuid]])->assertForbidden();
 });
 
+it('gives a student the time of their own passage in the list, never those of the others', function (): void {
+    $this->travelTo('2026-12-01 09:00');
+    $seance = seanceLe();
+    $rabe = doctorantSeance($this->equipe, 'Rabe');
+    Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    Passage::factory()->for($seance)->for($rabe)->entre('2026-12-10 08:30', '2026-12-10 09:00')->create();
+
+    $this->actingAs($rabe->user)->getJson(route('seances.index'))->assertOk()
+        ->assertJsonCount(1, 'data.0.passages')
+        ->assertJsonPath('data.0.passages.0.doctorant.id', $rabe->uuid)
+        ->assertJsonPath('data.0.passages.0.heure_debut', '08:30');
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('seances.index'))->assertOk()->assertJsonMissingPath('data.0.passages');
+});
+
 it('sends only what is needed: never sent, or changed since, and also one passage or a selection', function (): void {
     Notification::fake();
     $seance = seanceLe();

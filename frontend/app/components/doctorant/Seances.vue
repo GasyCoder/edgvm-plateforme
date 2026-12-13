@@ -1,51 +1,87 @@
 <script setup lang="ts">
-import { CalendarClock, ChevronRight, Clock, History, MapPin } from '@lucide/vue'
+import { CalendarCheck, CalendarClock, GraduationCap, History } from '@lucide/vue'
+import type { Component } from 'vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Pagine, Seance } from '~/types'
 
-/** « Mes séances » : une carte par séance, avec sa page de calendrier. */
+/** « Mes séances » : son prochain passage en grand, puis ses autres passages et les soutenances annoncées en tableaux ; l'aide à côté. */
 const api = useApi()
+const { utilisateur } = useAuth()
 const route = useRoute()
 const router = useRouter()
 const periode = computed<'a_venir' | 'passees'>({
   get: () => route.query.periode === 'passees' ? 'passees' : 'a_venir',
   set: v => router.replace({ query: { periode: v === 'passees' ? v : undefined } }),
 })
-const { data, status, error } = useDonnees('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value } }), { watch: [periode], selon: () => periode.value })
+const page = ref(1)
+watch(periode, () => { page.value = 1 })
+const { data, status, error } = useDonnees('seances', () => api<Pagine<Seance>>('/api/seances', { query: { periode: periode.value, page: page.value > 1 ? page.value : undefined } }), { watch: [periode, page], selon: () => `${periode.value}-${page.value}` })
+
+const monPassage = (s: Seance) => s.passages?.find(p => p.doctorant.id === utilisateur.value?.doctorant_id)
+const aVenir = computed(() => periode.value === 'a_venir')
+const miennes = computed(() => (data.value?.data ?? []).filter(monPassage))
+/* Le rendez-vous à ne pas manquer : son premier passage à venir, sauf séance annulée */
+const prochaine = computed(() => aVenir.value && page.value === 1 ? miennes.value.find(s => s.statut !== 'annulee') : undefined)
+const groupes = computed<Array<{ titre: string, icone: Component, seances: Seance[] }>>(() => [
+  { titre: !aVenir.value ? 'Mes passages' : prochaine.value ? 'Mes autres passages' : 'Mes passages', icone: CalendarCheck, seances: miennes.value.filter(s => s !== prochaine.value) },
+  { titre: aVenir.value ? 'Soutenances annoncées' : 'Soutenances', icone: GraduationCap, seances: (data.value?.data ?? []).filter(s => !monPassage(s)) },
+].filter(g => g.seances.length))
+const precision = (s: Seance) => [s.type_libelle, monPassage(s) ? '' : s.passages?.map(p => p.doctorant.nom_complet).join(', ')].filter(Boolean).join(' : ')
+
+const ETAPES = [
+  ['La scolarité programme', 'Elle fixe la date, l\'heure et le lieu de votre passage.'],
+  ['Vous êtes convoqué', 'Par e-mail et dans la cloche. La séance s\'affiche ici.'],
+  ['Vous présentez', 'À l\'heure de votre passage, devant la modération et le jury.'],
+  ['Vous lisez le résultat', 'Ici, dans «\u00A0Passées\u00A0», et dans «\u00A0Mon dossier\u00A0».'],
+] as const
 </script>
 
 <template>
   <div>
     <AppTitre icone="seances" titre="Mes séances" texte="Vos passages et les soutenances annoncées." />
-    <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir', icone: CalendarClock }, { valeur: 'passees', libelle: 'Passées', icone: History }]" libelle="Période" class="mb-5" />
 
-    <div v-if="status === 'pending'" class="grid gap-3.5 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 3" :key="n" class="h-32 rounded-xl" /></div>
-    <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
-    <AppVide v-else-if="!data?.data.length" icone="seances" :titre="periode === 'a_venir' ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="periode === 'a_venir' ? 'Vous serez prévenu par e-mail et dans la cloche dès que votre passage est programmé.' : undefined" />
+    <div class="grid gap-8 @5xl/page:grid-cols-[minmax(0,1fr)_21rem] @5xl/page:gap-0">
+      <div class="grid min-w-0 content-start gap-6 @5xl/page:pe-7">
+        <AppSegments v-model="periode" :options="[{ valeur: 'a_venir', libelle: 'À venir', icone: CalendarClock }, { valeur: 'passees', libelle: 'Passées', icone: History }]" libelle="Période" />
 
-    <div v-else class="grid gap-3.5 @2xl/page:grid-cols-2 @5xl/page:grid-cols-3 @4xl/page:gap-5">
-      <NuxtLink
-        v-for="seance in data.data"
-        :key="seance.id"
-        :to="`/seances/${seance.id}`"
-        class="carte-app carte-lien flex items-start gap-3.5 p-4"
-        :class="seance.statut === 'annulee' ? 'bord-gauche etat-alerte opacity-60' : ''"
-      >
-        <AppIcone nom="seances" :date="seance.date" class="size-12" />
-        <span class="min-w-0 flex-1">
-          <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
-            <span class="text-brand-700">{{ seance.type_libelle }}</span>
-            <span v-if="seance.statut === 'annulee'" class="rounded-full bg-red-50 px-2 py-0.5 text-destructive">Annulée</span>
-            <span v-else-if="periode === 'a_venir'" class="rounded-full bg-brand-50 px-2 py-0.5 text-brand-800">{{ formaterDelai(seance.date) }}</span>
-          </span>
-          <span class="mt-1 line-clamp-2 block text-base font-semibold leading-snug text-slate-800">{{ seance.titre }}</span>
-          <span class="mt-1.5 grid gap-0.5 text-[0.8rem] text-slate-500">
-            <span class="flex items-start gap-1.5"><Clock class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />{{ formaterJour(seance.date) }}, {{ seance.heure_debut }}</span>
-            <span v-if="seance.lieu" class="flex items-start gap-1.5"><MapPin class="mt-0.5 size-3.5 flex-none" aria-hidden="true" />{{ seance.lieu }}</span>
-          </span>
-        </span>
-        <ChevronRight class="mt-1 size-4 flex-none self-center text-slate-400" aria-hidden="true" />
-      </NuxtLink>
+        <div v-if="status === 'pending'" class="grid gap-6" aria-busy="true"><Skeleton class="h-44 rounded-xl" /><Skeleton class="h-32 rounded-xl" /></div>
+        <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
+        <AppVide v-else-if="!data?.data.length" icone="seances" :titre="aVenir ? 'Aucune séance prévue' : 'Aucune séance passée'" :texte="aVenir ? 'Vous serez prévenu par e-mail et dans la cloche dès que votre passage est programmé.' : 'Vos passages et leurs résultats s\'afficheront ici.'" />
+
+        <template v-else>
+          <section v-if="prochaine" aria-labelledby="titre-prochain">
+            <h2 id="titre-prochain" class="titre-section"><CalendarClock aria-hidden="true" />Mon prochain passage</h2>
+            <DoctorantSeanceCarte :seance="prochaine" lien />
+          </section>
+
+          <section v-for="groupe in groupes" :key="groupe.titre">
+            <h2 class="titre-section"><component :is="groupe.icone" aria-hidden="true" />{{ groupe.titre }}</h2>
+            <div class="carte-app tableau-app [--colonnes:minmax(0,1fr)_9.5rem_12rem_9.5rem]">
+              <div class="tableau-entete" aria-hidden="true"><span>Séance</span><span>Heure</span><span>Lieu</span><span>État</span></div>
+              <ul>
+                <li v-for="s in groupe.seances" :key="s.id" class="tableau-ligne avec-etat relative transition-colors hover:bg-gray-50" :class="s.statut === 'annulee' ? 'bord-gauche etat-alerte' : ''">
+                  <div class="tableau-cellule flex items-start gap-3.5">
+                    <AppIcone nom="seances" :date="s.date" class="size-11" />
+                    <div class="min-w-0">
+                      <NuxtLink :to="`/seances/${s.id}`" class="text-[0.95rem] font-semibold leading-snug text-slate-900 outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand-500">{{ s.titre }}</NuxtLink>
+                      <p class="mt-0.5 text-[0.85rem] leading-snug text-slate-600">{{ precision(s) }}</p>
+                      <p class="mt-0.5 text-[0.85rem] leading-snug text-slate-600">{{ formaterJour(s.date) }}</p>
+                    </div>
+                  </div>
+                  <dl class="tableau-montants en-deux">
+                    <div class="tableau-cellule"><dt>Heure</dt><dd class="text-start! text-slate-800">{{ monPassage(s) ? `${monPassage(s)!.heure_debut} à ${monPassage(s)!.heure_fin}` : s.heure_debut }}</dd></div>
+                    <div class="tableau-cellule"><dt>Lieu</dt><dd class="text-start! text-slate-800">{{ s.lieu || 'À préciser' }}</dd></div>
+                  </dl>
+                  <div class="tableau-cellule tableau-etat"><DoctorantSeanceEtat :seance="s" /></div>
+                </li>
+              </ul>
+            </div>
+          </section>
+          <PaginationSimple v-if="data.meta.last_page > 1" :meta="data.meta" @page="p => page = p" />
+        </template>
+      </div>
+
+      <AppAide titre="Comment ça se passe ?" :etapes="ETAPES" />
     </div>
   </div>
 </template>

@@ -47,6 +47,8 @@ class SeanceController extends Controller
         $seances = Seance::query()
             ->visiblesPour($request->user())
             ->withCount('passages')
+            /* Un doctorant lit l'heure de son passage dès la liste ; la ressource ne garde que les passages qu'il a le droit de voir */
+            ->when($request->user()->estDoctorant(), fn (Builder $q) => $q->with(self::RELATIONS))
             ->when($request->filled('type'), fn (Builder $q) => $q->where('type', $request->input('type')))
             ->when($avenir, fn (Builder $q) => $q->whereDate('date', '>=', today()), fn (Builder $q) => $q->whereDate('date', '<', today()))
             ->orderBy('date', $avenir ? 'asc' : 'desc')
