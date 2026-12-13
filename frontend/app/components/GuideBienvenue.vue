@@ -12,7 +12,7 @@ interface Etape { cibles: string[], titre: string, texte: string }
 const ETAPES: Etape[] = [
   { cibles: [], titre: 'Bienvenue sur votre espace', texte: 'Tout votre parcours doctoral au même endroit. Voici l\'essentiel en quelques étapes.' },
   { cibles: ['tuile-dossier'], titre: 'Mon dossier', texte: 'Votre thèse, vos inscriptions, vos pièces jointes et votre identité.' },
-  { cibles: ['tuile-paiements'], titre: 'Mes paiements', texte: 'Ce qui reste à payer, vos versements et vos reçus. Le paiement se fait auprès de la scolarité.' },
+  { cibles: ['tuile-paiements'], titre: 'Mes paiements', texte: 'Ce qui reste à payer, vos versements et vos reçus. Après un versement, envoyez votre reçu ici : la scolarité le vérifie.' },
   { cibles: ['tuile-seances'], titre: 'Mes séances', texte: 'Vos passages (date, heure, lieu, jury) et les soutenances annoncées.' },
   { cibles: ['tuile-actes'], titre: 'Mes actes', texte: 'Vos attestations et fiches signées, à télécharger. Vous pouvez aussi demander un document.' },
   { cibles: ['tuile-documents'], titre: 'Documents', texte: 'Les documents de l\'École : charte de thèse, fiche d\'inscription...' },

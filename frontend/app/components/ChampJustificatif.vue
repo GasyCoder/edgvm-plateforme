@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
  * La photo est allégée avant l'envoi et un aperçu permet de vérifier qu'elle est lisible.
  */
 const fichier = defineModel<File | null>({ default: null })
-defineProps<{ erreur?: string }>()
+defineProps<{ erreur?: string, aide?: string }>()
 
 const tactile = useMediaQuery('(pointer: coarse)')
 const preparation = ref(false)
@@ -42,7 +42,7 @@ async function choisir(evenement: Event) {
       <span v-else class="flex size-16 flex-none items-center justify-center rounded bg-white text-brand-700 ring-1 ring-black/10"><FileText class="size-7" /></span>
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-semibold text-slate-700">{{ fichier.name }}</p>
-        <p class="text-xs text-slate-500">{{ formaterTaille(fichier.size) }} · prêt à être enregistré</p>
+        <p class="text-xs text-slate-500">{{ formaterTaille(fichier.size) }} · prêt à être envoyé</p>
       </div>
       <Button type="button" variant="ghost" size="icon-sm" class="text-slate-400 hover:text-destructive" aria-label="Retirer le reçu de versement" @click="fichier = null"><X /></Button>
     </div>
@@ -58,6 +58,6 @@ async function choisir(evenement: Event) {
     <input ref="photo" type="file" accept="image/*" capture="environment" class="hidden" @change="choisir">
     <input ref="parcourir" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="hidden" @change="choisir">
     <p v-if="erreur" class="text-sm text-destructive">{{ erreur }}</p>
-    <p v-else-if="!fichier" class="text-xs text-slate-400">Photo du bordereau ou reçu de virement remis par le doctorant (JPG, PNG ou PDF).</p>
+    <p v-else-if="!fichier" class="text-xs text-slate-400">{{ aide ?? 'Photo du bordereau ou reçu de virement remis par le doctorant (JPG, PNG ou PDF).' }}</p>
   </div>
 </template>

@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Acte;
 use App\Models\Anomalie;
+use App\Models\DeclarationVersement;
 use App\Models\Doctorant;
 use App\Models\FraisDoctorant;
 use App\Models\Inscription;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Fusion simple de deux dossiers de la même personne : le dossier absorbé n'a ni paiement ni acte délivré.
- * Ses inscriptions (années libres), passages, PV, pièces et commission de lecture passent au dossier gardé,
+ * Ses inscriptions (années libres), passages, PV, pièces, versements déclarés et commission de lecture passent au dossier gardé,
  * puis il est supprimé avec son compte ; les valeurs choisies champ par champ sont reportées sur le dossier gardé.
  */
 class FusionnerDoctorants
@@ -89,6 +90,7 @@ class FusionnerDoctorants
             Passage::query()->where('doctorant_id', $absorbe->id)->update(['doctorant_id' => $garde->id]);
             ProcesVerbal::query()->where('doctorant_id', $absorbe->id)->update(['doctorant_id' => $garde->id]);
             PieceJointe::query()->where('doctorant_id', $absorbe->id)->update(['doctorant_id' => $garde->id]);
+            DeclarationVersement::query()->where('doctorant_id', $absorbe->id)->update(['doctorant_id' => $garde->id]);
             $this->fusionnerCommission($garde, $absorbe);
 
             $anomalie?->update(['doctorant_id' => $garde->id, 'doctorant_lie_id' => null]);

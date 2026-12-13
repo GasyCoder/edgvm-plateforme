@@ -101,6 +101,8 @@ class AppServiceProvider extends ServiceProvider
         // Utilisateur connecté : usage normal jamais gêné, aspiration automatique des dossiers ou des PDF freinée
         RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(300)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('documents', fn (Request $request): Limit => Limit::perMinute(90)->by($request->user()?->id ?: $request->ip()));
+        // Envoi d'un reçu de versement (fichier jusqu'à 10 Mo) : large pour un doctorant, fermé à un envoi en boucle
+        RateLimiter::for('versements', fn (Request $request): Limit => Limit::perHour(30)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('mot-de-passe-actuel', fn (Request $request): Limit => Limit::perMinute(6)->by($request->user()?->id ?: $request->ip()));
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, CalendarClock, CalendarX2, ClipboardCheck, GraduationCap, MapPin, TriangleAlert, UserPlus, UserRoundSearch, Users, Wallet } from '@lucide/vue'
+import { AlertTriangle, CalendarClock, CalendarX2, ClipboardCheck, GraduationCap, MapPin, ReceiptText, TriangleAlert, UserPlus, UserRoundSearch, Users, Wallet } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { AnneeUniversitaire } from '~/types'
@@ -20,6 +20,7 @@ interface TableauDeBord {
   doctorants_en_retard: number
   reste_a_recouvrer: number | null
   encaisse_annee: number | null
+  versements_a_verifier: number
   actifs_sans_inscription: number
   boursiers: number
   par_equipe: Array<{ id: number, sigle: string, nom: string, doctorants: number }>
@@ -106,6 +107,7 @@ const aTraiter = computed(() => {
   const d = data.value
   if (!d) return []
   return [
+    { cle: 'versements', icone: ReceiptText, valeur: d.versements_a_verifier, libelle: 'Versements à vérifier', lien: '/paiements?onglet=a_verifier', ton: 'attention' },
     { cle: 'pv', icone: ClipboardCheck, valeur: d.pv.a_saisir, libelle: 'PV à saisir (séances passées)', lien: '/seances?periode=passees', ton: 'attention' },
     { cle: 'inscription', icone: CalendarX2, valeur: d.actifs_sans_inscription, libelle: 'Actifs non inscrits cette année', lien: '/doctorants?sans_inscription=1&statut=actif', ton: 'attention' },
     { cle: 'derogation', icone: TriangleAlert, valeur: d.derogations_sans_decision, libelle: 'Dérogations sans décision', lien: '/doctorants?niveau=derogation', ton: 'grave' },

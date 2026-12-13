@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, FileText, ImagePlus, Loader2, Paperclip, Pencil, ReceiptText, Wallet } from '@lucide/vue'
+import { Ban, FileText, ImagePlus, Inbox, Loader2, Paperclip, Pencil, ReceiptText, Wallet } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,6 +23,8 @@ const { data: finances, refresh, status } = useDonnees(
   () => api<{ data: Finances }>(`/api/doctorants/${props.doctorantId}/finances`).then(r => r.data),
 )
 const actualiser = async () => { await refresh(); emit('change') }
+
+const aVerifier = computed(() => (finances.value?.declarations ?? []).filter(d => d.statut === 'en_attente'))
 
 const encaissement = ref(false)
 const ajoutFrais = ref(false)
@@ -140,6 +142,12 @@ const couleurFrais = (situation: string) => ({ solde: 'text-leaf-600', partiel: 
             <p v-if="finances.situation.en_retard" class="text-xs text-destructive">{{ formaterMontant(finances.situation.en_retard) }} en retard</p>
           </div>
         </div>
+
+        <NuxtLink v-if="estSuperAdmin && aVerifier.length" :to="{ path: '/paiements', query: { onglet: 'a_verifier', recherche: aVerifier[0]!.numero_recu ?? aVerifier[0]!.reference } }" class="flex items-center gap-3 rounded-md border border-sun-300 bg-sun-100/50 px-4 py-3 text-sm text-slate-700 hover:bg-sun-100">
+          <Inbox class="size-5 flex-none text-sun-700" aria-hidden="true" />
+          <span class="min-w-0 flex-1">{{ aVerifier.length > 1 ? `${aVerifier.length} reçus envoyés par le doctorant sont à vérifier.` : `Reçu de ${formaterMontant(aVerifier[0]!.montant)} envoyé par le doctorant, à vérifier.` }}</span>
+          <span class="flex-none font-semibold text-brand-700">Vérifier</span>
+        </NuxtLink>
 
         <GraphiquesPaiements v-if="finances.situation.du" :finances="finances" class="rounded-md border border-gray-200 p-4" />
 

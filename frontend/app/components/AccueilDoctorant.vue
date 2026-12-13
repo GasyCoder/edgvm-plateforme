@@ -53,7 +53,7 @@ const tuiles = computed<Tuile[]>(() => {
       titre: 'Mes paiements',
       vers: '/paiements',
       resume: p.en_retard > 0 ? `${formaterMontant(p.en_retard)} en retard` : p.reste > 0 ? `${formaterMontant(p.reste)} à payer` : p.du === 0 ? 'Aucun frais' : 'Tout est réglé',
-      detail: p.en_retard > 0 ? `Reste à payer : ${formaterMontant(p.reste)}` : 'Frais, versements et reçus',
+      detail: e.versements_en_cours ? `${pluriel(e.versements_en_cours, 'versement')} en vérification` : p.en_retard > 0 ? `Reste à payer : ${formaterMontant(p.reste)}` : 'Frais, versements et reçus',
       ton: p.en_retard > 0 ? 'alerte' : undefined,
     },
     {

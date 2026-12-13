@@ -89,6 +89,19 @@ class Paiement extends Model
         }
     }
 
+    /**
+     * Reprend le reçu envoyé par le doctorant quand son versement est validé (copie : sa déclaration garde le sien).
+     */
+    public function reprendreJustificatif(DeclarationVersement $declaration): void
+    {
+        $chemin = 'paiements/'.$this->doctorant->uuid.'/'.$this->numero_recu.'-'.Str::lower(Str::random(8)).'.'.pathinfo($declaration->justificatif_chemin, PATHINFO_EXTENSION);
+        if (! Storage::disk(self::DISQUE)->copy($declaration->justificatif_chemin, $chemin)) {
+            return;
+        }
+
+        $this->update(['justificatif_chemin' => $chemin, ...$declaration->only(['justificatif_nom', 'justificatif_type', 'justificatif_taille'])]);
+    }
+
     public function estAnnule(): bool
     {
         return $this->annule_le !== null;

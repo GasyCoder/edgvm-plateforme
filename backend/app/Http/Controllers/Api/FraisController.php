@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\AjouterFrais;
+use App\Enums\StatutDeclaration;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AjouterFraisRequest;
+use App\Http\Resources\DeclarationVersementResource;
 use App\Http\Resources\FraisDoctorantResource;
 use App\Http\Resources\PaiementResource;
 use App\Models\AnneeUniversitaire;
@@ -26,24 +28,31 @@ use Illuminate\Http\Request;
 class FraisController extends Controller
 {
     /**
-     * Situation financière d'un doctorant : totaux, frais et paiements.
+     * Situation financière d'un doctorant : totaux, frais, paiements et versements déclarés.
      */
     public function finances(Request $request, Doctorant $doctorant): JsonResponse
     {
         $this->authorize('voirFinances', [Paiement::class, $doctorant]);
         $admin = $request->user()->estSuperAdmin();
 
-        $frais = $doctorant->frais()->with('anneeUniversitaire')
+        $frais = $doctorant->frais()->with(['anneeUniversitaire', 'typeFrais'])
             ->when(! $admin, fn (Builder $q) => $q->whereNull('annule_le'))
             ->orderByRaw('annule_le is not null')->orderByDesc('echeance')->get();
         $paiements = $doctorant->paiements()->with(['imputations.frais', 'saisiPar'])
             ->when(! $admin, fn (Builder $q) => $q->whereNull('annule_le'))
             ->latest('date_paiement')->latest('id')->get();
 
+        /* Versements déclarés : en cours de vérification, et refusés encore à corriger (les validés sont dans les paiements) */
+        $declarations = $doctorant->declarationsVersements()
+            ->where(fn (Builder $q) => $q->where('statut', StatutDeclaration::EnAttente)
+                ->orWhere(fn (Builder $r) => $r->where('statut', StatutDeclaration::Refusee)->where('traitee_le', '>=', now()->subDays(60))))
+            ->latest('id')->limit(20)->get();
+
         return response()->json(['data' => [
             'situation' => SituationFinanciere::pour($doctorant),
             'frais' => FraisDoctorantResource::collection($frais),
             'paiements' => PaiementResource::collection($paiements),
+            'declarations' => DeclarationVersementResource::collection($declarations),
         ]]);
     }
 

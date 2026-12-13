@@ -13,6 +13,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\AnneeUniversitaireResource;
 use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
+use App\Models\DeclarationVersement;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
@@ -68,6 +69,7 @@ class TableauDeBordController extends Controller
             'doctorants_en_retard' => $doctorants()->enRetardDePaiement()->count(),
             'reste_a_recouvrer' => $admin ? (int) FraisDoctorant::query()->impayes()->selectRaw('coalesce(sum(montant - montant_paye), 0) as reste')->value('reste') : null,
             'encaisse_annee' => $admin && $annee ? (int) Paiement::query()->whereNull('annule_le')->whereBetween('date_paiement', [$annee->debut, $annee->fin])->sum('montant') : null,
+            'versements_a_verifier' => $admin ? DeclarationVersement::query()->enAttente()->count() : 0,
             'actifs_sans_inscription' => $annee ? $doctorants()->where('statut', StatutDoctorant::Actif->value)->whereDoesntHave('inscriptionCourante')->count() : 0,
             'boursiers' => $doctorants()->where('statut', StatutDoctorant::Actif->value)->where('est_boursier', true)->count(),
             'par_equipe' => EquipeAccueil::query()

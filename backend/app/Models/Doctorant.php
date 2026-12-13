@@ -115,6 +115,14 @@ class Doctorant extends Model
     }
 
     /**
+     * @return HasMany<DeclarationVersement, $this>
+     */
+    public function declarationsVersements(): HasMany
+    {
+        return $this->hasMany(DeclarationVersement::class);
+    }
+
+    /**
      * Doctorants ayant au moins un frais impayé dont l'échéance est passée.
      *
      * @param  Builder<Doctorant>  $query

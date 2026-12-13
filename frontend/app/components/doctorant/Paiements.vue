@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { Banknote, CalendarClock, ChartPie, Check, Paperclip, ReceiptText, School, TriangleAlert, X } from '@lucide/vue'
+import { Banknote, CalendarClock, ChartPie, Check, Paperclip, ReceiptText, School, Send, TriangleAlert, X } from '@lucide/vue'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { Finances, FraisDoctorant } from '~/types'
+import type { DeclarationVersement, Finances, FraisDoctorant } from '~/types'
 
-/** « Mes paiements » : solde en grand, ce qui reste à régler, versements avec leur reçu. Consultation seulement. */
+/** « Mes paiements » : solde en grand, ce qui reste à régler, versements avec leur reçu, et envoi d'un reçu de banque à la scolarité, qui le vérifie. */
 const props = defineProps<{ doctorantId: string }>()
 
 const api = useApi()
-const { data: finances, status, error } = useDonnees(
+const { data: finances, status, error, refresh } = useDonnees(
   () => `finances-${props.doctorantId}`,
   () => api<{ data: Finances }>(`/api/doctorants/${props.doctorantId}/finances`).then(r => r.data),
 )
@@ -15,8 +16,26 @@ const { data: finances, status, error } = useDonnees(
 const situation = computed(() => finances.value?.situation)
 const part = computed(() => situation.value?.du ? Math.min(100, Math.round(situation.value.paye / situation.value.du * 100)) : 0)
 
-const onglet = ref<'frais' | 'versements' | 'suivi'>('frais')
-const ONGLETS = [{ valeur: 'frais', libelle: 'Frais', icone: ReceiptText }, { valeur: 'versements', libelle: 'Versements', icone: Banknote }, { valeur: 'suivi', libelle: 'Graphiques', icone: ChartPie }] as const
+type Onglet = 'frais' | 'versements' | 'suivi'
+const route = useRoute()
+const onglet = computed<Onglet>({
+  get: () => (['versements', 'suivi'] as const).find(o => o === route.query.onglet) ?? 'frais',
+  set: valeur => navigateTo({ query: valeur === 'frais' ? {} : { onglet: valeur } }, { replace: true }),
+})
+const declarations = computed(() => finances.value?.declarations ?? [])
+const enVerification = computed(() => declarations.value.filter(d => d.statut === 'en_attente').reduce((s, d) => s + d.montant, 0))
+const onglets = computed(() => [
+  { valeur: 'frais' as const, libelle: 'Frais', icone: ReceiptText },
+  { valeur: 'versements' as const, libelle: declarations.value.length ? `Versements (${declarations.value.length})` : 'Versements', icone: Banknote },
+  { valeur: 'suivi' as const, libelle: 'Graphiques', icone: ChartPie },
+])
+
+/* Reçu de banque envoyé à la scolarité */
+const formulaire = ref<{ ouvrir: (declaration?: DeclarationVersement) => void } | null>(null)
+async function envoye() {
+  await refresh()
+  onglet.value = 'versements'
+}
 
 /* À régler d'abord (échéance la plus proche en tête), puis ce qui est soldé ou annulé */
 const aRegler = computed(() => (finances.value?.frais ?? []).filter(f => !f.annule_le && f.reste > 0).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')))
@@ -29,7 +48,12 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
 
 <template>
   <div>
-    <AppTitre icone="paiements" titre="Mes paiements" texte="Vos frais, vos versements et vos reçus." />
+    <AppTitre icone="paiements" titre="Mes paiements" texte="Vos frais, vos versements et vos reçus.">
+      <template #action>
+        <Button class="h-10 flex-none px-5 max-sm:hidden" :disabled="!finances" @click="formulaire?.ouvrir()"><Send /> Envoyer un reçu</Button>
+      </template>
+    </AppTitre>
+    <Button class="mb-4 h-11 w-full sm:hidden" :disabled="!finances" @click="formulaire?.ouvrir()"><Send /> Envoyer un reçu</Button>
 
     <div v-if="status === 'pending' && !finances" class="grid gap-5" aria-busy="true"><Skeleton class="h-48 rounded-xl" /><Skeleton class="h-11 rounded-full" /><Skeleton class="h-56 rounded-xl" /></div>
     <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
@@ -44,6 +68,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
           </div>
           <p class="mt-1 text-2xl font-semibold leading-tight tabular-nums text-slate-800">{{ formaterMontant(situation.reste) }}</p>
           <p v-if="situation.en_retard" class="mt-1 text-sm font-medium text-destructive">dont {{ formaterMontant(situation.en_retard) }} en retard</p>
+          <p v-if="enVerification" class="mt-1 text-sm text-slate-600">{{ formaterMontant(enVerification) }} en cours de vérification</p>
           <template v-if="situation.du">
             <div class="mt-4 h-1.5 overflow-hidden rounded-full bg-gray-200" role="progressbar" :aria-valuenow="part" aria-valuemin="0" aria-valuemax="100" aria-label="Part déjà payée">
               <div class="h-full rounded-full bg-brand-600" :style="{ width: `${part}%` }" />
@@ -54,12 +79,13 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
           </template>
         </section>
         <AppGroupe>
-          <AppLigne :icone="School" titre="Comment payer ?" detail="Adressez-vous à la scolarité de l'École. Votre reçu apparaît ici dès l'enregistrement du versement." />
+          <AppLigne :icone="School" titre="Comment payer ?" detail="Après votre versement, envoyez la photo du reçu avec « Envoyer un reçu ». La scolarité le vérifie, puis il s'ajoute à vos paiements. Renseignements : scolarité de l'École." />
         </AppGroupe>
+        <SpecimenRecu titre="Que regarder sur le reçu ?" class="bg-white max-sm:hidden" />
       </div>
 
       <div class="grid gap-6">
-        <AppSegments v-model="onglet" :options="[...ONGLETS]" libelle="Affichage" />
+        <AppSegments v-model="onglet" :options="onglets" libelle="Affichage" />
 
         <template v-if="onglet === 'frais'">
           <AppVide v-if="!finances.frais.length" icone="paiements" titre="Aucun frais" texte="Vos droits d'inscription s'afficheront ici." />
@@ -67,7 +93,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
             <AppGroupe v-for="groupe in [{ titre: 'À régler', icone: CalendarClock, frais: aRegler }, { titre: 'Réglés', icone: Check, frais: regles }].filter(g => g.frais.length)" :key="groupe.titre" :titre="groupe.titre" :icone="groupe.icone">
               <AppLigne v-for="f in groupe.frais" :key="f.id" :icone="icone(f)" :teinte="teinte(f)" :class="f.annule_le ? 'opacity-60' : ''">
                 <span class="block text-[0.95rem] font-semibold leading-snug text-slate-800" :class="f.annule_le ? 'line-through' : ''">{{ f.libelle }}</span>
-                <span class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ [f.annee, f.echeance && f.reste > 0 ? `avant le ${formaterDate(f.echeance)}` : '', f.motif_ajustement, f.motif_annulation].filter(Boolean).join(', ') }}</span>
+                <span class="mt-0.5 block text-[0.8rem] leading-snug text-slate-500">{{ [f.annee, f.description?.replace(/\.$/, ''), f.echeance && f.reste > 0 ? `avant le ${formaterDate(f.echeance)}` : '', f.motif_ajustement, f.motif_annulation].filter(Boolean).join(', ') }}</span>
                 <template #apres>
                   <span class="flex-none text-end text-sm tabular-nums">
                     <span class="block font-semibold text-slate-800">{{ formaterMontant(f.annule_le || f.reste <= 0 ? f.montant : f.reste) }}</span>
@@ -81,8 +107,9 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
         </template>
 
         <template v-else-if="onglet === 'versements'">
-          <AppVide v-if="!finances.paiements.length" icone="paiements" titre="Aucun versement" texte="Vos versements et leurs reçus s'afficheront ici." />
-          <AppGroupe v-else note="Touchez un versement pour ouvrir son reçu.">
+          <DoctorantVersements v-if="declarations.length" :declarations="declarations" @change="refresh()" @corriger="d => formulaire?.ouvrir(d)" />
+          <AppVide v-if="!finances.paiements.length && !declarations.length" icone="paiements" titre="Aucun versement" texte="Vous avez payé à la banque ? Envoyez votre reçu : il s'affichera ici." />
+          <AppGroupe v-else-if="finances.paiements.length" :titre="declarations.length ? 'Enregistrés' : undefined" note="Touchez un versement pour ouvrir son reçu.">
             <template v-for="p in finances.paiements" :key="p.id">
               <AppLigne :href="p.url_recu" :class="p.annule_le ? 'opacity-60' : ''" :aria-label="`Ouvrir le reçu ${p.numero_recu}`">
                 <template #avant><AppPastille :icone="ReceiptText" :teinte="p.annule_le ? 'neutre' : 'positif'" /></template>
@@ -105,5 +132,7 @@ const couleur = (f: FraisDoctorant) => ({ solde: 'text-leaf-600', partiel: 'text
         </template>
       </div>
     </div>
+
+    <DoctorantVersementFormulaire v-if="finances" ref="formulaire" :frais="finances.frais" @envoye="envoye" />
   </div>
 </template>

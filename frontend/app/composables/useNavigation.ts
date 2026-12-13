@@ -15,7 +15,7 @@ export interface LienNavigation {
   /** Affiché dans le menu du bas sur mobile */
   enBas?: boolean
   /** Pastille à côté du libellé */
-  badge?: 'anomalies' | 'evaluations' | 'demandes'
+  badge?: 'anomalies' | 'evaluations' | 'demandes' | 'versements'
 }
 
 /** Sections du menu repliées dans un seul bouton */
@@ -34,7 +34,7 @@ const LIENS: LienNavigation[] = [
   { libelle: 'E-mails et SMS', court: 'Messages', vers: '/messages', icone: Mail, roles: ['super_admin'], section: 'Communication' },
   { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },
   { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, image: 'seances', roles: ['doctorant'], section: 'Mon espace', enBas: true },
-  { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true },
+  { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true, badge: 'versements' },
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
   { libelle: 'Demandes', vers: '/demandes', icone: Inbox, roles: ['super_admin'], section: 'Actes administratifs', badge: 'demandes' },
   { libelle: "Modèles d'actes", court: 'Modèles', vers: '/actes/modeles', icone: FilePen, roles: ['super_admin'], section: 'Actes administratifs' },

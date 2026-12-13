@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ReceiptText, Settings2, TriangleAlert, UsersRound, Wallet } from '@lucide/vue'
+import { Inbox, ReceiptText, Settings2, TriangleAlert, UsersRound, Wallet } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -13,8 +13,9 @@ const router = useRouter()
 const api = useApi()
 const { estSuperAdmin, utilisateur } = useAuth()
 
-const onglet = computed(() => route.query.onglet === 'journal' ? 'journal' : 'situation')
-const changerOnglet = (v: string | number) => router.replace({ query: v === 'journal' ? { onglet: 'journal' } : {} })
+const onglet = computed(() => ['journal', 'a_verifier'].includes(route.query.onglet as string) ? route.query.onglet as string : 'situation')
+const changerOnglet = (v: string | number) => router.replace({ query: v === 'situation' ? {} : { onglet: String(v) } })
+const { compte: aVerifier } = useVersements()
 
 const { data: stats, refresh: rafraichirStats } = useDonnees('paiements-stats', () => estSuperAdmin.value ? api<{ data: Statistiques }>('/api/paiements/statistiques').then(r => r.data) : Promise.resolve(null))
 const fraisGroupe = ref(false)
@@ -64,10 +65,12 @@ const apresChangement = () => { rafraichirStats(); refreshNuxtData(['paiements-s
       <TabsList class="max-sm:h-auto max-sm:w-full max-sm:flex-wrap">
         <TabsTrigger value="situation" class="gap-1.5"><UsersRound class="size-4" aria-hidden="true" />Situation des doctorants</TabsTrigger>
         <TabsTrigger value="journal" class="gap-1.5"><ReceiptText class="size-4" aria-hidden="true" />Journal des paiements</TabsTrigger>
+        <TabsTrigger value="a_verifier" class="gap-1.5"><Inbox class="size-4" aria-hidden="true" />Reçus à vérifier<span v-if="aVerifier" class="rounded-full bg-sun-300 px-1.5 text-xs font-bold tabular-nums text-slate-800">{{ aVerifier }}</span></TabsTrigger>
       </TabsList>
     </Tabs>
 
     <TableauSituationPaiements v-if="onglet === 'situation'" @change="rafraichirStats()" />
+    <VersementsDeclares v-else-if="onglet === 'a_verifier'" @change="rafraichirStats()" />
     <TableauJournalPaiements v-else @change="rafraichirStats()" />
 
     <DialogueFrais v-model:open="fraisGroupe" @ajoute="apresChangement" />

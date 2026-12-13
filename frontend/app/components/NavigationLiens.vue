@@ -15,10 +15,12 @@ const { sections, estActif } = useNavigation()
 const { compte: anomalies, rafraichir } = useAnomalies()
 const { compte: evaluations, rafraichir: rafraichirEvaluations } = useEvaluations()
 const { compte: demandes, rafraichir: rafraichirDemandes } = useDemandes()
+const { compte: versements, rafraichir: rafraichirVersements } = useVersements()
 onMounted(() => {
   rafraichir()
   rafraichirEvaluations()
   rafraichirDemandes()
+  rafraichirVersements()
 })
 
 /** Pastilles du menu : anomalies à traiter, résultats d'évaluation à envoyer */
@@ -26,6 +28,7 @@ const pastilles = computed<Record<string, { nombre: number, libelle: string }>>(
   anomalies: { nombre: anomalies.value, libelle: 'à traiter' },
   evaluations: { nombre: evaluations.value, libelle: 'à traiter' },
   demandes: { nombre: demandes.value, libelle: 'en attente' },
+  versements: { nombre: versements.value, libelle: 'à vérifier' },
 }))
 
 /** Sections repliables ouvertes, gardées d'une visite à l'autre */

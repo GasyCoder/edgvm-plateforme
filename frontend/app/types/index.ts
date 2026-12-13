@@ -68,6 +68,7 @@ export interface MonEspace {
   seances: { a_venir: number, prochaine: { id: number, intitule: string, date: string, heure: string, lieu: string | null, mon_passage: boolean } | null }
   actes: { valides: number, dernier: { titre: string, delivre_le: string } | null }
   demandes_en_cours: number
+  versements_en_cours: number
   documents: number
   notifications_non_lues: number
 }
@@ -300,6 +301,7 @@ export interface TypeFrais {
 export interface FraisDoctorant {
   id: number
   libelle: string
+  description?: string | null
   annee?: string | null
   montant: number
   paye: number
@@ -333,10 +335,40 @@ export interface Paiement {
   peut_annuler: boolean
 }
 
+export type StatutDeclaration = 'en_attente' | 'validee' | 'refusee' | 'annulee'
+
+/** Versement déclaré par un doctorant avec son reçu, à vérifier par la scolarité */
+export interface DeclarationVersement {
+  id: number
+  objet: string
+  frais: Array<{ id: number, libelle: string }>
+  autre_motif: string | null
+  montant: number
+  date_versement: string
+  mode: Paiement['mode']
+  mode_libelle: string
+  numero_recu: string | null
+  reference: string
+  reference_paiement: string
+  nom_payeur: string
+  message: string | null
+  statut: StatutDeclaration
+  statut_libelle: string
+  motif_refus: string | null
+  envoyee_le: string
+  traitee_le: string | null
+  justificatif: { nom: string, type: string, taille: number, est_image: boolean, url: string }
+  paiement?: { numero_recu: string, url_recu: string, annule: boolean } | null
+  doctorant?: { id: string, nom_complet: string, matricule: string }
+  traitee_par?: string | null
+}
+
 export interface Finances {
   situation: Required<SituationPaiement>
   frais: FraisDoctorant[]
   paiements: Paiement[]
+  /** En cours de vérification, ou refusés et encore à corriger */
+  declarations: DeclarationVersement[]
 }
 
 export interface NotificationPlateforme {

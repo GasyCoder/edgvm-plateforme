@@ -1,0 +1,210 @@
+<?php
+
+use App\Enums\StatutDeclaration;
+use App\Models\DeclarationVersement;
+use App\Models\Doctorant;
+use App\Models\EquipeAccueil;
+use App\Models\FraisDoctorant;
+use App\Models\Paiement;
+use App\Models\User;
+use App\Notifications\DeclarationVersementRefusee;
+use App\Notifications\NouvelleDeclarationVersement;
+use App\Notifications\PaiementRecu;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
+
+beforeEach(function (): void {
+    Notification::fake();
+    Storage::fake('local');
+    anneeCourante();
+    $this->admin = superAdmin();
+    $this->doctorant = Doctorant::factory()->create();
+    $this->droits = FraisDoctorant::factory()->for($this->doctorant)->echu(15)->create(['libelle' => "Droits d'inscription", 'montant' => 1_000_000]);
+    $this->teeShirt = FraisDoctorant::factory()->for($this->doctorant)->create(['libelle' => 'Tee-shirt', 'montant' => 30_000]);
+});
+
+/**
+ * @param  array<string, mixed>  $valeurs
+ * @return array<string, mixed>
+ */
+function versement(array $valeurs = []): array
+{
+    return [
+        'frais' => [test()->droits->id], 'montant' => 1_000_000, 'date_versement' => today()->subDay()->toDateString(), 'mode' => 'virement',
+        'numero_recu' => '781245', 'reference' => '8452103', 'nom_payeur' => 'RAKOTO',
+        'justificatif' => UploadedFile::fake()->image('recu.jpg', 800, 600), ...$valeurs,
+    ];
+}
+
+/** @param  array<string, mixed>  $valeurs */
+function declarer(array $valeurs = [], ?Doctorant $doctorant = null): TestResponse
+{
+    return test()->actingAs(($doctorant ?? test()->doctorant)->user)->postJson(route('declarations-versements.store'), versement($valeurs));
+}
+
+it('lets a doctoral student send a bank receipt, pending until the school checks it', function (): void {
+    declarer()->assertCreated()
+        ->assertJsonPath('data.statut', 'en_attente')
+        ->assertJsonPath('data.statut_libelle', 'En cours de vérification')
+        ->assertJsonPath('data.objet', "Droits d'inscription")
+        ->assertJsonPath('data.numero_recu', '781245')
+        ->assertJsonMissingPath('data.doctorant');
+
+    $declaration = DeclarationVersement::query()->sole();
+    Storage::disk('local')->assertExists($declaration->justificatif_chemin);
+    Notification::assertSentTo($this->admin, NouvelleDeclarationVersement::class);
+
+    /* Rien n'est payé tant que l'École n'a pas vérifié */
+    expect(Paiement::query()->count())->toBe(0);
+    $this->getJson(route('doctorants.finances', $this->doctorant))
+        ->assertJsonPath('data.situation.paye', 0)
+        ->assertJsonPath('data.declarations.0.statut', 'en_attente');
+    $this->getJson(route('mon-espace'))->assertJsonPath('data.versements_en_cours', 1);
+});
+
+it('accepts another reason and a mobile money payment without a receipt number', function (): void {
+    declarer(['frais' => null, 'autre_motif' => 'Frais de soutenance', 'mode' => 'mobile_money', 'numero_recu' => null, 'montant' => 50_000])
+        ->assertCreated()->assertJsonPath('data.objet', 'Frais de soutenance');
+});
+
+it('explains what is missing or wrong', function (array $valeurs, string $champ, string $message): void {
+    declarer($valeurs)->assertUnprocessable()->assertJsonValidationErrors([$champ => $message]);
+    expect(DeclarationVersement::query()->count())->toBe(0);
+})->with([
+    'rien de choisi' => [['frais' => []], 'frais', 'ce que vous avez payé'],
+    'sans reçu joint' => [['justificatif' => null], 'justificatif', 'Joignez la photo'],
+    'reçu illisible' => [fn () => ['justificatif' => UploadedFile::fake()->create('recu.exe', 10)], 'justificatif', 'JPG, PNG, WEBP'],
+    'sans numéro de reçu' => [['numero_recu' => '  '], 'numero_recu', 'numéro du reçu'],
+    'sans référence' => [['reference' => null], 'reference', 'référence du paiement'],
+    'sans payeur' => [['nom_payeur' => null], 'nom_payeur', 'nom inscrit'],
+    'montant nul' => [['montant' => 0], 'montant', 'montant versé'],
+    'montant négatif' => [['montant' => -5], 'montant', 'montant versé'],
+    'plus que le reste' => [['montant' => 1_020_000], 'montant', '1 000 000 Ar'],
+    'date future' => [fn () => ['date_versement' => today()->addDay()->toDateString()], 'date_versement', 'futur'],
+    'espèces à la scolarité' => [['mode' => 'especes'], 'mode', 'moyen de paiement'],
+]);
+
+it('refuses fees that belong to another student, are paid or are cancelled', function (): void {
+    $autre = FraisDoctorant::factory()->for(Doctorant::factory())->create();
+    $this->teeShirt->update(['annule_le' => now()]);
+
+    declarer(['frais' => [$autre->id]])->assertUnprocessable()->assertJsonValidationErrors('frais.0');
+    declarer(['frais' => [$this->teeShirt->id]])->assertUnprocessable()->assertJsonValidationErrors('frais.0');
+});
+
+it('refuses the same receipt twice from the same student', function (): void {
+    declarer()->assertCreated();
+    declarer(['reference' => '999'])->assertUnprocessable()->assertJsonValidationErrors(['numero_recu' => 'déjà envoyé']);
+});
+
+it('turns a checked payment into a recorded one, with its receipt and the student informed', function (): void {
+    declarer()->assertCreated();
+    $declaration = DeclarationVersement::query()->sole();
+    $donnees = ['montant' => 900_000, 'date_paiement' => $declaration->date_versement->toDateString(), 'mode' => 'virement', 'reference' => $declaration->referencePaiement(), 'imputations' => [['frais' => $this->droits->id, 'montant' => 900_000]]];
+
+    $this->actingAs($this->admin)->postJson(route('declarations-versements.valider', $declaration), $donnees)
+        ->assertCreated()->assertJsonPath('data.montant', 900_000)->assertJsonPath('data.reference', '8452103, reçu n° 781245');
+
+    $paiement = Paiement::query()->sole();
+    expect($declaration->refresh()->statut)->toBe(StatutDeclaration::Validee)
+        ->and($declaration->paiement_id)->toBe($paiement->id)
+        ->and($this->droits->refresh()->montant_paye)->toBe(900_000)
+        ->and($paiement->justificatif_chemin)->not->toBe($declaration->justificatif_chemin);
+    Storage::disk('local')->assertExists([$paiement->justificatif_chemin, $declaration->justificatif_chemin]);
+    Notification::assertSentTo($this->doctorant->user, PaiementRecu::class);
+
+    /* Une seule fois */
+    $this->postJson(route('declarations-versements.valider', $declaration), [...$donnees, 'montant' => 100_000, 'imputations' => null])->assertUnprocessable()->assertJsonValidationErrors('declaration');
+    $this->postJson(route('declarations-versements.refuser', $declaration), ['motif' => 'Trop tard'])->assertUnprocessable();
+    expect(Paiement::query()->count())->toBe(1);
+});
+
+it('keeps the declaration pending when the payment cannot be recorded', function (): void {
+    declarer()->assertCreated();
+    $declaration = DeclarationVersement::query()->sole();
+
+    $this->actingAs($this->admin)->postJson(route('declarations-versements.valider', $declaration), ['montant' => 5_000_000, 'date_paiement' => today()->toDateString(), 'mode' => 'virement', 'reference' => 'x'])
+        ->assertUnprocessable()->assertJsonValidationErrors('montant');
+    expect($declaration->refresh()->statut)->toBe(StatutDeclaration::EnAttente)->and(Paiement::query()->count())->toBe(0);
+});
+
+it('refuses with a reason, then lets the student correct and send again with the same receipt', function (): void {
+    declarer()->assertCreated();
+    $refusee = DeclarationVersement::query()->sole();
+
+    $this->actingAs($this->admin)->postJson(route('declarations-versements.refuser', $refusee), [])->assertUnprocessable()->assertJsonValidationErrors('motif');
+    $this->postJson(route('declarations-versements.refuser', $refusee), ['motif' => 'La référence est illisible.'])->assertOk()->assertJsonPath('data.statut', 'refusee');
+    Notification::assertSentTo($this->doctorant->user, DeclarationVersementRefusee::class,
+        fn ($n, array $canaux) => in_array('mail', $canaux, true) && str_contains((string) $n->toMail($this->doctorant->user)->render(), 'illisible'));
+
+    declarer(['reference' => '8452104', 'justificatif' => null, 'remplace' => $refusee->id])->assertCreated();
+    $nouvelle = DeclarationVersement::query()->enAttente()->sole();
+    Storage::disk('local')->assertExists($nouvelle->justificatif_chemin);
+    expect($refusee->refresh()->statut)->toBe(StatutDeclaration::Annulee)
+        ->and($nouvelle->justificatif_chemin)->not->toBe($refusee->justificatif_chemin);
+});
+
+it('never lets a student correct the refused payment of another one', function (): void {
+    declarer()->assertCreated();
+    $refusee = DeclarationVersement::query()->sole();
+    $refusee->update(['statut' => StatutDeclaration::Refusee]);
+    $autre = Doctorant::factory()->create();
+    $frais = FraisDoctorant::factory()->for($autre)->create(['montant' => 1_000_000]);
+
+    declarer(['frais' => [$frais->id], 'justificatif' => null, 'remplace' => $refusee->id], $autre)->assertUnprocessable()->assertJsonValidationErrors('remplace');
+});
+
+it('lets the student cancel only while pending', function (): void {
+    declarer()->assertCreated();
+    $declaration = DeclarationVersement::query()->sole();
+
+    $this->postJson(route('declarations-versements.annuler', $declaration))->assertOk()->assertJsonPath('data.statut', 'annulee');
+    $this->postJson(route('declarations-versements.annuler', $declaration))->assertUnprocessable();
+    declarer()->assertCreated();
+});
+
+it('keeps each payment private to its student and the school', function (): void {
+    declarer()->assertCreated();
+    $declaration = DeclarationVersement::query()->sole();
+    $equipe = EquipeAccueil::factory()->create();
+    $this->doctorant->update(['equipe_accueil_id' => $equipe->id]);
+
+    $this->get(route('declarations-versements.justificatif', $declaration))->assertOk();
+    $this->getJson(route('declarations-versements.index'))->assertForbidden();
+    $this->getJson(route('declarations-versements.compte'))->assertForbidden();
+    $this->postJson(route('declarations-versements.valider', $declaration), [])->assertForbidden();
+    $this->postJson(route('declarations-versements.refuser', $declaration), ['motif' => 'Non'])->assertForbidden();
+
+    foreach ([Doctorant::factory()->create()->user, User::factory()->membreEad($equipe)->create()] as $intrus) {
+        $this->actingAs($intrus)->get(route('declarations-versements.justificatif', $declaration))->assertForbidden();
+        $this->postJson(route('declarations-versements.annuler', $declaration))->assertForbidden();
+        $this->getJson(route('declarations-versements.index'))->assertForbidden();
+    }
+    $this->actingAs(User::factory()->membreEad($equipe)->create())->postJson(route('declarations-versements.store'), versement())->assertForbidden();
+    $this->actingAs($this->admin)->postJson(route('declarations-versements.store'), versement())->assertForbidden();
+    $this->get(route('declarations-versements.justificatif', $declaration))->assertOk();
+});
+
+it('lists what the school has to check and warns about a receipt already used', function (): void {
+    declarer()->assertCreated();
+    $autre = Doctorant::factory()->create();
+    $frais = FraisDoctorant::factory()->for($autre)->create(['montant' => 1_000_000]);
+    declarer(['frais' => [$frais->id]], $autre)->assertCreated();
+    declarer(['frais' => [$this->teeShirt->id], 'montant' => 30_000, 'numero_recu' => '11', 'reference' => '12'])->assertCreated();
+    Paiement::factory()->for($autre)->create(['reference' => '12']);
+    [$premiere, $seconde, $troisieme] = DeclarationVersement::query()->orderBy('id')->get()->all();
+
+    $reponse = $this->actingAs($this->admin)->getJson(route('declarations-versements.index'))->assertOk()
+        ->assertJsonPath('compteurs', ['a_verifier' => 3, 'valides' => 0, 'refuses' => 0])
+        ->assertJsonPath('data.0.id', $premiere->id)
+        ->assertJsonPath('data.0.doctorant.matricule', $this->doctorant->matricule);
+    expect($reponse->json('doublons')[$premiere->id])->toContain($autre->nomComplet())
+        ->and($reponse->json('doublons')[$seconde->id])->toContain($this->doctorant->nomComplet())
+        ->and($reponse->json('doublons')[$troisieme->id])->toContain('paiement');
+
+    $this->getJson(route('declarations-versements.compte'))->assertJsonPath('data.a_verifier', 3);
+    $this->getJson(route('declarations-versements.index', ['recherche' => $autre->matricule]))->assertJsonCount(1, 'data');
+    $this->getJson(route('tableau-de-bord'))->assertJsonPath('data.versements_a_verifier', 3);
+});

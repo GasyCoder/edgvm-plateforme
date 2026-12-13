@@ -41,7 +41,7 @@ const ECRANS: Record<Role, Record<string, string[]>> = {
 
 /** Barre du haut et menu : lus au démarrage */
 const COMMUNES: Record<Role, string[]> = {
-  super_admin: ['/api/notifications', '/api/anomalies/compte', '/api/evaluations/compte', '/api/demandes-documents/compte', '/api/equipes', '/api/annees'],
+  super_admin: ['/api/notifications', '/api/anomalies/compte', '/api/evaluations/compte', '/api/demandes-documents/compte', '/api/declarations-versements/compte', '/api/equipes', '/api/annees'],
   membre_ead: ['/api/notifications', '/api/equipes', '/api/annees'],
   doctorant: ['/api/notifications', '/api/annees'],
 }

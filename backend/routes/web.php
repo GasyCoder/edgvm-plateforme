@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\ActeController;
 use App\Http\Controllers\Api\AvisSoutenanceController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CarteDoctoratController;
+use App\Http\Controllers\Api\DeclarationVersementController;
 use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
@@ -60,6 +61,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/actes/{acte}.pdf', [ActeController::class, 'pdf'])->name('actes.pdf');
     Route::get('/paiements/{paiement}/recu.pdf', [PaiementController::class, 'recu'])->name('paiements.recu');
     Route::get('/paiements/{paiement}/justificatif', [PaiementController::class, 'voirJustificatif'])->name('paiements.voir-justificatif');
+    Route::get('/versements/{declaration}/justificatif', [DeclarationVersementController::class, 'voirJustificatif'])->name('declarations-versements.justificatif');
     Route::get('/paiements.csv', [PaiementController::class, 'exporter'])->name('paiements.export');
     Route::get('/paiements/recus.pdf', [PaiementController::class, 'recus'])->name('paiements.recus');
     Route::get('/situation-paiements.csv', [PaiementController::class, 'exporterSituation'])->name('paiements.export-situation');

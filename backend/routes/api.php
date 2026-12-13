@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AvisSoutenanceController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CommissionLectureController;
 use App\Http\Controllers\Api\CompteController;
+use App\Http\Controllers\Api\DeclarationVersementController;
 use App\Http\Controllers\Api\DemandeDocumentController;
 use App\Http\Controllers\Api\DeuxFacteursController;
 use App\Http\Controllers\Api\DiffusionController;
@@ -236,6 +237,14 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/paiements/statistiques', [PaiementController::class, 'statistiques'])->name('paiements.statistiques');
     Route::post('/paiements/{paiement}/annuler', [PaiementController::class, 'annuler'])->name('paiements.annuler');
     Route::post('/paiements/{paiement}/justificatif', [PaiementController::class, 'justificatif'])->name('paiements.justificatif');
+
+    // Versements déclarés par les doctorants, à vérifier par la scolarité
+    Route::get('/declarations-versements', [DeclarationVersementController::class, 'index'])->name('declarations-versements.index');
+    Route::get('/declarations-versements/compte', [DeclarationVersementController::class, 'compte'])->name('declarations-versements.compte');
+    Route::post('/declarations-versements', [DeclarationVersementController::class, 'store'])->middleware('throttle:versements')->name('declarations-versements.store');
+    Route::post('/declarations-versements/{declaration}/annuler', [DeclarationVersementController::class, 'annuler'])->name('declarations-versements.annuler');
+    Route::post('/declarations-versements/{declaration}/valider', [DeclarationVersementController::class, 'valider'])->name('declarations-versements.valider');
+    Route::post('/declarations-versements/{declaration}/refuser', [DeclarationVersementController::class, 'refuser'])->name('declarations-versements.refuser');
 
     // E-mails de l'École aux doctorants et aux membres d'équipe (modification en POST : elle peut porter des fichiers)
     Route::get('/diffusions', [DiffusionController::class, 'index'])->name('diffusions.index');

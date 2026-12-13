@@ -71,6 +71,7 @@ class MonEspaceController extends Controller
                 'dernier' => $dernierActe ? ['titre' => $dernierActe->titre, 'delivre_le' => $dernierActe->delivre_le->toDateString()] : null,
             ],
             'demandes_en_cours' => DemandeDocument::query()->ouvertes()->where('doctorant_id', $doctorant->id)->count(),
+            'versements_en_cours' => $doctorant->declarationsVersements()->enAttente()->count(),
             'documents' => DocumentEcole::query()->where('visible_doctorants', true)->count(),
             'notifications_non_lues' => $user->unreadNotifications()->count(),
         ]]);
