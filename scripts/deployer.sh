@@ -12,7 +12,18 @@ set -euo pipefail
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 hote="${HOTE_DEPLOIEMENT:-umg}"
 dossier="${DOSSIER_DEPLOIEMENT:-edgvm-plateforme-app}"
-ssh_cmd=(ssh -o RemoteCommand=none -o RequestTTY=no "$hote")
+options_ssh=(-o RemoteCommand=none -o RequestTTY=no -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
+ssh_cmd=(ssh "${options_ssh[@]}" "$hote")
+
+# La liaison avec le serveur se fige parfois : un envoi immobile 45 secondes est repris là où il en était, trois fois au plus.
+envoyer() {
+  local essai
+  for essai in 1 2 3; do
+    if rsync -az --timeout=45 --chmod=D755,F644 -e "ssh ${options_ssh[*]}" "$@"; then return 0; fi
+    echo "Envoi interrompu (essai $essai sur 3)." >&2
+  done
+  return 1
+}
 
 if [ "${1:-}" != "--sans-construire" ]; then
   "$racine/scripts/construire.sh" --compresse
@@ -21,11 +32,10 @@ fi
 # Les fichiers de la nouvelle version arrivent avant la page qui les demande, et ceux des versions précédentes restent 30 jours :
 # une plateforme déjà ouverte, ou ouverte pendant l'envoi, trouve toujours ses fichiers (sinon : page blanche).
 echo "Envoi de l'interface ..."
-rsync -az --chmod=D755,F644 -e "ssh -o RemoteCommand=none -o RequestTTY=no" "$racine/backend/public/_nuxt/" "$hote:$dossier/public/_nuxt/"
+envoyer "$racine/backend/public/_nuxt/" "$hote:$dossier/public/_nuxt/"
 
 echo "Envoi du code vers $hote:~/$dossier ..."
-rsync -az --delete --chmod=D755,F644 \
-  -e "ssh -o RemoteCommand=none -o RequestTTY=no" \
+envoyer --delete \
   --exclude='.env' --exclude='.env.*' \
   --exclude='/storage/' --exclude='/vendor/' --exclude='/node_modules/' --exclude='/tests/' \
   --exclude='/bootstrap/cache/*.php' --exclude='/database/*.sqlite*' \
