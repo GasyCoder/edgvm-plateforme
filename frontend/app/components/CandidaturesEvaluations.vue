@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ClipboardCheck, FolderOpen, Loader2, Mail, MailCheck, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
+import { ClipboardCheck, Clock, FolderOpen, Loader2, Mail, MailCheck, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -38,20 +38,18 @@ const recherche = ref((route.query.recherche as string) || '')
 watch(recherche, useDebounceFn((terme: string) => filtrer({ recherche: terme.trim() || undefined }), 350))
 
 const SUIVIS = [
-  { valeur: 'a_evaluer', libelle: 'À évaluer', icone: ClipboardCheck, vide: 'Toutes les présentations passées sont évaluées.' },
-  { valeur: 'a_traiter', libelle: 'À admettre ou informer', icone: UserCheck, vide: 'Toutes les décisions du jury ont été appliquées.' },
-  { valeur: 'envoyees', libelle: 'Décision envoyée', icone: MailCheck, vide: 'Aucune décision envoyée pour le moment.' },
+  { valeur: 'a_evaluer', libelle: 'À évaluer', icone: ClipboardCheck, vide: 'Toutes les présentations passées sont évaluées' },
+  { valeur: 'a_traiter', libelle: 'À admettre ou informer', icone: UserCheck, vide: 'Toutes les décisions du jury ont été appliquées' },
+  { valeur: 'envoyees', libelle: 'Décision envoyée', icone: MailCheck, vide: 'Aucune décision envoyée pour le moment' },
 ] as const
-/* Sur mobile, l'onglet actif reste visible dans la barre qui défile */
-const barreOnglets = ref<HTMLElement | null>(null)
-const montrerOngletActif = () => barreOnglets.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-onMounted(montrerOngletActif)
-watch([suivi, () => data.value?.compteurs], () => nextTick(montrerOngletActif))
-
 function choisirSuivi(valeur: Suivi) {
   recherche.value = ''
   router.replace({ query: { onglet: 'candidatures', ...(valeur === 'a_evaluer' ? {} : { suivi: valeur }) } })
 }
+const suiviModele = computed({ get: () => suivi.value, set: (v: Suivi) => choisirSuivi(v) })
+const videActuel = computed(() => SUIVIS.find(o => o.valeur === suivi.value) ?? SUIVIS[0])
+/* Colonnes du tableau quand la carte est assez large (sinon chaque ligne devient une fiche) */
+const COLONNES = '@4xl/liste:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1.05fr)_auto]'
 
 const enCours = ref<number | null>(null)
 const aAdmettre = ref<Candidature | null>(null)
@@ -174,32 +172,18 @@ const aEffacer = ref<Candidature | null>(null)
 
 const classeDecision = (decision: Candidature['decision']) => ({ admis: 'bg-leaf-50 text-leaf-600', ajourne: 'bg-sun-100 text-sun-700', non_admis: 'bg-red-50 text-destructive' } as Record<string, string>)[decision ?? ''] ?? 'bg-gray-100 text-slate-500'
 const libelleAvis = (avis: string) => AVIS_EVALUATION.find(a => a.valeur === avis)?.libelle ?? avis
-const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(etat) ? 'text-slate-500' : 'font-medium text-sun-800'
+const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(etat) ? 'text-slate-600' : 'font-medium text-sun-800'
+const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : etat === 'informe' ? MailCheck : Clock
 </script>
 
 <template>
   <div>
-    <!-- Onglets des candidats -->
-    <div ref="barreOnglets" class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Décisions des candidats">
-      <button
-        v-for="o in SUIVIS"
-        :key="o.valeur"
-        type="button"
-        role="tab"
-        class="flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
-        :class="suivi === o.valeur ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
-        :aria-selected="suivi === o.valeur"
-        @click="choisirSuivi(o.valeur)"
-      >
-        <component :is="o.icone" class="size-[1.15rem] flex-none" :stroke-width="1.9" aria-hidden="true" />
-        {{ o.libelle }}
-        <span v-if="data" class="rounded-full px-1.5 text-xs tabular-nums" :class="suivi === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ data.compteurs[o.valeur] }}</span>
-      </button>
-    </div>
+    <section class="carte-app @container/liste overflow-hidden">
+      <OngletsCompteurs v-model="suiviModele" :options="SUIVIS" :compteurs="data?.compteurs" libelle="Décisions des candidats" />
 
-    <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
-      <div v-if="selection.length" class="flex flex-wrap items-center gap-3 border-b p-4 sm:p-5">
-        <span class="text-sm font-semibold text-slate-700">{{ selection.length }} sélectionnée{{ selection.length > 1 ? 's' : '' }}</span>
+      <!-- Sélection, ou recherche -->
+      <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
+        <span class="me-1 text-sm font-semibold text-slate-700">{{ selection.length }} sélectionnée{{ selection.length > 1 ? 's' : '' }}</span>
         <Button v-if="lotFiches.length" size="sm" variant="outline" as-child>
           <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
         </Button>
@@ -209,45 +193,62 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
         </Button>
         <Button v-if="lotRenvoyer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderRenvoi(lotRenvoyer)"><Send /> Renvoyer l'e-mail ({{ lotRenvoyer.length }})</Button>
         <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer les dossiers ({{ lotSupprimable.length }})</Button>
-        <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
+        <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
-      <div v-else class="border-b p-4 sm:p-5">
-        <div class="relative sm:max-w-xs">
-          <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <div v-else class="border-b border-gray-200 px-4 py-3 sm:px-5">
+        <div class="relative xl:max-w-xs">
+          <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input v-model="recherche" type="search" placeholder="Nom ou numéro" class="pl-9" aria-label="Rechercher un candidat" />
         </div>
       </div>
 
+      <!-- Tableau : une ligne par présentation, en fiche quand la place manque -->
       <div :class="status === 'pending' && data ? 'opacity-60' : ''">
-        <label v-if="lignes.length" class="flex items-center gap-3 border-b bg-gray-50/60 px-4 py-2 text-xs text-slate-500 sm:px-6">
-          <Checkbox :model-value="etatEntete" aria-label="Tout sélectionner" @update:model-value="basculerTout" /> Tout sélectionner
-        </label>
-        <ul v-if="lignes.length" class="divide-y">
-          <li v-for="c in lignes" :key="c.id" class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[auto_1fr_auto] lg:gap-x-6" :class="selection.includes(c.id) ? 'bg-brand-50/50' : ''">
-            <Checkbox class="mt-1" :model-value="selection.includes(c.id)" :aria-label="`Sélectionner ${c.doctorant.nom_complet}`" @update:model-value="coche => basculer(c.id, coche)" />
-            <div class="min-w-0">
-              <p class="flex flex-wrap items-baseline gap-x-2">
+        <template v-if="lignes.length">
+          <div class="bandeau-app grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-4 sm:px-5 @4xl/liste:gap-x-5" :class="COLONNES">
+            <Checkbox :model-value="etatEntete" aria-label="Tout sélectionner" @update:model-value="basculerTout" />
+            <span>{{ data?.meta.total }} candidat{{ (data?.meta.total ?? 0) > 1 ? 's' : '' }}</span>
+            <span class="hidden @4xl/liste:block">Présentation</span>
+            <span class="hidden @4xl/liste:block">Décision du jury</span>
+            <span class="hidden @4xl/liste:block">Suivi</span>
+            <span class="hidden @4xl/liste:block" />
+          </div>
+          <ul>
+            <li
+              v-for="c in lignes"
+              :key="c.id"
+              class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-gray-200 px-4 py-3.5 not-last:border-b sm:px-5 @4xl/liste:items-center @4xl/liste:gap-x-5"
+              :class="[COLONNES, selection.includes(c.id) ? 'bg-brand-50/50' : '']"
+            >
+              <Checkbox class="mt-0.5 @4xl/liste:mt-0" :model-value="selection.includes(c.id)" :aria-label="`Sélectionner ${c.doctorant.nom_complet}`" @update:model-value="coche => basculer(c.id, coche)" />
+              <div class="min-w-0">
                 <NuxtLink :to="`/candidats/${c.doctorant.id}`" class="font-semibold text-slate-800 hover:text-brand-700 hover:underline">{{ c.doctorant.nom_complet }}</NuxtLink>
-                <span class="text-xs text-slate-500">{{ [c.doctorant.equipe, c.doctorant.matricule].filter(Boolean).join(' · ') }}</span>
-              </p>
-              <p v-if="c.doctorant.sujet_these" class="mt-0.5 line-clamp-2 text-sm text-slate-600">{{ c.doctorant.sujet_these }}</p>
-              <p class="mt-1 text-sm text-slate-500">
-                <NuxtLink :to="`/seances/${c.seance.id}`" class="hover:text-brand-700 hover:underline">{{ formaterDate(c.seance.date) }}, {{ c.seance.titre }}</NuxtLink>
-                <template v-if="c.jury.length"> · Jury : {{ c.jury.join(', ') }}</template>
-              </p>
-              <div v-if="c.decision" class="mt-2 flex flex-wrap items-baseline gap-2 text-xs">
-                <span class="rounded px-2 py-0.5 font-semibold" :class="classeDecision(c.decision)">{{ c.decision_libelle }}</span>
-                <span v-if="c.avis_projet" class="rounded bg-gray-100 px-2 py-0.5 text-slate-600">Projet {{ libelleAvis(c.avis_projet).toLowerCase() }}</span>
-                <span v-if="c.observation" class="text-slate-600">{{ c.observation }}</span>
+                <p class="text-xs text-slate-500">{{ [c.doctorant.equipe, c.doctorant.matricule].filter(Boolean).join(' · ') }}</p>
+                <p v-if="c.doctorant.sujet_these" class="mt-0.5 line-clamp-2 text-xs text-slate-600" :title="c.doctorant.sujet_these">{{ c.doctorant.sujet_these }}</p>
               </div>
-            </div>
-
-            <div class="col-start-2 flex flex-wrap items-center gap-x-4 gap-y-2 lg:col-start-3 lg:flex-col lg:items-end lg:justify-between">
-              <p class="text-xs" :class="classeEtat(c.etat)">
-                <template v-if="c.etat === 'admis' && c.admis_le">Admis le {{ formaterDate(c.admis_le) }}<template v-if="c.renvoi && c.decision_notifiee_le">, e-mail du {{ formaterDate(c.decision_notifiee_le) }}</template></template>
-                <template v-else>{{ c.etat_libelle }}<template v-if="c.etat === 'informe' && c.decision_notifiee_le"> le {{ formaterDate(c.decision_notifiee_le) }}</template></template>
+              <div class="col-start-2 min-w-0 text-sm @4xl/liste:col-start-auto">
+                <NuxtLink :to="`/seances/${c.seance.id}`" class="text-slate-700 hover:text-brand-700 hover:underline">{{ formaterDate(c.seance.date) }}</NuxtLink>
+                <p class="truncate text-xs text-slate-500" :title="c.seance.titre">{{ c.seance.titre }}</p>
+                <p v-if="c.jury.length" class="line-clamp-2 text-xs text-slate-500" :title="c.jury.join(', ')">Jury : {{ c.jury.join(', ') }}</p>
+              </div>
+              <div class="col-start-2 min-w-0 @4xl/liste:col-start-auto">
+                <template v-if="c.decision">
+                  <p class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="rounded px-2 py-0.5 font-semibold" :class="classeDecision(c.decision)">{{ c.decision_libelle }}</span>
+                    <span v-if="c.avis_projet" class="rounded bg-gray-100 px-2 py-0.5 text-slate-600">Projet {{ libelleAvis(c.avis_projet).toLowerCase() }}</span>
+                  </p>
+                  <p v-if="c.observation" class="mt-1 line-clamp-2 text-xs text-slate-600" :title="c.observation">{{ c.observation }}</p>
+                </template>
+                <p v-else class="text-xs text-slate-400">Pas encore saisie</p>
+              </div>
+              <p class="col-start-2 flex items-start gap-1.5 text-xs @4xl/liste:col-start-auto" :class="classeEtat(c.etat)">
+                <component :is="iconeEtat(c.etat)" class="mt-px size-3.5 flex-none" aria-hidden="true" />
+                <span>
+                  <template v-if="c.etat === 'admis' && c.admis_le">Admis le {{ formaterDate(c.admis_le) }}<span v-if="c.renvoi && c.decision_notifiee_le" class="block text-slate-500">E-mail du {{ formaterDate(c.decision_notifiee_le) }}</span></template>
+                  <template v-else>{{ c.etat_libelle }}<template v-if="c.etat === 'informe' && c.decision_notifiee_le"> le {{ formaterDate(c.decision_notifiee_le) }}</template></template>
+                </span>
               </p>
-              <div class="flex items-center gap-1">
+              <div class="col-start-2 flex items-center gap-1 @4xl/liste:col-start-auto @4xl/liste:justify-end">
                 <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                   <NuxtLink :to="`/candidats/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                 </Button>
@@ -262,22 +263,24 @@ const classeEtat = (etat: Candidature['etat']) => ['informe', 'admis'].includes(
                 </Button>
                 <Button v-else-if="c.renvoi" size="sm" variant="outline" :aria-label="`Renvoyer l'e-mail à ${c.doctorant.nom_complet}`" @click="demanderRenvoi([c])"><Send /> Renvoyer</Button>
               </div>
-            </div>
-          </li>
-        </ul>
+            </li>
+          </ul>
+        </template>
 
-        <p v-else-if="data" class="px-4 py-12 text-center text-sm text-slate-400">
-          {{ route.query.recherche ? 'Aucune candidature pour cette recherche.' : SUIVIS.find(o => o.valeur === suivi)?.vide }}
-        </p>
-        <div v-else class="divide-y">
-          <div v-for="n in 4" :key="n" class="grid gap-2 px-4 py-4 sm:px-6">
-            <div class="h-4 w-56 animate-pulse rounded bg-gray-200" />
-            <div class="h-3 w-72 animate-pulse rounded bg-gray-100" />
-            <div class="h-3 w-40 animate-pulse rounded bg-gray-100" />
+        <EtatVide v-else-if="data && route.query.recherche" :icone="Search" titre="Aucune candidature pour cette recherche" texte="Essayez un autre nom ou numéro." class="rounded-none border-none" />
+        <EtatVide v-else-if="data" :icone="videActuel.icone" :titre="videActuel.vide" class="rounded-none border-none" />
+        <div v-else class="divide-y divide-gray-200" aria-busy="true">
+          <div v-for="n in 4" :key="n" class="flex items-center gap-3 px-4 py-4 sm:px-5">
+            <div class="size-4 animate-pulse rounded bg-gray-200" />
+            <div class="grid flex-1 gap-2">
+              <div class="h-4 w-56 max-w-full animate-pulse rounded bg-gray-200" />
+              <div class="h-3 w-72 max-w-full animate-pulse rounded bg-gray-100" />
+            </div>
+            <div class="hidden h-8 w-28 animate-pulse rounded bg-gray-100 sm:block" />
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
     <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
 

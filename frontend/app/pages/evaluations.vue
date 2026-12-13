@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Award, BellRing, ClipboardList, FileText, FolderOpen, GraduationCap, MailCheck, Search, Send, UserRound, X } from '@lucide/vue'
+import { Award, BellRing, Clock, ClipboardList, FileText, FolderOpen, GraduationCap, MailCheck, Search, Send, TriangleAlert, UserRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -69,25 +69,23 @@ function filtrer(valeurs: Record<string, string | number | undefined>) {
 const recherche = ref(filtres.value.recherche)
 watch(recherche, useDebounceFn((terme: string) => filtrer({ recherche: terme.trim() || undefined }), 350))
 
-/* Sur mobile, l'onglet actif reste visible dans la barre qui défile */
-const barreOnglets = ref<HTMLElement | null>(null)
-function montrerOngletActif() {
-  barreOnglets.value?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-}
-onMounted(montrerOngletActif)
-watch([() => filtres.value.onglet, () => data.value?.compteurs], () => nextTick(montrerOngletActif))
-
 /* Changer d'onglet repart d'une liste sans filtre (les candidatures ont les leurs) */
 function choisirOnglet(onglet: string) {
   recherche.value = ''
   router.replace({ query: onglet === 'a_notifier' ? {} : { onglet } })
 }
 
-/* Public affiché : doctorants (PV) ou candidats (décisions du jury), chacun avec ses onglets */
+/* Onglet des doctorants, lié à l'adresse */
+const ongletDoctorants = computed({
+  get: () => filtres.value.onglet as typeof ONGLETS[number]['valeur'],
+  set: (valeur: string) => choisirOnglet(valeur),
+})
+
+/* Public affiché : doctorants (PV), candidats (décisions du jury) ou soutenances, chacun avec ses onglets */
 const PUBLICS = [
-  { valeur: 'doctorants', libelle: 'Doctorants', icone: GraduationCap, aide: 'Résultats des PV d\'évaluation à envoyer, suites prévues par les fiches.' },
-  { valeur: 'candidats', libelle: 'Candidats', icone: UserRound, aide: 'Décisions du jury sur les projets de thèse : évaluer, admettre ou informer.' },
-  { valeur: 'soutenances', libelle: 'Soutenances', icone: Award, aide: 'Thèses soutenues : mention, remarques et PV signé du jury.' },
+  { valeur: 'doctorants', libelle: 'Doctorants', icone: GraduationCap, court: 'Résultats des PV et suites' },
+  { valeur: 'candidats', libelle: 'Candidats', icone: UserRound, court: 'Décisions sur les projets' },
+  { valeur: 'soutenances', libelle: 'Soutenances', icone: Award, court: 'Mention et PV du jury' },
 ] as const
 const publicActif = computed(() => pourCandidatures.value ? 'candidats' : pourSoutenances.value ? 'soutenances' : 'doctorants')
 const aTraiter = computed(() => ({ doctorants: data.value?.compteurs.a_notifier, candidats: data.value?.compteurs.candidatures, soutenances: data.value?.compteurs.soutenances }))
@@ -129,138 +127,147 @@ function apresEnvoi() {
   rafraichirPastille()
 }
 
+/* Colonnes du tableau quand la carte est assez large (sinon chaque ligne devient une fiche) */
+const COLONNES = '@4xl/liste:grid-cols-[auto_minmax(0,1.3fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_minmax(0,1.1fr)_auto]'
+/* Bord jaune : résultat modifié depuis l'envoi ; rouge : suite dont le délai est dépassé */
+const etatLigne = (e: Evaluation) => e.rappels.some(r => r.en_retard) && filtres.value.onglet === 'suites' ? 'bord-gauche etat-alerte' : e.a_renvoyer ? 'bord-gauche etat-attention' : ''
+const VIDES = {
+  a_notifier: { icone: MailCheck, titre: 'Tous les résultats ont été envoyés', texte: 'Un PV d\'évaluation enregistré apparaît ici jusqu\'à son envoi.' },
+  notifies: { icone: Send, titre: 'Aucun résultat envoyé', texte: undefined },
+  suites: { icone: ClipboardList, titre: 'Aucune suite en attente', texte: 'Les suites prévues par les fiches d\'évaluation apparaissent ici.' },
+} as const
+const vide = computed(() => VIDES[filtres.value.onglet as keyof typeof VIDES] ?? VIDES.a_notifier)
+
 const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis' : 'Non admis'
 </script>
 
 <template>
   <div>
-    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats des doctorants, décisions sur les candidats et soutenances de thèse.">
-      <template #actions>
-        <Button v-if="selection.length && !horsPv" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} la sélection ({{ selection.length }})</Button>
-      </template>
-    </EnTetePage>
+    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats des doctorants, décisions sur les candidats et soutenances de thèse." />
 
-    <!-- Public : doctorants, candidats ou soutenances -->
-    <div class="mb-4">
-      <div class="grid grid-cols-3 gap-1 rounded-lg border border-gray-300 bg-white p-1 sm:inline-grid sm:min-w-[32rem]" role="group" aria-label="Public">
-        <button
-          v-for="p in PUBLICS"
-          :key="p.valeur"
-          type="button"
-          class="flex items-center justify-center gap-2 rounded-md px-1.5 py-2 text-[0.8rem] font-semibold transition-colors max-sm:flex-col max-sm:gap-1 sm:px-4 sm:text-sm"
-          :class="publicActif === p.valeur ? 'bg-brand-800 text-white' : 'text-slate-600 hover:bg-gray-100 hover:text-slate-900'"
-          :aria-pressed="publicActif === p.valeur"
-          @click="choisirPublic(p.valeur)"
-        >
-          <component :is="p.icone" class="size-4" />
-          {{ p.libelle }}
-          <span v-if="aTraiter[p.valeur]" class="rounded-full px-1.5 text-xs tabular-nums" :class="publicActif === p.valeur ? 'bg-white/20 text-white' : 'bg-sun-100 text-sun-800'" :title="`${aTraiter[p.valeur]} à traiter`">{{ aTraiter[p.valeur] }}</span>
-        </button>
-      </div>
-      <p class="mt-2 text-sm text-slate-500">{{ PUBLICS.find(p => p.valeur === publicActif)?.aide }}</p>
+    <!-- Public : doctorants, candidats ou soutenances, avec ce qui reste à traiter -->
+    <div class="mb-5 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Public">
+      <button
+        v-for="p in PUBLICS"
+        :key="p.valeur"
+        type="button"
+        class="carte-app flex items-center gap-3 px-4 py-3 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-600 max-sm:flex-col max-sm:gap-1 max-sm:px-1.5 max-sm:py-2.5 max-sm:text-center"
+        :class="publicActif === p.valeur ? 'border-brand-600 bg-brand-50/40 ring-1 ring-brand-600' : 'hover:border-gray-300 hover:bg-gray-50'"
+        :aria-pressed="publicActif === p.valeur"
+        @click="choisirPublic(p.valeur)"
+      >
+        <span class="grid size-10 flex-none place-items-center rounded-lg max-sm:size-8" :class="publicActif === p.valeur ? 'bg-brand-800 text-white' : 'bg-brand-50 text-brand-700'">
+          <component :is="p.icone" class="size-5 max-sm:size-[1.1rem]" :stroke-width="1.9" aria-hidden="true" />
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-sm font-semibold text-slate-800 sm:text-[0.95rem]">{{ p.libelle }}</span>
+          <span class="block truncate text-xs text-slate-500 max-sm:hidden">{{ p.court }}</span>
+        </span>
+        <span v-if="data" class="flex-none text-xs sm:text-right" :title="`${aTraiter[p.valeur] ?? 0} à traiter`">
+          <span class="font-semibold tabular-nums sm:block sm:text-xl sm:leading-6" :class="aTraiter[p.valeur] ? 'text-sun-800' : 'text-slate-400'">{{ aTraiter[p.valeur] ?? 0 }}</span>
+          <span class="text-slate-500 max-sm:ms-1 sm:block">à traiter</span>
+        </span>
+        <span v-else class="h-4 w-14 flex-none animate-pulse rounded bg-gray-100" />
+      </button>
     </div>
 
     <CandidaturesEvaluations v-if="pourCandidatures" @change="apresEnvoi" />
     <SoutenancesEvaluations v-else-if="pourSoutenances" @change="apresEnvoi" />
 
     <template v-else>
-    <!-- Onglets des doctorants -->
-    <div ref="barreOnglets" class="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-gray-300 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Résultats des doctorants">
-      <button
-        v-for="o in ONGLETS"
-        :key="o.valeur"
-        type="button"
-        role="tab"
-        class="flex flex-none items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
-        :class="filtres.onglet === o.valeur ? 'border-brand-700 text-brand-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
-        :aria-selected="filtres.onglet === o.valeur"
-        @click="choisirOnglet(o.valeur)"
-      >
-        <component :is="o.icone" class="size-[1.15rem] flex-none" :stroke-width="1.9" aria-hidden="true" />
-        {{ o.libelle }}
-        <span v-if="data?.compteurs" class="rounded-full px-1.5 text-xs tabular-nums" :class="filtres.onglet === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ data.compteurs[o.valeur] }}</span>
-      </button>
-    </div>
+      <section class="carte-app @container/liste overflow-hidden">
+        <OngletsCompteurs v-model="ongletDoctorants" :options="ONGLETS" :compteurs="data?.compteurs" libelle="Résultats des doctorants" />
 
-    <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
-      <!-- Filtres -->
-      <div class="flex flex-col gap-3 border-b p-4 sm:p-5 xl:flex-row xl:items-center">
-        <div class="relative flex-1 xl:max-w-xs">
-          <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input v-model="recherche" type="search" placeholder="Nom ou matricule" class="pl-9" aria-label="Rechercher un doctorant" />
+        <!-- Sélection, ou filtres -->
+        <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
+          <span class="me-1 text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
+          <Button size="sm" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} ({{ selection.length }})</Button>
+          <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:flex xl:ms-auto">
-          <Select :model-value="filtres.equipe" @update:model-value="v => filtrer({ equipe: String(v) })">
-            <SelectTrigger class="w-full sm:w-40" aria-label="Équipe d'accueil"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="toutes">Toutes équipes</SelectItem>
-              <SelectItem v-for="equipe in equipes" :key="equipe.id" :value="String(equipe.id)">{{ equipe.sigle }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filtres.niveau" @update:model-value="v => filtrer({ niveau: String(v) })">
-            <SelectTrigger class="w-full sm:w-36" aria-label="Niveau"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous niveaux</SelectItem>
-              <SelectItem v-for="n in ['D1', 'D2', 'D3']" :key="n" :value="n">{{ n }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filtres.avis" @update:model-value="v => filtrer({ avis: String(v) })">
-            <SelectTrigger class="w-full sm:w-44" aria-label="Avis du comité"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Tous les avis</SelectItem>
-              <SelectItem v-for="a in AVIS_EVALUATION" :key="a.valeur" :value="a.valeur">{{ a.libelle }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filtres.admis" @update:model-value="v => filtrer({ admis: String(v) })">
-            <SelectTrigger class="w-full sm:w-36" aria-label="Admission"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tous">Admis ou non</SelectItem>
-              <SelectItem value="oui">Admis</SelectItem>
-              <SelectItem value="non">Non admis</SelectItem>
-              <SelectItem value="aucun">Non renseigné</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button v-if="filtresActifs" variant="ghost" class="text-slate-500" @click="effacer"><X /> Effacer</Button>
-        </div>
-      </div>
-
-      <!-- Liste -->
-      <div :class="status === 'pending' && data ? 'opacity-60' : ''">
-        <div v-if="lignes.length" class="flex items-center gap-3 border-b bg-gray-50 px-4 py-2 text-xs text-slate-500 sm:px-6">
-          <Checkbox :model-value="toutCoche" aria-label="Tout sélectionner" @update:model-value="cocherTout" />
-          <span>{{ data?.meta.total }} évaluation{{ (data?.meta.total ?? 0) > 1 ? 's' : '' }}</span>
+        <div v-else class="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 sm:px-5 xl:flex-row xl:items-center">
+          <div class="relative flex-1 xl:max-w-xs">
+            <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Input v-model="recherche" type="search" placeholder="Nom ou matricule" class="pl-9" aria-label="Rechercher un doctorant" />
+          </div>
+          <div class="grid grid-cols-2 gap-2 sm:flex xl:ms-auto">
+            <Select :model-value="filtres.equipe" @update:model-value="v => filtrer({ equipe: String(v) })">
+              <SelectTrigger class="w-full sm:w-40" aria-label="Équipe d'accueil"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="toutes">Toutes équipes</SelectItem>
+                <SelectItem v-for="equipe in equipes" :key="equipe.id" :value="String(equipe.id)">{{ equipe.sigle }}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select :model-value="filtres.niveau" @update:model-value="v => filtrer({ niveau: String(v) })">
+              <SelectTrigger class="w-full sm:w-36" aria-label="Niveau"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous niveaux</SelectItem>
+                <SelectItem v-for="n in ['D1', 'D2', 'D3']" :key="n" :value="n">{{ n }}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select :model-value="filtres.avis" @update:model-value="v => filtrer({ avis: String(v) })">
+              <SelectTrigger class="w-full sm:w-44" aria-label="Avis du comité"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Tous les avis</SelectItem>
+                <SelectItem v-for="a in AVIS_EVALUATION" :key="a.valeur" :value="a.valeur">{{ a.libelle }}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select :model-value="filtres.admis" @update:model-value="v => filtrer({ admis: String(v) })">
+              <SelectTrigger class="w-full sm:w-36" aria-label="Admission"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="tous">Admis ou non</SelectItem>
+                <SelectItem value="oui">Admis</SelectItem>
+                <SelectItem value="non">Non admis</SelectItem>
+                <SelectItem value="aucun">Non renseigné</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button v-if="filtresActifs" variant="ghost" class="text-slate-500" @click="effacer"><X /> Effacer</Button>
+          </div>
         </div>
 
-        <ul v-if="lignes.length" class="divide-y">
-          <li v-for="e in lignes" :key="e.id" class="flex gap-3 px-4 py-4 sm:px-6" :class="selection.includes(e.id) ? 'bg-brand-50/50' : ''">
-            <Checkbox class="mt-1" :model-value="selection.includes(e.id)" :aria-label="`Sélectionner ${e.doctorant.nom_complet}`" @update:model-value="v => cocher(e.id, v)" />
-            <div class="grid min-w-0 flex-1 gap-x-6 gap-y-2 lg:grid-cols-[1fr_auto]">
-              <div class="min-w-0">
-                <p class="flex flex-wrap items-baseline gap-x-2">
+        <!-- Tableau : une ligne par PV, en fiche quand la place manque -->
+        <div :class="status === 'pending' && data ? 'opacity-60' : ''">
+          <template v-if="lignes.length">
+            <div class="bandeau-app grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-4 sm:px-5 @4xl/liste:gap-x-5" :class="COLONNES">
+              <Checkbox :model-value="toutCoche" aria-label="Tout sélectionner" @update:model-value="cocherTout" />
+              <span>{{ data?.meta.total }} évaluation{{ (data?.meta.total ?? 0) > 1 ? 's' : '' }}</span>
+              <span class="hidden @4xl/liste:block">Évaluation</span>
+              <span class="hidden @4xl/liste:block">Résultat</span>
+              <span class="hidden @4xl/liste:block">Envoi</span>
+              <span class="hidden @4xl/liste:block" />
+            </div>
+            <ul>
+              <li
+                v-for="e in lignes"
+                :key="e.id"
+                class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-gray-200 px-4 py-3.5 not-last:border-b sm:px-5 @4xl/liste:items-center @4xl/liste:gap-x-5"
+                :class="[COLONNES, etatLigne(e), selection.includes(e.id) ? 'bg-brand-50/50' : '']"
+              >
+                <Checkbox class="mt-0.5 @4xl/liste:mt-0" :model-value="selection.includes(e.id)" :aria-label="`Sélectionner ${e.doctorant.nom_complet}`" @update:model-value="v => cocher(e.id, v)" />
+                <div class="min-w-0">
                   <NuxtLink :to="`/doctorants/${e.doctorant.id}`" class="font-semibold text-slate-800 hover:text-brand-700 hover:underline">{{ e.doctorant.nom_complet }}</NuxtLink>
-                  <span class="text-xs text-slate-500">{{ [e.niveau, e.doctorant.equipe, e.doctorant.matricule].filter(Boolean).join(' · ') }}</span>
-                </p>
-                <p class="mt-1 text-sm text-slate-600">
-                  {{ formaterDate(e.evalue_le) }}<template v-if="e.seance">, {{ e.seance }}</template>
-                </p>
-                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                  <span class="rounded px-2 py-0.5 font-semibold" :class="classeAvis(e.avis_comite)">{{ e.avis_comite_libelle }}</span>
-                  <span v-if="admisTexte(e)" class="rounded px-2 py-0.5 font-semibold" :class="e.admis ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'">{{ admisTexte(e) }}</span>
-                  <span v-if="e.inscription_suivante" class="text-slate-600">Inscrit en {{ e.inscription_suivante.niveau }} pour {{ e.inscription_suivante.annee }} ({{ e.inscription_suivante.statut_libelle.toLowerCase() }})</span>
-                  <span v-if="e.credits_accordes !== null" class="text-slate-500">{{ e.credits_accordes }} crédits</span>
+                  <p class="text-xs text-slate-500">{{ [e.niveau, e.doctorant.equipe, e.doctorant.matricule].filter(Boolean).join(' · ') }}</p>
                 </div>
-                <ul v-if="e.rappels.length && filtres.onglet === 'suites'" class="mt-2 space-y-0.5 text-xs">
-                  <li v-for="(r, i) in e.rappels" :key="i" :class="r.en_retard ? 'text-destructive' : 'text-sun-800'">{{ r.message }}<template v-if="r.en_retard"> Délai dépassé.</template></li>
-                </ul>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-2 lg:flex-col lg:items-end lg:justify-between">
-                <p class="text-xs" :class="e.a_renvoyer ? 'font-medium text-sun-800' : 'text-slate-500'">
-                  <template v-if="e.a_renvoyer">Modifié depuis l'envoi du {{ formaterDate(e.notifie_le) }}</template>
-                  <template v-else-if="e.notifie_le">Notifié le {{ formaterDate(e.notifie_le) }}<template v-if="e.directeur_en_copie">, directeur en copie</template></template>
-                  <template v-else>Pas encore notifié</template>
+                <div class="col-start-2 min-w-0 text-sm @4xl/liste:col-start-auto">
+                  <p class="text-slate-700">{{ formaterDate(e.evalue_le) }}</p>
+                  <p v-if="e.seance" class="truncate text-xs text-slate-500" :title="e.seance">{{ e.seance }}</p>
+                </div>
+                <div class="col-start-2 min-w-0 @4xl/liste:col-start-auto">
+                  <p class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="rounded px-2 py-0.5 font-semibold" :class="classeAvis(e.avis_comite)">{{ e.avis_comite_libelle }}</span>
+                    <span v-if="admisTexte(e)" class="rounded px-2 py-0.5 font-semibold" :class="e.admis ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'">{{ admisTexte(e) }}</span>
+                    <span v-if="e.credits_accordes !== null" class="text-slate-500">{{ e.credits_accordes }} crédits</span>
+                  </p>
+                  <p v-if="e.inscription_suivante" class="mt-1 text-xs text-slate-600">{{ e.inscription_suivante.niveau }} en {{ e.inscription_suivante.annee }}, {{ e.inscription_suivante.statut_libelle.toLowerCase() }}</p>
+                </div>
+                <p class="col-start-2 flex items-start gap-1.5 text-xs @4xl/liste:col-start-auto" :class="e.a_renvoyer ? 'font-medium text-sun-800' : e.notifie_le ? 'text-slate-600' : 'text-slate-500'">
+                  <component :is="e.a_renvoyer ? TriangleAlert : e.notifie_le ? MailCheck : Clock" class="mt-px size-3.5 flex-none" aria-hidden="true" />
+                  <span>
+                    <template v-if="e.a_renvoyer">Modifié depuis l'envoi du {{ formaterDate(e.notifie_le) }}</template>
+                    <template v-else-if="e.notifie_le">Notifié le {{ formaterDate(e.notifie_le) }}<span v-if="e.directeur_en_copie" class="block text-slate-500">Directeur en copie</span></template>
+                    <template v-else>Pas encore notifié</template>
+                  </span>
                 </p>
-                <div class="flex items-center gap-1">
+                <div class="col-start-2 flex items-center gap-1 @4xl/liste:col-start-auto @4xl/liste:justify-end">
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                     <a :href="`/telechargements/proces-verbaux/${e.id}.pdf`" target="_blank" rel="noopener" :aria-label="`PV de ${e.doctorant.nom_complet}`" title="Voir le PV"><FileText /></a>
                   </Button>
@@ -271,27 +278,35 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
                     <Send /> {{ e.notifie_le && !e.a_renvoyer ? 'Renvoyer' : 'Notifier' }}
                   </Button>
                 </div>
-              </div>
-            </div>
-          </li>
-        </ul>
+                <ul v-if="e.rappels.length && filtres.onglet === 'suites'" class="grid gap-1 text-xs [grid-column:2/-1]">
+                  <li v-for="(r, i) in e.rappels" :key="i" class="flex items-start gap-1.5" :class="r.en_retard ? 'font-medium text-destructive' : 'text-sun-800'">
+                    <component :is="r.en_retard ? TriangleAlert : Clock" class="mt-px size-3.5 flex-none" aria-hidden="true" />
+                    <span>{{ r.message }}<template v-if="r.en_retard"> Délai dépassé.</template></span>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+          </template>
 
-        <p v-else-if="data" class="px-4 py-12 text-center text-sm text-slate-400">
-          {{ filtresActifs ? 'Aucune évaluation pour ces filtres.' : filtres.onglet === 'a_notifier' ? 'Tous les résultats ont été envoyés.' : filtres.onglet === 'suites' ? 'Aucune suite en attente.' : 'Aucun résultat envoyé pour le moment.' }}
-        </p>
-        <div v-else class="divide-y">
-          <div v-for="n in 5" :key="n" class="flex gap-3 px-4 py-4 sm:px-6">
-            <div class="size-4 animate-pulse rounded bg-gray-200" />
-            <div class="grid flex-1 gap-2">
-              <div class="h-4 w-56 animate-pulse rounded bg-gray-200" />
-              <div class="h-3 w-40 animate-pulse rounded bg-gray-100" />
+          <EtatVide v-else-if="data && filtresActifs" :icone="Search" titre="Aucune évaluation pour ces filtres" class="rounded-none border-none">
+            <Button variant="outline" size="sm" class="mt-1" @click="effacer"><X /> Effacer les filtres</Button>
+          </EtatVide>
+          <EtatVide v-else-if="data" :icone="vide.icone" :titre="vide.titre" :texte="vide.texte" class="rounded-none border-none" />
+          <div v-else class="divide-y divide-gray-200" aria-busy="true">
+            <div v-for="n in 5" :key="n" class="flex items-center gap-3 px-4 py-4 sm:px-5">
+              <div class="size-4 animate-pulse rounded bg-gray-200" />
+              <div class="grid flex-1 gap-2">
+                <div class="h-4 w-56 max-w-full animate-pulse rounded bg-gray-200" />
+                <div class="h-3 w-40 animate-pulse rounded bg-gray-100" />
+              </div>
+              <div class="hidden h-5 w-24 animate-pulse rounded bg-gray-100 sm:block" />
+              <div class="hidden h-8 w-24 animate-pulse rounded bg-gray-100 sm:block" />
             </div>
           </div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
+      <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
     </template>
 
     <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" @envoye="apresEnvoi" />
