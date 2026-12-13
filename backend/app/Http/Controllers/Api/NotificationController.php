@@ -10,7 +10,7 @@ use Illuminate\Http\Response;
 use Illuminate\Notifications\DatabaseNotification;
 
 /**
- * Cloche de l'en-tête : dernières notifications, nombre de non lues et, pour l'administration, nombre de doctorants en retard.
+ * Cloche de l'en-tête : notifications non lues d'abord puis les dernières lues, nombre de non lues et, pour l'administration, nombre de doctorants en retard.
  */
 class NotificationController extends Controller
 {
@@ -19,7 +19,7 @@ class NotificationController extends Controller
         $user = $request->user();
 
         return response()->json([
-            'data' => $user->notifications()->latest()->limit(30)->get()->map(fn (DatabaseNotification $n) => [
+            'data' => $user->notifications()->reorder()->orderByRaw('read_at is null desc')->latest()->limit(30)->get()->map(fn (DatabaseNotification $n) => [
                 'id' => $n->id,
                 'titre' => $n->data['titre'] ?? '',
                 'message' => $n->data['message'] ?? '',

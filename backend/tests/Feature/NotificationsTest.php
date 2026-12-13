@@ -57,3 +57,15 @@ it('gives e-mails with attachments time to leave over a slow connection, without
     expect($timeout)->toBeGreaterThanOrEqual(300)
         ->and(config('queue.connections.database.retry_after'))->toBeGreaterThan($timeout);
 })->with([AdmissionPrononcee::class, ResultatEvaluation::class, ResultatEvaluationDirecteur::class]);
+
+it('lists unread notifications before the ones already read, even when they are older', function (): void {
+    $user = Doctorant::factory()->create()->user;
+    $user->notify(new RappelPaiement(100_000, 100_000));
+    $ancienne = $user->notifications()->sole();
+    $this->travel(1)->days();
+    $user->notify(new RappelPaiement(200_000, 200_000));
+    $user->notifications()->whereKeyNot($ancienne->id)->sole()->markAsRead();
+
+    $this->actingAs($user)->getJson(route('notifications.index'))->assertOk()
+        ->assertJsonPath('data.0.id', $ancienne->id)->assertJsonPath('data.0.lue', false)->assertJsonPath('data.1.lue', true);
+});

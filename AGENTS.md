@@ -137,6 +137,7 @@ Règles métier :
 ### Notifications
 
 Canaux : plateforme (base de données), e-mail, SMS, WhatsApp. Voir le skill `edgvm-notifications`.
+Cloche (`ClocheNotifications`) : « Nouvelles » d'abord (une coche marque comme lue sans ouvrir, « Tout marquer comme lu »), puis « Déjà lues » en gris, quatre puis le reste sur demande ; « Tout est lu » quand il n'y a rien de neuf ; une même annonce reçue plusieurs fois n'a qu'une ligne.
 Les numéros sont en E.164. SMS et WhatsApp passent par des canaux maison derrière une interface, avec un pilote `log` en local et dans les tests (aucun envoi réel hors production).
 
 E-mails : toute notification part de `App\Support\Courriel::message()` (objet suivi de « EDGVM », titre, réponse vers le contact de l'École) et du gabarit `resources/views/vendor/mail` (logos, coordonnées, version texte). Les coordonnées viennent de Paramètres > Application (`ecole.contact_email`, `ecole.contact_telephone`, `ecole.adresse`, `ecole.site`) : jamais en dur. Un e-mail donne les faits précis (date, heure, lieu, montant, échéance) et une seule action.
