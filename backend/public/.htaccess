@@ -37,7 +37,12 @@
     <FilesMatch "\.(webp|png|svg|ico)$">
         Header set Cache-Control "public, max-age=604800"
     </FilesMatch>
-    # Fichiers de démarrage compressés à la construction (preparer-interface.mjs)
+    # Scripts et styles compressés à la construction (preparer-interface.mjs)
+    <FilesMatch "\.br\.(js|css)$">
+        Header set Content-Encoding "br"
+        Header append Vary "Accept-Encoding"
+    </FilesMatch>
+    # Anciens noms (X.js.br), encore demandés par les versions précédentes
     <FilesMatch "\.js\.br$">
         Header set Content-Type "application/javascript"
         Header set Content-Encoding "br"

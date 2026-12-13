@@ -8,7 +8,7 @@ const VERSION = '__VERSION__'
 const ESSENTIELS = ['__ESSENTIELS__']
 /** Autres pages : gardées ensuite, quelques-unes à la fois, quand l'application est au repos */
 const SUITE = ['__SUITE__']
-/** En ligne, la suite est téléchargée compressée (.br, trois fois plus léger) et gardée sous son nom habituel */
+/** En ligne, la suite est téléchargée compressée (X.br.js, trois fois plus léger) et gardée sous son nom habituel */
 const COMPRESSE = '__COMPRESSE__'
 const ENSEMBLE = 6
 
@@ -18,8 +18,8 @@ const PAGE = '/'
 const SERVEUR = /^\/(api|sanctum|telechargements|verifier|marque|application|storage)(\/|$)/
 
 async function telecharger(adresse) {
-  if (!COMPRESSE || !/^\/_nuxt\/.+\.(js|css)$/.test(adresse)) return fetch(adresse)
-  const reponse = await fetch(`${adresse}.br`)
+  if (!COMPRESSE || !/^\/_nuxt\/.+\.(js|css)$/.test(adresse) || /\.br\.\w+$/.test(adresse)) return fetch(adresse)
+  const reponse = await fetch(adresse.replace(/\.(js|css)$/, '.br.$1'))
   if (!reponse.ok) return fetch(adresse)
   /* Contenu déjà décompressé par le navigateur : gardé sans l'en-tête d'encodage */
   return new Response(await reponse.blob(), { headers: { 'Content-Type': reponse.headers.get('content-type') ?? '' } })
@@ -45,7 +45,7 @@ async function installer() {
   const page = await fetch(PAGE, { cache: 'reload', credentials: 'omit' })
   const texte = await page.clone().text()
   /* La page doit être celle de cette version : sinon (déploiement en cours), nouvel essai à la prochaine ouverture. */
-  if (!page.ok || !ESSENTIELS.filter(a => /\.js(\.br)?$/.test(a)).every(a => texte.includes(a))) throw new Error('Version incomplète')
+  if (!page.ok || !ESSENTIELS.filter(a => /\.js$/.test(a)).every(a => texte.includes(a))) throw new Error('Version incomplète')
   await garderTout(cache, ESSENTIELS)
   await cache.put(PAGE, page)
   await self.skipWaiting()

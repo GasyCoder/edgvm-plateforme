@@ -1,8 +1,9 @@
 /**
  * Après la construction de l'interface (construire.sh) :
- * - compresse au maximum les scripts et les styles (.br) : la première visite télécharge un quart de moins ;
- * - avec « --compresse » (déploiement), la page d'entrée demande directement les .br des fichiers de démarrage : le serveur
+ * - compresse au maximum les scripts et les styles (X.br.js, X.br.css) : la première visite télécharge un quart de moins ;
+ * - avec « --compresse » (déploiement), la page d'entrée demande directement les fichiers de démarrage compressés : le serveur
  *   frontal d'o2switch ne transmet pas Accept-Encoding, il ne peut donc pas choisir. .htaccess annonce leur encodage.
+ *   Leur nom finit par .js ou .css : Cloudflare ne garde que les extensions qu'il connaît (pas .br).
  * - écrit sw.js (frontend/service-worker.js) avec la liste des fichiers de cette version.
  */
 import { createHash } from 'node:crypto'
@@ -12,14 +13,16 @@ import { brotliCompressSync, constants } from 'node:zlib'
 
 const [racine, sortie, option] = process.argv.slice(2)
 let page = readFileSync(join(sortie, 'app.html'), 'utf8')
-const fichiers = readdirSync(join(sortie, '_nuxt')).filter(nom => /\.(js|css)$/.test(nom))
+const fichiers = readdirSync(join(sortie, '_nuxt')).filter(nom => /\.(js|css)$/.test(nom) && !/\.br\.\w+$/.test(nom))
+/** X.js : X.br.js */
+const nomCompresse = adresse => adresse.replace(/\.(js|css)$/, '.br.$1')
 
 let avant = 0
 let apres = 0
 for (const nom of fichiers) {
   const contenu = readFileSync(join(sortie, '_nuxt', nom))
   const compresse = brotliCompressSync(contenu, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: contenu.length } })
-  writeFileSync(join(sortie, '_nuxt', `${nom}.br`), compresse)
+  writeFileSync(join(sortie, '_nuxt', nomCompresse(nom)), compresse)
   avant += contenu.length
   apres += compresse.length
 }
@@ -34,14 +37,14 @@ let demarrage = essentiels
 if (option === '--compresse') {
   /* Petits scripts de la page de connexion : demandés sous leur nom habituel, celui que l'application cherche ensuite (pas de second téléchargement) */
   const compresses = essentiels.filter(adresse => statSync(join(sortie, adresse)).size >= 20_000)
-  demarrage = essentiels.map(adresse => compresses.includes(adresse) ? `${adresse}.br` : adresse)
+  demarrage = essentiels.map(adresse => compresses.includes(adresse) ? nomCompresse(adresse) : adresse)
   /* Les imports entre fichiers (« ./X.js ») passent par la carte d'imports : chaque fichier n'est chargé que sous un seul nom. */
   const carte = page.match(/<script type="importmap">(.*?)<\/script>/)
   if (!carte) throw new Error('Carte d\'imports introuvable dans app.html')
   const imports = { ...JSON.parse(carte[1]).imports, ...Object.fromEntries(compresses.filter(a => a.endsWith('.js')).map(a => [a, a])) }
   page = page.replace(carte[0], `<script type="importmap">${JSON.stringify({ imports })}</script>`)
-  for (const adresse of compresses) page = page.replaceAll(`"${adresse}"`, `"${adresse}.br"`)
-  for (const adresse of compresses) page = page.replace(`"${adresse}.br":"`, `"${adresse}":"`)
+  for (const adresse of compresses) page = page.replaceAll(`"${adresse}"`, `"${nomCompresse(adresse)}"`)
+  for (const adresse of compresses) page = page.replace(`"${nomCompresse(adresse)}":"`, `"${adresse}":"`)
   writeFileSync(join(sortie, 'app.html'), page)
 }
 
