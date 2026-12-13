@@ -54,22 +54,24 @@ class FraisController extends Controller
             'frais' => FraisDoctorantResource::collection($frais),
             'paiements' => PaiementResource::collection($paiements),
             'declarations' => DeclarationVersementResource::collection($declarations),
-            'tarifs' => $this->tarifs($doctorant),
+            'tarifs' => $this->tarifs($doctorant, $admin),
         ]]);
     }
 
     /**
-     * Tarifs que l'École a choisi de montrer, avec le montant du niveau du doctorant cette année.
+     * Tarifs que l'École a choisi de montrer (tous pour l'administration), avec le montant du niveau du doctorant cette année.
      *
      * @return array<int, TarifFraisResource>
      */
-    private function tarifs(Doctorant $doctorant): array
+    private function tarifs(Doctorant $doctorant, bool $admin): array
     {
         $inscription = $doctorant->inscriptionCourante()->where('statut', '!=', StatutInscription::Annulee->value)->first();
 
-        return TypeFrais::query()->visiblesDoctorants()->orderBy('ordre')->orderBy('libelle')->get()
+        $appliques = $doctorant->frais()->whereNull('annule_le')->where('annee_universitaire_id', AnneeUniversitaire::courante()?->id)->pluck('type_frais_id');
+
+        return TypeFrais::query()->when($admin, fn (Builder $q) => $q->where('actif', true), fn (Builder $q) => $q->visiblesDoctorants())->orderBy('ordre')->orderBy('libelle')->get()
             ->filter(fn (TypeFrais $type) => $type->aUnMontant())
-            ->map(fn (TypeFrais $type) => new TarifFraisResource($type, $inscription))
+            ->map(fn (TypeFrais $type) => new TarifFraisResource($type, $inscription, $appliques->contains($type->id)))
             ->values()->all();
     }
 

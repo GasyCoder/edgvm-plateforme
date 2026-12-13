@@ -32,7 +32,7 @@ const formulaire = reactive(vide())
 
 const impayes = computed(() => props.frais.filter(f => !f.annule_le && f.reste > 0).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')))
 /* Tarifs de l'École qui ne sont pas encore dans ses frais (tee-shirt...) : ils se cochent comme un frais */
-const propositions = computed(() => (props.tarifs ?? []).filter(t => !props.frais.some(f => !f.annule_le && f.libelle.startsWith(t.libelle))))
+const propositions = computed(() => (props.tarifs ?? []).filter(t => !t.deja_applique))
 const MODES = [
   { valeur: 'virement', libelle: 'Banque', icone: Building2 },
   { valeur: 'mobile_money', libelle: 'Mobile Money', icone: Smartphone },
@@ -51,9 +51,9 @@ function ouvrir(declaration?: DeclarationVersement) {
   const dus = impayes.value.map(f => f.id)
   choisis.value = declaration ? declaration.frais.map(f => f.id).filter(id => dus.includes(id)) : dus.slice(0, 1)
   /* Motif d'un envoi refusé : les tarifs reconnus sont recochés, le reste revient dans « Autre paiement » */
-  const motifs = (declaration?.autre_motif ?? '').split(', ').filter(Boolean)
-  tarifsChoisis.value = propositions.value.filter(t => motifs.includes(t.libelle)).map(t => t.id)
-  formulaire.autre_motif = motifs.filter(m => !propositions.value.some(t => t.libelle === m)).join(', ')
+  const motif = lireMotif(declaration?.autre_motif, propositions.value)
+  tarifsChoisis.value = motif.reconnus.map(t => t.id)
+  formulaire.autre_motif = motif.autre
   autre.value = declaration ? !!formulaire.autre_motif : !dus.length && !propositions.value.length
   avecMessage.value = !!formulaire.message
   ouvert.value = true

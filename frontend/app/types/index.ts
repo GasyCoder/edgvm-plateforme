@@ -315,6 +315,8 @@ export interface TarifFrais {
   echeance: 'fin_annee' | 'delai'
   delai_jours: number
   tranches: number
+  /** Déjà dans ses frais cette année, réglé ou non */
+  deja_applique: boolean
 }
 
 export interface FraisDoctorant {
@@ -388,7 +390,7 @@ export interface Finances {
   paiements: Paiement[]
   /** En cours de vérification, ou refusés et encore à corriger */
   declarations: DeclarationVersement[]
-  /** Tarifs que l'École montre aux doctorants */
+  /** Tarifs que l'École montre aux doctorants ; tous les tarifs actifs pour l'administration */
   tarifs: TarifFrais[]
 }
 

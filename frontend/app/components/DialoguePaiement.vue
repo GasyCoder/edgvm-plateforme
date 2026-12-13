@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleCheck, FileText, Loader2, TriangleAlert, Wallet } from '@lucide/vue'
+import { Loader2, Wallet } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -7,13 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import type { DeclarationVersement, FraisDoctorant, Paiement, Ressource } from '~/types'
+import type { FraisDoctorant, Paiement, Ressource } from '~/types'
 
 /**
  * Encaissement : on coche les frais réglés (le reste de chacun est proposé), le total se calcule.
- * Le reçu s'ouvre après l'enregistrement. Avec « declaration » : versement envoyé par le doctorant, à comparer avec son reçu puis à valider.
+ * Le reçu s'ouvre après l'enregistrement. Un reçu envoyé par le doctorant se valide dans DialogueVerifierVersement.
  */
-const props = defineProps<{ doctorantId: string, nomComplet: string, frais: FraisDoctorant[], declaration?: DeclarationVersement | null }>()
+const props = defineProps<{ doctorantId: string, nomComplet: string, frais: FraisDoctorant[] }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ enregistre: [] }>()
 
@@ -35,20 +35,6 @@ watch([ouvert, impayes], ([estOuvert]) => {
   Object.assign(formulaire, { date_paiement: new Date().toISOString().slice(0, 10), mode: 'virement', reference: '', observation: '' })
   justificatif.value = null
   Object.keys(lignes).forEach(cle => delete lignes[Number(cle)])
-  const d = props.declaration
-  if (d) {
-    Object.assign(formulaire, { date_paiement: d.date_versement, mode: d.mode, reference: d.reference_paiement })
-    /* Montant déclaré réparti sur les frais cochés par le doctorant, sinon sur les plus anciens */
-    const choisis = impayes.value.filter(f => d.frais.some(c => c.id === f.id))
-    let aRepartir = d.montant
-    impayes.value.forEach((f) => { lignes[f.id] = { coche: false, montant: f.reste } })
-    for (const f of choisis.length ? choisis : impayes.value) {
-      const part = Math.min(aRepartir, f.reste)
-      if (part > 0) lignes[f.id] = { coche: true, montant: part }
-      aRepartir -= part
-    }
-    return
-  }
   impayes.value.forEach((f, index) => { lignes[f.id] = { coche: index === 0, montant: f.reste } })
 }, { immediate: true })
 
@@ -71,15 +57,15 @@ async function enregistrer() {
       donnees.append(`imputations[${index}][montant]`, String(Number(lignes[f.id]!.montant) || 0))
     })
     if (justificatif.value) donnees.append('justificatif', justificatif.value)
-    const reponse = await api<Ressource<Paiement>>(props.declaration ? `/api/declarations-versements/${props.declaration.id}/valider` : `/api/doctorants/${props.doctorantId}/paiements`, { method: 'POST', body: donnees })
-    toast.success(`Paiement de ${formaterMontant(reponse.data.montant)} enregistré, reçu n° ${reponse.data.numero_recu}.`, props.declaration ? { description: 'Le doctorant est prévenu.' } : undefined)
-    if (!props.declaration) window.open(reponse.data.url_recu, '_blank', 'noopener')
+    const reponse = await api<Ressource<Paiement>>(`/api/doctorants/${props.doctorantId}/paiements`, { method: 'POST', body: donnees })
+    toast.success(`Paiement de ${formaterMontant(reponse.data.montant)} enregistré, reçu n° ${reponse.data.numero_recu}.`)
+    window.open(reponse.data.url_recu, '_blank', 'noopener')
     ouvert.value = false
     emit('enregistre')
   }
   catch (e) {
     erreurs.value = erreursDeValidation(e)
-    if (!Object.keys(erreurs.value).length || erreurs.value.declaration) toast.error(erreurs.value.declaration ?? messageErreur(e))
+    if (!Object.keys(erreurs.value).length) toast.error(messageErreur(e))
   }
   finally {
     envoi.value = false
@@ -89,33 +75,14 @@ async function enregistrer() {
 
 <template>
   <Dialog v-model:open="ouvert">
-    <DialogContent class="max-h-[90dvh] overflow-y-auto" :class="declaration ? 'sm:max-w-xl lg:max-w-5xl' : 'sm:max-w-xl'">
+    <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>{{ declaration ? 'Vérifier le versement' : 'Encaisser un paiement' }}</DialogTitle>
+        <DialogTitle>Encaisser un paiement</DialogTitle>
         <DialogDescription>{{ nomComplet }}</DialogDescription>
       </DialogHeader>
 
-      <div :class="declaration ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start' : 'contents'">
-      <!-- Ce que le doctorant a envoyé, à comparer avec la photo de son reçu -->
-      <section v-if="declaration" class="grid gap-3 lg:sticky lg:top-0" aria-label="Versement envoyé par le doctorant">
-        <a :href="declaration.justificatif.url" target="_blank" rel="noopener" class="block overflow-hidden rounded-md border border-gray-300 bg-gray-50 outline-none hover:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-500" title="Ouvrir en grand">
-          <img v-if="declaration.justificatif.est_image" :src="declaration.justificatif.url" alt="Reçu envoyé par le doctorant, ouvrir en grand" class="max-h-[22rem] w-full object-contain">
-          <span v-else class="flex items-center gap-3 p-4 text-sm font-medium text-brand-800"><FileText class="size-6 flex-none" aria-hidden="true" /> Ouvrir le reçu (PDF)</span>
-        </a>
-        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm [&_dt]:text-slate-500 [&_dd]:font-medium [&_dd]:text-slate-800">
-          <dt>Montant</dt><dd class="tabular-nums">{{ formaterMontant(declaration.montant) }}</dd>
-          <dt>Pour</dt><dd>{{ declaration.objet }}</dd>
-          <template v-if="declaration.numero_recu"><dt>N° de reçu</dt><dd>{{ declaration.numero_recu }}</dd></template>
-          <dt>Référence</dt><dd>{{ declaration.reference }}</dd>
-          <dt>Date</dt><dd>{{ formaterDate(declaration.date_versement) }}</dd>
-          <dt>Payeur</dt><dd>{{ declaration.nom_payeur }}</dd>
-          <template v-if="declaration.message"><dt>Message</dt><dd class="font-normal!">{{ declaration.message }}</dd></template>
-        </dl>
-      </section>
-
       <p v-if="!impayes.length" class="rounded-md bg-leaf-50 p-4 text-sm text-leaf-600">
         Rien à payer : tous les frais sont réglés.
-        <template v-if="declaration">Si ce versement correspond à un autre frais, ajoutez-le d'abord dans <NuxtLink :to="`/doctorants/${doctorantId}?section=paiements`" class="font-semibold underline">son dossier</NuxtLink>.</template>
       </p>
 
       <form v-else id="form-paiement" class="grid gap-4" novalidate @submit.prevent="enregistrer">
@@ -135,12 +102,11 @@ async function enregistrer() {
             </div>
           </div>
           <div class="flex items-center justify-between bg-brand-50 px-4 py-3">
-            <span class="text-sm font-semibold text-brand-800">{{ declaration ? 'Total à enregistrer' : 'Total encaissé' }}</span>
+            <span class="text-sm font-semibold text-brand-800">Total encaissé</span>
             <span class="text-lg font-bold tabular-nums text-brand-800">{{ formaterMontant(total) }}</span>
           </div>
         </div>
         <p v-if="erreurs.imputations || erreurs.montant" class="text-sm text-destructive">{{ erreurs.imputations || erreurs.montant }}</p>
-        <p v-else-if="declaration && total !== declaration.montant" class="flex items-start gap-2 text-sm text-sun-700"><TriangleAlert class="mt-0.5 size-4 flex-none" aria-hidden="true" /> Le total est différent du montant envoyé par le doctorant ({{ formaterMontant(declaration.montant) }}).</p>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <ChampFormulaire libelle="Date du paiement" pour="date-paiement" :erreur="erreurs.date_paiement" requis>
@@ -160,7 +126,7 @@ async function enregistrer() {
           <ChampFormulaire :libelle="formulaire.mode === 'virement' ? 'N° du bordereau de versement' : formulaire.mode === 'mobile_money' ? 'N° de transaction' : formulaire.mode === 'cheque' ? 'N° du chèque' : 'Référence'" pour="reference" :erreur="erreurs.reference" :requis="referenceObligatoire" :aide="referenceObligatoire ? undefined : 'Facultatif pour les espèces.'" class="sm:col-span-2">
             <Input id="reference" v-model="formulaire.reference" />
           </ChampFormulaire>
-          <div v-if="!declaration" class="grid gap-2 sm:col-span-2">
+          <div class="grid gap-2 sm:col-span-2">
             <p class="text-sm font-medium">Reçu de versement</p>
             <ChampJustificatif v-model="justificatif" :erreur="erreurs.justificatif" />
           </div>
@@ -169,12 +135,11 @@ async function enregistrer() {
           </ChampFormulaire>
         </div>
       </form>
-      </div>
 
       <DialogFooter>
         <Button variant="outline" @click="ouvert = false">Annuler</Button>
         <Button v-if="impayes.length" type="submit" form="form-paiement" :disabled="envoi || total <= 0">
-          <Loader2 v-if="envoi" class="animate-spin" /><CircleCheck v-else-if="declaration" /><Wallet v-else /> {{ declaration ? 'Valider' : 'Encaisser' }} {{ formaterMontant(total) }}
+          <Loader2 v-if="envoi" class="animate-spin" /><Wallet v-else /> Encaisser {{ formaterMontant(total) }}
         </Button>
       </DialogFooter>
     </DialogContent>

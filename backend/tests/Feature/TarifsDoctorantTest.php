@@ -1,7 +1,9 @@
 <?php
 
+use App\Actions\AppliquerFraisInscription;
 use App\Enums\NiveauDoctorat;
 use App\Models\Doctorant;
+use App\Models\FraisDoctorant;
 use App\Models\Inscription;
 use App\Models\TypeFrais;
 use App\Models\User;
@@ -65,4 +67,26 @@ it('keeps the choice when the fee form does not send it', function (): void {
 
 it('never opens the finances of another student', function (): void {
     $this->actingAs($this->doctorant->user)->getJson(route('doctorants.finances', Doctorant::factory()->create()))->assertForbidden();
+});
+
+it('tells which fees are already in the file, and shows hidden ones to the school only', function (): void {
+    $type = TypeFrais::factory()->create(['libelle' => 'Tee-shirt', 'montant' => 50_000, 'ordre' => 1]);
+    TypeFrais::factory()->create(['libelle' => 'Caché', 'montant' => 10_000, 'visible_doctorants' => false, 'ordre' => 2]);
+    expect(($this->tarifs)())->toHaveCount(1)->and(($this->tarifs)()[0]['deja_applique'])->toBeFalse();
+
+    FraisDoctorant::factory()->for($this->doctorant)->create(['type_frais_id' => $type->id, 'annee_universitaire_id' => $this->annee->id]);
+    expect(($this->tarifs)()[0]['deja_applique'])->toBeTrue();
+
+    expect($this->actingAs(superAdmin())->getJson(route('doctorants.finances', $this->doctorant))->json('data.tarifs.*.libelle'))->toBe(['Tee-shirt', 'Caché']);
+});
+
+it('never asks twice for registration fees paid before the registration', function (): void {
+    $droits = tarifsInscription();
+    $droits->update(['actif' => true]);
+    $avance = FraisDoctorant::factory()->for($this->doctorant)->create(['type_frais_id' => $droits->id, 'annee_universitaire_id' => $this->annee->id, 'inscription_id' => null, 'montant' => 1_500_000, 'montant_paye' => 1_500_000]);
+
+    $inscription = Inscription::factory()->for($this->doctorant)->for($this->annee, 'anneeUniversitaire')->create();
+    app(AppliquerFraisInscription::class)($inscription);
+
+    expect($this->doctorant->frais()->count())->toBe(1)->and($avance->refresh()->inscription_id)->toBe($inscription->id);
 });

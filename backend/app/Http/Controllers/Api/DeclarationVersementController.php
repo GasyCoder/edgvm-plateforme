@@ -7,7 +7,7 @@ use App\Enums\RoleUtilisateur;
 use App\Enums\StatutDeclaration;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DeclarationVersementRequest;
-use App\Http\Requests\PaiementRequest;
+use App\Http\Requests\ValiderDeclarationRequest;
 use App\Http\Resources\DeclarationVersementResource;
 use App\Http\Resources\PaiementResource;
 use App\Models\DeclarationVersement;
@@ -99,7 +99,7 @@ class DeclarationVersementController extends Controller
     /**
      * Vérifié : le versement devient un paiement enregistré (montant et répartition confirmés par la scolarité).
      */
-    public function valider(PaiementRequest $request, DeclarationVersement $declaration, ValiderDeclarationVersement $valider): JsonResponse
+    public function valider(ValiderDeclarationRequest $request, DeclarationVersement $declaration, ValiderDeclarationVersement $valider): JsonResponse
     {
         $this->authorize('traiter', $declaration);
         $paiement = $valider($declaration, $request->safe()->except('justificatif'), $request->user());

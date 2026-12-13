@@ -14,7 +14,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class TarifFraisResource extends JsonResource
 {
-    public function __construct(TypeFrais $type, private readonly ?Inscription $inscription = null)
+    public function __construct(TypeFrais $type, private readonly ?Inscription $inscription = null, private readonly bool $dejaApplique = false)
     {
         parent::__construct($type);
     }
@@ -38,6 +38,8 @@ class TarifFraisResource extends JsonResource
             'echeance' => $this->echeance,
             'delai_jours' => $this->delai_jours,
             'tranches' => $this->tranches,
+            /* Déjà dans ses frais cette année, réglé ou non */
+            'deja_applique' => $this->dejaApplique,
         ];
     }
 }

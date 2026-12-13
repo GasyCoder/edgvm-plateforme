@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
-import type { DeclarationVersement, Finances, FraisDoctorant, Pagine } from '~/types'
+import type { DeclarationVersement, Pagine } from '~/types'
 
 /**
  * Reçus envoyés par les doctorants : la scolarité compare avec la photo, puis valide (le paiement est enregistré)
@@ -35,23 +35,12 @@ const onglets = computed(() => ONGLETS.map(o => ({ ...o, libelle: data.value ? `
 const apresChangement = () => { refresh(); rafraichirPastille(); emit('change') }
 onMounted(rafraichirPastille)
 
-/* Vérifier : la fenêtre d'encaissement, préremplie avec ce que le doctorant a envoyé */
-const aValider = ref<{ declaration: DeclarationVersement, frais: FraisDoctorant[] } | null>(null)
+/* Vérifier : le reçu en grand, ce que le doctorant a déclaré et les frais à régler */
+const aVerifier = ref<DeclarationVersement | null>(null)
 const verification = ref(false)
-const preparation = ref<number | null>(null)
-async function verifier(declaration: DeclarationVersement) {
-  preparation.value = declaration.id
-  try {
-    const finances = await api<{ data: Finances }>(`/api/doctorants/${declaration.doctorant!.id}/finances`)
-    aValider.value = { declaration, frais: finances.data.frais }
-    verification.value = true
-  }
-  catch (e) {
-    toast.error(messageErreur(e))
-  }
-  finally {
-    preparation.value = null
-  }
+function verifier(declaration: DeclarationVersement) {
+  aVerifier.value = declaration
+  verification.value = true
 }
 
 /* Refuser avec un motif */
@@ -129,7 +118,7 @@ async function refuser() {
             </div>
 
             <div v-if="d.statut === 'en_attente'" class="flex items-center gap-2 @4xl/page:flex-col @4xl/page:items-stretch">
-              <Button size="sm" class="max-sm:flex-1" :disabled="preparation !== null" @click="verifier(d)"><Loader2 v-if="preparation === d.id" class="animate-spin" /><CircleCheck v-else /> Vérifier et valider</Button>
+              <Button size="sm" class="max-sm:flex-1" @click="verifier(d)"><CircleCheck /> Vérifier et valider</Button>
               <Button variant="outline" size="sm" class="bg-white text-slate-600 hover:text-destructive" @click="demanderRefus(d)">Refuser</Button>
               <p class="text-[0.8rem] text-slate-500 max-sm:hidden">Envoyé : {{ formaterDelai(d.envoyee_le).toLowerCase() }}</p>
             </div>
@@ -163,7 +152,7 @@ async function refuser() {
 
     <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
 
-    <DialoguePaiement v-if="aValider" :key="aValider.declaration.id" v-model:open="verification" :doctorant-id="aValider.declaration.doctorant!.id" :nom-complet="aValider.declaration.doctorant!.nom_complet" :frais="aValider.frais" :declaration="aValider.declaration" @enregistre="apresChangement" />
+    <DialogueVerifierVersement v-if="aVerifier" :key="aVerifier.id" v-model:open="verification" :declaration="aVerifier" :doublon="data?.doublons[aVerifier.id]" @valide="apresChangement" @refuser="demanderRefus(aVerifier)" />
 
     <Dialog v-model:open="refus">
       <DialogContent class="gap-4 sm:max-w-md">

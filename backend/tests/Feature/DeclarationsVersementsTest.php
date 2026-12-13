@@ -1,13 +1,16 @@
 <?php
 
 use App\Enums\StatutDeclaration;
+use App\Models\AnneeUniversitaire;
 use App\Models\DeclarationVersement;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
 use App\Models\Paiement;
+use App\Models\TypeFrais;
 use App\Models\User;
 use App\Notifications\DeclarationVersementRefusee;
+use App\Notifications\NouveauFrais;
 use App\Notifications\NouvelleDeclarationVersement;
 use App\Notifications\PaiementRecu;
 use Illuminate\Http\UploadedFile;
@@ -207,4 +210,70 @@ it('lists what the school has to check and warns about a receipt already used', 
     $this->getJson(route('declarations-versements.compte'))->assertJsonPath('data.a_verifier', 3);
     $this->getJson(route('declarations-versements.index', ['recherche' => $autre->matricule]))->assertJsonCount(1, 'data');
     $this->getJson(route('tableau-de-bord'))->assertJsonPath('data.versements_a_verifier', 3);
+});
+
+/**
+ * Versement pour un motif qui n'est pas dans les frais du doctorant.
+ *
+ * @param  array<int, array<string, mixed>>  $nouveaux
+ */
+function validerAvecFrais(int $montant, array $nouveaux, ?User $par = null): TestResponse
+{
+    declarer(['frais' => null, 'autre_motif' => 'Cotisation', 'montant' => $montant])->assertCreated();
+
+    return test()->actingAs($par ?? test()->admin)->postJson(route('declarations-versements.valider', DeclarationVersement::query()->sole()), [
+        'montant' => $montant, 'date_paiement' => today()->toDateString(), 'mode' => 'virement', 'reference' => '8452103', 'nouveaux_frais' => $nouveaux,
+    ]);
+}
+
+it('adds a fee the student paid before it was in the file, at its tariff, then records the payment', function (): void {
+    $cotisation = TypeFrais::factory()->create(['libelle' => 'Cotisation', 'montant' => 100_000, 'tranches' => 2]);
+
+    validerAvecFrais(80_000, [['type_frais_id' => $cotisation->id, 'montant' => 80_000]])->assertCreated()->assertJsonPath('data.montant', 80_000);
+
+    $frais = $this->doctorant->frais()->where('type_frais_id', $cotisation->id)->orderBy('tranche')->get();
+    expect($frais->pluck('montant')->all())->toBe([50_000, 50_000])
+        ->and($frais->pluck('montant_paye')->all())->toBe([50_000, 30_000])
+        ->and(DeclarationVersement::query()->sole()->statut)->toBe(StatutDeclaration::Validee);
+    Notification::assertSentTo($this->doctorant->user, PaiementRecu::class);
+    Notification::assertNotSentTo($this->doctorant->user, NouveauFrais::class);
+});
+
+it('records a payment for a fee without tariff, with the fees already due', function (): void {
+    declarer(['frais' => [$this->teeShirt->id], 'autre_motif' => 'Frais de soutenance', 'montant' => 80_000])->assertCreated();
+
+    $this->actingAs($this->admin)->postJson(route('declarations-versements.valider', DeclarationVersement::query()->sole()), [
+        'montant' => 80_000, 'date_paiement' => today()->toDateString(), 'mode' => 'virement', 'reference' => 'x',
+        'imputations' => [['frais' => $this->teeShirt->id, 'montant' => 30_000]], 'nouveaux_frais' => [['libelle' => 'Frais de soutenance', 'montant' => 50_000]],
+    ])->assertCreated();
+
+    expect($this->teeShirt->refresh()->reste())->toBe(0)
+        ->and($this->doctorant->frais()->where('libelle', 'Frais de soutenance')->sole()->only(['montant', 'montant_paye']))->toBe(['montant' => 50_000, 'montant_paye' => 50_000]);
+});
+
+it('leaves everything unchanged when the added fee is refused', function (Closure $cas, string $champ): void {
+    [$montant, $nouveaux] = $cas();
+    $avant = FraisDoctorant::query()->count();
+
+    validerAvecFrais($montant, $nouveaux)->assertUnprocessable()->assertJsonValidationErrors($champ);
+
+    expect(FraisDoctorant::query()->count())->toBe($avant)->and(Paiement::query()->count())->toBe(0)
+        ->and(DeclarationVersement::query()->sole()->statut)->toBe(StatutDeclaration::EnAttente);
+})->with([
+    'plus que le tarif' => [fn () => [60_000, [['type_frais_id' => TypeFrais::factory()->create(['montant' => 50_000])->id, 'montant' => 60_000]]], 'nouveaux_frais'],
+    'déjà dans le dossier' => [function () {
+        $type = TypeFrais::factory()->create(['montant' => 50_000]);
+        FraisDoctorant::factory()->for(test()->doctorant)->create(['type_frais_id' => $type->id, 'annee_universitaire_id' => AnneeUniversitaire::courante()->id]);
+
+        return [50_000, [['type_frais_id' => $type->id, 'montant' => 50_000]]];
+    }, 'nouveaux_frais'],
+    'tarif désactivé' => [fn () => [50_000, [['type_frais_id' => TypeFrais::factory()->create(['montant' => 50_000, 'actif' => false])->id, 'montant' => 50_000]]], 'nouveaux_frais.0.type_frais_id'],
+    'sans nom' => [fn () => [50_000, [['montant' => 50_000]]], 'nouveaux_frais.0.libelle'],
+    'sans montant' => [fn () => [50_000, [['libelle' => 'Essai', 'montant' => 0]]], 'nouveaux_frais.0.montant'],
+    'total différent' => [fn () => [70_000, [['libelle' => 'Essai', 'montant' => 50_000]]], 'imputations'],
+]);
+
+it('lets only the administration add a fee while validating', function (): void {
+    validerAvecFrais(50_000, [['libelle' => 'Essai', 'montant' => 50_000]], $this->doctorant->user)->assertForbidden();
+    expect($this->doctorant->frais()->count())->toBe(2);
 });
