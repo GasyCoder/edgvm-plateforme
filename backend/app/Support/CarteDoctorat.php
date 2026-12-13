@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
 use App\Models\Doctorant;
 use App\Models\Inscription;
@@ -11,13 +12,22 @@ use Illuminate\Support\Collection;
 
 /**
  * Carte de doctorat (une carte par page, format carte 17 x 10 cm), d'après le modèle papier de l'École.
- * Textes, directeur et logos viennent de Paramètres > Application :
- * en-tête ministère et arrêté d'habilitation, photo et identité, années de thèse à viser chaque année.
+ * Textes, directeur et logos viennent de Paramètres > Application : en-tête, photo et identité, numéro d'inscription
+ * et QR code de vérification, années de thèse à viser chaque année.
  */
 class CarteDoctorat
 {
     /** Largeur et hauteur en points (1 cm = 28,3465 pt) */
     public const FORMAT = [0, 0, 481.89, 283.46];
+
+    /**
+     * Présentations de l'identité, de la plus grande à la plus serrée : taille des valeurs (points) et nombre de lignes
+     * qui tiennent à côté de la photo.
+     */
+    private const PRESENTATIONS = ['aere' => [9.2, 5], 'serre' => [7.6, 7], 'dense' => [6.2, 9]];
+
+    /** Largeur de la colonne d'identité, en points */
+    private const LARGEUR_IDENTITE = 150;
 
     /**
      * @param  Collection<int, Doctorant>  $doctorants
@@ -42,15 +52,77 @@ class CarteDoctorat
             'cartes' => $doctorants->map(fn (Doctorant $doctorant) => [
                 'doctorant' => $doctorant,
                 'photo' => PhotoDoctorant::dataUri($doctorant),
+                'identite' => $identite = self::identite($doctorant),
+                'presentation' => self::presentation($identite),
                 'annees' => self::anneesDeThese($doctorant),
+                'qr' => CodeQr::image(self::adresseVerification($doctorant)),
             ]),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'ministere' => ReglagesApplication::texte('ecole.ministere'),
             'arrete' => ReglagesApplication::texte('ecole.arrete'),
             'universite' => ReglagesApplication::texte('ecole.universite'),
+            'ecole' => ReglagesApplication::texte('ecole.nom'),
             'directeur' => ReglagesApplication::directeurAvecGrade(),
         ])->render();
+    }
+
+    /** Adresse du QR code : la page publique de vérification de cette carte. */
+    public static function adresseVerification(Doctorant $doctorant): string
+    {
+        return rtrim((string) config('app.url'), '/').'/verifier/carte/'.$doctorant->codeCarte();
+    }
+
+    /**
+     * Ce que dit la page de vérification. La raison d'un refus (suspension, abandon) n'est jamais donnée.
+     *
+     * @return array{titre: string, classe: string, explication: ?string, annee: ?string}
+     */
+    public static function etat(Doctorant $doctorant): array
+    {
+        $inscription = $doctorant->inscriptionCourante;
+        $inscrit = $inscription?->statut === StatutInscription::Validee;
+
+        return match (true) {
+            $doctorant->statut === StatutDoctorant::Diplome => ['titre' => 'Doctorat terminé', 'classe' => 'attention', 'explication' => "Cette carte n'est plus en usage : son titulaire a terminé son doctorat.", 'annee' => null],
+            $doctorant->statut !== StatutDoctorant::Actif => ['titre' => 'Carte non valide', 'classe' => 'annule', 'explication' => "Cette carte ne prouve pas une inscription à l'École.", 'annee' => null],
+            ! $inscrit => ['titre' => 'Inscription non confirmée', 'classe' => 'attention', 'explication' => "Cette carte vient bien de l'École, mais aucune inscription n'est validée pour l'année en cours.", 'annee' => null],
+            default => ['titre' => 'Carte valide', 'classe' => 'valide', 'explication' => null, 'annee' => $inscription->anneeUniversitaire->libelle],
+        };
+    }
+
+    /**
+     * Lignes d'identité imprimées à côté de la photo.
+     *
+     * @return array<string, string>
+     */
+    private static function identite(Doctorant $doctorant): array
+    {
+        return [
+            'Nom' => mb_strtoupper((string) $doctorant->nom),
+            'Prénoms' => (string) $doctorant->prenoms,
+            'Date et lieu de naissance' => implode(', ', array_filter([$doctorant->date_naissance?->format('d/m/Y'), $doctorant->lieu_naissance])),
+            'Adresse' => (string) $doctorant->adresse,
+        ];
+    }
+
+    /**
+     * La présentation la plus grande où toute l'identité tient à côté de la photo.
+     *
+     * @param  array<string, string>  $identite
+     */
+    private static function presentation(array $identite): string
+    {
+        foreach (self::PRESENTATIONS as $nom => [$taille, $lignes]) {
+            $besoin = collect($identite)->sum(fn (string $valeur) => max(1, (int) ceil(
+                mb_strlen($valeur) * $taille * ($valeur === mb_strtoupper($valeur) ? 0.72 : 0.58) / self::LARGEUR_IDENTITE
+            )));
+            if ($besoin <= $lignes) {
+                return $nom;
+            }
+        }
+
+        return array_key_last(self::PRESENTATIONS);
     }
 
     /**

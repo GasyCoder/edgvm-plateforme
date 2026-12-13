@@ -1,11 +1,14 @@
 <?php
 
 use App\Enums\NiveauDoctorat;
+use App\Enums\StatutDoctorant;
+use App\Enums\StatutInscription;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Inscription;
 use App\Models\User;
 use App\Support\CarteDoctorat;
+use App\Support\CodeQr;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -81,4 +84,67 @@ it('fills the three thesis years from the registrations, or deduces them', funct
     Inscription::factory()->for($arrive)->for($annee2026, 'anneeUniversitaire')->niveau(NiveauDoctorat::D3)->create();
     expect(collect(CarteDoctorat::anneesDeThese($arrive->fresh()))->pluck('annee')->all())->toBe(['2024-2025', '2025-2026', '2026-2027'])
         ->and(collect(CarteDoctorat::anneesDeThese(Doctorant::factory()->create()))->pluck('annee')->all())->toBe([null, null, null]);
+});
+
+it('prints under the number a qr code that keeps the same public address', function (): void {
+    $doctorant = Doctorant::factory()->create(['matricule' => '100-23']);
+    $html = CarteDoctorat::html(collect([$doctorant]));
+    $code = $doctorant->fresh()->code_carte;
+
+    expect($code)->toMatch('/^[A-Za-z0-9]{24}$/')
+        ->and(CarteDoctorat::adresseVerification($doctorant))->toEndWith("/verifier/carte/{$code}")
+        ->and($html)->toContain(CodeQr::image(CarteDoctorat::adresseVerification($doctorant)))
+        ->and(strpos($html, 'class="bloc qr"'))->toBeGreaterThan(strpos($html, '100-23'));
+
+    CarteDoctorat::html(collect([$doctorant->fresh()]));
+    expect($doctorant->fresh()->code_carte)->toBe($code);
+});
+
+it('keeps one page per card, even with very long details', function (): void {
+    $long = Doctorant::factory()->create([
+        'nom' => 'Razafindrakotomanantsoa Andriamampianina', 'prenoms' => 'Marie Joséphine Emmanuelle Fenosoa Tahinjanahary',
+        'lieu_naissance' => 'Centre Hospitalier Universitaire Androva, Mahajanga', 'adresse' => 'Lot II M 45 Bis Cité des Professeurs, Ambondrona, Commune urbaine de Mahajanga I, Région Boeny, 401',
+    ]);
+    $pdf = CarteDoctorat::generer(collect([$long, Doctorant::factory()->create(), Doctorant::factory()->create()]));
+
+    expect(preg_match_all('~/Type\s*/Page\b~', $pdf))->toBe(3);
+});
+
+it('lets anyone check a card with its qr code, without private data', function (): void {
+    $annee = anneeCourante();
+    $doctorant = Doctorant::factory()->create([
+        'nom' => 'Bezara', 'prenoms' => 'Roussel Florent', 'matricule' => '100-23', 'date_naissance' => '1990-04-17',
+        'lieu_naissance' => 'Antsohihy', 'adresse' => 'Lot 12 Ambalavola',
+    ]);
+    Inscription::factory()->for($doctorant)->for($annee, 'anneeUniversitaire')->derogation()->create();
+
+    $this->get(CarteDoctorat::adresseVerification($doctorant))->assertOk()
+        ->assertSee('Carte valide')->assertSee('BEZARA Roussel Florent')->assertSee('100-23')->assertSee($annee->libelle)
+        ->assertDontSee('17/04/1990')->assertDontSee('Antsohihy')->assertDontSee('Ambalavola')->assertDontSee('rogation')->assertDontSee($doctorant->user->email);
+});
+
+it('says when a card no longer proves a registration', function (StatutDoctorant $statut, ?StatutInscription $inscription, string $attendu): void {
+    $annee = anneeCourante();
+    $doctorant = Doctorant::factory()->create(['statut' => $statut]);
+    if ($inscription) {
+        Inscription::factory()->for($doctorant)->for($annee, 'anneeUniversitaire')->create(['statut' => $inscription]);
+    }
+
+    $this->get(CarteDoctorat::adresseVerification($doctorant))->assertOk()
+        ->assertSee($attendu)->assertDontSee('Carte valide')->assertDontSee('Abandon')->assertDontSee('Suspendu');
+})->with([
+    'pas inscrit cette année' => [StatutDoctorant::Actif, null, 'Inscription non confirmée'],
+    'inscription en attente' => [StatutDoctorant::Actif, StatutInscription::EnAttente, 'Inscription non confirmée'],
+    'inscription annulée' => [StatutDoctorant::Actif, StatutInscription::Annulee, 'Inscription non confirmée'],
+    'suspendu' => [StatutDoctorant::Suspendu, StatutInscription::Validee, 'Carte non valide'],
+    'abandon' => [StatutDoctorant::Abandon, StatutInscription::Validee, 'Carte non valide'],
+    'candidat' => [StatutDoctorant::Candidat, null, 'Carte non valide'],
+    'diplômé' => [StatutDoctorant::Diplome, StatutInscription::Validee, 'Doctorat terminé'],
+]);
+
+it('knows no card for a wrong code, not even the public id of the student', function (): void {
+    $doctorant = Doctorant::factory()->create();
+
+    $this->get('/verifier/carte/inconnu')->assertNotFound()->assertSee('Aucune carte ne correspond');
+    $this->get('/verifier/carte/'.$doctorant->uuid)->assertNotFound()->assertDontSee($doctorant->nom);
 });

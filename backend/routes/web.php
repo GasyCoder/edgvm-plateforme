@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\SoutenanceController;
 use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
 use App\Http\Controllers\VerificationAvisController;
+use App\Http\Controllers\VerificationCarteController;
 use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
@@ -74,6 +75,7 @@ Route::get('/robots.txt', [ReglagesApplicationController::class, 'robots'])->nam
 // Vérification publique d'un document (QR code imprimé)
 Route::get('/verifier/soutenance/{code}/{passage}', VerificationAvisController::class)->whereNumber('passage')->middleware('throttle:30,1')->name('soutenances.verifier');
 Route::get('/verifier/programme/{code}', VerificationProgrammeController::class)->middleware('throttle:30,1')->name('programmes.verifier');
+Route::get('/verifier/carte/{code}', VerificationCarteController::class)->middleware('throttle:30,1')->name('cartes.verifier');
 Route::get('/verifier/{code}', VerificationActeController::class)->middleware('throttle:30,1')->name('actes.verifier');
 
 // L'interface Nuxt gère toutes les pages ; l'API est dans routes/api.php.

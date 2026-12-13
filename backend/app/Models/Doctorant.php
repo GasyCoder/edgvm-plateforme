@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
 
 #[Fillable([
     'user_id', 'matricule', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
@@ -149,6 +150,17 @@ class Doctorant extends Model
     {
         return $this->hasOne(Inscription::class)
             ->whereHas('anneeUniversitaire', fn (Builder $annee) => $annee->where('est_courante', true));
+    }
+
+    /** Code du QR imprimé sur sa carte de doctorat, créé à la première carte et gardé ensuite (l'UUID, lui, est public). */
+    public function codeCarte(): string
+    {
+        if ($this->code_carte === null) {
+            static::withoutTimestamps(fn () => static::query()->whereKey($this->id)->whereNull('code_carte')->update(['code_carte' => Str::random(24)]));
+            $this->setAttribute('code_carte', static::query()->whereKey($this->id)->value('code_carte'))->syncOriginalAttribute('code_carte');
+        }
+
+        return $this->code_carte;
     }
 
     public function getRouteKeyName(): string
