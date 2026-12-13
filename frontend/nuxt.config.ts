@@ -9,6 +9,9 @@ const apiLocale = (globalThis as { process?: { env: Record<string, string | unde
  */
 const APPELS_ANTICIPES = `window.__demarrage={};['application','moi'].forEach(function(n){window.__demarrage[n]=fetch('/api/'+n,{credentials:'include',headers:{Accept:'application/json'}}).then(function(r){return r.json().then(function(c){return{statut:r.status,corps:c}})}).catch(function(){return null})})`
 
+/** Scripts de la page de connexion, la première vue sur un nouvel appareil (rempli par « build:manifest ») */
+const scriptsConnexion = new Set<string>()
+
 // Plateforme privée : pas de rendu serveur, l'interface est servie en fichiers statiques.
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -50,6 +53,18 @@ export default defineNuxtConfig({
   hooks: {
     /* Les autres pages ne se téléchargent pas pendant le démarrage : les liens visibles s'en chargent ensuite (NuxtLink). */
     'build:manifest': (manifeste) => {
+      /* Page de connexion et sa mise en page : leurs petits scripts partent avec l'application, pas après elle. */
+      const demarrage = new Set<string>()
+      const suivre = (cle: string, fichiers: Set<string>) => {
+        const fichier = manifeste[cle]
+        if (!fichier || fichiers.has(fichier.file)) return
+        fichiers.add(fichier.file)
+        fichier.imports?.forEach(suivant => suivre(suivant, fichiers))
+      }
+      for (const [cle, fichier] of Object.entries(manifeste)) if (fichier.isEntry) suivre(cle, demarrage)
+      for (const cle of Object.keys(manifeste)) if (/(pages|layouts)\/connexion\.vue$/.test(cle)) suivre(cle, scriptsConnexion)
+      for (const fichier of scriptsConnexion) if (demarrage.has(fichier) || !fichier.endsWith('.js')) scriptsConnexion.delete(fichier)
+
       for (const fichier of Object.values(manifeste)) {
         fichier.prefetch = false
         fichier.dynamicImports = []
@@ -63,6 +78,7 @@ export default defineNuxtConfig({
         page.contents = page.contents
           .replace(feuille[0], `<link rel="preload" as="style" href="${feuille[1]}" crossorigin>`)
           .replace('<div id="teleports">', `${feuille[0]}<div id="teleports">`)
+          .replace('</head>', `${[...scriptsConnexion].map(fichier => `<link rel="modulepreload" href="/_nuxt/${fichier}" crossorigin>`).join('')}</head>`)
       })
     },
   },

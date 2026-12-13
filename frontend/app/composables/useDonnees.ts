@@ -6,7 +6,10 @@ const memoire = new Map<string, { valeur: unknown, recue: number }>()
 const DUREE = 10 * 60 * 1000
 
 /** Après un enregistrement ou à la déconnexion : les écrans redemandent leurs données au lieu de montrer les anciennes. */
-export const viderMemoire = () => memoire.clear()
+export function viderMemoire() {
+  memoire.clear()
+  oublierLectures()
+}
 
 interface Options<D> {
   default?: () => D
@@ -35,7 +38,10 @@ export function useDonnees<T, D = undefined>(cle: string | (() => string), lire:
   async function lireEtRetenir() {
     const place = signature()
     try {
-      const valeur = await lire()
+      const { reponse, ancienne } = avecAnciennes(lire)
+      const valeur = await reponse
+      /* Préparée il y a un moment : montrée tout de suite, puis actualisée sans squelette ni voile */
+      if (ancienne) setTimeout(() => { silencieuse.value = true; refresh() })
       memoire.set(place, { valeur, recue: Date.now() })
       return valeur
     }

@@ -20,6 +20,12 @@ const envoi = ref(false)
 const voirMotDePasse = ref(false)
 const sessionExpiree = computed(() => route.query.session === 'expiree')
 
+/* L'accueil et sa mise en page se téléchargent pendant la saisie du mot de passe */
+onNuxtReady(() => {
+  preloadRouteComponents('/').catch(() => { /* chargé normalement après la connexion */ })
+  import('~/layouts/default.vue').catch(() => { /* idem */ })
+})
+
 const allerAuRetour = () => navigateTo(adresseInterne(route.query.retour))
 const protection = useTemplateRef('protection')
 

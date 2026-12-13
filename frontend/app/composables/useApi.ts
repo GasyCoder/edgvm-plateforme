@@ -7,11 +7,22 @@ function lireCookie(nom: string): string | null {
 
 /**
  * Appels à l'API Laravel (même adresse que l'interface) avec la session Sanctum et le jeton CSRF.
+ * Une lecture passe par `lecturePartagee` : préparée d'avance ou déjà partie, elle ne refait pas le voyage.
  */
 export function useApi() {
+  const appel = creerAppel()
+  const api = ((adresse, options) => {
+    const lecture = typeof adresse === 'string' && (options?.method ?? 'GET').toUpperCase() === 'GET' && !options?.responseType && !options?.signal
+    return lecture ? lecturePartagee(adresse, options?.query, () => appel(adresse, options)) : appel(adresse, options)
+  }) as typeof appel
+  return Object.assign(api, { raw: appel.raw, create: appel.create })
+}
+
+function creerAppel() {
   return $fetch.create({
     credentials: 'include',
-    headers: { Accept: 'application/json' },
+    /* Réponses compressées par Laravel : le serveur frontal ne lui transmet pas Accept-Encoding (CompresserReponse) */
+    headers: { 'Accept': 'application/json', 'X-Compression': 'gzip' },
     onRequest({ options }) {
       const jeton = lireCookie('XSRF-TOKEN')
       if (jeton) {
@@ -43,6 +54,19 @@ export function useApi() {
 /** Demande le cookie CSRF avant une connexion ou si la session a expiré. */
 export async function preparerSession(): Promise<void> {
   await $fetch('/sanctum/csrf-cookie', { credentials: 'include' })
+}
+
+/** Envoi d'un formulaire public : le jeton posé par les premiers appels sert tout de suite, il n'est redemandé que s'il manque ou a expiré. */
+export async function avecJeton<T>(envoyer: () => Promise<T>): Promise<T> {
+  if (!lireCookie('XSRF-TOKEN')) await preparerSession()
+  try {
+    return await envoyer()
+  }
+  catch (erreur) {
+    if ((erreur as FetchError)?.statusCode !== 419) throw erreur
+    await preparerSession()
+    return await envoyer()
+  }
 }
 
 /** Premier message d'erreur de chaque champ renvoyé par Laravel (422). */

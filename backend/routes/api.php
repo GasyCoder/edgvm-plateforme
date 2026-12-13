@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
 use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\LienTelechargementController;
+use App\Http\Controllers\Api\LotController;
 use App\Http\Controllers\Api\MembreEquipeController;
 use App\Http\Controllers\Api\ModeleActeController;
 use App\Http\Controllers\Api\MonEspaceController;
@@ -81,6 +82,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/deconnexion', [AuthentificationController::class, 'deconnexion'])->name('deconnexion');
     Route::get('/moi', [AuthentificationController::class, 'moi'])->name('moi');
     Route::post('/moi/guide', [MonEspaceController::class, 'guideVu'])->name('moi.guide');
+    /* Plusieurs lectures en un seul appel (démarrage et écrans préparés d'avance) */
+    Route::get('/lot', LotController::class)->name('lot');
     Route::get('/mon-espace', [MonEspaceController::class, 'show'])->name('mon-espace');
     Route::post('/moi/photo', [PhotoUtilisateurController::class, 'enregistrerMienne'])->name('moi.photo');
     Route::delete('/moi/photo', [PhotoUtilisateurController::class, 'supprimerMienne'])->name('moi.photo.supprimer');

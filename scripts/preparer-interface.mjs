@@ -32,14 +32,16 @@ if (!essentiels.some(a => a.endsWith('.js')) || !essentiels.some(a => a.endsWith
 
 let demarrage = essentiels
 if (option === '--compresse') {
-  demarrage = essentiels.map(adresse => `${adresse}.br`)
+  /* Petits scripts de la page de connexion : demandés sous leur nom habituel, celui que l'application cherche ensuite (pas de second téléchargement) */
+  const compresses = essentiels.filter(adresse => statSync(join(sortie, adresse)).size >= 20_000)
+  demarrage = essentiels.map(adresse => compresses.includes(adresse) ? `${adresse}.br` : adresse)
   /* Les imports entre fichiers (« ./X.js ») passent par la carte d'imports : chaque fichier n'est chargé que sous un seul nom. */
   const carte = page.match(/<script type="importmap">(.*?)<\/script>/)
   if (!carte) throw new Error('Carte d\'imports introuvable dans app.html')
-  const imports = { ...JSON.parse(carte[1]).imports, ...Object.fromEntries(essentiels.filter(a => a.endsWith('.js')).map(a => [a, a])) }
+  const imports = { ...JSON.parse(carte[1]).imports, ...Object.fromEntries(compresses.filter(a => a.endsWith('.js')).map(a => [a, a])) }
   page = page.replace(carte[0], `<script type="importmap">${JSON.stringify({ imports })}</script>`)
-  for (const adresse of essentiels) page = page.replaceAll(`"${adresse}"`, `"${adresse}.br"`)
-  for (const adresse of essentiels) page = page.replace(`"${adresse}.br":"`, `"${adresse}":"`)
+  for (const adresse of compresses) page = page.replaceAll(`"${adresse}"`, `"${adresse}.br"`)
+  for (const adresse of compresses) page = page.replace(`"${adresse}.br":"`, `"${adresse}":"`)
   writeFileSync(join(sortie, 'app.html'), page)
 }
 
@@ -48,6 +50,7 @@ const modele = readFileSync(join(racine, 'frontend/service-worker.js'), 'utf8')
 writeFileSync(join(sortie, 'sw.js'), modele
   .replace('\'__VERSION__\'', JSON.stringify(version))
   .replace('[\'__ESSENTIELS__\']', JSON.stringify(demarrage))
+  .replace('\'__COMPRESSE__\'', JSON.stringify(option === '--compresse'))
   .replace('[\'__SUITE__\']', JSON.stringify(['/fonts/open-sans-latin.woff2', ...suite])))
 
 console.log(`Fichiers compressés : ${Math.round(avant / 1024)} Ko, ${Math.round(apres / 1024)} Ko envoyés. Version ${version} : ${essentiels.length} fichiers pour démarrer, ${suite.length} ensuite.`)

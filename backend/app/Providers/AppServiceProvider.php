@@ -8,6 +8,7 @@ use App\Models\EquipeAccueil;
 use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\ProgrammeDoctoral;
+use App\Models\Reglage;
 use App\Models\User;
 use App\Notifications\Canaux\Contrats\EnvoiSms;
 use App\Notifications\Canaux\Contrats\EnvoiWhatsApp;
@@ -32,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->scoped(Reglage::MEMOIRE, fn (): array => Reglage::query()->pluck('valeur', 'cle')->all());
         $this->app->bind(EnvoiSms::class, fn () => Sms::configure() ? new SmsMapi : new SmsJournal);
         $this->app->bind(EnvoiWhatsApp::class, fn () => config('services.whatsapp.pilote') === 'meta' ? new WhatsAppMeta : new WhatsAppJournal);
     }
