@@ -188,6 +188,7 @@ E-mails : toute notification part de `App\Support\Courriel::message()` (objet su
 ## Séances de communication
 
 - `seances` (séminaire doctoral, état d'avancement, autre) : date, heure de début, durée d'un passage, pause, lieu, `exige_paiement_solde`, statut `brouillon` / `publiee` / `annulee`.
+- Liste des séances (`ListeSeances`) : tableau groupé par mois, filtre par type, « Modifier » (`DialogueSeance`) et « Supprimer » sur chaque ligne pour l'administration. `DialogueFinSeance` (liste et fiche) supprime une séance jamais convoquée ; une fois les convocations parties, elle s'annule et reste visible. Séance à venir sans passage : bord jaune.
 - `passages` : un doctorant par créneau (`debut`, `fin`, heures locales sans fuseau), unique par séance ; `intervenants_passage` : personnes des équipes (`membres_equipe`) avec le rôle `moderateur` ou `jury`.
 - Modérateur ou jury absent de la liste : saisie libre (grade, nom complet, e-mail, équipe) dans `SeanceController::affecter` (`nouveau`) ; la personne est ajoutée à `membres_equipe` (fonction `membre`), ou reprise si son e-mail existe déjà. Rien n'est créé si l'affectation est refusée.
 - `App\Support\Disponibilites` : une personne ou un doctorant ne peut pas être à deux passages qui se chevauchent (toutes séances non annulées). Toute affectation, modification d'horaire ou replanification passe par ce contrôle ; en cas de conflit, rien n'est enregistré.

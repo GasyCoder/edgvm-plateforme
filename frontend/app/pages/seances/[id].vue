@@ -127,21 +127,9 @@ async function convoquer(mode: 'intelligent' | 'tous' | 'passages', ids: number[
 
 /* Annuler ou supprimer la séance */
 const confirmationFin = ref(false)
-async function terminer() {
-  confirmationFin.value = false
-  if (seance.value!.convocations_envoyees_le) {
-    await appeler(`/api/seances/${seance.value!.id}/annuler`, { method: 'POST' })
-    return
-  }
-  try {
-    await api(`/api/seances/${seance.value!.id}`, { method: 'DELETE' })
-    toast.success('Séance supprimée.')
-    clearNuxtData('seances')
-    await navigateTo('/seances')
-  }
-  catch (e) {
-    toast.error(messageErreur(e))
-  }
+async function quitterSupprimee() {
+  clearNuxtData('seances')
+  await navigateTo('/seances')
 }
 
 const jour = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
@@ -511,23 +499,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         </AlertDialogContent>
       </AlertDialog>
 
-      <!-- Annuler ou supprimer -->
-      <AlertDialog v-model:open="confirmationFin">
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{{ seance.convocations_envoyees_le ? 'Annuler la séance ?' : 'Supprimer la séance ?' }}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {{ seance.convocations_envoyees_le
-                ? 'Les convocations sont déjà parties : la séance reste visible comme annulée, et les modérateurs et le jury redeviennent disponibles sur ces créneaux. Prévenez les personnes concernées.'
-                : 'La séance et son programme seront supprimés.' }}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Retour</AlertDialogCancel>
-            <Button variant="destructive" @click="terminer">{{ seance.convocations_envoyees_le ? 'Annuler la séance' : 'Supprimer' }}</Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DialogueFinSeance v-if="gerer" v-model:open="confirmationFin" :seance="seance" @annulee="mettreAJour" @supprimee="quitterSupprimee" />
     </div>
   </div>
 </template>

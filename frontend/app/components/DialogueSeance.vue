@@ -79,6 +79,9 @@ async function enregistrer() {
         <DialogDescription>État d'avancement, présentation de projet de thèse... Les passages se placent ensuite à la suite, à partir de l'heure de début.</DialogDescription>
       </DialogHeader>
       <form id="form-seance" class="grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="enregistrer">
+        <p v-if="seance?.convocations_envoyees_le" class="rounded-md bg-sun-50 px-4 py-3 text-sm text-sun-700 sm:col-span-2">
+          Les convocations sont déjà parties. Si vous changez la date, l'heure ou le lieu, renvoyez-les ensuite depuis la fiche de la séance.
+        </p>
         <ChampFormulaire libelle="Type" pour="seance-type" :erreur="erreurs.type" requis>
           <Select v-model="formulaire.type">
             <SelectTrigger id="seance-type" class="w-full"><SelectValue /></SelectTrigger>
