@@ -214,6 +214,12 @@ E-mails : toute notification part de `App\Support\Courriel::message()` (objet su
 - `JournalSecurite::noter()` (canal `securite`, 90 jours) pour les connexions, refus et changements sensibles : jamais de mot de passe, de code ni de jeton, e-mail masqué.
 - Désactiver un compte, changer son rôle ou son mot de passe ferme ses sessions (`SessionsCompte`).
 
+## Changement d'adresse et Cloudflare
+
+- Un ancien domaine déclaré dans `ANCIENNES_ADRESSES` renvoie ses pages vers `APP_URL` (`AncienneAdresse`, 302 jamais gardée). Restent servis sur l'ancien : l'application Android (agent « EDGVM-App », adresse fixée dans l'APK), l'API et les téléchargements. L'interface gardée sur l'appareil ne passe pas par le serveur : elle suit `nouvelle_adresse` de `GET /api/application`.
+- L'ancien domaine doit rester dans `SANCTUM_STATEFUL_DOMAINS`, `CORS_ORIGINES_AUTORISEES` et `TURNSTILE_HOTES` tant que des APK l'utilisent.
+- Derrière Cloudflare, `IpVisiteurCloudflare` rétablit l'adresse du visiteur. Un document personnel n'est jamais `public` dans Cache-Control (Cloudflare le garderait).
+
 ## Skills disponibles
 
 Dans `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, lien vers le même dossier) :

@@ -57,6 +57,9 @@ return [
     // Adresse de l'interface Nuxt (liens envoyés par e-mail). En production, la même que APP_URL.
     'frontend_url' => env('FRONTEND_URL', env('APP_URL', 'http://localhost')),
 
+    // Anciens domaines de la plateforme, séparés par des virgules : leurs pages renvoient vers APP_URL (middleware AncienneAdresse).
+    'anciennes_adresses' => array_values(array_filter(array_map('trim', explode(',', (string) env('ANCIENNES_ADRESSES', ''))))),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

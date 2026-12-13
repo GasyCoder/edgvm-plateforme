@@ -13,6 +13,8 @@ export interface Application {
   apparence: { theme: Theme, couleur: Couleur }
   /** Clé publique de la protection anti-robot, null si elle est inactive */
   turnstile?: string | null
+  /** La plateforme a changé d'adresse et celle-ci est l'ancienne */
+  nouvelle_adresse?: string | null
 }
 
 /** Nuances 50 à 950 de la couleur principale (la première : vert du logo EDGVM). */
@@ -66,6 +68,12 @@ export function useApplication() {
       const reponse = anticipee?.statut === 200
         ? anticipee.corps as { data: Application }
         : await $fetch<{ data: Application }>('/api/application', { credentials: 'include' })
+      /* Ancienne adresse, ouverte par l'application gardée sur l'appareil : même page à la nouvelle */
+      const { nouvelle_adresse: nouvelle } = reponse.data
+      if (nouvelle && new URL(nouvelle).origin !== window.location.origin) {
+        window.location.replace(nouvelle + window.location.pathname + window.location.search)
+        return
+      }
       application.value = reponse.data
       localStorage.setItem('edgvm-application', JSON.stringify(reponse.data))
     }

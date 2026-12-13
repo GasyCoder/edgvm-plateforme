@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\AncienneAdresse;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompresserReponse;
 use App\Http\Middleware\EnTetesSecurite;
+use App\Http\Middleware\IpVisiteurCloudflare;
 use App\Http\Middleware\JournaliserRefus;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
@@ -21,8 +23,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // L'interface Nuxt s'authentifie par cookie de session (Sanctum SPA).
         $middleware->statefulApi();
+        // Ancien domaine : les pages renvoient vers la nouvelle adresse.
+        $middleware->prepend(AncienneAdresse::class);
         // Réponses de l'API compressées, une fois tout le reste terminé.
         $middleware->prepend(CompresserReponse::class);
+        // Avant tout le reste : limites de débit et journaux doivent voir l'adresse du visiteur, et non celle de Cloudflare.
+        $middleware->prepend(IpVisiteurCloudflare::class);
         // En-têtes de sécurité sur toutes les réponses ; accès refusés et limites atteintes notés dans le journal de sécurité.
         $middleware->append([EnTetesSecurite::class, JournaliserRefus::class]);
         // Un lien de téléchargement ouvert sans session renvoie vers la page de connexion de l'interface.

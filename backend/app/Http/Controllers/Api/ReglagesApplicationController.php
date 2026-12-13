@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\AncienneAdresse;
 use App\Models\Reglage;
 use App\Support\ReglagesActes;
 use App\Support\ReglagesApplication;
@@ -25,9 +26,9 @@ class ReglagesApplicationController extends Controller
     /**
      * Lu par l'interface avant la connexion : nom, logos, maintenance, apparence.
      */
-    public function public(): JsonResponse
+    public function public(Request $request): JsonResponse
     {
-        return response()->json(['data' => ReglagesApplication::public()]);
+        return response()->json(['data' => [...ReglagesApplication::public(), 'nouvelle_adresse' => AncienneAdresse::nouvelle($request)]]);
     }
 
     public function show(Request $request): JsonResponse
