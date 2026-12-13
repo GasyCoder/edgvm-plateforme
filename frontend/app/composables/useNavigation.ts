@@ -31,7 +31,7 @@ const LIENS: LienNavigation[] = [
   { libelle: "Équipes d'accueil", court: 'Équipes', vers: '/equipes', icone: Network, roles: ['super_admin', 'membre_ead'], section: 'Gestion' },
   { libelle: "Membres d'équipe", court: 'Membres', vers: '/membres-equipe', icone: Contact, roles: ['super_admin'], section: 'Gestion' },
   { libelle: 'Séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['super_admin', 'membre_ead'], section: 'Communication' },
-  { libelle: 'E-mails', vers: '/messages', icone: Mail, roles: ['super_admin'], section: 'Communication' },
+  { libelle: 'E-mails et SMS', court: 'Messages', vers: '/messages', icone: Mail, roles: ['super_admin'], section: 'Communication' },
   { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },
   { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, image: 'seances', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true },

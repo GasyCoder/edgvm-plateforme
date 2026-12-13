@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\Api\ReglagesMatriculeController;
 use App\Http\Controllers\Api\SeanceController;
+use App\Http\Controllers\Api\SmsController;
 use App\Http\Controllers\Api\SoutenanceController;
 use App\Http\Controllers\Api\TableauDeBordController;
 use App\Http\Controllers\Api\TypeFraisController;
@@ -200,6 +201,10 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');
     Route::post('/reglages-matricule', [ReglagesMatriculeController::class, 'update'])->name('reglages-matricule.update');
     Route::post('/reglages-matricule/apercu', [ReglagesMatriculeController::class, 'apercu'])->name('reglages-matricule.apercu');
+    // SMS (mAPI) : état du compte, envois automatiques, essai
+    Route::get('/sms', [SmsController::class, 'show'])->name('sms.show');
+    Route::put('/sms', [SmsController::class, 'update'])->name('sms.update');
+    Route::post('/sms/essai', [SmsController::class, 'essai'])->middleware('throttle:5,1')->name('sms.essai');
     Route::get('/reglages-application', [ReglagesApplicationController::class, 'show'])->name('reglages-application.show');
     Route::post('/reglages-application', [ReglagesApplicationController::class, 'update'])->name('reglages-application.update');
     Route::get('/api-publique', [ApiPubliqueController::class, 'show'])->name('api-publique.show');

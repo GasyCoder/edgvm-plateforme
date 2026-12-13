@@ -9,10 +9,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Une personne à qui l'e-mail de l'École est envoyé, et le résultat de l'envoi.
+ * Une personne à qui un message de l'École est envoyé, et le résultat par e-mail (« statut ») et par SMS (« statut_sms ») ; vide : pas d'envoi par ce canal.
  */
 #[Table('diffusion_destinataires')]
-#[Fillable(['diffusion_id', 'user_id', 'type', 'nom', 'email', 'statut', 'erreur', 'envoye_le'])]
+#[Fillable(['diffusion_id', 'user_id', 'type', 'nom', 'email', 'telephone', 'statut', 'erreur', 'envoye_le', 'statut_sms', 'erreur_sms', 'sms_envoye_le'])]
 class DestinataireDiffusion extends Model
 {
     /**
@@ -20,7 +20,7 @@ class DestinataireDiffusion extends Model
      */
     protected function casts(): array
     {
-        return ['statut' => StatutEnvoi::class, 'envoye_le' => 'datetime'];
+        return ['statut' => StatutEnvoi::class, 'envoye_le' => 'datetime', 'statut_sms' => StatutEnvoi::class, 'sms_envoye_le' => 'datetime'];
     }
 
     /**

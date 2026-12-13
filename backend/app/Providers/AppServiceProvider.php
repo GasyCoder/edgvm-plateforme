@@ -9,11 +9,15 @@ use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\ProgrammeDoctoral;
 use App\Models\User;
+use App\Notifications\Canaux\Contrats\EnvoiSms;
 use App\Notifications\Canaux\Contrats\EnvoiWhatsApp;
+use App\Notifications\Canaux\Pilotes\SmsJournal;
+use App\Notifications\Canaux\Pilotes\SmsMapi;
 use App\Notifications\Canaux\Pilotes\WhatsAppJournal;
 use App\Notifications\Canaux\Pilotes\WhatsAppMeta;
 use App\Support\Courriel;
 use App\Support\SiteVitrine;
+use App\Support\Sms;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -28,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        $this->app->bind(EnvoiSms::class, fn () => Sms::configure() ? new SmsMapi : new SmsJournal);
         $this->app->bind(EnvoiWhatsApp::class, fn () => config('services.whatsapp.pilote') === 'meta' ? new WhatsAppMeta : new WhatsAppJournal);
     }
 

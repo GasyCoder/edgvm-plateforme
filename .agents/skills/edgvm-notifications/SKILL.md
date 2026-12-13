@@ -21,7 +21,7 @@ description: Envoyer des notifications dans la plateforme EDGVM (rappel de paiem
 
 ## Canaux SMS et WhatsApp
 
-Le fournisseur n'est pas encore choisi. Le code ne doit pas en dépendre.
+SMS : mAPI (https://mapi.mg), en place (`SmsMapi`, voir « Messages de l'École » dans `AGENTS.md`). WhatsApp : API Cloud de Meta (`WhatsAppMeta`). Le reste du code ne dépend que des interfaces.
 
 - Interface `App\Notifications\Canaux\Contrats\EnvoiSms`, avec la méthode `envoyer(string $numeroE164, string $texte): void`. Prévoir l'équivalent `EnvoiWhatsApp`, avec un modèle de message et des paramètres.
 - Pilotes dans `App\Notifications\Canaux\Pilotes\` :

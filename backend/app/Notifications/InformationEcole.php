@@ -35,8 +35,8 @@ class InformationEcole extends Notification
     public function toArray(object $notifiable): array
     {
         return [
-            'titre' => (string) $this->diffusion->objet,
-            'message' => Str::limit($this->diffusion->texte(), 200),
+            'titre' => $this->diffusion->objet ?: 'Message de l\'École',
+            'message' => Str::limit($this->diffusion->texte() ?: (string) $this->diffusion->texte_sms, 200),
             'lien' => '/messages/'.$this->diffusion->id,
             'categorie' => 'message',
         ];

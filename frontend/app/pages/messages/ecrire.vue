@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Contact, FlaskConical, Loader2, Paperclip, Save, Send, TriangleAlert, UserCheck, Users, UsersRound, X } from '@lucide/vue'
+import { Contact, FlaskConical, Loader2, Mail, MessageSquareText, MessagesSquare, Paperclip, Save, Send, TriangleAlert, UserCheck, Users, UsersRound, X } from '@lucide/vue'
 import type { Component } from 'vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
@@ -8,14 +8,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { CibleDiffusion, CompteDestinataires, Diffusion, Pagine, PersonneChoisie, PieceDiffusion, Ressource, Seance, SujetDiffusion } from '~/types'
+import { Textarea } from '@/components/ui/textarea'
+import type { CanalDiffusion, CibleDiffusion, CompteDestinataires, Diffusion, EtatSms, Pagine, PersonneChoisie, PieceDiffusion, Ressource, Seance, SujetDiffusion } from '~/types'
 
 /*
- * Écrire un e-mail de l'École : destinataires (doctorants, membres d'équipe ou les deux), ce qu'il concerne,
+ * Écrire un message de l'École, par e-mail, SMS ou les deux : destinataires (doctorants, membres d'équipe ou les deux), ce qu'il concerne,
  * objet, message et pièces jointes. Brouillon, essai à sa propre adresse, puis envoi confirmé.
  */
 definePageMeta({ roles: ['super_admin'] })
-useHead({ title: 'Écrire un e-mail' })
+useHead({ title: 'Écrire un message' })
 
 const route = useRoute()
 const router = useRouter()
@@ -38,12 +39,19 @@ const CIBLES: { valeur: CibleDiffusion, libelle: string, icone: Component }[] = 
   { valeur: 'tous', libelle: 'Doctorants et membres', icone: UsersRound },
   { valeur: 'personnes', libelle: 'Personnes choisies', icone: UserCheck },
 ]
+const CANAUX: { valeur: CanalDiffusion, libelle: string, icone: Component }[] = [
+  { valeur: 'email', libelle: 'E-mail', icone: Mail },
+  { valeur: 'sms', libelle: 'SMS', icone: MessageSquareText },
+  { valeur: 'les_deux', libelle: 'Les deux', icone: MessagesSquare },
+]
 const NIVEAUX = [{ valeur: 'tous', libelle: 'Tous les niveaux' }, { valeur: 'D1', libelle: 'D1' }, { valeur: 'D2', libelle: 'D2' }, { valeur: 'D3', libelle: 'D3' }, { valeur: 'derogation', libelle: 'En dérogation' }]
 const PIECES_MAX = 5
 const TAILLE_MAX = 10 * 1024 * 1024
 
 const id = ref<number | null>(Number(route.query.brouillon) || null)
 const formulaire = reactive({
+  canal: 'email' as CanalDiffusion,
+  texte_sms: '',
   objet: '',
   contenu: '',
   sujet: 'information' as SujetDiffusion,
@@ -53,6 +61,14 @@ const formulaire = reactive({
   niveau: 'tous',
 })
 const personnes = ref<PersonneChoisie[]>([])
+const parEmail = computed(() => formulaire.canal !== 'sms')
+const parSms = computed(() => formulaire.canal !== 'email')
+const nomMessage = computed(() => ({ email: 'l\'e-mail', sms: 'le SMS', les_deux: 'le message' })[formulaire.canal])
+
+/* SMS : état du compte, texte tel qu'il partira et nombre de SMS par personne */
+const { data: compteSms } = useAsyncData('etat-sms', () => api<Ressource<EtatSms>>('/api/sms').then(r => r.data), { lazy: true })
+const smsPrepare = computed(() => formulaire.texte_sms.trim() ? preparerSms(formulaire.texte_sms) : '')
+const smsParPersonne = computed(() => nombreSms(smsPrepare.value))
 const auChoix = computed(() => formulaire.cible === 'personnes')
 const gardees = ref<PieceDiffusion[]>([])
 const nouvelles = ref<File[]>([])
@@ -67,6 +83,8 @@ const { status: chargement } = useAsyncData(`diffusion-brouillon-${id.value ?? '
     return null
   }
   Object.assign(formulaire, {
+    canal: data.canal,
+    texte_sms: data.texte_sms ?? '',
     objet: data.objet ?? '',
     contenu: data.contenu ?? '',
     sujet: data.sujet,
@@ -110,7 +128,7 @@ onMounted(async () => {
     formulaire.cible = 'personnes'
     personnes.value = data
     const demandes = typeof membres === 'string' && membres ? membres.split(',').length : 1
-    if (data.length < demandes) toast.warning(`${demandes - data.length} personne${demandes - data.length > 1 ? 's' : ''} sans adresse e-mail, non ajoutée${demandes - data.length > 1 ? 's' : ''}.`)
+    if (data.length < demandes) toast.warning(`${demandes - data.length} personne${demandes - data.length > 1 ? 's' : ''} sans e-mail ni numéro, non ajoutée${demandes - data.length > 1 ? 's' : ''}.`)
   }
   catch (e) {
     toast.error(messageErreur(e))
@@ -154,11 +172,12 @@ const compter = useDebounceFn(async () => {
 function requeteDestinataires() {
   return {
     cible: formulaire.cible,
+    canal: formulaire.canal,
     equipe_accueil_id: formulaire.equipe === 'toutes' ? undefined : formulaire.equipe,
     niveau: formulaire.cible === 'membres' || formulaire.niveau === 'tous' ? undefined : formulaire.niveau,
   }
 }
-watch(() => [formulaire.cible, formulaire.equipe, formulaire.niveau], compter, { immediate: true })
+watch(() => [formulaire.canal, formulaire.cible, formulaire.equipe, formulaire.niveau], compter, { immediate: true })
 
 const resumeCompte = computed(() => {
   const c = compte.value
@@ -170,8 +189,15 @@ const resumeCompte = computed(() => {
   return parts.join(' et ')
 })
 /* Nombre de personnes qui recevront l'e-mail, quel que soit le choix */
-const total = computed(() => auChoix.value ? personnes.value.length : compte.value?.total ?? 0)
-const sansAdresse = computed(() => (formulaire.cible === 'doctorants' ? 0 : compte.value?.sans_adresse.membres ?? 0) + (formulaire.cible === 'membres' ? 0 : compte.value?.sans_adresse.doctorants ?? 0))
+const total = computed(() => auChoix.value
+  ? personnes.value.filter(p => (parEmail.value && p.email) || (parSms.value && p.telephone)).length
+  : compte.value?.total ?? 0)
+const nombreEmails = computed(() => !parEmail.value ? 0 : auChoix.value ? personnes.value.filter(p => p.email).length : compte.value?.emails ?? 0)
+const nombreSmsTotal = computed(() => !parSms.value ? 0 : (auChoix.value ? personnes.value.filter(p => p.telephone).length : compte.value?.sms ?? 0))
+const smsNecessaires = computed(() => nombreSmsTotal.value * Math.max(1, smsParPersonne.value))
+const soldeInsuffisant = computed(() => parSms.value && compteSms.value?.solde != null && compteSms.value.solde < smsNecessaires.value)
+const sansNumero = computed(() => !parSms.value || auChoix.value ? 0 : (formulaire.cible === 'doctorants' ? 0 : compte.value?.sans_numero.membres ?? 0) + (formulaire.cible === 'membres' ? 0 : compte.value?.sans_numero.doctorants ?? 0))
+const sansAdresse = computed(() => !parEmail.value ? 0 : (formulaire.cible === 'doctorants' ? 0 : compte.value?.sans_adresse.membres ?? 0) + (formulaire.cible === 'membres' ? 0 : compte.value?.sans_adresse.doctorants ?? 0))
 
 /* Pièces jointes : 5 au plus, 10 Mo en tout */
 const champFichier = ref<HTMLInputElement | null>(null)
@@ -198,6 +224,8 @@ function ajouterFichiers(evenement: Event) {
 const occupe = ref<'brouillon' | 'essai' | 'envoi' | null>(null)
 async function enregistrer(): Promise<number | null> {
   const corps = new FormData()
+  corps.append('canal', formulaire.canal)
+  corps.append('texte_sms', parSms.value ? formulaire.texte_sms : '')
   corps.append('objet', formulaire.objet)
   corps.append('contenu', formulaire.contenu)
   corps.append('sujet', formulaire.sujet)
@@ -244,7 +272,7 @@ async function essai() {
   }
   catch (e) {
     erreurs.value = erreursDeValidation(e)
-    toast.error(Object.keys(erreurs.value).length ? 'Complétez l\'e-mail avant l\'essai.' : messageErreur(e))
+    toast.error(Object.keys(erreurs.value).length ? Object.values(erreurs.value)[0] ?? '' : messageErreur(e))
   }
   finally {
     occupe.value = null
@@ -255,11 +283,15 @@ async function essai() {
 const confirmation = ref(false)
 function demanderEnvoi() {
   erreurs.value = {}
-  if (!formulaire.objet.trim()) erreurs.value.objet = 'Indiquez l\'objet de l\'e-mail.'
-  if (!formulaire.contenu.replace(/<[^>]+>/g, '').trim()) erreurs.value.contenu = 'Écrivez le message.'
+  if (parSms.value && !formulaire.texte_sms.trim()) erreurs.value.texte_sms = 'Écrivez le texte du SMS.'
+  if (parSms.value && compteSms.value && !compteSms.value.disponible) erreurs.value.canal = 'Les SMS ne sont pas encore configurés.'
+  if (soldeInsuffisant.value) erreurs.value.texte_sms = `Solde insuffisant : il faut ${smsNecessaires.value} SMS, il en reste ${compteSms.value?.solde}.`
+  if (parEmail.value && !formulaire.objet.trim()) erreurs.value.objet = 'Indiquez l\'objet de l\'e-mail.'
+  if (parEmail.value && !formulaire.contenu.replace(/<[^>]+>/g, '').trim()) erreurs.value.contenu = 'Écrivez le message.'
   if (formulaire.sujet === 'seance' && formulaire.seance === 'aucune') erreurs.value.seance_id = 'Choisissez la séance concernée.'
   if (auChoix.value && !personnes.value.length) erreurs.value.personnes = 'Ajoutez au moins une personne.'
-  if (!auChoix.value && compte.value && compte.value.total === 0) erreurs.value.cible = 'Personne à prévenir : aucune adresse e-mail pour ce choix.'
+  else if (auChoix.value && !total.value) erreurs.value.personnes = parEmail.value ? 'Aucune de ces personnes n\'a d\'adresse e-mail.' : 'Aucune de ces personnes n\'a de numéro de mobile.'
+  if (!auChoix.value && compte.value && compte.value.total === 0) erreurs.value.cible = parEmail.value ? 'Personne à prévenir : aucune adresse e-mail pour ce choix.' : 'Personne à prévenir : aucun numéro de mobile pour ce choix.'
   if (Object.keys(erreurs.value).length) {
     toast.error('Vérifiez les champs signalés.')
     return
@@ -289,7 +321,7 @@ async function envoyer() {
 
 <template>
   <div class="@container/page">
-    <EnTetePage icone="messages" titre="Écrire un e-mail" description="Aux doctorants, aux membres des équipes d'accueil, ou aux deux." />
+    <EnTetePage icone="messages" titre="Écrire un message" description="Par e-mail, SMS ou les deux, aux doctorants, aux membres des équipes d'accueil, ou à des personnes choisies." />
 
     <div v-if="!pret" class="grid gap-5 @4xl/page:grid-cols-[minmax(0,1fr)_20rem]" aria-busy="true">
       <div class="carte-app grid gap-4 p-5"><Skeleton class="h-10 w-full" /><Skeleton class="h-10 w-full" /><Skeleton class="h-64 w-full" /></div>
@@ -299,6 +331,16 @@ async function envoyer() {
     <form v-else class="grid items-start gap-5 @4xl/page:grid-cols-[minmax(0,1fr)_20rem]" @submit.prevent="demanderEnvoi">
       <!-- Le message -->
       <section class="carte-app grid gap-5 p-4 sm:p-5" aria-label="Message">
+        <div class="grid gap-2">
+          <span class="text-sm font-medium">Envoyer par</span>
+          <AppSegments v-model="formulaire.canal" :options="CANAUX" libelle="Envoyer par" boutons class="sm:max-w-md" />
+          <p v-if="parSms && compteSms && !compteSms.disponible" class="flex items-start gap-1.5 text-sm text-sun-800">
+            <TriangleAlert class="mt-0.5 size-4 flex-none" aria-hidden="true" />
+            <span>Les SMS ne sont pas encore activés. <NuxtLink to="/parametres?onglet=sms" class="font-medium underline">Voir comment faire</NuxtLink></span>
+          </p>
+          <p v-if="erreurs.canal" class="text-sm text-destructive">{{ erreurs.canal }}</p>
+        </div>
+
         <ChampFormulaire libelle="En lien avec" pour="sujet" :erreur="erreurs.sujet" requis>
           <Select v-model="formulaire.sujet">
             <SelectTrigger id="sujet" class="w-full"><SelectValue /></SelectTrigger>
@@ -308,7 +350,7 @@ async function envoyer() {
           </Select>
         </ChampFormulaire>
 
-        <ChampFormulaire v-if="formulaire.sujet === 'seance'" libelle="Séance concernée" pour="seance" :erreur="erreurs.seance_id" aide="Sa date, son heure et son lieu sont ajoutés à l'e-mail." requis>
+        <ChampFormulaire v-if="formulaire.sujet === 'seance'" libelle="Séance concernée" pour="seance" :erreur="erreurs.seance_id" :aide="parEmail ? 'Sa date, son heure et son lieu sont ajoutés à l\'e-mail.' : 'Écrivez sa date et son heure dans le SMS.'" requis>
           <Select v-model="formulaire.seance">
             <SelectTrigger id="seance" class="w-full"><SelectValue placeholder="Choisir une séance" /></SelectTrigger>
             <SelectContent>
@@ -319,6 +361,18 @@ async function envoyer() {
           <p v-if="!seances.length" class="text-sm text-slate-500">Aucune séance à venir.</p>
         </ChampFormulaire>
 
+        <div v-if="parSms" class="grid gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="texte-sms" class="text-sm font-medium">Texte du SMS<span class="ms-2 text-destructive" aria-hidden="true">*</span></label>
+            <span class="text-[0.8rem] tabular-nums" :class="smsParPersonne > 1 ? 'text-sun-800' : 'text-slate-500'">{{ longueurSms(smsPrepare) }} caractères, {{ smsParPersonne || 1 }} SMS par personne</span>
+          </div>
+          <Textarea id="texte-sms" v-model="formulaire.texte_sms" rows="3" maxlength="440" class="resize-y" placeholder="Ex. : Réunion de rentrée lundi 14 décembre à 8h, salle Kakal. Présence obligatoire." />
+          <p v-if="smsPrepare" class="rounded-md bg-gray-50 px-3 py-2 text-sm text-slate-700"><span class="block text-xs text-slate-500">Tel qu'il arrivera</span>{{ smsPrepare }}</p>
+          <p class="text-[0.8rem] text-slate-500">160 caractères pour un SMS. Au-delà, chaque personne coûte deux SMS ou plus.</p>
+          <p v-if="erreurs.texte_sms" class="text-sm text-destructive">{{ erreurs.texte_sms }}</p>
+        </div>
+
+        <template v-if="parEmail">
         <ChampFormulaire libelle="Objet" pour="objet" :erreur="erreurs.objet" requis>
           <Input id="objet" v-model="formulaire.objet" maxlength="150" placeholder="Ex. : Calendrier des séminaires du premier semestre" />
         </ChampFormulaire>
@@ -354,6 +408,7 @@ async function envoyer() {
           <p class="text-[0.8rem] text-slate-500">PDF, Word, Excel, PowerPoint, JPG ou PNG.</p>
           <p v-if="erreurs.pieces" class="text-sm text-destructive">{{ erreurs.pieces }}</p>
         </div>
+        </template>
       </section>
 
       <!-- Destinataires et envoi -->
@@ -381,7 +436,7 @@ async function envoyer() {
             </div>
           </div>
 
-          <ChoixPersonnes v-if="auChoix" v-model="personnes" :erreur="erreurs.personnes || Object.entries(erreurs).find(([c]) => c.startsWith('personnes.'))?.[1]" />
+          <ChoixPersonnes v-if="auChoix" v-model="personnes" :canal="formulaire.canal" :erreur="erreurs.personnes || Object.entries(erreurs).find(([c]) => c.startsWith('personnes.'))?.[1]" />
 
           <ChampFormulaire v-if="!auChoix" libelle="Équipe d'accueil" pour="equipe">
             <Select v-model="formulaire.equipe">
@@ -404,34 +459,44 @@ async function envoyer() {
 
           <p v-if="auChoix && personnes.length" class="flex items-start gap-2 rounded-md bg-gray-50 px-3 py-3 text-sm text-slate-700" aria-live="polite">
             <Users class="mt-0.5 size-4 flex-none text-slate-400" aria-hidden="true" />
-            <span><strong class="tabular-nums">{{ personnes.length }}</strong> personne{{ personnes.length > 1 ? 's' : '' }} recevr{{ personnes.length > 1 ? 'ont' : 'a' }} l'e-mail.</span>
+            <span><strong class="tabular-nums">{{ total }}</strong> personne{{ total > 1 ? 's' : '' }} recevr{{ total > 1 ? 'ont' : 'a' }} {{ nomMessage }}.</span>
           </p>
           <div v-if="!auChoix" class="rounded-md bg-gray-50 px-3 py-3 text-sm" aria-live="polite">
             <p class="flex items-start gap-2 text-slate-700">
               <Users class="mt-0.5 size-4 flex-none text-slate-400" aria-hidden="true" />
               <span v-if="compte" :class="compteEnCours ? 'opacity-60' : ''">
-                <strong class="tabular-nums">{{ compte.total }}</strong> personne{{ compte.total > 1 ? 's' : '' }} recevr{{ compte.total > 1 ? 'ont' : 'a' }} l'e-mail<template v-if="compte.total && formulaire.cible === 'tous'">, {{ resumeCompte }}</template>.
+                <strong class="tabular-nums">{{ compte.total }}</strong> personne{{ compte.total > 1 ? 's' : '' }} recevr{{ compte.total > 1 ? 'ont' : 'a' }} {{ nomMessage }}<template v-if="compte.total && formulaire.cible === 'tous'">, {{ resumeCompte }}</template>.
               </span>
               <span v-else class="text-slate-500">Calcul des destinataires...</span>
             </p>
             <p v-if="sansAdresse" class="mt-2 flex items-start gap-2 text-sun-800">
               <TriangleAlert class="mt-0.5 size-4 flex-none" aria-hidden="true" />
               <span>
-                {{ sansAdresse }} personne{{ sansAdresse > 1 ? 's' : '' }} sans adresse e-mail ne le recevr{{ sansAdresse > 1 ? 'ont' : 'a' }} pas.
+                {{ sansAdresse }} personne{{ sansAdresse > 1 ? 's' : '' }} sans adresse e-mail{{ parSms ? '' : ` ne le recevr${sansAdresse > 1 ? 'ont' : 'a'} pas` }}.
                 <NuxtLink v-if="compte?.sans_adresse.membres && formulaire.cible !== 'doctorants'" to="/membres-equipe" class="font-medium underline">Compléter les adresses</NuxtLink>
               </span>
             </p>
+            <p v-if="sansNumero" class="mt-2 flex items-start gap-2 text-sun-800">
+              <TriangleAlert class="mt-0.5 size-4 flex-none" aria-hidden="true" />
+              <span>{{ sansNumero }} personne{{ sansNumero > 1 ? 's' : '' }} sans mobile malgache : pas de SMS.</span>
+            </p>
             <p v-if="erreurs.cible" class="mt-2 text-destructive">{{ erreurs.cible }}</p>
+          </div>
+          <div v-if="parSms && nombreSmsTotal" class="rounded-md px-3 py-3 text-sm" :class="soldeInsuffisant ? 'bg-red-50 text-destructive' : 'bg-gray-50 text-slate-700'">
+            <p class="flex items-start gap-2">
+              <MessageSquareText class="mt-0.5 size-4 flex-none" :class="soldeInsuffisant ? '' : 'text-slate-400'" aria-hidden="true" />
+              <span><strong class="tabular-nums">{{ smsNecessaires }}</strong> SMS {{ smsNecessaires > 1 ? 'seront décomptés' : 'sera décompté' }}<template v-if="compteSms?.solde != null">, il en reste {{ compteSms.solde }}</template><template v-else-if="compteSms?.simulation"> (simulation, rien n'est payé)</template>.</span>
+            </p>
           </div>
         </section>
 
         <div class="grid gap-2">
           <Button type="submit" :disabled="occupe !== null"><Send /> Envoyer</Button>
           <div class="grid grid-cols-2 gap-2">
-            <Button type="button" variant="outline" class="bg-white" :disabled="occupe !== null" @click="essai"><Loader2 v-if="occupe === 'essai'" class="animate-spin" /><FlaskConical v-else /> M'envoyer un essai</Button>
+            <Button type="button" variant="outline" class="bg-white" :disabled="occupe !== null" @click="essai"><Loader2 v-if="occupe === 'essai'" class="animate-spin" /><FlaskConical v-else /> Essai</Button>
             <Button type="button" variant="outline" class="bg-white" :disabled="occupe !== null" @click="sauver"><Loader2 v-if="occupe === 'brouillon'" class="animate-spin" /><Save v-else /> Brouillon</Button>
           </div>
-          <p class="text-[0.8rem] text-slate-500">L'essai part à votre seule adresse, tel que les destinataires le recevront.</p>
+          <p class="text-[0.8rem] text-slate-500">{{ formulaire.canal === 'email' ? 'L\'essai part à votre seule adresse' : formulaire.canal === 'sms' ? 'L\'essai part sur votre mobile (un SMS décompté)' : 'L\'essai part à votre adresse et sur votre mobile' }}, tel que les destinataires le recevront.</p>
         </div>
       </aside>
     </form>
@@ -439,10 +504,12 @@ async function envoyer() {
     <AlertDialog :open="confirmation" @update:open="o => { if (!o && occupe === null) confirmation = false }">
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Envoyer cet e-mail ?</AlertDialogTitle>
+          <AlertDialogTitle>Envoyer {{ { email: 'cet e-mail', sms: 'ce SMS', les_deux: 'ce message' }[formulaire.canal] }} ?</AlertDialogTitle>
           <AlertDialogDescription>
-            « {{ formulaire.objet }} » à {{ total }} personne{{ total > 1 ? 's' : '' }}<template v-if="!auChoix && resumeCompte"> ({{ resumeCompte }})</template>.
-            Les e-mails partent l'un après l'autre<template v-if="total > 20">, en {{ Math.ceil(total * 3 / 60) }} minutes environ</template>. Un e-mail envoyé ne se modifie plus.
+            {{ parEmail ? `« ${formulaire.objet} » ` : '' }}à {{ total }} personne{{ total > 1 ? 's' : '' }}<template v-if="!auChoix && resumeCompte"> ({{ resumeCompte }})</template>.
+            <template v-if="parSms">{{ smsNecessaires }} SMS {{ smsNecessaires > 1 ? 'seront décomptés' : 'sera décompté' }} de votre solde. </template>
+            <template v-if="parEmail">Les e-mails partent l'un après l'autre<template v-if="nombreEmails > 20">, en {{ Math.ceil(nombreEmails * 3 / 60) }} minutes environ</template>. </template>
+            Un message envoyé ne se modifie plus.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

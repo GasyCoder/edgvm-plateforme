@@ -79,7 +79,7 @@ const selection = ref<number[]>([])
 /* E-mail aux membres choisis : la page d'écriture s'ouvre, déjà adressée à eux (200 au plus) */
 function ecrire(ids: number[]) {
   if (ids.length > 200) {
-    toast.error('200 personnes au plus par e-mail : réduisez la sélection, ou écrivez à toute l\'équipe depuis « E-mails ».')
+    toast.error('200 personnes au plus par e-mail : réduisez la sélection, ou écrivez à toute l\'équipe depuis « E-mails et SMS ».')
     return
   }
   navigateTo({ path: '/messages/ecrire', query: { membres: ids.join(',') } })

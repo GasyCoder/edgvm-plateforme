@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Models\User;
 use App\Support\GabaritActe;
 use Carbon\CarbonInterface;
 
@@ -11,6 +12,18 @@ class RappelPaiement extends NotificationPlateforme
     protected bool $parEmail = true;
 
     public function __construct(public int $enRetard, public int $reste, public ?CarbonInterface $prochaineEcheance = null) {}
+
+    protected function cleSms(): string
+    {
+        return 'rappel_paiement';
+    }
+
+    public function toSms(User $notifiable): ?string
+    {
+        return $this->enRetard > 0
+            ? 'Des frais ont dépassé leur échéance. Merci de passer à la scolarité. Votre situation est sur la plateforme, menu Paiements.'
+            : 'Pensez à la prochaine échéance de vos frais. Votre situation est sur la plateforme, menu Paiements.';
+    }
 
     protected function titre(): string
     {

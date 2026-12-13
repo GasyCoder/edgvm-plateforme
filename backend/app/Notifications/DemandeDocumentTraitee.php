@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\FormatDemande;
 use App\Enums\StatutDemande;
 use App\Models\DemandeDocument;
+use App\Models\User;
 use App\Support\GabaritActe;
 
 /**
@@ -15,6 +16,20 @@ class DemandeDocumentTraitee extends NotificationPlateforme
     protected bool $parEmail = true;
 
     public function __construct(public DemandeDocument $demande) {}
+
+    protected function cleSms(): string
+    {
+        return 'document_pret';
+    }
+
+    public function toSms(User $notifiable): ?string
+    {
+        return match ($this->demande->statut) {
+            StatutDemande::Delivree => 'Votre document est disponible sur la plateforme, menu Mes actes.',
+            StatutDemande::Prete => 'Votre document est prêt : à retirer à la scolarité.',
+            default => null,
+        };
+    }
 
     protected function titre(): string
     {

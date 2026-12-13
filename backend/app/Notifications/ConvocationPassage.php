@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\RoleIntervenant;
 use App\Enums\TypeSeance;
 use App\Models\Passage;
+use App\Models\User;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\TableauCourriel;
@@ -16,6 +17,19 @@ class ConvocationPassage extends NotificationPlateforme
     protected bool $parEmail = true;
 
     public function __construct(public Passage $passage) {}
+
+    protected function cleSms(): string
+    {
+        return 'convocation';
+    }
+
+    public function toSms(User $notifiable): ?string
+    {
+        $passage = $this->passage;
+
+        return 'Convocation le '.$passage->debut->format('d/m/Y').' à '.$passage->debut->format('H:i')
+            .($passage->seance->lieu ? ', '.$passage->seance->lieu : '').' ('.mb_strtolower($passage->seance->type->libelle()).'). Détails dans votre e-mail.';
+    }
 
     protected function titre(): string
     {

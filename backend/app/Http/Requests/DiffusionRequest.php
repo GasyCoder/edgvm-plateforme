@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\CanalDiffusion;
 use App\Enums\CibleDiffusion;
 use App\Enums\StatutSeance;
 use App\Enums\SujetDiffusion;
@@ -10,6 +11,8 @@ use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\PieceDiffusion;
 use App\Support\DestinatairesDiffusion;
+use App\Support\Telephone;
+use App\Support\TexteSms;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -35,6 +38,8 @@ class DiffusionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'canal' => ['sometimes', Rule::enum(CanalDiffusion::class)],
+            'texte_sms' => ['nullable', 'string', 'max:'.TexteSms::LONGUEUR_MAX],
             'objet' => ['nullable', 'string', 'max:150'],
             'contenu' => ['nullable', 'string', 'max:50000'],
             'sujet' => ['required', Rule::enum(SujetDiffusion::class)],
@@ -89,11 +94,16 @@ class DiffusionRequest extends FormRequest
                 'doctorant' => $doctorants->contains((int) $valeur),
                 'membre' => $membres->contains((int) $valeur),
                 'adresse' => filter_var(trim($valeur), FILTER_VALIDATE_EMAIL) !== false,
+                'numero' => Telephone::mobile($valeur) !== null,
                 default => false,
             };
 
             if (! $valable) {
-                $validator->errors()->add('personnes', $type === 'adresse' ? "Adresse e-mail non valable : {$valeur}." : 'Une personne choisie n\'existe plus. Retirez-la de la liste.');
+                $validator->errors()->add('personnes', match ($type) {
+                    'adresse' => "Adresse e-mail non valable : {$valeur}.",
+                    'numero' => "Numéro non valable : {$valeur}. Un mobile malgache est attendu, par exemple 034 12 345 67.",
+                    default => 'Une personne choisie n\'existe plus. Retirez-la de la liste.',
+                });
 
                 return;
             }
@@ -106,6 +116,8 @@ class DiffusionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'canal.*' => 'Choisissez e-mail, SMS ou les deux.',
+            'texte_sms.max' => 'SMS trop long ('.TexteSms::LONGUEUR_MAX.' caractères au plus, soit trois SMS).',
             'objet.max' => 'Objet trop long (150 caractères au plus).',
             'contenu.max' => 'Message trop long.',
             'sujet.required' => 'Précisez ce que concerne l\'e-mail.',

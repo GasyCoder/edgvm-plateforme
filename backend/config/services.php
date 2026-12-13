@@ -46,6 +46,16 @@ return [
         'si_indisponible' => env('TURNSTILE_SI_INDISPONIBLE', 'accepter'),
     ],
 
+    /*
+    | SMS : « log » en local et dans les tests (rien n'est envoyé), « mapi » en production (https://mapi.mg).
+    | La clé (msk_...) reste dans le .env du serveur : elle permet de dépenser les SMS du compte.
+    */
+    'sms' => [
+        'pilote' => env('SMS_PILOTE', 'log'),
+        'cle' => env('MAPI_CLE'),
+        'url' => env('MAPI_URL', 'https://messaging.mapi.mg/api'),
+    ],
+
     'whatsapp' => [
         'pilote' => env('WHATSAPP_PILOTE', 'log'),
         'jeton' => env('WHATSAPP_JETON'),

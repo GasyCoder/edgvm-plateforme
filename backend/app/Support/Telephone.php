@@ -38,5 +38,23 @@ class Telephone
         return $chiffres;
     }
 
+    /**
+     * Mobile malgache au format E.164, le seul joignable par SMS ; null sinon.
+     */
+    public static function mobile(?string $numero): ?string
+    {
+        $numero = self::normaliser($numero);
+
+        return $numero !== null && preg_match('/^\+2613\d{8}$/', $numero) === 1 ? $numero : null;
+    }
+
+    /** « +261341234567 » devient « 0341234567 », la forme attendue par mAPI. */
+    public static function mobileLocal(?string $numero): ?string
+    {
+        $mobile = self::mobile($numero);
+
+        return $mobile === null ? null : '0'.substr($mobile, 4);
+    }
+
     public const FORMAT = '/^\+[1-9]\d{7,14}$/';
 }

@@ -36,5 +36,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="SMS_PILOTE" value="log" force="true"/>
+        <env name="MAPI_CLE" value="" force="true"/>
     </php>
 </phpunit>

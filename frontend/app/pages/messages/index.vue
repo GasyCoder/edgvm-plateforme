@@ -15,7 +15,7 @@ import type { Diffusion, Pagine, Ressource } from '~/types'
  * Cases à cocher pour supprimer plusieurs e-mails ; chaque ligne peut être ouverte, réutilisée ou supprimée.
  */
 definePageMeta({ roles: ['super_admin'] })
-useHead({ title: 'E-mails' })
+useHead({ title: 'E-mails et SMS' })
 
 const route = useRoute()
 const router = useRouter()
@@ -97,13 +97,13 @@ async function reutiliser(d: Diffusion) {
 
 <template>
   <div class="@container/page">
-    <EnTetePage icone="messages" titre="E-mails" description="Informations de l'École aux doctorants et aux membres des équipes d'accueil.">
+    <EnTetePage icone="messages" titre="E-mails et SMS" description="Informations de l'École aux doctorants et aux membres des équipes d'accueil.">
       <template #actions>
-        <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un e-mail</NuxtLink></Button>
+        <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un message</NuxtLink></Button>
       </template>
     </EnTetePage>
 
-    <AppSegments v-model="onglet" :options="onglets" libelle="E-mails" class="sans-barre mb-5 overflow-x-auto overflow-y-hidden" />
+    <AppSegments v-model="onglet" :options="onglets" libelle="Messages" class="sans-barre mb-5 overflow-x-auto overflow-y-hidden" />
 
     <div class="carte-app overflow-hidden" :class="status === 'pending' && data ? 'opacity-60' : ''">
       <!-- Recherche, remplacée par les actions quand des e-mails sont cochés -->
@@ -115,7 +115,7 @@ async function reutiliser(d: Diffusion) {
         </template>
         <div v-else class="relative w-full @2xl/page:max-w-sm">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <Input v-model="recherche" type="search" placeholder="Objet de l'e-mail" class="pl-9" aria-label="Rechercher un e-mail" />
+          <Input v-model="recherche" type="search" placeholder="Objet ou texte du SMS" class="pl-9" aria-label="Rechercher un e-mail" />
         </div>
       </div>
 
@@ -123,7 +123,7 @@ async function reutiliser(d: Diffusion) {
         <div class="bandeau-app flex items-center gap-3 px-4">
           <Checkbox :model-value="etatEntete" aria-label="Tout sélectionner sur cette page" @update:model-value="coche => basculer(diffusions.map(d => d.id), coche)" />
           <span class="@3xl/page:grid @3xl/page:flex-1 @3xl/page:grid-cols-[minmax(0,1fr)_14rem_9rem] @3xl/page:gap-6">
-            <span>E-mail</span>
+            <span>Message</span>
             <span class="max-@3xl/page:hidden">Destinataires</span>
             <span class="max-@3xl/page:hidden text-end">{{ onglet === 'brouillons' ? 'Modifié' : 'Envoi' }}</span>
           </span>
@@ -135,12 +135,13 @@ async function reutiliser(d: Diffusion) {
             <NuxtLink :to="lien(d)" class="grid min-w-0 flex-1 gap-2 @3xl/page:grid-cols-[minmax(0,1fr)_14rem_9rem] @3xl/page:items-center @3xl/page:gap-6">
               <div class="min-w-0">
                 <p class="flex items-center gap-2 text-[0.95rem] font-medium leading-snug text-slate-800">
-                  <span class="truncate">{{ d.objet || 'Sans objet' }}</span>
+                  <span class="truncate">{{ d.objet || (d.canal === 'sms' ? 'SMS' : 'Sans objet') }}</span>
                   <Paperclip v-if="d.pieces?.length" class="size-3.5 flex-none text-slate-400" :aria-label="`${d.pieces.length} pièce(s) jointe(s)`" />
                 </p>
                 <p v-if="d.extrait" class="mt-0.5 truncate text-[0.85rem] text-slate-500">{{ d.extrait }}</p>
                 <p class="mt-1.5 flex flex-wrap gap-1.5">
                   <span class="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800">{{ d.sujet_libelle }}</span>
+                  <span v-if="d.canal !== 'email'" class="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-slate-600">{{ d.canal_libelle }}</span>
                 </p>
               </div>
               <div class="text-[0.85rem] text-slate-600">
@@ -149,7 +150,7 @@ async function reutiliser(d: Diffusion) {
               </div>
               <div class="text-[0.85rem] @3xl/page:text-end">
                 <template v-if="d.statut === 'envoyee' && d.suivi">
-                  <p class="text-slate-700"><span class="font-medium tabular-nums">{{ d.suivi.envoyes }}</span> / {{ d.suivi.total }} envoyés</p>
+                  <p class="text-slate-700"><span class="font-medium tabular-nums">{{ d.suivi.envoyes }}</span> / {{ d.suivi.envois }} envoyés</p>
                   <p v-if="d.suivi.echecs" class="text-destructive">{{ d.suivi.echecs }} échec{{ d.suivi.echecs > 1 ? 's' : '' }}</p>
                   <p class="text-slate-500">{{ formaterDate(d.envoyee_le) }}</p>
                 </template>
@@ -181,7 +182,7 @@ async function reutiliser(d: Diffusion) {
           class="border-none"
         />
         <div v-if="!terme" class="-mt-6 flex justify-center pb-4">
-          <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un e-mail</NuxtLink></Button>
+          <Button as-child><NuxtLink to="/messages/ecrire"><PenLine /> Écrire un message</NuxtLink></Button>
         </div>
       </div>
 

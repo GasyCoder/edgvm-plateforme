@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\CanalDiffusion;
 use App\Enums\CibleDiffusion;
 use App\Enums\StatutDiffusion;
 use App\Enums\StatutEnvoi;
 use App\Enums\SujetDiffusion;
 use App\Support\Courriel;
+use App\Support\Sms;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,13 +17,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * E-mail écrit par l'École pour les doctorants, les membres d'équipe ou les deux : d'abord un brouillon, puis envoyé
+ * Message (e-mail, SMS ou les deux) écrit par l'École pour les doctorants, les membres d'équipe ou les deux : d'abord un brouillon, puis envoyé
  * une seule fois (il ne se modifie plus, l'historique est gardé).
  */
 #[Table('diffusions')]
-#[Fillable(['objet', 'contenu', 'sujet', 'seance_id', 'cible', 'equipe_accueil_id', 'niveau', 'personnes', 'statut', 'cree_par', 'envoyee_le'])]
+#[Fillable(['canal', 'objet', 'contenu', 'texte_sms', 'sujet', 'seance_id', 'cible', 'equipe_accueil_id', 'niveau', 'personnes', 'statut', 'cree_par', 'envoyee_le'])]
 class Diffusion extends Model
 {
+    /** @var array<string, string> */
+    protected $attributes = ['canal' => 'email'];
+
     protected static function booted(): void
     {
         /* Un par un : chaque pièce efface son fichier */
@@ -34,6 +39,7 @@ class Diffusion extends Model
     protected function casts(): array
     {
         return [
+            'canal' => CanalDiffusion::class,
             'sujet' => SujetDiffusion::class,
             'cible' => CibleDiffusion::class,
             'statut' => StatutDiffusion::class,
@@ -91,8 +97,12 @@ class Diffusion extends Model
     {
         return [
             'destinataires',
+            'destinataires as emails_count' => fn (Builder $d) => $d->whereNotNull('statut'),
             'destinataires as envoyes_count' => fn (Builder $d) => $d->where('statut', StatutEnvoi::Envoye->value),
             'destinataires as echecs_count' => fn (Builder $d) => $d->where('statut', StatutEnvoi::Echec->value),
+            'destinataires as sms_count' => fn (Builder $d) => $d->whereNotNull('statut_sms'),
+            'destinataires as sms_envoyes_count' => fn (Builder $d) => $d->where('statut_sms', StatutEnvoi::Envoye->value),
+            'destinataires as sms_echecs_count' => fn (Builder $d) => $d->where('statut_sms', StatutEnvoi::Echec->value),
         ];
     }
 
@@ -115,8 +125,10 @@ class Diffusion extends Model
     public function manques(): array
     {
         return array_filter([
-            'objet' => blank($this->objet) ? 'Indiquez l\'objet de l\'e-mail.' : null,
-            'contenu' => $this->texte() === '' ? 'Écrivez le message.' : null,
+            'canal' => $this->canal->parSms() && ! Sms::disponible() ? 'Les SMS ne sont pas encore configurés : voyez Paramètres, SMS.' : null,
+            'texte_sms' => $this->canal->parSms() && blank(trim((string) $this->texte_sms)) ? 'Écrivez le texte du SMS.' : null,
+            'objet' => $this->canal->parEmail() && blank($this->objet) ? 'Indiquez l\'objet de l\'e-mail.' : null,
+            'contenu' => $this->canal->parEmail() && $this->texte() === '' ? 'Écrivez le message.' : null,
             'seance_id' => $this->sujet === SujetDiffusion::Seance && $this->seance_id === null ? 'Choisissez la séance concernée.' : null,
             'personnes' => $this->cible === CibleDiffusion::Personnes && blank($this->personnes) ? 'Ajoutez au moins une personne.' : null,
         ]);

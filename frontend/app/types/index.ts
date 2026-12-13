@@ -634,14 +634,17 @@ export type AvisProjet = 'valide' | 'non_valide' | 'valide_sous_reserve'
 export type SujetDiffusion = 'information' | 'inscription' | 'paiement' | 'seance' | 'evaluation' | 'these' | 'acte' | 'document'
 export type CibleDiffusion = 'doctorants' | 'membres' | 'tous' | 'personnes'
 
-/** Destinataire choisi un à un (« doctorant:12 », « membre:5 », « adresse:nom@exemple.mg ») */
+/** Destinataire choisi un à un (« doctorant:12 », « membre:5 », « adresse:nom@exemple.mg », « numero:+261341234567 ») */
 export interface PersonneChoisie {
   cle: string
-  type: 'doctorant' | 'candidat' | 'membre' | 'adresse'
+  type: 'doctorant' | 'candidat' | 'membre' | 'adresse' | 'numero'
   nom: string
   email: string
+  /** Mobile malgache, ou vide : pas de SMS possible */
+  telephone: string
   detail: string | null
 }
+export type CanalDiffusion = 'email' | 'sms' | 'les_deux'
 export type StatutEnvoi = 'en_attente' | 'envoye' | 'echec'
 
 export interface PieceDiffusion {
@@ -656,6 +659,9 @@ export interface PieceDiffusion {
 /** E-mail de l'École : le message pour qui l'a reçu, réglages et suivi pour l'administration */
 export interface Diffusion {
   id: number
+  canal: CanalDiffusion
+  canal_libelle?: string
+  texte_sms: string | null
   objet: string | null
   contenu: string | null
   sujet: SujetDiffusion
@@ -674,15 +680,29 @@ export interface Diffusion {
   personnes?: PersonneChoisie[]
   auteur?: string | null
   modifiee_le?: string | null
-  suivi?: { total: number, envoyes: number, echecs: number }
-  destinataires?: { id: number, type: PersonneChoisie['type'], nom: string, email: string, statut: StatutEnvoi, statut_libelle: string, erreur: string | null, envoye_le: string | null }[]
+  /** Personnes (total) et envois : une personne peut recevoir l'e-mail et le SMS */
+  suivi?: { total: number, envois: number, envoyes: number, echecs: number, email: SuiviCanal | null, sms: SuiviCanal | null }
+  destinataires?: { id: number, type: PersonneChoisie['type'], nom: string, email: string | null, telephone: string | null, statut: StatutEnvoi | null, erreur: string | null, envoye_le: string | null, statut_sms: StatutEnvoi | null, erreur_sms: string | null, sms_envoye_le: string | null }[]
+}
+
+export interface SuiviCanal { total: number, envoyes: number, echecs: number }
+
+/** Compte SMS de l'École (Paramètres > SMS) ; la clé n'arrive jamais à l'interface */
+export interface EtatSms {
+  disponible: boolean
+  simulation: boolean
+  solde: number | null
+  automatiques: Record<string, { libelle: string, aide: string, actif: boolean }>
 }
 
 export interface CompteDestinataires {
   doctorants: number
   membres: number
   total: number
+  emails: number
+  sms: number
   sans_adresse: { doctorants: number, membres: number }
+  sans_numero: { doctorants: number, membres: number }
 }
 
 /** Une soutenance dans la fenêtre « Avis de soutenance » : ce qui manque empêche de générer l'avis */

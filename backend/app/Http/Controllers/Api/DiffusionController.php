@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\CanalDiffusion;
 use App\Enums\CibleDiffusion;
 use App\Enums\StatutDiffusion;
 use App\Enums\StatutEnvoi;
@@ -10,16 +11,21 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\DiffusionRequest;
 use App\Http\Resources\DiffusionResource;
 use App\Jobs\EnvoyerDiffusion;
+use App\Jobs\EnvoyerSmsDiffusion;
 use App\Models\Diffusion;
 use App\Models\Doctorant;
 use App\Models\Passage;
 use App\Models\PieceDiffusion;
 use App\Models\Seance;
 use App\Models\User;
+use App\Notifications\Canaux\Contrats\EnvoiSms;
+use App\Notifications\Canaux\SmsImpossible;
 use App\Notifications\InformationEcole;
 use App\Support\DestinatairesDiffusion;
 use App\Support\JournalSecurite;
 use App\Support\NettoyeurHtml;
+use App\Support\Telephone;
+use App\Support\TexteSms;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -35,7 +41,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * E-mails de l'École aux doctorants et aux membres d'équipe : brouillon, essai, envoi étalé, suivi par personne.
+ * Messages de l'École (e-mail, SMS ou les deux) aux doctorants et aux membres d'équipe : brouillon, essai, envoi étalé, suivi par personne.
  */
 class DiffusionController extends Controller
 {
@@ -47,7 +53,7 @@ class DiffusionController extends Controller
 
         return DiffusionResource::collection(Diffusion::query()
             ->where('statut', $statut->value)
-            ->when($recherche !== '', fn ($q) => $q->where('objet', 'like', "%{$recherche}%"))
+            ->when($recherche !== '', fn ($q) => $q->where(fn ($w) => $w->where('objet', 'like', "%{$recherche}%")->orWhere('texte_sms', 'like', "%{$recherche}%")))
             ->withCount(Diffusion::suivi())
             ->with(['pieces', 'equipeAccueil', 'auteur'])
             ->orderByDesc($statut === StatutDiffusion::Brouillon ? 'updated_at' : 'envoyee_le')->orderByDesc('id')
@@ -66,6 +72,7 @@ class DiffusionController extends Controller
         $this->authorize('create', Diffusion::class);
         $choix = $request->validate([
             'cible' => ['required', Rule::enum(CibleDiffusion::class)],
+            'canal' => ['nullable', Rule::enum(CanalDiffusion::class)],
             'equipe_accueil_id' => ['nullable', 'integer'],
             'niveau' => ['nullable', Rule::in(['D1', 'D2', 'D3', 'derogation'])],
         ]);
@@ -74,6 +81,7 @@ class DiffusionController extends Controller
             CibleDiffusion::from($choix['cible']),
             isset($choix['equipe_accueil_id']) ? (int) $choix['equipe_accueil_id'] : null,
             $choix['niveau'] ?? null,
+            canal: CanalDiffusion::from($choix['canal'] ?? 'email'),
         ))->compteurs()]);
     }
 
@@ -92,16 +100,16 @@ class DiffusionController extends Controller
         } elseif ($request->filled('membres')) {
             $cles = collect(explode(',', $request->string('membres')->toString()))->map(fn (string $id) => (int) $id)->filter()->unique()
                 ->take(DestinatairesDiffusion::CHOISIES_MAX)->map(fn (int $id) => "membre:{$id}")->values()->all();
-            $trouvees = DestinatairesDiffusion::choisies($cles)->filter(fn (array $p): bool => $p['email'] !== '')->values();
+            $trouvees = DestinatairesDiffusion::choisies($cles)->filter(DestinatairesDiffusion::joignable(...))->values();
         } elseif ($request->filled('doctorant')) {
             $id = Doctorant::query()->where('uuid', $request->string('doctorant')->toString())->value('id');
-            $trouvees = DestinatairesDiffusion::choisies($id ? ["doctorant:{$id}"] : [])->filter(fn (array $p): bool => $p['email'] !== '');
+            $trouvees = DestinatairesDiffusion::choisies($id ? ["doctorant:{$id}"] : [])->filter(DestinatairesDiffusion::joignable(...));
         } else {
             $trouvees = mb_strlen($texte) < 2 ? collect() : DestinatairesDiffusion::rechercher(mb_substr($texte, 0, 100));
         }
 
         return response()->json(['data' => $trouvees
-            ->map(fn (array $personne): array => array_intersect_key($personne, array_flip(['cle', 'type', 'nom', 'email', 'detail'])))->values()]);
+            ->map(fn (array $personne): array => array_intersect_key($personne, array_flip(['cle', 'type', 'nom', 'email', 'telephone', 'detail'])))->values()]);
     }
 
     /**
@@ -122,7 +130,7 @@ class DiffusionController extends Controller
             ->concat($qui === 'doctorants' ? [] : $passages->flatMap(fn (Passage $passage) => $passage->intervenants->map(fn ($membre) => "membre:{$membre->id}")))
             ->unique()->take(DestinatairesDiffusion::CHOISIES_MAX)->values()->all();
 
-        return DestinatairesDiffusion::choisies($cles)->filter(fn (array $p): bool => $p['email'] !== '')->values();
+        return DestinatairesDiffusion::choisies($cles)->filter(DestinatairesDiffusion::joignable(...))->values();
     }
 
     public function show(Request $request, Diffusion $diffusion): DiffusionResource
@@ -131,7 +139,7 @@ class DiffusionController extends Controller
 
         if ($request->user()->estSuperAdmin()) {
             $diffusion->load(['equipeAccueil', 'auteur', 'destinataires' => fn ($q) => $q
-                ->orderByRaw("CASE statut WHEN 'echec' THEN 0 WHEN 'en_attente' THEN 1 ELSE 2 END")->orderBy('nom')]);
+                ->orderByRaw("CASE WHEN statut = 'echec' OR statut_sms = 'echec' THEN 0 WHEN statut = 'en_attente' OR statut_sms = 'en_attente' THEN 1 ELSE 2 END")->orderBy('nom')]);
             $diffusion->loadCount(Diffusion::suivi());
         }
 
@@ -208,21 +216,33 @@ class DiffusionController extends Controller
     }
 
     /**
-     * Envoie l'e-mail, tel qu'il sera reçu, à la seule personne connectée.
+     * Envoie le message, tel qu'il sera reçu, à la seule personne connectée.
      */
     public function essai(Request $request, Diffusion $diffusion): JsonResponse
     {
         $this->authorize('update', $diffusion);
         $this->verifierComplet($diffusion);
 
+        $moi = $request->user();
+        $numero = $diffusion->canal->parSms()
+            ? Telephone::mobile($moi->telephone) ?? throw ValidationException::withMessages(['texte_sms' => 'Ajoutez votre numéro de mobile dans « Mon compte » pour recevoir l\'essai.'])
+            : null;
+
         try {
-            Notification::route('mail', $request->user()->email)->notifyNow(new InformationEcole($diffusion, $request->user()->name, avecBouton: true, essai: true));
+            if ($numero !== null) {
+                app(EnvoiSms::class)->envoyer($numero, TexteSms::preparer((string) $diffusion->texte_sms));
+            }
+            if ($diffusion->canal->parEmail()) {
+                Notification::route('mail', $moi->email)->notifyNow(new InformationEcole($diffusion, $moi->name, avecBouton: true, essai: true));
+            }
+        } catch (SmsImpossible $exception) {
+            abort(503, $exception->getMessage());
         } catch (Throwable $exception) {
             report($exception);
             abort(503, 'L\'essai n\'a pas pu partir. Réessayez dans quelques minutes.');
         }
 
-        return response()->json(['message' => 'Essai envoyé à '.$request->user()->email.'.']);
+        return response()->json(['message' => 'Essai envoyé à '.implode(' et ', array_filter([$diffusion->canal->parEmail() ? $moi->email : null, $numero])).'.']);
     }
 
     /**
@@ -239,23 +259,30 @@ class DiffusionController extends Controller
 
             $personnes = DestinatairesDiffusion::pour($diffusion)->liste();
             if ($personnes->isEmpty()) {
-                throw ValidationException::withMessages(['cible' => 'Personne à prévenir : aucune adresse e-mail pour ce choix.']);
+                throw ValidationException::withMessages(['cible' => 'Personne à prévenir : '.($diffusion->canal->parEmail() ? 'aucune adresse e-mail' : 'aucun numéro de mobile').' pour ce choix.']);
             }
+            $this->verifierSolde($diffusion, $personnes->whereNotNull('telephone')->count());
 
-            $diffusion->destinataires()->createMany($personnes->map(fn (array $personne): array => [...$personne, 'statut' => StatutEnvoi::EnAttente])->all());
+            $diffusion->destinataires()->createMany($personnes->map(fn (array $personne): array => [
+                ...$personne,
+                'statut' => $personne['email'] === null ? null : StatutEnvoi::EnAttente,
+                'statut_sms' => $personne['telephone'] === null ? null : StatutEnvoi::EnAttente,
+            ])->all());
             $diffusion->update(['statut' => StatutDiffusion::Envoyee, 'envoyee_le' => now()]);
 
             Notification::sendNow(User::query()->whereKey($personnes->pluck('user_id')->filter())->get(), new InformationEcole($diffusion));
-            EnvoyerDiffusion::etaler($diffusion->destinataires()->orderBy('id')->pluck('id'));
+            EnvoyerDiffusion::etaler($diffusion->destinataires()->whereNotNull('email')->orderBy('id')->pluck('id'));
+            EnvoyerSmsDiffusion::etaler($diffusion->destinataires()->whereNotNull('telephone')->orderBy('id')->pluck('id'));
 
             return $personnes->count();
         });
 
         JournalSecurite::noter('diffusion.envoyee', ['diffusion' => $diffusion->id, 'destinataires' => $nombre]);
-        $duree = (int) ceil($nombre * EnvoyerDiffusion::INTERVALLE_SECONDES / 60);
+        $diffusion->refresh()->loadCount(Diffusion::suivi());
+        $duree = (int) ceil(max($diffusion->emails_count * EnvoyerDiffusion::INTERVALLE_SECONDES, $diffusion->sms_count * EnvoyerSmsDiffusion::INTERVALLE_SECONDES) / 60);
 
         return response()->json([
-            'data' => new DiffusionResource($diffusion->refresh()->loadCount(Diffusion::suivi())),
+            'data' => new DiffusionResource($diffusion),
             'message' => $nombre > 1 ? "Envoi lancé à {$nombre} personnes, terminé dans environ {$duree} min." : 'Envoi lancé à une personne.',
         ]);
     }
@@ -272,7 +299,12 @@ class DiffusionController extends Controller
             $diffusion->destinataires()->whereKey($echecs)->update(['statut' => StatutEnvoi::EnAttente->value, 'erreur' => null]);
             EnvoyerDiffusion::etaler($echecs);
 
-            return $echecs->count();
+            $sms = $diffusion->destinataires()->where('statut_sms', StatutEnvoi::Echec->value)->lockForUpdate()->pluck('id');
+            $this->verifierSolde($diffusion, $sms->count());
+            $diffusion->destinataires()->whereKey($sms)->update(['statut_sms' => StatutEnvoi::EnAttente->value, 'erreur_sms' => null]);
+            EnvoyerSmsDiffusion::etaler($sms);
+
+            return $echecs->count() + $sms->count();
         });
         abort_if($nombre === 0, 409, 'Aucun envoi en échec.');
 
@@ -296,11 +328,12 @@ class DiffusionController extends Controller
 
     private function enregistrer(DiffusionRequest $request, Diffusion $diffusion): Diffusion
     {
-        $champs = $request->safe()->only(['objet', 'sujet', 'seance_id', 'cible', 'equipe_accueil_id', 'niveau']);
+        $champs = $request->safe()->only(['canal', 'objet', 'sujet', 'seance_id', 'cible', 'equipe_accueil_id', 'niveau']);
 
         $diffusion->fill([
             ...$champs,
             'objet' => trim((string) ($champs['objet'] ?? '')) ?: null,
+            'texte_sms' => trim((string) $request->validated('texte_sms')) ?: null,
             'contenu' => NettoyeurHtml::nettoyer((string) $request->validated('contenu'), liens: true),
             'seance_id' => $champs['sujet'] === SujetDiffusion::Seance->value ? ($champs['seance_id'] ?? null) : null,
             'equipe_accueil_id' => $champs['equipe_accueil_id'] ?? null,
@@ -323,6 +356,23 @@ class DiffusionController extends Controller
         }
 
         return $diffusion->load(['pieces', 'seance'])->loadCount(Diffusion::suivi());
+    }
+
+    /**
+     * Assez de SMS sur le compte pour tout le monde : sinon rien ne part, plutôt que de s'arrêter au milieu.
+     */
+    private function verifierSolde(Diffusion $diffusion, int $personnes): void
+    {
+        if ($personnes === 0) {
+            return;
+        }
+
+        $necessaires = $personnes * TexteSms::nombre(TexteSms::preparer((string) $diffusion->texte_sms));
+        $solde = app(EnvoiSms::class)->solde();
+
+        if ($solde !== null && $solde < $necessaires) {
+            throw ValidationException::withMessages(['texte_sms' => "Solde insuffisant : il faut {$necessaires} SMS, il en reste {$solde}. Rechargez votre compte mAPI."]);
+        }
     }
 
     private function verifierComplet(Diffusion $diffusion): void

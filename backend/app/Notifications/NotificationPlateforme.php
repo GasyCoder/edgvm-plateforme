@@ -3,8 +3,11 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Notifications\Canaux\CanalSms;
 use App\Support\Courriel;
+use App\Support\Sms;
 use App\Support\TableauCourriel;
+use App\Support\Telephone;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,7 +16,7 @@ use Illuminate\Support\HtmlString;
 
 /**
  * Base des notifications de la plateforme : la cloche (base de données) est remplie tout de suite,
- * l'e-mail part par la file d'attente.
+ * l'e-mail part par la file d'attente, comme le SMS si l'École l'a activé.
  */
 abstract class NotificationPlateforme extends Notification implements ShouldQueue
 {
@@ -71,11 +74,31 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
     }
 
     /**
+     * SMS automatique de cette notification (clé de `Sms::AUTOMATIQUES`), envoyé si l'École l'a activé.
+     */
+    protected function cleSms(): ?string
+    {
+        return null;
+    }
+
+    /** Texte du SMS : court, sans montant ni lien. */
+    public function toSms(User $notifiable): ?string
+    {
+        return null;
+    }
+
+    /**
      * @return array<int, string>
      */
     public function via(User $notifiable): array
     {
-        return $this->parEmail && $notifiable->recoitCourriels() ? ['database', 'mail'] : ['database'];
+        $sms = $this->cleSms() !== null && $notifiable->recoitCourriels() && Telephone::mobile($notifiable->telephone) !== null && Sms::automatique($this->cleSms());
+
+        return [
+            'database',
+            ...$this->parEmail && $notifiable->recoitCourriels() ? ['mail'] : [],
+            ...$sms ? [CanalSms::class] : [],
+        ];
     }
 
     /**
