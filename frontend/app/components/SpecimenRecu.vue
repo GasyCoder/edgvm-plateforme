@@ -4,13 +4,14 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 
 /** Exemple de reçu de banque annoté : où trouver le numéro, la référence, le montant, la date et le nom du payeur. */
 defineOptions({ inheritAttrs: false })
-withDefaults(defineProps<{ titre?: string }>(), { titre: 'Où trouver ces informations ?' })
+withDefaults(defineProps<{ titre?: string, /** Simple lien, sans la vignette */ lien?: boolean }>(), { titre: 'Où trouver ces informations ?' })
 </script>
 
 <template>
   <Dialog>
     <DialogTrigger as-child>
-      <button type="button" v-bind="$attrs" class="flex w-full items-center gap-3.5 rounded-xl border border-gray-300 p-2.5 text-start outline-none transition-colors hover:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-500">
+      <button v-if="lien" type="button" v-bind="$attrs" class="inline-flex items-center gap-1.5 rounded text-sm font-medium text-brand-700 underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-brand-500"><ZoomIn class="size-4 flex-none" aria-hidden="true" /> {{ titre }}</button>
+      <button v-else type="button" v-bind="$attrs" class="flex w-full items-center gap-3.5 rounded-xl border border-gray-300 p-2.5 text-start outline-none transition-colors hover:border-brand-400 focus-visible:ring-2 focus-visible:ring-brand-500">
         <img src="/images/specimen-recu-ariary.webp" alt="" width="1200" height="900" loading="lazy" class="h-auto w-24 flex-none rounded border border-gray-200 sm:w-28">
         <span class="min-w-0 flex-1">
           <span class="block text-sm font-medium text-slate-800">{{ titre }}</span>

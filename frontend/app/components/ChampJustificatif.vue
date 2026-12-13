@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
  * La photo est allégée avant l'envoi et un aperçu permet de vérifier qu'elle est lisible.
  */
 const fichier = defineModel<File | null>({ default: null })
-defineProps<{ erreur?: string, aide?: string }>()
+defineProps<{ erreur?: string, aide?: string, /** Grande zone à cliquer, où le fichier peut aussi être déposé */ zone?: boolean }>()
 
 const tactile = useMediaQuery('(pointer: coarse)')
 const preparation = ref(false)
@@ -22,11 +22,21 @@ watch(fichier, (nouveau) => {
 }, { immediate: true })
 onBeforeUnmount(() => { if (apercu.value) URL.revokeObjectURL(apercu.value) })
 
-async function choisir(evenement: Event) {
+function choisir(evenement: Event) {
   const champ = evenement.target as HTMLInputElement
   const choisi = champ.files?.[0]
   champ.value = ''
-  if (!choisi) return
+  return retenir(choisi)
+}
+
+const survol = ref(false)
+function deposer(evenement: DragEvent) {
+  survol.value = false
+  return retenir(evenement.dataTransfer?.files[0])
+}
+
+async function retenir(choisi?: File) {
+  if (!choisi || preparation.value) return
   preparation.value = true
   fichier.value = await alleger(choisi)
   preparation.value = false
@@ -47,6 +57,24 @@ async function choisir(evenement: Event) {
       <Button type="button" variant="ghost" size="icon-sm" class="text-slate-400 hover:text-destructive" aria-label="Retirer le reçu de versement" @click="fichier = null"><X /></Button>
     </div>
 
+    <button
+      v-else-if="zone && !tactile"
+      type="button"
+      class="flex w-full items-center gap-3.5 rounded-xl border border-dashed px-4 py-4 text-start outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500"
+      :class="survol ? 'border-brand-600 bg-brand-50' : erreur ? 'border-destructive hover:bg-gray-50' : 'border-gray-400 hover:border-brand-500 hover:bg-gray-50'"
+      :disabled="preparation"
+      @click="parcourir?.click()"
+      @dragover.prevent="survol = true"
+      @dragleave="survol = false"
+      @drop.prevent="deposer"
+    >
+      <Loader2 v-if="preparation" class="size-6 flex-none animate-spin text-slate-500" /><Paperclip v-else class="size-6 flex-none text-slate-500" aria-hidden="true" />
+      <span class="min-w-0">
+        <span class="block text-sm font-medium text-slate-800">Joindre la photo ou le scan</span>
+        <span class="mt-0.5 block text-xs text-slate-500">Cliquez, ou déposez le fichier ici. {{ aide }}</span>
+      </span>
+    </button>
+
     <div v-else class="flex flex-wrap gap-2">
       <Button v-if="tactile" type="button" variant="outline" :disabled="preparation" @click="photo?.click()">
         <Loader2 v-if="preparation" class="animate-spin" /><Camera v-else /> Prendre une photo
@@ -58,6 +86,6 @@ async function choisir(evenement: Event) {
     <input ref="photo" type="file" accept="image/*" capture="environment" class="hidden" @change="choisir">
     <input ref="parcourir" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" class="hidden" @change="choisir">
     <p v-if="erreur" class="text-sm text-destructive">{{ erreur }}</p>
-    <p v-else-if="!fichier" class="text-xs text-slate-400">{{ aide ?? 'Photo du bordereau ou reçu de virement remis par le doctorant (JPG, PNG ou PDF).' }}</p>
+    <p v-else-if="!fichier && (!zone || tactile)" class="text-xs text-slate-400">{{ aide ?? 'Photo du bordereau ou reçu de virement remis par le doctorant (JPG, PNG ou PDF).' }}</p>
   </div>
 </template>

@@ -40,7 +40,7 @@ function touche(evenement: KeyboardEvent) {
       ]"
       @click="modele = option.valeur"
     >
-      <component :is="option.icone" v-if="option.icone" class="shrink-0" :class="boutons ? 'size-4' : 'size-[1.15rem]'" :stroke-width="1.9" aria-hidden="true" />
+      <component :is="option.icone" v-if="option.icone" class="shrink-0" :class="boutons ? 'size-4 max-[379px]:hidden' : 'size-[1.15rem]'" :stroke-width="1.9" aria-hidden="true" />
       {{ option.libelle }}
     </button>
   </div>

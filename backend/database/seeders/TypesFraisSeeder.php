@@ -14,7 +14,7 @@ class TypesFraisSeeder extends Seeder
     public function run(): void
     {
         $frais = [
-            ['code' => 'droits-inscription', 'libelle' => "Droits d'inscription", 'description' => 'Appliqués à chaque inscription annuelle, selon le niveau.', 'montant' => 1500000, 'montants_niveaux' => ['D1' => 1500000, 'D2' => 1500000, 'D3' => 1500000, 'derogation' => 1500000], 'obligatoire' => true, 'echeance' => 'fin_annee', 'ordre' => 1],
+            ['code' => 'droits-inscription', 'libelle' => "Droits d'inscription", 'description' => "Inscription ou réinscription pour l'année universitaire.", 'montant' => 1500000, 'montants_niveaux' => ['D1' => 1500000, 'D2' => 1500000, 'D3' => 1500000, 'derogation' => 1500000], 'obligatoire' => true, 'echeance' => 'fin_annee', 'ordre' => 1],
             ['code' => 'tee-shirt', 'libelle' => 'Tee-shirt', 'description' => "Tee-shirt de l'École doctorale.", 'montant' => 0, 'ordre' => 2],
             ['code' => 'cotisation-sociale', 'libelle' => 'Cotisation sociale', 'description' => 'Caisse sociale des doctorants.', 'montant' => 0, 'ordre' => 3],
             ['code' => 'frais-communication', 'libelle' => 'Frais de communication', 'description' => 'Communication et diffusion des travaux.', 'montant' => 0, 'ordre' => 4],
