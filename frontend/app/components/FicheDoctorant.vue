@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, FileUp, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, Trash2, TriangleAlert } from '@lucide/vue'
+import { CalendarPlus, FileUp, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -7,14 +7,12 @@ import type { Doctorant, Inscription, Ressource } from '~/types'
 
 /**
  * Dossier complet d'un doctorant, pour l'administration et les membres d'équipe (l'API ne renvoie que ce qui est permis).
- * Le doctorant voit le sien dans DoctorantDossier.
+ * Le doctorant voit le sien dans DoctorantDossier ; un candidat a sa propre vue (FicheCandidat).
  */
 const props = defineProps<{ id: string }>()
 
 const api = useApi()
 const { estSuperAdmin } = useAuth()
-/* Un candidat jamais admis peut être supprimé ; retour à la liste des candidats ensuite */
-const suppression = ref(false)
 const { data: doctorant, status, refresh, error } = useDonnees(
   () => `doctorant-${props.id}`,
   () => api<Ressource<Doctorant>>(`/api/doctorants/${props.id}`).then(r => r.data),
@@ -107,6 +105,8 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
   <EtatVide v-else-if="error" :icone="TriangleAlert" titre="Dossier inaccessible" :texte="messageErreur(error, 'Ce dossier est introuvable.')" />
 
+  <FicheCandidat v-else-if="doctorant?.est_candidat" :doctorant="doctorant" @change="refresh()" />
+
   <div v-else-if="doctorant" class="grid gap-6">
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex min-w-0 items-center gap-4">
@@ -117,7 +117,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>{{ doctorant.matricule }}</span>
             <BadgeStatut :statut="doctorant.statut" :libelle="doctorant.statut_libelle" />
-            <BadgeNiveau v-if="!doctorant.est_candidat" :inscription="doctorant.inscription_courante" />
+            <BadgeNiveau :inscription="doctorant.inscription_courante" />
             <span v-if="doctorant.est_boursier" class="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><GraduationCap class="size-3.5" aria-hidden="true" />Boursier</span>
             <BadgePaiement v-if="doctorant.paiement && doctorant.paiement.statut !== 'rien_a_payer'" :statut="doctorant.paiement.statut" :libelle="doctorant.paiement.statut_libelle" />
           </div>
@@ -127,15 +127,14 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
         <Button variant="outline" as-child>
           <NuxtLink :to="cheminDossier(doctorant, '/modifier')"><Pencil /> Modifier</NuxtLink>
         </Button>
-        <Button v-if="!doctorant.est_candidat" variant="outline" @click="actes?.ouvrir()"><Stamp /> Délivrer un acte</Button>
-        <Button v-if="doctorant.url_carte && !doctorant.est_candidat" variant="outline" as-child :title="doctorant.photo_url ? undefined : 'Sans photo : ajoutez-la depuis « Modifier »'">
+        <Button variant="outline" @click="actes?.ouvrir()"><Stamp /> Délivrer un acte</Button>
+        <Button v-if="doctorant.url_carte" variant="outline" as-child :title="doctorant.photo_url ? undefined : 'Sans photo : ajoutez-la depuis « Modifier »'">
           <a :href="doctorant.url_carte" target="_blank" rel="noopener"><IdCard /> Carte de doctorat</a>
         </Button>
-        <Button v-if="!doctorant.est_candidat" @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
+        <Button @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
         <Button v-if="estSuperAdmin && doctorant.email" variant="outline" as-child>
           <NuxtLink :to="{ path: '/messages/ecrire', query: { doctorant: doctorant.id } }"><Mail /> Envoyer un e-mail</NuxtLink>
         </Button>
-        <Button v-if="doctorant.est_candidat && estSuperAdmin" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer</Button>
       </div>
     </div>
 
@@ -151,10 +150,10 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
     <div class="grid gap-6 lg:grid-cols-3">
       <div class="grid content-start gap-6 lg:col-span-2">
-        <CarteCandidature v-if="doctorant.candidature && (doctorant.est_candidat || estSuperAdmin)" :doctorant="doctorant" @admis="refresh()" @change="refresh()" />
+        <CarteCandidature v-if="doctorant.candidature && estSuperAdmin" :doctorant="doctorant" @admis="refresh()" @change="refresh()" />
 
         <Card>
-          <CardHeader><CardTitle>{{ doctorant.est_candidat ? 'Projet de thèse' : 'Thèse' }}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>Thèse</CardTitle></CardHeader>
           <CardContent class="grid gap-3 text-sm">
             <div>
               <p class="text-muted-foreground">Équipe d'accueil</p>
@@ -181,7 +180,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           </CardContent>
         </Card>
 
-        <Card v-if="!doctorant.est_candidat">
+        <Card>
           <CardHeader class="flex flex-row items-center justify-between">
             <CardTitle>Inscriptions</CardTitle>
             <Button v-if="doctorant.peut.modifier" variant="ghost" size="sm" @click="ouvrirInscription()"><CalendarPlus /> Ajouter</Button>
@@ -222,15 +221,15 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           </CardContent>
         </Card>
 
-        <CartePaiements v-if="!doctorant.est_candidat && estSuperAdmin" :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
+        <CartePaiements v-if="estSuperAdmin" :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
 
         <PiecesJointes :doctorant-id="doctorant.id" :peut-ajouter="estSuperAdmin" />
       </div>
 
       <div class="grid content-start gap-6">
         <CarteThese v-if="doctorant.these && parcoursVisible" :doctorant="doctorant" @change="refresh()" />
-        <EvaluationsDoctorant v-if="!doctorant.est_candidat" :doctorant="doctorant" @enregistre="refresh()" />
-        <ActesDoctorant v-if="!doctorant.est_candidat" ref="actes" :doctorant="doctorant" />
+        <EvaluationsDoctorant :doctorant="doctorant" @enregistre="refresh()" />
+        <ActesDoctorant ref="actes" :doctorant="doctorant" />
 
         <Card>
           <CardHeader><CardTitle>Contact</CardTitle></CardHeader>
@@ -256,12 +255,11 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
           <CardHeader><CardTitle>Compte</CardTitle></CardHeader>
           <CardContent class="grid gap-3 text-sm">
             <p>
-              <template v-if="doctorant.est_candidat">Pas encore d'accès à la plateforme : le lien d'accès part à l'admission.</template>
-              <template v-else>{{ doctorant.compte.derniere_connexion_le ? `Dernière connexion : ${formaterDateHeure(doctorant.compte.derniere_connexion_le)}` : "Le doctorant ne s'est jamais connecté." }}</template>
+              {{ doctorant.compte.derniere_connexion_le ? `Dernière connexion : ${formaterDateHeure(doctorant.compte.derniere_connexion_le)}` : "Le doctorant ne s'est jamais connecté." }}
             </p>
             <p>Annuaire du site : {{ doctorant.visible_annuaire ? 'visible' : 'non visible' }}</p>
             <p v-if="doctorant.observation" class="rounded-md bg-muted p-3">{{ doctorant.observation }}</p>
-            <Button v-if="!doctorant.est_candidat" variant="outline" size="sm" :disabled="envoiLien" @click="renvoyerLien"><Send /> Renvoyer le lien d'accès</Button>
+            <Button variant="outline" size="sm" :disabled="envoiLien" @click="renvoyerLien"><Send /> Renvoyer le lien d'accès</Button>
           </CardContent>
         </Card>
       </div>
@@ -269,6 +267,5 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
     <DialogueDemandeDerogation v-if="doctorant.peut.modifier" v-model:open="dialogueDemande" :inscription="inscriptionDemande" @enregistre="refresh()" />
     <DialogueInscription v-if="doctorant.peut.modifier" v-model:open="dialogueInscription" :doctorant="doctorant" :inscription="inscriptionModifiee" @enregistree="refresh()" />
-    <DialogueSuppressionCandidats v-if="doctorant?.est_candidat && estSuperAdmin" v-model:open="suppression" :candidats="[{ id: doctorant.id, nom_complet: doctorant.nom_complet }]" @supprime="navigateTo('/candidats')" />
   </div>
 </template>
