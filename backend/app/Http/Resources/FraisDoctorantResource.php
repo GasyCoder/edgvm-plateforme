@@ -20,6 +20,7 @@ class FraisDoctorantResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'type_frais_id' => $this->type_frais_id,
             'libelle' => $this->libelle,
             'description' => $this->whenLoaded('typeFrais', fn () => $this->typeFrais?->description),
             'annee' => $this->whenLoaded('anneeUniversitaire', fn () => $this->anneeUniversitaire?->libelle),

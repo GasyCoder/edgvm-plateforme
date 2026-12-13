@@ -19,10 +19,24 @@ it('shows a doctoral student the fees the school chose to show', function (): vo
     TypeFrais::factory()->create(['libelle' => 'Tee-shirt', 'montant' => 50_000, 'ordre' => 1]);
     TypeFrais::factory()->create(['libelle' => 'Caché', 'montant' => 10_000, 'visible_doctorants' => false]);
     TypeFrais::factory()->create(['libelle' => 'Désactivé', 'montant' => 10_000, 'actif' => false]);
-    TypeFrais::factory()->create(['libelle' => 'Sans montant', 'montant' => 0]);
 
     expect(($this->tarifs)())->toHaveCount(1)
         ->and(($this->tarifs)()[0])->toMatchArray(['libelle' => 'Tee-shirt', 'montant' => 50_000, 'niveau' => null, 'montants_niveaux' => null]);
+});
+
+it('also gives the fees without an amount, in the order of the school, so that a receipt can name them', function (): void {
+    TypeFrais::factory()->create(['libelle' => 'Cotisation sociale', 'montant' => 0, 'ordre' => 2]);
+    TypeFrais::factory()->create(['libelle' => "Droits d'inscription", 'montant' => 700_000, 'ordre' => 1]);
+    TypeFrais::factory()->create(['libelle' => 'Caché', 'montant' => 0, 'ordre' => 3, 'visible_doctorants' => false]);
+
+    expect(array_column(($this->tarifs)(), 'montant', 'libelle'))->toBe(["Droits d'inscription" => 700_000, 'Cotisation sociale' => 0]);
+});
+
+it('links each fee of the file to its type', function (): void {
+    $type = TypeFrais::factory()->create(['montant' => 50_000]);
+    FraisDoctorant::factory()->for($this->doctorant)->create(['type_frais_id' => $type->id, 'annee_universitaire_id' => $this->annee->id]);
+
+    $this->actingAs($this->doctorant->user)->getJson(route('doctorants.finances', $this->doctorant))->assertOk()->assertJsonPath('data.frais.0.type_frais_id', $type->id);
 });
 
 it('gives the amount of the student level, with the other levels when they differ', function (): void {

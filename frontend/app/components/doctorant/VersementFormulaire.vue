@@ -32,8 +32,34 @@ const formulaire = reactive(vide())
 const impayes = computed(() => props.frais.filter(f => !f.annule_le && f.reste > 0).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')))
 /* Tarifs de l'École qui ne sont pas encore dans ses frais (tee-shirt...) : ils se cochent comme un frais */
 const propositions = computed(() => (props.tarifs ?? []).filter(t => !t.deja_applique))
-/* Ni frais ni tarif à cocher : seulement le nom du paiement à écrire */
-const rienAChoisir = computed(() => !impayes.value.length && !propositions.value.length)
+/**
+ * Les raisons à cocher, dans l'ordre de l'École (droits d'inscription d'abord) : pour chaque type, ses frais à payer, sinon son tarif,
+ * ou « Déjà payé » (non cochable) s'il est réglé cette année. Puis les frais ajoutés à la main ; « Autres » vient toujours en dernier.
+ */
+interface Raison { cle: string, libelle: string, detail?: string, montant?: number | null, frais?: number, tarif?: number, paye?: boolean }
+const raisons = computed<Raison[]>(() => {
+  const ligneFrais = (f: FraisDoctorant): Raison => ({ cle: `f${f.id}`, libelle: f.libelle, detail: [f.annee, f.description].filter(Boolean).join(', '), montant: f.reste, frais: f.id })
+  const types = props.tarifs ?? []
+  return [
+    ...types.flatMap((t): Raison[] => {
+      const dus = impayes.value.filter(f => f.type_frais_id === t.id).map(ligneFrais)
+      if (!t.deja_applique) return [...dus, { cle: `t${t.id}`, libelle: t.libelle, montant: t.montant, tarif: t.id }]
+      return dus.length ? dus : [{ cle: `t${t.id}`, libelle: t.libelle, paye: true }]
+    }),
+    ...impayes.value.filter(f => !types.some(t => t.id === f.type_frais_id)).map(ligneFrais),
+  ]
+})
+const estCochee = (r: Raison) => r.frais ? choisis.value.includes(r.frais) : !!r.tarif && tarifsChoisis.value.includes(r.tarif)
+function cocherRaison(r: Raison, coche: boolean | 'indeterminate') {
+  if (r.frais) choisis.value = cocher(choisis.value, r.frais, coche)
+  else if (r.tarif) tarifsChoisis.value = cocher(tarifsChoisis.value, r.tarif, coche)
+}
+async function cocherAutre(coche: boolean | 'indeterminate') {
+  autre.value = coche === true
+  if (!autre.value) return
+  await nextTick()
+  document.getElementById('versement-autre')?.focus()
+}
 const MODES = [
   { valeur: 'virement', libelle: 'Banque', icone: Building2 },
   { valeur: 'mobile_money', libelle: 'Mobile Money', icone: Smartphone },
@@ -51,11 +77,13 @@ function ouvrir(declaration?: DeclarationVersement) {
     : {})
   const dus = impayes.value.map(f => f.id)
   choisis.value = declaration ? declaration.frais.map(f => f.id).filter(id => dus.includes(id)) : dus.slice(0, 1)
-  /* Motif d'un envoi refusé : les tarifs reconnus sont recochés, le reste revient dans « Autre paiement » */
+  /* Motif d'un envoi refusé : les tarifs reconnus sont recochés, le reste revient dans « Autres » */
   const motif = lireMotif(declaration?.autre_motif, propositions.value)
   tarifsChoisis.value = motif.reconnus.map(t => t.id)
+  /* Rien à payer dans son dossier : le frais obligatoire qui n'y est pas encore (droits d'inscription) est proposé */
+  if (!declaration && !dus.length) tarifsChoisis.value = propositions.value.filter(t => t.obligatoire).slice(0, 1).map(t => t.id)
   formulaire.autre_motif = motif.autre
-  autre.value = rienAChoisir.value || !!formulaire.autre_motif
+  autre.value = !!formulaire.autre_motif
   avecMessage.value = !!formulaire.message
   ouvert.value = true
 }
@@ -81,6 +109,11 @@ watch(justificatif, () => oublier('justificatif'))
 const aujourdhui = () => new Date().toLocaleDateString('en-CA')
 
 async function envoyer() {
+  if (autre.value && !formulaire.autre_motif.trim()) {
+    erreurs.value = { autre_motif: 'Précisez le nom de ce paiement.' }
+    document.getElementById('versement-autre')?.focus()
+    return
+  }
   envoi.value = true
   erreurs.value = {}
   const donnees = new FormData()
@@ -133,27 +166,26 @@ defineExpose({ ouvrir })
           <div class="grid content-start gap-5 px-5 py-4 sm:px-6">
             <fieldset>
               <legend class="float-start mb-2 w-full text-sm font-medium text-slate-700">Qu'avez-vous payé ?</legend>
-              <Input v-if="rienAChoisir" v-model="formulaire.autre_motif" maxlength="120" placeholder="Ex. : frais de soutenance" aria-label="Qu'avez-vous payé ?" class="clear-both" />
-              <div v-else class="clear-both divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-300">
-                <label v-for="f in impayes" :key="`f${f.id}`" class="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-gray-50">
-                  <Checkbox :model-value="choisis.includes(f.id)" @update:model-value="c => { choisis = cocher(choisis, f.id, c) }" />
+              <div class="clear-both divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-300">
+                <label v-for="r in raisons" :key="r.cle" class="flex min-h-12 items-center gap-3 px-3.5 py-2" :class="r.paye ? 'bg-gray-50' : 'cursor-pointer hover:bg-gray-50'">
+                  <Checkbox :model-value="estCochee(r)" :disabled="r.paye" @update:model-value="c => cocherRaison(r, c)" />
                   <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-medium leading-snug text-slate-800">{{ f.libelle }}</span>
-                    <span v-if="f.annee || f.description" class="block text-xs leading-snug text-slate-500">{{ [f.annee, f.description].filter(Boolean).join(', ') }}</span>
+                    <span class="block text-sm font-medium leading-snug" :class="r.paye ? 'text-slate-500' : 'text-slate-800'">{{ r.libelle }}</span>
+                    <span v-if="r.detail" class="block text-xs leading-snug text-slate-500">{{ r.detail }}</span>
                   </span>
-                  <span class="flex-none text-sm font-medium tabular-nums text-slate-800">{{ formaterMontant(f.reste) }}</span>
-                </label>
-                <label v-for="t in propositions" :key="`t${t.id}`" class="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-gray-50">
-                  <Checkbox :model-value="tarifsChoisis.includes(t.id)" @update:model-value="c => { tarifsChoisis = cocher(tarifsChoisis, t.id, c) }" />
-                  <span class="min-w-0 flex-1 text-sm font-medium leading-snug text-slate-800">{{ t.libelle }}</span>
-                  <span v-if="t.montant" class="flex-none text-sm font-medium tabular-nums text-slate-800">{{ formaterMontant(t.montant) }}</span>
+                  <span v-if="r.paye" class="flex-none text-xs font-medium text-leaf-600">Déjà payé</span>
+                  <span v-else-if="r.montant" class="flex-none text-sm font-medium tabular-nums text-slate-800">{{ formaterMontant(r.montant) }}</span>
                 </label>
                 <div>
-                  <label class="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-gray-50"><Checkbox v-model="autre" /> Autre paiement</label>
-                  <div v-if="autre" class="px-3.5 pb-3"><Input v-model="formulaire.autre_motif" maxlength="120" placeholder="Ex. : frais de soutenance" aria-label="Quel paiement ?" /></div>
+                  <label class="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2 text-sm font-medium text-slate-800 hover:bg-gray-50"><Checkbox :model-value="autre" @update:model-value="cocherAutre" /> Autres</label>
+                  <div v-if="autre" class="grid gap-1.5 px-3.5 pb-3.5">
+                    <label for="versement-autre" class="text-sm text-slate-700">Précisez le nom du paiement<span class="ms-1 text-destructive" aria-hidden="true">*</span></label>
+                    <Input id="versement-autre" v-model="formulaire.autre_motif" maxlength="120" placeholder="Ex. : frais de soutenance" :aria-invalid="!!erreurs.autre_motif" />
+                    <p v-if="erreurs.autre_motif" class="text-sm text-destructive">{{ erreurs.autre_motif }}</p>
+                  </div>
                 </div>
               </div>
-              <p v-if="erreurFrais || erreurs.autre_motif" class="mt-2 text-sm text-destructive">{{ erreurFrais || erreurs.autre_motif }}</p>
+              <p v-if="erreurFrais || (erreurs.autre_motif && !autre)" class="mt-2 text-sm text-destructive">{{ erreurFrais || erreurs.autre_motif }}</p>
             </fieldset>
 
             <div class="grid gap-2">

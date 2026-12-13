@@ -306,7 +306,7 @@ export interface TarifFrais {
   id: number
   libelle: string
   description: string | null
-  /** null : dépend du niveau, et le doctorant n'est pas inscrit cette année */
+  /** null : dépend du niveau, et le doctorant n'est pas inscrit cette année ; 0 : pas de montant fixé */
   montant: number | null
   niveau: 'D1' | 'D2' | 'D3' | 'derogation' | null
   /** Seulement si les niveaux n'ont pas tous le même tarif */
@@ -321,6 +321,8 @@ export interface TarifFrais {
 
 export interface FraisDoctorant {
   id: number
+  /** Type de frais de l'École, absent pour un frais ajouté à la main */
+  type_frais_id?: number | null
   libelle: string
   description?: string | null
   annee?: string | null

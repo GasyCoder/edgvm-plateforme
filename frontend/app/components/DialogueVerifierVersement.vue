@@ -85,11 +85,14 @@ function preparer(finances: Finances) {
   if (!toutes.some(l => l.coche) && !dejaRegles.value.length) toutes.filter(l => l.genre === 'frais').forEach((l) => { l.coche = true })
 
   let aRepartir = d.montant
-  for (const l of toutes.filter(l => l.coche)) {
-    const part = Math.min(aRepartir, l.maximum ?? aRepartir)
+  for (const l of toutes.filter(l => l.coche && l.maximum !== null)) {
+    const part = Math.min(aRepartir, l.maximum!)
     Object.assign(l, part > 0 ? { montant: part } : { coche: false })
     aRepartir -= part
   }
+  /* Le reste va au frais sans tarif fixé ; s'il y en a plusieurs, seul le reçu dit combien pour chacun : montants à saisir */
+  const sansTarif = toutes.filter(l => l.coche && l.maximum === null)
+  if (sansTarif.length === 1) sansTarif[0]!.montant = aRepartir || ''
   lignes.value = toutes
   autresVisibles.value = false
 }
@@ -226,7 +229,8 @@ const lien = 'inline-flex items-center gap-1.5 rounded text-sm font-medium text-
                     <label :for="`regle-${l.cle}`" class="block cursor-pointer text-sm font-medium leading-snug text-slate-800">{{ l.genre === 'libre' ? 'Autre motif' : l.libelle }}</label>
                     <Input v-if="l.genre === 'libre' && l.coche" v-model="l.libelle" maxlength="120" class="mt-1.5 h-9" placeholder="Ex. : frais de soutenance" aria-label="Nom du frais" />
                     <p v-if="precision(l)" class="mt-0.5 text-[0.8rem] leading-snug" :class="l.enRetard ? 'text-destructive' : 'text-slate-500'">{{ precision(l) }}</p>
-                    <p v-if="trop(l)" class="mt-0.5 text-[0.8rem] font-medium text-destructive">{{ formaterMontant(l.maximum) }} au plus</p>
+                    <p v-if="l.coche && !l.montant" class="mt-0.5 text-[0.8rem] font-medium text-sun-700">Indiquez le montant</p>
+                    <p v-else-if="trop(l)" class="mt-0.5 text-[0.8rem] font-medium text-destructive">{{ formaterMontant(l.maximum) }} au plus</p>
                     <p v-else-if="partiel(l)" class="mt-0.5 text-[0.8rem] text-slate-500">Il restera {{ formaterMontant(l.maximum! - Number(l.montant)) }}</p>
                   </div>
                   <div v-if="l.coche" class="relative w-36 max-sm:ms-7 max-sm:w-[calc(100%-1.75rem)]">

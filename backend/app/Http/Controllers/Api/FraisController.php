@@ -60,6 +60,7 @@ class FraisController extends Controller
 
     /**
      * Tarifs que l'École a choisi de montrer (tous pour l'administration), avec le montant du niveau du doctorant cette année.
+     * Un frais sans montant fixé (0) est donné aussi : il se choisit dans « Envoyer un reçu ».
      *
      * @return array<int, TarifFraisResource>
      */
@@ -70,7 +71,6 @@ class FraisController extends Controller
         $appliques = $doctorant->frais()->whereNull('annule_le')->where('annee_universitaire_id', AnneeUniversitaire::courante()?->id)->pluck('type_frais_id');
 
         return TypeFrais::query()->when($admin, fn (Builder $q) => $q->where('actif', true), fn (Builder $q) => $q->visiblesDoctorants())->orderBy('ordre')->orderBy('libelle')->get()
-            ->filter(fn (TypeFrais $type) => $type->aUnMontant())
             ->map(fn (TypeFrais $type) => new TarifFraisResource($type, $inscription, $appliques->contains($type->id)))
             ->values()->all();
     }
