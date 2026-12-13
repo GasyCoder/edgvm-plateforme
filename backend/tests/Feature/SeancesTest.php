@@ -328,3 +328,17 @@ it('only asks for moderators in a communication session, keeps the whole jury fo
     'présentation de projet' => ['presentation_projet', ['moderateur'], 'jury'],
     'soutenance' => ['soutenance', ['president', 'rapporteur_interne', 'rapporteur_externe', 'rapporteur', 'examinateur', 'directeur', 'co_directeur', 'co_encadrant'], 'moderateur'],
 ]);
+
+it('lists the people of a team, or only those from outside the university', function (): void {
+    $seance = seanceLe(valeurs: ['type' => 'soutenance']);
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 09:00')->create();
+    $interne = MembreEquipe::factory()->for($this->equipe)->create();
+    $autreEquipe = MembreEquipe::factory()->for(EquipeAccueil::factory()->create())->create();
+    $exterieur = MembreEquipe::factory()->create(['equipe_accueil_id' => null]);
+    $ids = fn (array $filtre) => collect($this->actingAs($this->admin)->getJson(route('seances.disponibilites', [$seance, 'passages' => [$passage->id], ...$filtre]))->assertOk()->json('data'))->pluck('id')->sort()->values()->all();
+
+    expect($ids([]))->toBe(collect([$interne->id, $autreEquipe->id, $exterieur->id])->sort()->values()->all())
+        ->and($ids(['equipe' => $this->equipe->id]))->toBe([$interne->id])
+        ->and($ids(['equipe' => 'exterieurs']))->toBe([$exterieur->id]);
+    $this->actingAs(User::factory()->membreEad()->create())->getJson(route('seances.disponibilites', [$seance, 'passages' => [$passage->id], 'equipe' => 'exterieurs']))->assertForbidden();
+});

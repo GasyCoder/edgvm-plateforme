@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, CalendarX2, Check, Loader2, MailX, Search, UserCheck, UserPlus } from '@lucide/vue'
+import { ArrowLeft, CalendarX2, Check, Circle, Info, Loader2, MailX, Search, UserCheck, UserPlus, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -13,7 +13,8 @@ import type { PassageSeance, RoleIntervenant, Seance } from '~/types'
  * Une personne déjà prise sur l'un de ces créneaux (ici ou dans une autre séance) ne peut pas être cochée.
  * Une personne absente de la liste se saisit librement (grade, nom, e-mail, équipe) : l'API l'ajoute
  * aux membres de l'équipe d'accueil choisie, ou reprend la personne qui a déjà cette adresse.
- * Pour une soutenance, la fenêtre reste ouverte : on compose tout le jury, le rôle suivant se propose seul.
+ * Pour une soutenance, la fenêtre reste ouverte : la composition du jury est à gauche (un rôle se choisit, un membre
+ * se retire), la personne se choisit à droite ; le rôle suivant à pourvoir se propose seul.
  */
 interface Personne { id: number, nom_avec_titre: string, fonction_libelle: string, equipe: string | null, email: string | null, deja_affecte: number, occupations: string[] }
 
@@ -36,6 +37,46 @@ const jury = computed(() => props.seance.est_soutenance && props.passages.length
   ? props.seance.passages?.find(p => p.id === props.passages[0]!.id)?.intervenants ?? []
   : [])
 const roleActuel = (id: number) => jury.value.find(i => i.id === id)?.role_libelle
+const membresDu = (r: RoleIntervenant) => jury.value.filter(i => i.role === r)
+const libelleRole = computed(() => props.seance.roles.find(r => r.valeur === role.value)?.libelle ?? '')
+/* Ce que l'avis de soutenance fait de chaque rôle (AvisSoutenance) */
+const AIDES: Partial<Record<RoleIntervenant, string>> = {
+  president: "Exigé pour l'avis de soutenance.",
+  rapporteur_externe: "Extérieur à l'université : la liste montre les personnes sans équipe.",
+  directeur: "Celui du dossier figure sur l'avis même s'il n'est pas choisi ici.",
+  co_directeur: "Celui du dossier figure sur l'avis même s'il n'est pas choisi ici.",
+  co_encadrant: "Celui du dossier figure sur l'avis même s'il n'est pas choisi ici.",
+}
+/* Changer de rôle : rapporteur externe parmi les extérieurs, les autres dans toutes les équipes */
+function choisirRole(r: RoleIntervenant) {
+  role.value = r
+  selection.value = []
+  saisieLibre.value = false
+  conflits.value = []
+  if (!props.seance.est_soutenance) return
+  const externe = r === 'rapporteur_externe'
+  if (externe) equipe.value = 'exterieurs'
+  else if (equipe.value === 'exterieurs') equipe.value = 'toutes'
+  if (externe) nouveau.equipe_accueil_id = 'aucune'
+}
+/* Retirer un membre du jury sans fermer la fenêtre */
+const retrait = ref<number | null>(null)
+async function retirer(id: number) {
+  retrait.value = id
+  try {
+    const reponse = await api<{ data: Seance, message: string }>(`/api/passages/${props.passages[0]!.id}/intervenants/${id}`, { method: 'DELETE' })
+    toast.success(reponse.message)
+    emit('affecte', reponse.data)
+    await nextTick()
+    await charger()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    retrait.value = null
+  }
+}
 const ROLES_A_POURVOIR: RoleIntervenant[] = ['president', 'rapporteur_interne', 'rapporteur_externe', 'examinateur', 'directeur']
 const prochainRole = () => (props.seance.est_soutenance ? ROLES_A_POURVOIR.find(r => !jury.value.some(i => i.role === r)) ?? 'examinateur' : undefined) ?? props.seance.roles[0]?.valeur ?? 'moderateur'
 const GRADES: [string, string][] = [
@@ -72,13 +113,13 @@ watch(ouvert, (estOuvert) => {
   selection.value = []
   conflits.value = []
   erreurs.value = {}
-  role.value = prochainRole()
   saisieLibre.value = false
-  /* Par défaut : l'équipe des doctorants choisis, s'ils sont tous de la même */
+  /* Par défaut : l'équipe des doctorants choisis, s'ils sont tous de la même ; toutes pour un jury de soutenance */
   const sigles = [...new Set(props.passages.map(p => p.doctorant.equipe))]
   const meme = sigles.length === 1 ? equipes.value.find(e => e.sigle === sigles[0]) : null
-  equipe.value = meme ? String(meme.id) : 'toutes'
+  equipe.value = meme && !props.seance.est_soutenance ? String(meme.id) : 'toutes'
   Object.assign(nouveau, { titre: '', nom: '', email: '', equipe_accueil_id: meme ? String(meme.id) : 'aucune' })
+  choisirRole(prochainRole())
   charger()
 }, { immediate: true })
 
@@ -97,7 +138,7 @@ function ouvrirSaisieLibre() {
   saisieLibre.value = true
   erreurs.value = {}
   if (!nouveau.nom && recherche.value.trim()) nouveau.nom = recherche.value.trim()
-  if (nouveau.equipe_accueil_id === 'aucune' && equipe.value !== 'toutes') nouveau.equipe_accueil_id = equipe.value
+  if (nouveau.equipe_accueil_id === 'aucune' && equipe.value !== 'toutes' && equipe.value !== 'exterieurs') nouveau.equipe_accueil_id = equipe.value
 }
 const peutAffecter = computed(() => saisieLibre.value || selection.value.length > 0)
 const nombre = computed(() => selection.value.length + (saisieLibre.value ? 1 : 0))
@@ -105,7 +146,7 @@ const libelleBouton = computed(() => {
   const verbe = saisieLibre.value ? 'Ajouter et affecter' : 'Affecter'
   if (role.value === 'moderateur') return nombre.value ? `${verbe} ${nombre.value} modérateur${nombre.value > 1 ? 's' : ''}` : 'Choisissez un modérateur'
   if (role.value === 'jury') return `${verbe} au jury`
-  return `${verbe} comme ${(props.seance.roles.find(r => r.valeur === role.value)?.libelle ?? '').toLowerCase()}`
+  return nombre.value ? `${verbe} comme ${libelleRole.value.toLowerCase()}` : 'Choisissez une personne'
 })
 const creneaux = computed(() => props.passages.map(p => `${p.heure_debut} à ${p.heure_fin}`).join(', '))
 
@@ -134,7 +175,7 @@ async function affecter() {
     recherche.value = ''
     Object.assign(nouveau, { titre: '', nom: '', email: '' })
     await nextTick()
-    role.value = prochainRole()
+    choisirRole(prochainRole())
     await charger()
   }
   catch (e) {
@@ -158,7 +199,7 @@ async function affecter() {
 
 <template>
   <Dialog v-model:open="ouvert">
-    <DialogContent class="flex max-h-[90dvh] flex-col sm:max-w-2xl">
+    <DialogContent class="flex max-h-[90dvh] flex-col" :class="seance.est_soutenance ? 'sm:max-w-4xl' : 'sm:max-w-2xl'">
       <DialogHeader>
         <DialogTitle>{{ seance.est_soutenance ? 'Jury de soutenance' : 'Modérateurs' }}</DialogTitle>
         <DialogDescription>
@@ -167,7 +208,59 @@ async function affecter() {
         </DialogDescription>
       </DialogHeader>
 
-      <div v-if="seance.roles.length > 1" class="grid gap-2 rounded-md bg-gray-100 p-1" :class="seance.roles.length > 2 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'" role="radiogroup" aria-label="Rôle">
+      <div class="grid min-h-0 flex-1 gap-4" :class="seance.est_soutenance ? 'md:grid-cols-[16rem_minmax(0,1fr)]' : ''">
+      <!-- Soutenance : composition du jury, rôle par rôle -->
+      <nav v-if="seance.est_soutenance" class="min-h-0 overflow-y-auto rounded-md border max-md:hidden" aria-label="Composition du jury">
+        <p class="bandeau-app flex items-center justify-between">Composition du jury <span v-if="passages.length === 1" class="font-normal text-slate-500">{{ jury.length }} membre{{ jury.length > 1 ? 's' : '' }}</span></p>
+        <ul class="divide-y divide-gray-100">
+          <li v-for="{ valeur, libelle } in seance.roles" :key="valeur" :class="role === valeur ? 'bg-brand-50/70' : ''">
+            <button type="button" class="flex w-full items-center gap-2 px-3 py-2 text-start text-sm" :class="role === valeur ? 'font-semibold text-brand-800 shadow-[inset_3px_0_0_var(--color-brand-600)]' : 'text-slate-700 hover:bg-gray-50'" :aria-pressed="role === valeur" @click="choisirRole(valeur)">
+              <Check v-if="membresDu(valeur).length" class="size-4 flex-none text-leaf-600" :stroke-width="2.5" aria-hidden="true" />
+              <Circle v-else class="size-4 flex-none" :class="valeur === 'president' ? 'text-sun-600' : 'text-gray-300'" aria-hidden="true" />
+              <span class="min-w-0 flex-1">{{ libelle }}</span>
+              <span v-if="valeur === 'president' && passages.length === 1 && !membresDu(valeur).length" class="text-[11px] font-medium text-sun-700">Requis</span>
+            </button>
+            <ul v-if="membresDu(valeur).length" class="grid gap-1 px-3 pb-2 ps-9">
+              <li v-for="m in membresDu(valeur)" :key="m.id" class="flex items-center gap-1 text-xs text-slate-600">
+                <span class="min-w-0 flex-1 truncate" :title="m.nom_avec_titre">{{ m.nom_avec_titre }}</span>
+                <button type="button" class="rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-destructive disabled:opacity-50" :disabled="retrait !== null" :aria-label="`Retirer ${m.nom_avec_titre} du jury`" @click="retirer(m.id)">
+                  <Loader2 v-if="retrait === m.id" class="size-3 animate-spin" /><X v-else class="size-3" />
+                </button>
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="flex min-h-0 flex-col gap-3">
+      <template v-if="seance.est_soutenance">
+        <!-- Téléphone : les rôles en une rangée qui défile -->
+        <div class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 md:hidden" role="radiogroup" aria-label="Rôle">
+          <button
+            v-for="{ valeur, libelle } in seance.roles"
+            :key="valeur"
+            type="button"
+            role="radio"
+            :aria-checked="role === valeur"
+            class="inline-flex flex-none items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium"
+            :class="role === valeur ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-gray-200 text-slate-600'"
+            @click="choisirRole(valeur)"
+          >
+            <Check v-if="membresDu(valeur).length" class="size-3.5 text-leaf-600" aria-hidden="true" />{{ libelle }}
+          </button>
+        </div>
+        <div class="min-w-0">
+          <p class="text-sm font-semibold text-slate-800">{{ libelleRole }}</p>
+          <p v-if="AIDES[role]" class="flex items-center gap-1 text-xs text-slate-500"><Info class="size-3.5 flex-none" aria-hidden="true" />{{ AIDES[role] }}</p>
+          <ul v-if="membresDu(role).length" class="mt-1.5 flex flex-wrap gap-1.5 md:hidden">
+            <li v-for="m in membresDu(role)" :key="m.id" class="inline-flex max-w-full items-center gap-1 rounded-full border border-gray-200 py-0.5 pe-1 ps-2 text-xs text-slate-600">
+              <span class="truncate">{{ m.nom_avec_titre }}</span>
+              <button type="button" class="rounded-full p-0.5 text-slate-400 hover:text-destructive" :disabled="retrait !== null" :aria-label="`Retirer ${m.nom_avec_titre} du jury`" @click="retirer(m.id)"><X class="size-3" /></button>
+            </li>
+          </ul>
+        </div>
+      </template>
+      <div v-else-if="seance.roles.length > 1" class="grid grid-cols-2 gap-2 rounded-md bg-gray-100 p-1" role="radiogroup" aria-label="Rôle">
         <button
           v-for="{ valeur, libelle } in seance.roles"
           :key="valeur"
@@ -176,15 +269,11 @@ async function affecter() {
           :aria-checked="role === valeur"
           class="rounded px-3 py-2 text-sm font-semibold transition-colors"
           :class="role === valeur ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
-          @click="role = valeur"
+          @click="choisirRole(valeur)"
         >
           {{ libelle }}
         </button>
       </div>
-
-      <ul v-if="jury.length" class="flex flex-wrap gap-1.5" aria-label="Jury déjà choisi">
-        <li v-for="i in jury" :key="i.id" class="rounded bg-brand-50 px-2 py-0.5 text-xs text-brand-900"><span class="font-semibold">{{ i.role_libelle }} :</span> {{ i.nom_avec_titre }}</li>
-      </ul>
 
       <div v-if="!saisieLibre" class="grid grid-cols-[minmax(0,1fr)_10rem] gap-2">
         <div class="relative">
@@ -196,6 +285,7 @@ async function affecter() {
           <SelectContent>
             <SelectItem value="toutes">Toutes les EAD</SelectItem>
             <SelectItem v-for="e in equipes" :key="e.id" :value="String(e.id)">{{ e.sigle }}</SelectItem>
+            <SelectItem value="exterieurs">Extérieurs</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -271,7 +361,8 @@ async function affecter() {
             </label>
           </li>
           <li v-if="!visibles.length" class="px-3 py-6 text-center text-sm text-slate-400">
-            Aucune personne trouvée.
+            {{ recherche.trim() ? `Personne ne s'appelle « ${recherche.trim()} » ici.` : equipe === 'exterieurs' ? 'Aucune personne extérieure enregistrée : utilisez la saisie libre.' : equipe === 'toutes' ? 'Aucune personne trouvée.' : 'Personne dans cette équipe.' }}
+            <button v-if="equipe !== 'toutes'" type="button" class="mt-1 block w-full font-medium text-brand-700 hover:underline" @click="equipe = 'toutes'">Chercher dans toutes les équipes</button>
           </li>
           <li>
             <button type="button" class="flex w-full items-center gap-2 px-3 py-2.5 text-start text-sm font-medium text-brand-700 hover:bg-gray-50" @click="ouvrirSaisieLibre">
@@ -279,6 +370,9 @@ async function affecter() {
             </button>
           </li>
         </ul>
+      </div>
+
+      </div>
       </div>
 
       <DialogFooter class="items-center gap-2 sm:justify-between">

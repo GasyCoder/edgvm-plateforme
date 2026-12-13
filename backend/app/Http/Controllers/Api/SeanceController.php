@@ -141,6 +141,7 @@ class SeanceController extends Controller
             ->with(['equipeAccueil', 'inscriptionCourante'])
             ->where('statut', $seance->pourCandidats() ? StatutDoctorant::Candidat->value : StatutDoctorant::Actif->value)
             ->recherche($request->string('recherche')->trim()->toString())
+            ->when($request->query('equipe') === 'exterieurs', fn (Builder $q) => $q->whereNull('equipe_accueil_id'))
             ->when($request->integer('equipe'), fn (Builder $q, int $equipe) => $q->where('equipe_accueil_id', $equipe))
             ->niveauCourant($seance->pourCandidats() ? null : ($request->string('niveau')->toString() ?: null))
             ->orderBy('nom')->orderBy('prenoms')
@@ -271,7 +272,7 @@ class SeanceController extends Controller
 
     /**
      * Personnes des équipes que l'on peut choisir comme modérateur ou jury, avec leurs indisponibilités
-     * sur les créneaux des passages sélectionnés.
+     * sur les créneaux des passages sélectionnés. Filtre `equipe` : l'id d'une équipe, ou « exterieurs ».
      */
     public function disponibilites(Request $request, Seance $seance): JsonResponse
     {
@@ -280,6 +281,7 @@ class SeanceController extends Controller
         $passages = $seance->passages()->with('intervenants')->whereIn('id', $request->input('passages'))->get();
 
         $membres = MembreEquipe::query()->with('equipeAccueil')
+            ->when($request->query('equipe') === 'exterieurs', fn (Builder $q) => $q->whereNull('equipe_accueil_id'))
             ->when($request->integer('equipe'), fn (Builder $q, int $equipe) => $q->where('equipe_accueil_id', $equipe))
             ->orderByRaw("CASE fonction WHEN 'responsable' THEN 0 WHEN 'encadrant' THEN 1 ELSE 2 END")
             ->orderBy('nom')
