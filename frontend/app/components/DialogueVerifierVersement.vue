@@ -119,7 +119,7 @@ const aujourdhui = () => new Date().toLocaleDateString('en-CA')
 const faits = computed(() => [
   ['Date du versement', formaterDate(props.declaration.date_versement)],
   ['Mode', props.declaration.mode_libelle],
-  ['Payeur', props.declaration.nom_payeur],
+  ...(props.declaration.nom_payeur ? [['Payeur', props.declaration.nom_payeur]] : []),
   ...(props.declaration.numero_recu ? [['N° de reçu', props.declaration.numero_recu]] : []),
   ['Référence', props.declaration.reference],
 ])

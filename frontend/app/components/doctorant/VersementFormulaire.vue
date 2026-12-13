@@ -9,13 +9,12 @@ import { Textarea } from '@/components/ui/textarea'
 import type { DeclarationVersement, FraisDoctorant, TarifFrais } from '~/types'
 
 /**
- * Envoyer le reçu d'un versement : ce qui est payé, les numéros du reçu et sa photo. La scolarité vérifie avant
+ * Envoyer le reçu d'un versement : ce qui est payé, le montant, la date, la référence et la photo du reçu (tout le reste s'y lit). La scolarité vérifie avant
  * que le paiement compte. « ouvrir(declaration) » reprend un versement refusé pour le corriger.
  */
 const props = defineProps<{ frais: FraisDoctorant[], tarifs?: TarifFrais[] }>()
 const emit = defineEmits<{ envoye: [] }>()
 const api = useApi()
-const { utilisateur } = useAuth()
 
 const ouvert = ref(false)
 const envoi = ref(false)
@@ -27,12 +26,14 @@ const avecMessage = ref(false)
 const justificatif = ref<File | null>(null)
 const corrigee = ref<DeclarationVersement | null>(null)
 const montantSaisi = ref(false)
-const vide = () => ({ autre_motif: '', montant: '' as number | '', date_versement: '', mode: 'virement' as string, numero_recu: '', reference: '', nom_payeur: '', message: '' })
+const vide = () => ({ autre_motif: '', montant: '' as number | '', date_versement: '', mode: 'virement' as string, reference: '', message: '' })
 const formulaire = reactive(vide())
 
 const impayes = computed(() => props.frais.filter(f => !f.annule_le && f.reste > 0).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')))
 /* Tarifs de l'École qui ne sont pas encore dans ses frais (tee-shirt...) : ils se cochent comme un frais */
 const propositions = computed(() => (props.tarifs ?? []).filter(t => !t.deja_applique))
+/* Ni frais ni tarif à cocher : seulement le nom du paiement à écrire */
+const rienAChoisir = computed(() => !impayes.value.length && !propositions.value.length)
 const MODES = [
   { valeur: 'virement', libelle: 'Banque', icone: Building2 },
   { valeur: 'mobile_money', libelle: 'Mobile Money', icone: Smartphone },
@@ -46,15 +47,15 @@ function ouvrir(declaration?: DeclarationVersement) {
   corrigee.value = declaration ?? null
   montantSaisi.value = !!declaration
   Object.assign(formulaire, vide(), declaration
-    ? { autre_motif: declaration.autre_motif ?? '', montant: declaration.montant, date_versement: declaration.date_versement, mode: declaration.mode, numero_recu: declaration.numero_recu ?? '', reference: declaration.reference, nom_payeur: declaration.nom_payeur, message: declaration.message ?? '' }
-    : { nom_payeur: utilisateur.value?.name ?? '' })
+    ? { autre_motif: declaration.autre_motif ?? '', montant: declaration.montant, date_versement: declaration.date_versement, mode: declaration.mode, reference: declaration.reference, message: declaration.message ?? '' }
+    : {})
   const dus = impayes.value.map(f => f.id)
   choisis.value = declaration ? declaration.frais.map(f => f.id).filter(id => dus.includes(id)) : dus.slice(0, 1)
   /* Motif d'un envoi refusé : les tarifs reconnus sont recochés, le reste revient dans « Autre paiement » */
   const motif = lireMotif(declaration?.autre_motif, propositions.value)
   tarifsChoisis.value = motif.reconnus.map(t => t.id)
   formulaire.autre_motif = motif.autre
-  autre.value = declaration ? !!formulaire.autre_motif : !dus.length && !propositions.value.length
+  autre.value = rienAChoisir.value || !!formulaire.autre_motif
   avecMessage.value = !!formulaire.message
   ouvert.value = true
 }
@@ -88,9 +89,7 @@ async function envoyer() {
   donnees.append('montant', String(formulaire.montant || ''))
   donnees.append('date_versement', formulaire.date_versement)
   donnees.append('mode', formulaire.mode)
-  if (auBanque.value) donnees.append('numero_recu', formulaire.numero_recu)
   donnees.append('reference', formulaire.reference)
-  donnees.append('nom_payeur', formulaire.nom_payeur)
   if (formulaire.message.trim()) donnees.append('message', formulaire.message.trim())
   if (justificatif.value) donnees.append('justificatif', justificatif.value)
   if (corrigee.value) donnees.append('remplace', String(corrigee.value.id))
@@ -134,7 +133,8 @@ defineExpose({ ouvrir })
           <div class="grid content-start gap-5 px-5 py-4 sm:px-6">
             <fieldset>
               <legend class="float-start mb-2 w-full text-sm font-medium text-slate-700">Qu'avez-vous payé ?</legend>
-              <div class="clear-both divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-300">
+              <Input v-if="rienAChoisir" v-model="formulaire.autre_motif" maxlength="120" placeholder="Ex. : frais de soutenance" aria-label="Qu'avez-vous payé ?" class="clear-both" />
+              <div v-else class="clear-both divide-y divide-gray-200 overflow-hidden rounded-xl border border-gray-300">
                 <label v-for="f in impayes" :key="`f${f.id}`" class="flex min-h-12 cursor-pointer items-center gap-3 px-3.5 py-2 hover:bg-gray-50">
                   <Checkbox :model-value="choisis.includes(f.id)" @update:model-value="c => { choisis = cocher(choisis, f.id, c) }" />
                   <span class="min-w-0 flex-1">
@@ -170,22 +170,16 @@ defineExpose({ ouvrir })
               <AppSegments v-model="formulaire.mode" :options="MODES" libelle="Moyen de paiement" boutons />
             </div>
             <div class="grid grid-cols-2 gap-x-3 gap-y-4 max-[359px]:grid-cols-1 sm:gap-x-4">
-              <ChampFormulaire v-if="auBanque" libelle="N° de reçu" pour="versement-recu" :erreur="erreurs.numero_recu" requis>
-                <Input id="versement-recu" v-model="formulaire.numero_recu" maxlength="50" autocomplete="off" placeholder="Ex. : 781245" />
-              </ChampFormulaire>
-              <ChampFormulaire :libelle="auBanque ? 'Référence' : formulaire.mode === 'cheque' ? 'N° du chèque' : 'N° de transaction'" pour="versement-reference" :erreur="erreurs.reference" requis :class="auBanque ? '' : 'col-span-full'">
-                <Input id="versement-reference" v-model="formulaire.reference" maxlength="50" autocomplete="off" :placeholder="auBanque ? 'Ex. : 8452103' : undefined" />
-              </ChampFormulaire>
-              <SpecimenRecu v-if="auBanque" lien titre="Où trouver ces numéros ?" class="col-span-full -mt-1.5 justify-self-start" />
               <ChampFormulaire libelle="Montant versé (Ar)" pour="versement-montant" :erreur="erreurs.montant" requis>
                 <Input id="versement-montant" v-model.number="formulaire.montant" type="number" min="1" inputmode="numeric" @input="montantSaisi = true" />
               </ChampFormulaire>
               <ChampFormulaire libelle="Date du versement" pour="versement-date" :erreur="erreurs.date_versement" requis>
                 <Input id="versement-date" v-model="formulaire.date_versement" type="date" :max="aujourdhui()" />
               </ChampFormulaire>
-              <ChampFormulaire libelle="Nom du payeur, comme sur le reçu" pour="versement-payeur" :erreur="erreurs.nom_payeur" requis class="col-span-full">
-                <Input id="versement-payeur" v-model="formulaire.nom_payeur" maxlength="150" autocomplete="off" />
+              <ChampFormulaire :libelle="auBanque ? 'Référence du paiement' : formulaire.mode === 'cheque' ? 'N° du chèque' : 'N° de transaction'" pour="versement-reference" :erreur="erreurs.reference" requis class="col-span-full">
+                <Input id="versement-reference" v-model="formulaire.reference" maxlength="50" autocomplete="off" :placeholder="auBanque ? 'Ex. : 8452103' : undefined" />
               </ChampFormulaire>
+              <SpecimenRecu v-if="auBanque" lien titre="Où trouver la référence ?" class="col-span-full -mt-1.5 justify-self-start" />
             </div>
             <label v-if="avecMessage" class="grid gap-1.5 text-sm font-medium text-slate-700">
               Message à la scolarité

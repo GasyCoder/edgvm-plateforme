@@ -74,6 +74,15 @@ it('accepts another reason and a mobile money payment without a receipt number',
         ->assertCreated()->assertJsonPath('data.objet', 'Frais de soutenance');
 });
 
+it('needs neither the receipt number nor the payer, both readable on the attached receipt', function (): void {
+    declarer(['numero_recu' => null, 'nom_payeur' => null])->assertCreated()
+        ->assertJsonPath('data.numero_recu', null)->assertJsonPath('data.nom_payeur', null)->assertJsonPath('data.reference_paiement', '8452103');
+
+    Notification::assertSentTo($this->doctorant->user, DeclarationVersementEnvoyee::class,
+        fn ($n) => ! str_contains((string) $n->toMail($this->doctorant->user)->render(), 'Payeur'));
+    $this->actingAs($this->admin)->getJson(route('declarations-versements.index', ['recherche' => '8452103']))->assertOk()->assertJsonCount(1, 'data');
+});
+
 it('explains what is missing or wrong', function (array $valeurs, string $champ, string $message): void {
     declarer($valeurs)->assertUnprocessable()->assertJsonValidationErrors([$champ => $message]);
     expect(DeclarationVersement::query()->count())->toBe(0);
@@ -81,9 +90,7 @@ it('explains what is missing or wrong', function (array $valeurs, string $champ,
     'rien de choisi' => [['frais' => []], 'frais', 'ce que vous avez payé'],
     'sans reçu joint' => [['justificatif' => null], 'justificatif', 'Joignez la photo'],
     'reçu illisible' => [fn () => ['justificatif' => UploadedFile::fake()->create('recu.exe', 10)], 'justificatif', 'JPG, PNG, WEBP'],
-    'sans numéro de reçu' => [['numero_recu' => '  '], 'numero_recu', 'numéro du reçu'],
     'sans référence' => [['reference' => null], 'reference', 'référence du paiement'],
-    'sans payeur' => [['nom_payeur' => null], 'nom_payeur', 'nom inscrit'],
     'montant nul' => [['montant' => 0], 'montant', 'montant versé'],
     'montant négatif' => [['montant' => -5], 'montant', 'montant versé'],
     'plus que le reste' => [['montant' => 1_020_000], 'montant', '1 000 000 Ar'],
@@ -101,7 +108,7 @@ it('refuses fees that belong to another student, are paid or are cancelled', fun
 
 it('refuses the same receipt twice from the same student', function (): void {
     declarer()->assertCreated();
-    declarer(['reference' => '999'])->assertUnprocessable()->assertJsonValidationErrors(['numero_recu' => 'déjà envoyé']);
+    declarer(['montant' => 500_000])->assertUnprocessable()->assertJsonValidationErrors(['reference' => 'déjà envoyé']);
 });
 
 it('turns a checked payment into a recorded one, with its receipt and the student informed', function (): void {

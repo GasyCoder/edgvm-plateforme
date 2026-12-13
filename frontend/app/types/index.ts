@@ -371,7 +371,8 @@ export interface DeclarationVersement {
   numero_recu: string | null
   reference: string
   reference_paiement: string
-  nom_payeur: string
+  /** N'est plus demandé : se lit sur le reçu, comme numero_recu */
+  nom_payeur: string | null
   message: string | null
   statut: StatutDeclaration
   statut_libelle: string

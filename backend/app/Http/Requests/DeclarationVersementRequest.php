@@ -14,8 +14,8 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * Versement déclaré par le doctorant : frais réglés (les siens, encore dus) ou autre motif, montant, date, numéros du reçu
- * et photo ou scan. « remplace » : correction d'une déclaration refusée, dont le reçu est repris s'il n'en joint pas un autre.
+ * Versement déclaré par le doctorant : frais réglés (les siens, encore dus) ou autre motif, montant, date, référence
+ * et photo ou scan du reçu (le n° de reçu et le payeur s'y lisent : facultatifs, plus demandés). « remplace » : correction d'une déclaration refusée, dont le reçu est repris s'il n'en joint pas un autre.
  */
 class DeclarationVersementRequest extends FormRequest
 {
@@ -45,9 +45,9 @@ class DeclarationVersementRequest extends FormRequest
             'montant' => ['required', 'integer', 'min:1', 'max:1000000000'],
             'date_versement' => ['required', 'date', 'before_or_equal:today', 'after:-3 years'],
             'mode' => ['required', Rule::enum(ModePaiement::class)->only(DeclarationVersement::MODES)],
-            'numero_recu' => [Rule::requiredIf(fn () => $this->input('mode') === ModePaiement::Virement->value), 'nullable', 'string', 'max:50'],
+            'numero_recu' => ['nullable', 'string', 'max:50'],
             'reference' => ['required', 'string', 'max:50'],
-            'nom_payeur' => ['required', 'string', 'max:150'],
+            'nom_payeur' => ['nullable', 'string', 'max:150'],
             'message' => ['nullable', 'string', 'max:500'],
             'remplace' => ['nullable', 'integer', Rule::exists('declarations_versements', 'id')->where('doctorant_id', $doctorant)->where('statut', StatutDeclaration::Refusee->value)],
             'justificatif' => ['required_without:remplace', 'nullable', 'file', 'mimes:'.implode(',', Paiement::EXTENSIONS_JUSTIFICATIF), 'max:10240'],
@@ -72,9 +72,8 @@ class DeclarationVersementRequest extends FormRequest
                 return;
             }
 
-            $cle = $this->filled('numero_recu') ? 'numero_recu' : 'reference';
-            if ((clone $siennes)->whereIn('statut', [StatutDeclaration::EnAttente, StatutDeclaration::Validee])->where($cle, $this->input($cle))->exists()) {
-                $validator->errors()->add($cle, 'Vous avez déjà envoyé ce versement.');
+            if ((clone $siennes)->whereIn('statut', [StatutDeclaration::EnAttente, StatutDeclaration::Validee])->where('reference', $this->input('reference'))->exists()) {
+                $validator->errors()->add('reference', 'Vous avez déjà envoyé ce versement.');
 
                 return;
             }
@@ -108,9 +107,7 @@ class DeclarationVersementRequest extends FormRequest
             'date_versement.before_or_equal' => 'La date du versement ne peut pas être dans le futur.',
             'date_versement.after' => 'Vérifiez la date du versement.',
             'mode.enum' => 'Choisissez le moyen de paiement.',
-            'numero_recu.required' => 'Indiquez le numéro du reçu.',
             'reference.required' => 'Indiquez la référence du paiement.',
-            'nom_payeur.required' => 'Indiquez le nom inscrit sur le reçu.',
             'remplace.exists' => 'Ce versement ne peut plus être corrigé. Rechargez la page.',
             'justificatif.required_without' => 'Joignez la photo ou le scan du reçu.',
             'justificatif.mimes' => 'Le reçu doit être une photo (JPG, PNG, WEBP) ou un PDF.',

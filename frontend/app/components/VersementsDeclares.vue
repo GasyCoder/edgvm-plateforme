@@ -84,7 +84,7 @@ async function refuser() {
       <div class="border-b border-gray-200 p-4">
         <div class="relative @2xl/page:max-w-sm">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-          <Input v-model="recherche" type="search" placeholder="Nom, matricule, n° de reçu ou référence" class="pl-9" aria-label="Rechercher un versement" />
+          <Input v-model="recherche" type="search" placeholder="Nom, matricule ou référence" class="pl-9" aria-label="Rechercher un versement" />
         </div>
       </div>
 
@@ -113,7 +113,7 @@ async function refuser() {
             <div class="min-w-0 text-[0.85rem] leading-relaxed text-slate-700">
               <p v-if="d.numero_recu">N° {{ d.numero_recu }}</p>
               <p>Réf. {{ d.reference }}</p>
-              <p class="text-[0.8rem] text-slate-500">Payeur : {{ d.nom_payeur }}</p>
+              <p v-if="d.nom_payeur" class="text-[0.8rem] text-slate-500">Payeur : {{ d.nom_payeur }}</p>
               <a :href="d.justificatif.url" target="_blank" rel="noopener" class="mt-1 inline-flex items-center gap-1.5 font-medium text-brand-800 underline-offset-2 hover:underline"><Paperclip class="size-4" aria-hidden="true" /> Voir le reçu</a>
             </div>
 

@@ -2,7 +2,7 @@
 import { ZoomIn } from '@lucide/vue'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 
-/** Exemple de reçu de banque annoté : où trouver le numéro, la référence, le montant, la date et le nom du payeur. */
+/** Exemple de reçu de banque annoté : où trouver la référence, le montant et la date. */
 defineOptions({ inheritAttrs: false })
 withDefaults(defineProps<{ titre?: string, /** Simple lien, sans la vignette */ lien?: boolean }>(), { titre: 'Où trouver ces informations ?' })
 </script>
@@ -15,7 +15,7 @@ withDefaults(defineProps<{ titre?: string, /** Simple lien, sans la vignette */ 
         <img src="/images/specimen-recu-ariary.webp" alt="" width="1200" height="900" loading="lazy" class="h-auto w-24 flex-none rounded border border-gray-200 sm:w-28">
         <span class="min-w-0 flex-1">
           <span class="block text-sm font-medium text-slate-800">{{ titre }}</span>
-          <span class="mt-0.5 block text-xs leading-snug text-slate-500">Exemple de reçu : numéro, référence, montant, date et nom du payeur.</span>
+          <span class="mt-0.5 block text-xs leading-snug text-slate-500">Où lire la référence, le montant et la date.</span>
         </span>
         <ZoomIn class="me-1 size-5 flex-none text-slate-400" aria-hidden="true" />
       </button>
@@ -23,7 +23,7 @@ withDefaults(defineProps<{ titre?: string, /** Simple lien, sans la vignette */ 
     <DialogContent class="max-h-[94dvh] overflow-y-auto sm:max-w-4xl">
       <DialogHeader class="text-start">
         <DialogTitle>Exemple de reçu de versement</DialogTitle>
-        <DialogDescription>Les informations à recopier sont encadrées en rouge. La présentation change selon la banque.</DialogDescription>
+        <DialogDescription>À recopier : le montant, la date et la référence du paiement. La présentation change selon la banque.</DialogDescription>
       </DialogHeader>
       <!-- Sur téléphone, l'image garde une taille lisible et se fait glisser -->
       <div class="overflow-x-auto rounded-md border border-gray-200">
