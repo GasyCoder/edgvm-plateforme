@@ -77,7 +77,7 @@ const td = 'border-b border-gray-200 px-4 py-3.5 text-sm group-last/mois:group-l
 
 <template>
   <div>
-    <EnTetePage icone="seances" titre="Séances" :description="estSuperAdmin ? 'Programme, jury et convocations des séances de l\'École.' : 'Séances de vos doctorants et celles où vous intervenez.'">
+    <EnTetePage icone="seances" titre="Séances" :description="estSuperAdmin ? 'Programme, modérateurs et convocations des séances de l\'École.' : 'Séances de vos doctorants et celles où vous intervenez.'">
       <template v-if="estSuperAdmin" #actions>
         <Button variant="outline" class="bg-white max-sm:flex-1" @click="dialogueAvis = true"><FileText /> Avis de soutenance</Button>
         <Button class="max-sm:flex-1" @click="editer(null)"><Plus /> Nouvelle séance</Button>

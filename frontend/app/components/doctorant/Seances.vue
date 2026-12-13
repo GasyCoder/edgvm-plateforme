@@ -31,7 +31,7 @@ const precision = (s: Seance) => [s.type_libelle, monPassage(s) ? '' : s.passage
 const ETAPES = [
   ['La scolarité programme', 'Elle fixe la date, l\'heure et le lieu de votre passage.'],
   ['Vous êtes convoqué', 'Par e-mail et dans la cloche. La séance s\'affiche ici.'],
-  ['Vous présentez', 'À l\'heure de votre passage, devant la modération et le jury.'],
+  ['Vous présentez', 'À l\'heure de votre passage, devant les modérateurs (le jury, pour une soutenance).'],
   ['Vous lisez le résultat', 'Ici, dans «\u00A0Passées\u00A0», et dans «\u00A0Mon dossier\u00A0».'],
 ] as const
 </script>

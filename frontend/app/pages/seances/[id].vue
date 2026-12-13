@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type { IntervenantPassage, PassageSeance, RoleIntervenant, Seance } from '~/types'
 
 /*
- * Une séance : programme des passages (créneaux), modérateurs et jury par passage (sélection multiple,
+ * Une séance : programme des passages (créneaux), modérateurs (jury pour une soutenance) par passage (sélection multiple,
  * sans double réservation), horaires recalculables, convocations par e-mail et dans la plateforme.
  */
 definePageMeta({ roles: ['super_admin', 'membre_ead', 'doctorant'] })
@@ -133,12 +133,12 @@ async function quitterSupprimee() {
 }
 
 const jour = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-/* Colonnes des intervenants : modération et jury, ou un seul jury de soutenance (président, rapporteurs...) */
+/* Colonne des intervenants : les modérateurs (avec le jury des anciennes séances), ou le jury de soutenance (président, rapporteurs...) */
 const colonnes = computed<{ cle: string, titre: string, roles: RoleIntervenant[] }[]>(() => seance.value?.est_soutenance
   ? [{ cle: 'jury', titre: 'Jury', roles: ['president', 'rapporteur_interne', 'rapporteur_externe', 'rapporteur', 'examinateur', 'directeur', 'co_directeur', 'co_encadrant'] }]
-  : [{ cle: 'moderateur', titre: 'Modération', roles: ['moderateur'] }, { cle: 'jury', titre: 'Jury', roles: ['jury'] }])
+  : [{ cle: 'moderateur', titre: 'Modérateurs', roles: ['moderateur', 'jury'] }])
 const parRoles = (passage: PassageSeance, roles: RoleIntervenant[]) => passage.intervenants.filter(i => roles.includes(i.role))
-const ROLES_COURTS: Partial<Record<RoleIntervenant, string>> = { president: 'Président', rapporteur_interne: 'Rapporteur interne', rapporteur_externe: 'Rapporteur externe', rapporteur: 'Rapporteur', examinateur: 'Examinateur', directeur: 'Directeur', co_directeur: 'Co-directeur', co_encadrant: 'Co-encadrant' }
+const ROLES_COURTS: Partial<Record<RoleIntervenant, string>> = { jury: 'Jury', president: 'Président', rapporteur_interne: 'Rapporteur interne', rapporteur_externe: 'Rapporteur externe', rapporteur: 'Rapporteur', examinateur: 'Examinateur', directeur: 'Directeur', co_directeur: 'Co-directeur', co_encadrant: 'Co-encadrant' }
 
 /* Avis de soutenance en PDF : toute la séance, les passages cochés ou un seul */
 const dialogueAvis = ref(false)
@@ -270,7 +270,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               <DropdownMenuContent align="start">
                 <DropdownMenuItem @select="ecrire('tous')"><UsersRound /> À tous les participants</DropdownMenuItem>
                 <DropdownMenuItem @select="ecrire('doctorants')"><Users /> {{ seance.pour_candidats ? 'Aux candidats programmés' : 'Aux doctorants programmés' }}</DropdownMenuItem>
-                <DropdownMenuItem @select="ecrire('intervenants')"><Contact /> {{ seance.est_soutenance ? 'Au jury' : 'Aux modérateurs et au jury' }}</DropdownMenuItem>
+                <DropdownMenuItem @select="ecrire('intervenants')"><Contact /> {{ seance.est_soutenance ? 'Au jury' : 'Aux modérateurs' }}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
             <Button :disabled="!passages.length || occupe" @click="confirmationConvocation = true">
@@ -299,7 +299,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <div class="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
           <template v-if="selection.length && gerer">
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
-            <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</Button>
+            <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
             <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" size="sm" variant="outline" @click="ouvrirAvis(selection)"><FileText /> Avis de soutenance</Button>
@@ -308,7 +308,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           </template>
           <template v-else>
             <h2 id="titre-programme" class="font-bold text-slate-700">Programme <span class="font-normal text-slate-400">({{ passages.length }} passage{{ passages.length > 1 ? 's' : '' }})</span></h2>
-            <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner les mêmes modérateurs ou le même jury.</p>
+            <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner les mêmes modérateurs.</p>
             <p v-if="gerer && sansModerateur" class="ms-auto text-sm text-sun-700">{{ sansModerateur }} sans modérateur</p>
             <p v-if="gerer && sansPresident" class="ms-auto text-sm text-sun-700">{{ sansPresident }} sans président du jury</p>
             <p v-if="gerer && seance.saisie_pv_ouverte && passages.length" class="text-sm" :class="[pvSaisis < passages.length ? 'text-sun-700' : 'text-leaf-600', sansModerateur ? '' : 'ms-auto']">PV saisis : {{ pvSaisis }} sur {{ passages.length }}</p>
@@ -325,7 +325,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <th :class="th" class="w-28">Horaire</th>
                 <th :class="th">{{ seance.pour_candidats ? 'Candidat' : 'Doctorant' }}</th>
                 <th :class="th" class="hidden lg:table-cell">Sujet</th>
-                <th v-for="colonne in colonnes" :key="colonne.cle" :class="th">{{ colonne.titre }}</th>
+                <th v-for="colonne in colonnes" :key="colonne.cle" :class="th" class="hidden md:table-cell">{{ colonne.titre }}</th>
                 <th v-if="seance.fiches_evaluation" :class="th">PV</th>
                 <th v-if="gerer" :class="th" class="w-24"><span class="sr-only">Actions</span></th>
               </tr>
@@ -337,7 +337,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   <span class="block text-sm font-bold tabular-nums text-slate-700">{{ passage.heure_debut }}</span>
                   <span class="block text-xs tabular-nums text-slate-400">à {{ passage.heure_fin }}</span>
                   <span v-if="passage.convocation === 'a_jour'" class="mt-1 inline-block rounded bg-leaf-50 px-1.5 text-[11px] font-medium text-leaf-600" :title="passage.convoque_le ? `Envoyée ${depuis(passage.convoque_le)}` : undefined">Convoqué</span>
-                  <span v-else-if="passage.convocation === 'modifiee'" class="mt-1 inline-block rounded bg-sun-100 px-1.5 text-[11px] font-medium text-sun-700" title="Horaire, sujet, lieu, modérateurs ou jury changés depuis l'envoi">À reconvoquer</span>
+                  <span v-else-if="passage.convocation === 'modifiee'" class="mt-1 inline-block rounded bg-sun-100 px-1.5 text-[11px] font-medium text-sun-700" title="Horaire, sujet, lieu ou intervenants changés depuis l'envoi">À reconvoquer</span>
                   <span v-else-if="gerer && seance.convocations_envoyees_le" class="mt-1 inline-block rounded bg-gray-100 px-1.5 text-[11px] font-medium text-slate-500">Non convoqué</span>
                 </td>
                 <td :class="td">
@@ -349,19 +349,30 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <span v-else class="block text-sm font-semibold text-slate-700">{{ passage.doctorant.nom_complet }}</span>
                       <span class="text-xs text-slate-400">{{ [passage.doctorant.niveau, passage.doctorant.equipe].filter(Boolean).join(', ') }}</span>
                       <p v-if="passage.sujet" class="line-clamp-2 max-w-xs text-xs text-slate-500 lg:hidden">{{ passage.sujet }}</p>
+                      <p class="mt-1 text-xs md:hidden">
+                        <template v-if="parRoles(passage, colonnes[0]!.roles).length"><span class="text-slate-400">{{ colonnes[0]!.titre }} : </span><span class="text-slate-600">{{ parRoles(passage, colonnes[0]!.roles).map(i => i.nom_avec_titre).join(', ') }}</span></template>
+                        <span v-else :class="gerer ? 'text-sun-700' : 'text-slate-400'">{{ seance.est_soutenance ? 'Jury à désigner' : 'Modérateur à désigner' }}</span>
+                        <button v-if="gerer" type="button" class="ms-1.5 font-medium text-brand-700 hover:underline" @click="affecterA([passage])">{{ parRoles(passage, colonnes[0]!.roles).length ? 'Modifier' : 'Choisir' }}</button>
+                      </p>
                     </div>
                   </div>
                 </td>
                 <td :class="td" class="hidden lg:table-cell"><p class="line-clamp-2 max-w-sm text-sm text-slate-500">{{ passage.sujet }}</p></td>
-                <td v-for="colonne in colonnes" :key="colonne.cle" :class="td">
-                  <ul class="grid gap-1">
-                    <li v-for="intervenant in parRoles(passage, colonne.roles)" :key="intervenant.id" class="inline-flex max-w-[16rem] items-center gap-1 rounded bg-gray-100 py-0.5 pe-1 ps-2 text-xs text-slate-600">
-                      <span class="truncate"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</span>
-                      <button v-if="gerer" type="button" class="rounded p-0.5 text-slate-400 hover:bg-white hover:text-destructive" :aria-label="`Retirer ${intervenant.nom_avec_titre}`" @click="retirerIntervenant(passage, intervenant)"><X class="size-3" /></button>
+                <td v-for="colonne in colonnes" :key="colonne.cle" :class="td" class="hidden md:table-cell">
+                  <ul v-if="parRoles(passage, colonne.roles).length" class="flex flex-wrap gap-1.5">
+                    <li v-for="intervenant in parRoles(passage, colonne.roles)" :key="intervenant.id" class="inline-flex max-w-[17rem] items-center gap-1.5 rounded-full border border-gray-200 bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600">
+                      <span class="flex size-5 flex-none items-center justify-center rounded-full text-[9px] font-semibold text-white" :class="couleurAvatar(intervenant.nom_avec_titre)" aria-hidden="true">{{ initiales(intervenant.nom_avec_titre) }}</span>
+                      <span class="truncate" :title="intervenant.nom_avec_titre"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</span>
+                      <button v-if="gerer" type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-red-50 hover:text-destructive" :aria-label="`Retirer ${intervenant.nom_avec_titre}`" @click="retirerIntervenant(passage, intervenant)"><X class="size-3" /></button>
                     </li>
-                    <li v-if="!parRoles(passage, colonne.roles).length" class="text-xs" :class="colonne.cle === 'moderateur' && gerer ? 'text-sun-700' : 'text-slate-300'">Aucun</li>
+                    <li v-if="gerer && colonne === colonnes[0]">
+                      <button type="button" class="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-gray-300 text-slate-400 hover:border-brand-400 hover:text-brand-700" :aria-label="seance.est_soutenance ? 'Compléter le jury' : 'Ajouter un modérateur'" :title="seance.est_soutenance ? 'Compléter le jury' : 'Ajouter un modérateur'" @click="affecterA([passage])"><Plus class="size-3.5" /></button>
+                    </li>
                   </ul>
-                  <button v-if="gerer && colonne === colonnes[0]" type="button" class="mt-1 text-xs font-medium text-brand-700 hover:underline" @click="affecterA([passage])">+ Ajouter</button>
+                  <button v-else-if="gerer && colonne === colonnes[0]" type="button" class="inline-flex items-center gap-1.5 rounded-md border border-dashed border-sun-400 px-2 py-1 text-xs font-medium text-sun-800 hover:bg-sun-50" @click="affecterA([passage])">
+                    <UserPlus class="size-3.5" /> {{ seance.est_soutenance ? 'Choisir le jury' : 'Choisir un modérateur' }}
+                  </button>
+                  <span v-else class="text-xs text-slate-300">À désigner</span>
                   <a v-if="!gerer && passage.avis_url" :href="passage.avis_url" target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"><FileText class="size-3.5" aria-hidden="true" /> Avis de soutenance</a>
                 </td>
                 <td v-if="seance.fiches_evaluation" :class="td">
@@ -384,7 +395,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
-                        <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs et jury' }}</DropdownMenuItem>
+                        <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="ecrire('tous', [passage.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                         <DropdownMenuItem @select="convoquer('passages', [passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
                         <DropdownMenuSeparator />
@@ -413,7 +424,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogContent class="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Passage de {{ passageModifie?.doctorant.nom_complet }}</DialogTitle>
-            <DialogDescription>Refusé si le doctorant, un modérateur ou un membre du jury est déjà pris à cette heure.</DialogDescription>
+            <DialogDescription>Refusé si le doctorant ou {{ seance.est_soutenance ? 'un membre du jury' : 'un modérateur' }} est déjà pris à cette heure.</DialogDescription>
           </DialogHeader>
           <form id="form-passage" class="grid gap-4 sm:grid-cols-2" novalidate @submit.prevent="enregistrerPassage">
             <ChampFormulaire libelle="Début" pour="passage-heure" :erreur="erreursPassage.heure_debut" requis>

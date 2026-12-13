@@ -125,7 +125,7 @@ it('reuses the known person when the typed e-mail already exists', function (): 
     $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), [
         'passages' => [$passage->id],
         'nouveau' => ['titre' => 'Pr', 'nom' => 'RAKOTO', 'email' => 'PR.Rakoto@exemple.mg', 'equipe_accueil_id' => $this->equipe->id],
-        'role' => 'jury',
+        'role' => 'moderateur',
     ])->assertOk();
 
     expect(MembreEquipe::query()->count())->toBe(1)
@@ -198,7 +198,7 @@ it('never books a moderator or jury member twice at the same time, even in anoth
         ->assertOk()->assertJsonPath('data.passages.0.intervenants.0.role_libelle', 'Modérateur');
 
     $ailleurs->update(['statut' => 'annulee']);
-    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$passage->id], 'membres' => [$membre->id], 'role' => 'jury'])->assertOk();
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$passage->id], 'membres' => [$membre->id], 'role' => 'moderateur'])->assertOk();
 
     $this->actingAs($this->admin)->deleteJson(route('passages.retirer-intervenant', [$passage, $membre]))->assertOk();
     expect($passage->intervenants()->pluck('membres_equipe.id')->all())->toBe([$autre->id]);
@@ -301,7 +301,7 @@ it('sends only what is needed: never sent, or changed since, and also one passag
 
     Notification::fake();
     $this->actingAs($this->admin)->putJson(route('passages.update', $b), ['heure_debut' => '11:00', 'duree' => 30])->assertOk();
-    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$c->id], 'membres' => [$jury->id], 'role' => 'jury'])
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$c->id], 'membres' => [$jury->id], 'role' => 'moderateur'])
         ->assertJsonPath('data.passages.1.convocation', 'modifiee');
     expect($a->fresh()->etatConvocation())->toBe('a_jour');
 
@@ -313,3 +313,18 @@ it('sends only what is needed: never sent, or changed since, and also one passag
     $seance->update(['lieu' => 'Salle B']);
     $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['mode' => 'tous'])->assertOk()->assertJsonPath('envoyes', 3);
 });
+
+it('only asks for moderators in a communication session, keeps the whole jury for a defence', function (string $type, array $roles, string $refuse): void {
+    $seance = seanceLe(valeurs: ['type' => $type]);
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $membre = MembreEquipe::factory()->for($this->equipe)->create();
+
+    $this->actingAs($this->admin)->getJson(route('seances.show', $seance))->assertOk()->assertJsonPath('data.roles.*.valeur', $roles);
+    $this->actingAs($this->admin)->postJson(route('seances.affecter', $seance), ['passages' => [$passage->id], 'membres' => [$membre->id], 'role' => $refuse])
+        ->assertUnprocessable()->assertJsonValidationErrors('role');
+    expect($passage->intervenants()->count())->toBe(0);
+})->with([
+    'séminaire' => ['seminaire', ['moderateur'], 'jury'],
+    'présentation de projet' => ['presentation_projet', ['moderateur'], 'jury'],
+    'soutenance' => ['soutenance', ['president', 'rapporteur_interne', 'rapporteur_externe', 'rapporteur', 'examinateur', 'directeur', 'co_directeur', 'co_encadrant'], 'moderateur'],
+]);

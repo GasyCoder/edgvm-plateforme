@@ -146,7 +146,7 @@ class GenerateurFichesEvaluation
      */
     private static function comite(Passage $passage): array
     {
-        $roles = RoleIntervenant::pour($passage->seance->type);
+        $roles = RoleIntervenant::lisibles($passage->seance->type);
 
         return $passage->intervenants
             ->filter(fn (MembreEquipe $membre) => in_array(RoleIntervenant::from($membre->pivot->role), $roles, true))

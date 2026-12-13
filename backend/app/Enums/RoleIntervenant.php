@@ -3,8 +3,9 @@
 namespace App\Enums;
 
 /**
- * Rôle d'une personne lors d'un passage : modérateur ou jury pour une séance de communication,
+ * Rôle d'une personne lors d'un passage : modérateur pour une séance de communication (ses modérateurs l'évaluent),
  * président, rapporteurs (interne, externe), examinateur, directeur, co-directeur ou co-encadrant pour une soutenance.
+ * « Jury » n'est plus proposé : il reste lisible pour les affectations anciennes.
  */
 enum RoleIntervenant: string
 {
@@ -44,7 +45,17 @@ enum RoleIntervenant: string
     {
         return $type === TypeSeance::Soutenance
             ? [self::President, self::RapporteurInterne, self::RapporteurExterne, self::Rapporteur, self::Examinateur, self::Directeur, self::CoDirecteur, self::CoEncadrant]
-            : [self::Moderateur, self::Jury];
+            : [self::Moderateur];
+    }
+
+    /**
+     * Rôles lus sur un passage déjà préparé : ceux proposés, plus le jury des anciennes séances de communication.
+     *
+     * @return array<int, self>
+     */
+    public static function lisibles(TypeSeance $type): array
+    {
+        return $type === TypeSeance::Soutenance ? self::pour($type) : [self::Moderateur, self::Jury];
     }
 
     /**

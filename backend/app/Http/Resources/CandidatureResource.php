@@ -44,8 +44,10 @@ class CandidatureResource extends JsonResource
                 'equipe' => $this->doctorant->equipeAccueil?->sigle,
                 'sujet_these' => $this->doctorant->sujet_these,
             ],
-            'jury' => $this->intervenants
-                ->filter(fn ($membre) => $membre->pivot->role === RoleIntervenant::Jury->value)
+            /* Examinateurs : le jury des affectations anciennes, sinon les modérateurs du passage */
+            'jury' => ($this->intervenants->contains(fn ($membre) => $membre->pivot->role === RoleIntervenant::Jury->value)
+                ? $this->intervenants->filter(fn ($membre) => $membre->pivot->role === RoleIntervenant::Jury->value)
+                : $this->intervenants->filter(fn ($membre) => $membre->pivot->role === RoleIntervenant::Moderateur->value))
                 ->map(fn ($membre) => $membre->nomAvecTitre())
                 ->values(),
             'decision' => $this->decision?->value,

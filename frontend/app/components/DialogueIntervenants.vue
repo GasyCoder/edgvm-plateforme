@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, CalendarX2, Loader2, Search, UserCheck, UserPlus } from '@lucide/vue'
+import { ArrowLeft, CalendarX2, Check, Loader2, MailX, Search, UserCheck, UserPlus } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { PassageSeance, RoleIntervenant, Seance } from '~/types'
 
 /**
- * Affecte des modérateurs ou des membres du jury aux passages choisis.
+ * Affecte des modérateurs (séance de communication) ou le jury d'une soutenance aux passages choisis.
  * Une personne déjà prise sur l'un de ces créneaux (ici ou dans une autre séance) ne peut pas être cochée.
  * Une personne absente de la liste se saisit librement (grade, nom, e-mail, équipe) : l'API l'ajoute
  * aux membres de l'équipe d'accueil choisie, ou reprend la personne qui a déjà cette adresse.
@@ -82,10 +82,16 @@ watch(ouvert, (estOuvert) => {
   charger()
 }, { immediate: true })
 
+/* Une personne déjà modératrice de tous ces passages n'a plus rien à recevoir (le rôle unique ne change pas) */
+const dejaPartout = (p: Personne) => !props.seance.est_soutenance && p.deja_affecte >= props.passages.length
+/* Disponibles d'abord, puis déjà affectés, puis occupés */
+const rang = (p: Personne) => p.occupations.length ? 2 : dejaPartout(p) ? 1 : 0
 const visibles = computed(() => {
   const terme = recherche.value.trim().toLowerCase()
-  return terme ? personnes.value.filter(p => p.nom_avec_titre.toLowerCase().includes(terme)) : personnes.value
+  const liste = terme ? personnes.value.filter(p => p.nom_avec_titre.toLowerCase().includes(terme)) : personnes.value
+  return [...liste].sort((a, b) => rang(a) - rang(b))
 })
+const disponibles = computed(() => personnes.value.filter(p => rang(p) === 0).length)
 const basculer = (id: number, coche: boolean | 'indeterminate') => { selection.value = coche === true ? [...selection.value, id] : selection.value.filter(s => s !== id) }
 function ouvrirSaisieLibre() {
   saisieLibre.value = true
@@ -95,12 +101,13 @@ function ouvrirSaisieLibre() {
 }
 const peutAffecter = computed(() => saisieLibre.value || selection.value.length > 0)
 const nombre = computed(() => selection.value.length + (saisieLibre.value ? 1 : 0))
-const libelleAffectation = computed(() => {
-  if (role.value === 'jury') return 'au jury'
-  if (role.value === 'moderateur') return `comme modérateur${nombre.value > 1 ? 's' : ''}`
-  return `comme ${(props.seance.roles.find(r => r.valeur === role.value)?.libelle ?? '').toLowerCase()}`
+const libelleBouton = computed(() => {
+  const verbe = saisieLibre.value ? 'Ajouter et affecter' : 'Affecter'
+  if (role.value === 'moderateur') return nombre.value ? `${verbe} ${nombre.value} modérateur${nombre.value > 1 ? 's' : ''}` : 'Choisissez un modérateur'
+  if (role.value === 'jury') return `${verbe} au jury`
+  return `${verbe} comme ${(props.seance.roles.find(r => r.valeur === role.value)?.libelle ?? '').toLowerCase()}`
 })
-const creneaux = computed(() => props.passages.map(p => `${p.heure_debut}-${p.heure_fin}`).join(', '))
+const creneaux = computed(() => props.passages.map(p => `${p.heure_debut} à ${p.heure_fin}`).join(', '))
 
 async function affecter() {
   envoi.value = true
@@ -153,13 +160,14 @@ async function affecter() {
   <Dialog v-model:open="ouvert">
     <DialogContent class="flex max-h-[90dvh] flex-col sm:max-w-2xl">
       <DialogHeader>
-        <DialogTitle>{{ seance.est_soutenance ? 'Jury de soutenance' : 'Modérateurs et jury' }}</DialogTitle>
+        <DialogTitle>{{ seance.est_soutenance ? 'Jury de soutenance' : 'Modérateurs' }}</DialogTitle>
         <DialogDescription>
           {{ passages.length === 1 ? `Passage de ${passages[0]!.doctorant.nom_complet}` : `${passages.length} passages` }}, {{ creneaux }}.
+          <template v-if="!seance.est_soutenance"> Ils animent le passage et remplissent la fiche d'évaluation.</template>
         </DialogDescription>
       </DialogHeader>
 
-      <div class="grid gap-2 rounded-md bg-gray-100 p-1" :class="seance.roles.length > 2 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'" role="radiogroup" aria-label="Rôle">
+      <div v-if="seance.roles.length > 1" class="grid gap-2 rounded-md bg-gray-100 p-1" :class="seance.roles.length > 2 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'" role="radiogroup" aria-label="Rôle">
         <button
           v-for="{ valeur, libelle } in seance.roles"
           :key="valeur"
@@ -239,37 +247,50 @@ async function affecter() {
       <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-md border">
         <p v-if="chargement && !personnes.length" class="flex items-center justify-center gap-2 px-3 py-6 text-sm text-slate-400"><Loader2 class="size-4 animate-spin" /> Disponibilités...</p>
         <ul v-else class="divide-y">
-          <li v-for="p in visibles" :key="p.id" class="flex items-start gap-3 px-3 py-2.5" :class="p.occupations.length ? 'bg-gray-50/60' : ''">
-            <Checkbox v-if="!p.occupations.length" :model-value="selection.includes(p.id)" :aria-label="`Choisir ${p.nom_avec_titre}`" class="mt-0.5" @update:model-value="v => basculer(p.id, v)" />
-            <CalendarX2 v-else class="mt-0.5 size-4 flex-none text-destructive" aria-hidden="true" />
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-semibold" :class="p.occupations.length ? 'text-slate-400' : 'text-slate-700'">
-                {{ p.nom_avec_titre }}
-                <span class="ms-1 text-xs font-normal text-slate-400">{{ [p.fonction_libelle, p.equipe].filter(Boolean).join(', ') }}</span>
-              </p>
-              <p v-for="o in p.occupations" :key="o" class="text-xs text-destructive">Occupé : {{ o }}</p>
-              <p v-if="!p.occupations.length && roleActuel(p.id)" class="text-xs text-sun-800">Déjà dans ce jury : {{ roleActuel(p.id)?.toLowerCase() }}. La cocher change son rôle.</p>
-              <p v-else-if="!p.occupations.length && p.deja_affecte" class="text-xs text-leaf-600">Déjà sur {{ p.deja_affecte }} de ces passages : le rôle sera mis à jour.</p>
-              <p v-if="!p.email && !p.occupations.length" class="text-xs text-sun-700">Sans e-mail : pas de convocation possible.</p>
-            </div>
+          <li v-for="p in visibles" :key="p.id">
+            <label
+              class="flex items-center gap-3 px-3 py-2.5"
+              :class="rang(p) ? 'bg-gray-50/70' : selection.includes(p.id) ? 'cursor-pointer bg-brand-50/60' : 'cursor-pointer hover:bg-gray-50'"
+            >
+              <Checkbox v-if="!rang(p)" :model-value="selection.includes(p.id)" :aria-label="`Choisir ${p.nom_avec_titre}`" @update:model-value="v => basculer(p.id, v)" />
+              <Check v-else-if="rang(p) === 1" class="size-4 flex-none text-leaf-600" aria-hidden="true" />
+              <CalendarX2 v-else class="size-4 flex-none text-destructive" aria-hidden="true" />
+              <span class="flex size-8 flex-none items-center justify-center rounded-full text-[11px] font-semibold text-white" :class="rang(p) === 2 ? 'bg-gray-300' : couleurAvatar(p.nom_avec_titre)" aria-hidden="true">{{ initiales(p.nom_avec_titre) }}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block break-words text-sm font-semibold" :class="rang(p) === 2 ? 'text-slate-400' : 'text-slate-700'">{{ p.nom_avec_titre }}</span>
+                <span class="block truncate text-xs text-slate-400">{{ [p.fonction_libelle, p.equipe ?? 'Extérieur'].join(', ') }}</span>
+                <span v-for="o in p.occupations" :key="o" class="block text-xs text-destructive">Occupé : {{ o }}</span>
+                <span v-if="!p.occupations.length && roleActuel(p.id)" class="block text-xs text-sun-800">Déjà dans ce jury : {{ roleActuel(p.id)?.toLowerCase() }}. La cocher change son rôle.</span>
+                <span v-else-if="!p.occupations.length && seance.est_soutenance && p.deja_affecte" class="block text-xs text-leaf-600">Déjà sur {{ p.deja_affecte }} de ces passages : le rôle sera mis à jour.</span>
+              </span>
+              <span class="flex flex-none flex-col items-end gap-1">
+                <span v-if="rang(p) === 1" class="rounded bg-leaf-50 px-1.5 py-0.5 text-[11px] font-medium text-leaf-600">Déjà modérateur</span>
+                <span v-else-if="!seance.est_soutenance && p.deja_affecte && !p.occupations.length" class="rounded bg-leaf-50 px-1.5 py-0.5 text-[11px] font-medium text-leaf-600">Déjà sur {{ p.deja_affecte }} sur {{ passages.length }}</span>
+                <span v-if="!p.email && rang(p) !== 2" class="inline-flex items-center gap-1 rounded bg-sun-100 px-1.5 py-0.5 text-[11px] font-medium text-sun-800" title="Pas de convocation possible sans adresse e-mail"><MailX class="size-3" aria-hidden="true" /> Sans e-mail</span>
+              </span>
+            </label>
           </li>
           <li v-if="!visibles.length" class="px-3 py-6 text-center text-sm text-slate-400">
             Aucune personne trouvée.
           </li>
           <li>
-            <button type="button" class="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-medium text-brand-700 hover:bg-gray-50" @click="ouvrirSaisieLibre">
+            <button type="button" class="flex w-full items-center gap-2 px-3 py-2.5 text-start text-sm font-medium text-brand-700 hover:bg-gray-50" @click="ouvrirSaisieLibre">
               <UserPlus class="size-4" /> Personne absente de la liste : saisie libre
             </button>
           </li>
         </ul>
       </div>
 
-      <DialogFooter>
-        <Button variant="outline" @click="ouvert = false">{{ jury.length ? 'Terminer' : 'Annuler' }}</Button>
-        <Button :disabled="envoi || !peutAffecter" @click="affecter">
-          <Loader2 v-if="envoi" class="animate-spin" /><UserCheck v-else />
-          {{ saisieLibre ? 'Ajouter et affecter' : 'Affecter' }} {{ nombre || '' }} {{ libelleAffectation }}
-        </Button>
+      <DialogFooter class="items-center gap-2 sm:justify-between">
+        <p v-if="!saisieLibre && !chargement" class="text-xs text-slate-400 max-sm:text-center">{{ disponibles }} disponible{{ disponibles > 1 ? 's' : '' }} sur ce{{ passages.length > 1 ? 's' : '' }} créneau{{ passages.length > 1 ? 'x' : '' }}</p>
+        <span v-else />
+        <div class="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+          <Button variant="outline" @click="ouvert = false">{{ jury.length ? 'Terminer' : 'Annuler' }}</Button>
+          <Button :disabled="envoi || !peutAffecter" @click="affecter">
+            <Loader2 v-if="envoi" class="animate-spin" /><UserCheck v-else />
+            {{ libelleBouton }}
+          </Button>
+        </div>
       </DialogFooter>
     </DialogContent>
   </Dialog>
