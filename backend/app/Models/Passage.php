@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Storage;
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
  */
 #[Table('passages')]
-#[Fillable(['doctorant_id', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'pv_soutenance_chemin', 'pv_soutenance_nom', 'pv_soutenance_type', 'ordre', 'convoque_le', 'convocation_empreinte'])]
+#[Fillable(['doctorant_id', 'cas_special', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'pv_soutenance_chemin', 'pv_soutenance_nom', 'pv_soutenance_type', 'ordre', 'convoque_le', 'convocation_empreinte'])]
 class Passage extends Model
 {
     /** @use HasFactory<PassageFactory> */
@@ -117,6 +117,15 @@ class Passage extends Model
         return $this->nomsIntervenants(array_values(array_filter(RoleIntervenant::cases(), fn (RoleIntervenant $role) => $role->estJury())), true);
     }
 
+    /**
+     * Présentation du projet d'un candidat. Faux pour un doctorant déjà inscrit ajouté à la même séance (cas spécial) :
+     * il présente son avancement et reçoit un PV, pas une décision de candidature.
+     */
+    public function estCandidature(): bool
+    {
+        return $this->seance->pourCandidats() && ! $this->cas_special;
+    }
+
     /** Thèse soutenue : le jury a rendu sa mention. */
     public function estSoutenue(): bool
     {
@@ -145,13 +154,13 @@ class Passage extends Model
     }
 
     /**
-     * Passages des présentations de projet déjà tenues (séance non annulée, aujourd'hui ou avant).
+     * Candidats passés à une présentation de projet déjà tenue (séance non annulée, aujourd'hui ou avant), sans les cas spéciaux.
      *
      * @param  Builder<Passage>  $requete
      */
     public function scopeCandidatures(Builder $requete): void
     {
-        $requete->whereHas('seance', fn (Builder $seance) => $seance
+        $requete->where('passages.cas_special', false)->whereHas('seance', fn (Builder $seance) => $seance
             ->where('type', TypeSeance::PresentationProjet->value)
             ->where('statut', '!=', StatutSeance::Annulee->value)
             ->whereDate('date', '<=', today()));
@@ -288,6 +297,7 @@ class Passage extends Model
     protected function casts(): array
     {
         return [
+            'cas_special' => 'boolean',
             'debut' => 'immutable_datetime',
             'fin' => 'immutable_datetime',
             'ordre' => 'integer',

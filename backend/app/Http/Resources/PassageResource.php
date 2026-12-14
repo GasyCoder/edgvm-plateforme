@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Enums\RoleIntervenant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
+use App\Models\ProcesVerbal;
 use App\Support\AvisSoutenance;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -36,6 +37,9 @@ class PassageResource extends JsonResource
             'specialite' => $this->specialite,
             'avis_url' => $this->relationLoaded('seance') && AvisSoutenance::estPublic($this->resource) ? "/telechargements/soutenances/{$this->id}/avis.pdf" : null,
             'ordre' => $this->ordre,
+            /* Doctorant déjà inscrit parmi des candidats : il présente son avancement */
+            'cas_special' => $this->cas_special && $this->seance->pourCandidats(),
+            'fiche_evaluation' => ProcesVerbal::passageConcerne($this->resource),
             'convoque_le' => $this->convoque_le?->toIso8601String(),
             'convocation' => $this->etatConvocation(),
             'decision' => $this->decision?->value,

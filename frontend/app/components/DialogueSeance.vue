@@ -110,7 +110,7 @@ async function enregistrer() {
           <Input id="seance-pause" v-model.number="formulaire.pause" type="number" min="0" max="120" />
         </ChampFormulaire>
         <p v-if="formulaire.type === 'presentation_projet'" class="rounded-md bg-sun-50 px-4 py-3 text-sm text-sun-700 sm:col-span-2">
-          Séance de sélection : les candidats présentent leur projet de thèse ; le jury décide admis, ajourné ou non admis. Les admis sont ensuite inscrits en D1.
+          Séance de sélection : les candidats présentent leur projet de thèse ; le jury décide admis, ajourné ou non admis. Les admis sont ensuite inscrits en D1. Un doctorant déjà inscrit peut aussi y présenter son avancement, en cas spécial.
         </p>
         <p v-if="formulaire.type === 'soutenance'" class="rounded-md bg-brand-50 px-4 py-3 text-sm text-brand-800 sm:col-span-2">
           Seuls les doctorants qui ont déposé leur livre final (après la commission de lecture) peuvent être programmés. Jury : président, rapporteurs, examinateurs et directeur de thèse. Annoncez ensuite la soutenance à tous les doctorants.

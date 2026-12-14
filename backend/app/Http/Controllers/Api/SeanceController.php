@@ -120,6 +120,11 @@ class SeanceController extends Controller
         try {
             DB::transaction(function () use ($seance, $horaires): void {
                 $seance->save();
+                if ($seance->wasChanged('type')) {
+                    /* Décision déjà rendue : c'était bien la présentation d'un candidat, même admis depuis */
+                    $seance->passages()->with('doctorant')->get()
+                        ->each(fn (Passage $passage) => $passage->update(['cas_special' => $passage->decision === null && $seance->estCasSpecial($passage->doctorant)]));
+                }
                 if ($horaires) {
                     $this->replanifier($seance->refresh());
                 }
@@ -161,19 +166,21 @@ class SeanceController extends Controller
 
     /**
      * Doctorants que l'on peut programmer : filtres par niveau, équipe, recherche ; chacun avec sa raison s'il ne peut pas.
+     * Pour une présentation de projet : les candidats, ou avec `cas_special` les doctorants déjà inscrits.
      */
     public function candidats(Request $request, Seance $seance): JsonResponse
     {
         $this->authorize('update', $seance);
         $dejaProgrammes = $seance->passages()->pluck('doctorant_id')->all();
+        $candidats = $seance->pourCandidats() && ! $request->boolean('cas_special');
 
         $doctorants = SituationFinanciere::avecTotaux(Doctorant::query())
             ->with(['equipeAccueil', 'inscriptionCourante'])
-            ->where('statut', $seance->pourCandidats() ? StatutDoctorant::Candidat->value : StatutDoctorant::Actif->value)
+            ->where('statut', $candidats ? StatutDoctorant::Candidat->value : StatutDoctorant::Actif->value)
             ->recherche($request->string('recherche')->trim()->toString())
             ->when($request->query('equipe') === 'exterieurs', fn (Builder $q) => $q->whereNull('equipe_accueil_id'))
             ->when($request->integer('equipe'), fn (Builder $q, int $equipe) => $q->where('equipe_accueil_id', $equipe))
-            ->niveauCourant($seance->pourCandidats() ? null : ($request->string('niveau')->toString() ?: null))
+            ->niveauCourant($candidats ? null : ($request->string('niveau')->toString() ?: null))
             ->orderBy('nom')->orderBy('prenoms')
             ->limit(300)
             ->get();
@@ -226,7 +233,7 @@ class SeanceController extends Controller
                 continue;
             }
 
-            $seance->passages()->create(['doctorant_id' => $doctorant->id, 'debut' => $prochain, 'fin' => $fin, 'ordre' => ++$ordre]);
+            $seance->passages()->create(['doctorant_id' => $doctorant->id, 'cas_special' => $seance->estCasSpecial($doctorant), 'debut' => $prochain, 'fin' => $fin, 'ordre' => ++$ordre]);
             $prochain = $fin->addMinutes($seance->pause);
             $ajoutes++;
         }
@@ -481,7 +488,7 @@ class SeanceController extends Controller
 
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? 'candidat(s)' : 'doctorant(s), avec le programme en pièce jointe')
+            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? ($seance->aDesCasSpeciaux() ? 'personne(s)' : 'candidat(s)') : 'doctorant(s), avec le programme en pièce jointe')
                 .($request->boolean('intervenants') ? ($seance->pourCandidats() ? '' : ',')." et {$intervenants} modérateur(s) ou membre(s) du jury." : '.'),
             'envoyes' => $passages->count(),
             'sans_email' => $sansEmail,
@@ -496,7 +503,7 @@ class SeanceController extends Controller
         $passage->loadMissing(['seance', 'doctorant']);
         $seance = $passage->seance;
         $this->authorize('update', $seance);
-        abort_unless($seance->pourCandidats(), 422, 'Les décisions se prennent lors des présentations de projet de thèse.');
+        abort_unless($passage->estCandidature(), 422, 'Les décisions se prennent lors des présentations de projet de thèse.');
         abort_unless($passage->doctorant->estCandidat(), 422, 'Ce candidat est déjà admis : la décision ne change plus.');
         $donnees = $request->validate([
             'decision' => ['nullable', Rule::enum(DecisionCandidature::class)],

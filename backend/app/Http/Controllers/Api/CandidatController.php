@@ -67,6 +67,7 @@ class CandidatController extends Controller
         $ids = array_map('intval', (array) $request->input('passages', []));
         $passages = $seance->passages()
             ->with(['seance', 'doctorant.equipeAccueil', 'intervenants'])
+            ->where('cas_special', false)
             ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
             ->get();
         abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');
@@ -95,7 +96,7 @@ class CandidatController extends Controller
             'EAD visée', 'Projet de thèse', 'Directeur pressenti', 'Boursier', 'Candidature déposée le', 'État', 'Dernière présentation', 'Observation du jury'];
 
         $lignes = $candidats->map(function (Doctorant $candidat): array {
-            $derniere = $candidat->passages->filter(fn (Passage $p) => $p->seance?->pourCandidats())->sortByDesc('debut')->first();
+            $derniere = $candidat->passages->filter(fn (Passage $p) => $p->seance && $p->estCandidature())->sortByDesc('debut')->first();
 
             return [
                 $candidat->matricule,
@@ -289,7 +290,7 @@ class CandidatController extends Controller
         $this->authorize('update', $passage->seance);
 
         $refus = match (true) {
-            ! $passage->seance->pourCandidats() => 'Seules les présentations de projet de thèse ont des décisions.',
+            ! $passage->estCandidature() => 'Seules les présentations de projet de thèse ont des décisions.',
             $passage->decision === null => 'Saisissez d\'abord la décision du jury.',
             $passage->decision === DecisionCandidature::Admis => 'Un candidat admis ne s\'informe pas : admettez-le.',
             $passage->decision_notifiee_le !== null => 'Ce candidat a déjà été informé.',

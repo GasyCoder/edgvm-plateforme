@@ -170,9 +170,11 @@ class TableauDeBordController extends Controller
         $aSaisir = Passage::query()
             ->whereDoesntHave('procesVerbal')
             ->whereHas('seance', fn (Builder $seance) => $seance
-                ->whereIn('type', array_map(fn (TypeSeance $type) => $type->value, ProcesVerbal::TYPES_SEANCES))
                 ->where('statut', '!=', StatutSeance::Annulee->value)
                 ->whereDate('date', '<=', today()))
+            ->where(fn (Builder $passage) => $passage
+                ->whereHas('seance', fn (Builder $seance) => $seance->whereIn('type', array_map(fn (TypeSeance $type) => $type->value, ProcesVerbal::TYPES_SEANCES)))
+                ->orWhere(fn (Builder $special) => $special->where('cas_special', true)->whereHas('seance', fn (Builder $seance) => $seance->where('type', TypeSeance::PresentationProjet->value))))
             ->whereHas('doctorant', fn (Builder $doctorant) => $doctorant->visiblesPour($user))
             ->count();
 

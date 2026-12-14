@@ -87,7 +87,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
             ->line(TableauCourriel::tableau(['Horaire', $this->seance->pourCandidats() ? 'Nom' : 'Doctorant', 'Niveau', 'Sujet', 'Rôle'], $this->passages->map(fn (Passage $passage) => [
                 $passage->debut->format('H:i').'-'.$passage->fin->format('H:i'),
                 $passage->doctorant->nomComplet(),
-                $passage->doctorant->estCandidat() ? 'Candidat' : ($passage->doctorant->loadMissing('inscriptionCourante')->inscriptionCourante?->niveauAffiche() ?? 'Non inscrit'),
+                $passage->doctorant->estCandidat() ? 'Candidat' : ($passage->doctorant->loadMissing('inscriptionCourante')->inscriptionCourante?->niveauAffiche() ?? 'Non inscrit').($passage->cas_special && $this->seance->pourCandidats() ? ', cas spécial' : ''),
                 $passage->sujet ?: $passage->doctorant->sujet_these,
                 $this->role($passage),
             ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']))

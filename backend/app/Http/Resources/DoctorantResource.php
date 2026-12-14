@@ -66,7 +66,7 @@ class DoctorantResource extends JsonResource
                 'decision_libelle' => $this->decision_candidature?->libelle(),
                 'admis_le' => $this->admis_le?->toIso8601String(),
                 'presentations' => $this->whenLoaded('passages', fn () => $this->passages
-                    ->filter(fn ($passage) => $passage->seance?->pourCandidats())
+                    ->filter(fn ($passage) => $passage->seance && $passage->estCandidature())
                     ->sortByDesc('debut')
                     ->map(fn ($passage) => [
                         'passage_id' => $passage->id,

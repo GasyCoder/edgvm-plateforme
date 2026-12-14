@@ -53,19 +53,16 @@ class Seance extends Model
     }
 
     /**
-     * Pourquoi ce doctorant ne peut pas être programmé, ou null s'il le peut.
+     * Pourquoi ce doctorant ne peut pas être programmé, ou null s'il le peut. Une présentation de projet de thèse reçoit
+     * les candidats et, en cas spécial, un doctorant actif qui présente son avancement.
      */
     public function raisonInadmissible(Doctorant $doctorant): ?string
     {
-        if ($this->pourCandidats()) {
-            return match (true) {
-                ! $doctorant->estCandidat() => 'Déjà doctorant : seuls les candidats présentent leur projet.',
-                $doctorant->decision_candidature === DecisionCandidature::NonAdmis => 'Candidature non retenue.',
-                default => null,
-            };
-        }
-
         if ($doctorant->estCandidat()) {
+            if ($this->pourCandidats()) {
+                return $doctorant->decision_candidature === DecisionCandidature::NonAdmis ? 'Candidature non retenue.' : null;
+            }
+
             return 'Candidat : il passe d\'abord à une présentation de projet de thèse.';
         }
 
@@ -158,6 +155,18 @@ class Seance extends Model
         }
 
         return $this->code_verification;
+    }
+
+    /** Doctorant déjà inscrit dans une présentation de projet de thèse (un candidat admis garde sa candidature). */
+    public function estCasSpecial(Doctorant $doctorant): bool
+    {
+        return $this->pourCandidats() && ! $doctorant->estCandidat();
+    }
+
+    /** Au moins un doctorant déjà inscrit parmi les passages chargés. */
+    public function aDesCasSpeciaux(): bool
+    {
+        return $this->pourCandidats() && $this->passages->contains('cas_special', true);
     }
 
     /** Séance de sélection : les candidats présentent leur projet de thèse devant le jury. */

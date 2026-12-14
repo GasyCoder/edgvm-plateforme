@@ -444,6 +444,10 @@ export interface PassageSeance {
   /** Avis de soutenance signé, une fois la soutenance annoncée */
   avis_url: string | null
   ordre: number
+  /** Doctorant déjà inscrit dans une présentation de projet de thèse : il présente son avancement */
+  cas_special: boolean
+  /** Passage évalué par un PV (jamais la présentation d'un candidat) */
+  fiche_evaluation: boolean
   convoque_le: string | null
   /** jamais envoyée, à jour, ou modifiée depuis l'envoi (horaire, lieu, sujet, modérateurs, jury) */
   convocation: 'jamais' | 'a_jour' | 'modifiee'

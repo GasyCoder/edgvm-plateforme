@@ -17,7 +17,7 @@
         </dl>
         @if ($passages->isNotEmpty())
             <table>
-                <thead><tr><th>Horaire</th><th>{{ $seance->pourCandidats() ? 'Candidat' : 'Doctorant' }}</th><th>Équipe</th></tr></thead>
+                <thead><tr><th>Horaire</th><th>{{ $seance->aDesCasSpeciaux() ? 'Nom' : ($seance->pourCandidats() ? 'Candidat' : 'Doctorant') }}</th><th>Équipe</th></tr></thead>
                 <tbody>
                     @foreach ($passages as $passage)
                         <tr><td>{{ $passage['horaire'] }}</td><td>{{ $passage['initiales'] }}</td><td>{{ $passage['equipe'] }}</td></tr>

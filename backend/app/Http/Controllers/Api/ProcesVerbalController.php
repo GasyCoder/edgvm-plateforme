@@ -36,7 +36,6 @@ class ProcesVerbalController extends Controller
     public function fiches(Request $request, Seance $seance): Response
     {
         $this->authorize('update', $seance);
-        abort_unless(ProcesVerbal::seanceConcernee($seance), 422, 'Les fiches d\'évaluation concernent les séminaires et les états d\'avancement.');
 
         $ids = array_map('intval', (array) $request->input('passages', []));
         $passages = $seance->passages()
@@ -44,6 +43,8 @@ class ProcesVerbalController extends Controller
             ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
             ->get();
         abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');
+        $passages = $passages->filter(fn (Passage $passage) => ProcesVerbal::passageConcerne($passage))->values();
+        abort_if($passages->isEmpty(), 422, 'Les fiches d\'évaluation concernent les séminaires et les états d\'avancement.');
 
         return $this->reponsePdf(GenerateurFichesEvaluation::generer($passages), 'fiches-evaluation-'.$seance->date->toDateString().'.pdf');
     }

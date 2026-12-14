@@ -184,7 +184,7 @@ async function annoncer() {
 }
 /*
  * Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV.
- * Présentation de projet : rien ici, la fiche de candidature se trouve sur la fiche du candidat.
+ * Présentation de projet : seulement pour un doctorant en cas spécial, la fiche de candidature se trouve sur la fiche du candidat.
  */
 const fichesImprimables = computed(() => !!seance.value?.fiches_evaluation)
 function imprimerFiches(ids: number[] = []) {
@@ -206,7 +206,9 @@ async function rechargerSeance() {
     toast.error(messageErreur(e))
   }
 }
-const pvSaisis = computed(() => passages.value.filter(p => p.proces_verbal).length)
+const aEvaluer = computed(() => passages.value.filter(p => p.fiche_evaluation))
+const pvSaisis = computed(() => aEvaluer.value.filter(p => p.proces_verbal).length)
+const casSpeciaux = computed(() => passages.value.filter(p => p.cas_special).length)
 const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-4 last:pe-4 sm:first:ps-5 sm:last:pe-5'
 const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm:first:ps-5 sm:last:pe-5'
 </script>
@@ -269,7 +271,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             </DropdownMenuContent>
           </DropdownMenu>
           <template v-if="gerer">
-            <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</Button>
+            <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer candidats ou doctorants' : 'Programmer des doctorants' }}</Button>
             <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length" @click="ouvrirAvis()"><FileText /> Avis de soutenance</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
@@ -281,7 +283,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
                 <DropdownMenuItem @select="ecrire('tous')"><UsersRound /> À tous les participants</DropdownMenuItem>
-                <DropdownMenuItem @select="ecrire('doctorants')"><Users /> {{ seance.pour_candidats ? 'Aux candidats programmés' : 'Aux doctorants programmés' }}</DropdownMenuItem>
+                <DropdownMenuItem @select="ecrire('doctorants')"><Users /> {{ seance.pour_candidats ? (casSpeciaux ? 'Aux candidats et doctorants programmés' : 'Aux candidats programmés') : 'Aux doctorants programmés' }}</DropdownMenuItem>
                 <DropdownMenuItem @select="ecrire('intervenants')"><Contact /> {{ seance.est_soutenance ? 'Au jury' : 'Aux modérateurs' }}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -313,17 +315,17 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirConvocations([...selection])"><Send /> Convoquer la sélection</Button>
-            <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="aEvaluer.some(p => selection.includes(p.id))" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" size="sm" variant="outline" @click="ouvrirAvis(selection)"><FileText /> Avis de soutenance</Button>
             <Button size="sm" variant="outline" @click="ecrire('tous', selection)"><Mail /> E-mail à la sélection</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
           </template>
           <template v-else>
-            <h2 id="titre-programme" class="font-bold text-slate-700">Programme <span class="font-normal text-slate-400">({{ passages.length }} passage{{ passages.length > 1 ? 's' : '' }})</span></h2>
+            <h2 id="titre-programme" class="font-bold text-slate-700">Programme <span class="font-normal text-slate-400">({{ passages.length }} passage{{ passages.length > 1 ? 's' : '' }}{{ casSpeciaux ? `, dont ${casSpeciaux} cas spécia${casSpeciaux > 1 ? 'ux' : 'l'}` : '' }})</span></h2>
             <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner les mêmes modérateurs.</p>
             <p v-if="gerer && sansModerateur" class="ms-auto text-sm text-sun-700">{{ sansModerateur }} sans modérateur</p>
             <p v-if="gerer && sansPresident" class="ms-auto text-sm text-sun-700">{{ sansPresident }} sans président du jury</p>
-            <p v-if="gerer && seance.saisie_pv_ouverte && passages.length" class="text-sm" :class="[pvSaisis < passages.length ? 'text-sun-700' : 'text-leaf-600', sansModerateur ? '' : 'ms-auto']">PV saisis : {{ pvSaisis }} sur {{ passages.length }}</p>
+            <p v-if="gerer && seance.saisie_pv_ouverte && aEvaluer.length" class="text-sm" :class="[pvSaisis < aEvaluer.length ? 'text-sun-700' : 'text-leaf-600', sansModerateur ? '' : 'ms-auto']">PV saisis : {{ pvSaisis }} sur {{ aEvaluer.length }}</p>
           </template>
         </div>
 
@@ -335,7 +337,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               <tr>
                 <th v-if="gerer" :class="th" class="w-10"><Checkbox :model-value="toutCoche" aria-label="Tout sélectionner" @update:model-value="basculerTout" /></th>
                 <th :class="th" class="w-28">Horaire</th>
-                <th :class="th">{{ seance.pour_candidats ? 'Candidat' : 'Doctorant' }}</th>
+                <th :class="th">{{ casSpeciaux ? 'Nom' : seance.pour_candidats ? 'Candidat' : 'Doctorant' }}</th>
                 <th :class="th" class="hidden lg:table-cell">Sujet</th>
                 <th v-for="colonne in colonnes" :key="colonne.cle" :class="th" class="hidden md:table-cell">{{ colonne.titre }}</th>
                 <th v-if="seance.fiches_evaluation" :class="th">PV</th>
@@ -359,7 +361,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                     <div class="min-w-0">
                       <NuxtLink v-if="gerer" :to="cheminDossier({ id: passage.doctorant.id, est_candidat: passage.doctorant.statut === 'candidat' })" class="block text-sm font-semibold text-slate-700 hover:text-brand-700">{{ passage.doctorant.nom_complet }}</NuxtLink>
                       <span v-else class="block text-sm font-semibold text-slate-700">{{ passage.doctorant.nom_complet }}</span>
-                      <span class="text-xs text-slate-400">{{ [passage.doctorant.niveau, passage.doctorant.equipe].filter(Boolean).join(', ') }}</span>
+                      <span v-if="passage.cas_special" class="me-1.5 inline-block rounded bg-sun-100 px-1.5 text-[0.7rem] font-semibold text-sun-700" title="Doctorant déjà inscrit, il présente son avancement">{{ ['Cas spécial', passage.doctorant.niveau].filter(Boolean).join(', ') }}</span>
+                      <span class="text-xs text-slate-400">{{ [passage.cas_special ? null : passage.doctorant.niveau, passage.doctorant.equipe].filter(Boolean).join(', ') }}</span>
                       <p v-if="passage.sujet" class="line-clamp-2 max-w-xs text-xs text-slate-500 lg:hidden">{{ passage.sujet }}</p>
                       <p class="mt-1 text-xs md:hidden">
                         <template v-if="parRoles(passage, colonnes[0]!.roles).length"><span class="text-slate-400">{{ colonnes[0]!.titre }} : </span><span class="text-slate-600">{{ parRoles(passage, colonnes[0]!.roles).map(i => i.nom_avec_titre).join(', ') }}</span></template>
@@ -388,7 +391,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   <a v-if="!gerer && passage.avis_url" :href="passage.avis_url" target="_blank" rel="noopener" class="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-brand-700 hover:underline"><FileText class="size-3.5" aria-hidden="true" /> Avis de soutenance</a>
                 </td>
                 <td v-if="seance.fiches_evaluation" :class="td">
-                  <button v-if="gerer && seance.saisie_pv_ouverte" type="button" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeAvis(passage.proces_verbal?.avis_comite)" @click="ouvrirPv(passage)">
+                  <span v-if="!passage.fiche_evaluation" class="text-xs text-slate-400">Candidat</span>
+                  <button v-else-if="gerer && seance.saisie_pv_ouverte" type="button" class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-start text-xs font-semibold hover:ring-1 hover:ring-brand-300" :class="classeAvis(passage.proces_verbal?.avis_comite)" @click="ouvrirPv(passage)">
                     {{ passage.proces_verbal?.avis_comite_libelle ?? 'Saisir le PV' }}
                     <ClipboardCheck v-if="passage.proces_verbal?.a_fiche_signee" class="size-3.5" aria-label="Fiche signée jointe" />
                   </button>
@@ -405,8 +409,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
-                        <DropdownMenuItem v-if="fichesImprimables" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
-                        <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
+                        <DropdownMenuItem v-if="passage.fiche_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
+                        <DropdownMenuItem v-if="passage.fiche_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="ecrire('tous', [passage.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                         <DropdownMenuItem @select="ouvrirConvocations([passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>

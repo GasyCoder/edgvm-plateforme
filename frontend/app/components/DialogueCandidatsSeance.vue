@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ban, CircleCheck, Loader2, Search, UserPlus } from '@lucide/vue'
+import { Ban, CircleCheck, GraduationCap, Loader2, Search, UserPlus, Users } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -11,6 +11,7 @@ import type { Seance } from '~/types'
 
 /**
  * Choix des doctorants à programmer : filtres par niveau et par équipe, sélection multiple.
+ * Présentation de projet de thèse : les candidats, ou un doctorant déjà inscrit (cas spécial) qui présente son avancement.
  * Ceux qui ne peuvent pas passer (paiement non soldé...) restent visibles, grisés, avec la raison.
  */
 interface Candidat { id: string, nom_complet: string, matricule: string, niveau: string | null, equipe: string | null, sujet: string | null, deja_programme: boolean, raison: string | null }
@@ -22,32 +23,45 @@ const emit = defineEmits<{ ajoute: [seance: Seance] }>()
 const api = useApi()
 const { equipes } = useReferentiels()
 const filtres = reactive({ niveau: 'tous', equipe: 'toutes', recherche: '' })
+/* Présentation de projet : qui ajouter */
+const PUBLICS = [{ valeur: 'candidats', libelle: 'Candidats', icone: Users }, { valeur: 'doctorants', libelle: 'Doctorants inscrits', icone: GraduationCap }] as const
+const publicChoisi = ref<'candidats' | 'doctorants'>('candidats')
+const deCandidats = computed(() => props.seance.pour_candidats && publicChoisi.value === 'candidats')
 const candidats = ref<Candidat[]>([])
 const selection = ref<string[]>([])
 const chargement = ref(false)
 const envoi = ref(false)
 const refuses = ref<{ doctorant: string, raison: string }[]>([])
 
+let derniereDemande = 0
 async function charger() {
+  const demande = ++derniereDemande
   chargement.value = true
   try {
     const query = {
-      niveau: filtres.niveau !== 'tous' ? filtres.niveau : undefined,
+      cas_special: props.seance.pour_candidats && !deCandidats.value ? 1 : undefined,
+      niveau: !deCandidats.value && filtres.niveau !== 'tous' ? filtres.niveau : undefined,
       equipe: filtres.equipe !== 'toutes' ? filtres.equipe : undefined,
       recherche: filtres.recherche.trim() || undefined,
     }
-    candidats.value = (await api<{ data: Candidat[] }>(`/api/seances/${props.seance.id}/candidats`, { query })).data
+    const { data } = await api<{ data: Candidat[] }>(`/api/seances/${props.seance.id}/candidats`, { query })
+    if (demande === derniereDemande) candidats.value = data
   }
   catch (e) {
     toast.error(messageErreur(e))
   }
   finally {
-    chargement.value = false
+    if (demande === derniereDemande) chargement.value = false
   }
 }
 const chargerPlusTard = useDebounceFn(charger, 300)
 watch(() => [filtres.niveau, filtres.equipe], charger)
 watch(() => filtres.recherche, chargerPlusTard)
+watch(publicChoisi, () => {
+  selection.value = []
+  candidats.value = []
+  charger()
+})
 watch(ouvert, (estOuvert) => {
   if (!estOuvert) return
   selection.value = []
@@ -85,19 +99,24 @@ async function ajouter() {
   <Dialog v-model:open="ouvert">
     <DialogContent class="flex max-h-[90dvh] flex-col sm:max-w-3xl">
       <DialogHeader>
-        <DialogTitle>{{ seance.pour_candidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</DialogTitle>
+        <DialogTitle>{{ deCandidats ? 'Programmer des candidats' : 'Programmer des doctorants' }}</DialogTitle>
         <DialogDescription>
           Ils passent à la suite des passages déjà prévus ({{ seance.duree_passage }} min chacun{{ seance.pause ? `, ${seance.pause} min de pause` : '' }}).
           <template v-if="seance.exige_paiement_solde"> Réservé aux doctorants à jour de paiement.</template>
         </DialogDescription>
       </DialogHeader>
 
-      <div class="grid grid-cols-2 gap-2" :class="seance.pour_candidats ? 'sm:grid-cols-[minmax(0,1fr)_9rem]' : 'sm:grid-cols-[minmax(0,1fr)_9rem_9rem]'">
+      <div v-if="seance.pour_candidats" class="grid gap-2">
+        <AppSegments v-model="publicChoisi" :options="[...PUBLICS]" libelle="Qui programmer" boutons />
+        <p v-if="!deCandidats" class="text-sm text-slate-500">Cas spécial : un doctorant déjà inscrit présente son avancement avec les candidats. Le programme l'indique, avec son niveau.</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2" :class="deCandidats ? 'sm:grid-cols-[minmax(0,1fr)_9rem]' : 'sm:grid-cols-[minmax(0,1fr)_9rem_9rem]'">
         <div class="relative col-span-2 sm:col-span-1">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
           <Input v-model="filtres.recherche" type="search" placeholder="Nom ou matricule" class="pl-9" aria-label="Rechercher" />
         </div>
-        <Select v-if="!seance.pour_candidats" v-model="filtres.niveau">
+        <Select v-if="!deCandidats" v-model="filtres.niveau">
           <SelectTrigger class="w-full" aria-label="Niveau"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tous">Tous niveaux</SelectItem>
@@ -140,13 +159,13 @@ async function ajouter() {
               <p v-else-if="c.sujet" class="line-clamp-1 text-xs text-slate-400">{{ c.sujet }}</p>
             </div>
           </li>
-          <li v-if="!candidats.length && !chargement" class="px-3 py-6 text-center text-sm text-slate-400">{{ seance.pour_candidats ? 'Aucun candidat avec ces filtres. Enregistrez-les dans Candidats.' : 'Aucun doctorant actif avec ces filtres.' }}</li>
+          <li v-if="!candidats.length && !chargement" class="px-3 py-6 text-center text-sm text-slate-400">{{ deCandidats ? 'Aucun candidat avec ces filtres. Enregistrez-les dans Candidats.' : 'Aucun doctorant actif avec ces filtres.' }}</li>
         </ul>
       </div>
 
       <DialogFooter>
         <Button variant="outline" @click="ouvert = false">Fermer</Button>
-        <Button :disabled="envoi || !selection.length" @click="ajouter"><Loader2 v-if="envoi" class="animate-spin" /><UserPlus v-else /> Programmer {{ selection.length || '' }} {{ seance.pour_candidats ? 'candidat' : 'doctorant' }}{{ selection.length > 1 ? 's' : '' }}</Button>
+        <Button :disabled="envoi || !selection.length" @click="ajouter"><Loader2 v-if="envoi" class="animate-spin" /><UserPlus v-else /> Programmer {{ selection.length || '' }} {{ deCandidats ? 'candidat' : 'doctorant' }}{{ selection.length > 1 ? 's' : '' }}</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

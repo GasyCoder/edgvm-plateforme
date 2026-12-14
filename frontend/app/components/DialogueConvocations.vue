@@ -25,7 +25,7 @@ const concernes = computed(() => mode.value === 'passages'
   ? passages.value.filter(p => props.choisis.includes(p.id))
   : mode.value === 'intelligent' ? passages.value.filter(p => p.convocation !== 'a_jour') : passages.value)
 
-const qui = computed(() => props.seance.pour_candidats ? 'candidat' : 'doctorant')
+const qui = computed(() => !props.seance.pour_candidats ? 'doctorant' : passages.value.some(p => p.cas_special) ? 'participant' : 'candidat')
 const sansEmail = computed(() => concernes.value.filter(p => !p.doctorant.email).map(p => p.doctorant.nom_complet))
 
 /* Modérateurs ou jury des passages concernés */

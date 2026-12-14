@@ -140,13 +140,20 @@ class ProcesVerbal extends Model
         return in_array($seance->type, self::TYPES_SEANCES, true) && $seance->statut !== StatutSeance::Annulee;
     }
 
+    /** Passage évalué par un PV : celui d'une séance concernée, ou le cas spécial d'une présentation de projet de thèse. */
+    public static function passageConcerne(Passage $passage): bool
+    {
+        return self::seanceConcernee($passage->seance)
+            || ($passage->seance->pourCandidats() && $passage->cas_special && $passage->seance->statut !== StatutSeance::Annulee);
+    }
+
     /**
      * Pourquoi le PV de ce passage ne peut pas encore être saisi, ou null s'il le peut.
      */
     public static function raisonSaisieImpossible(Passage $passage): ?string
     {
         return match (true) {
-            ! self::seanceConcernee($passage->seance) => 'Le PV se saisit pour un séminaire ou un état d\'avancement.',
+            ! self::passageConcerne($passage) => 'Le PV se saisit pour un séminaire ou un état d\'avancement.',
             $passage->seance->date->isFuture() => 'La saisie du PV s\'ouvre le jour de la séance ('.$passage->seance->date->format('d/m/Y').').',
             default => null,
         };

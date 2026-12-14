@@ -35,6 +35,7 @@
     .programme tr { page-break-inside: avoid; }
     .programme .etroit { white-space: nowrap; width: 1%; }
     .programme .nom { width: 17%; }
+    .programme .remarque { font-style: italic; color: #a33a00; }
     .programme .comite { width: 27%; }
     .programme .comite div, .commun div { padding-left: 6pt; text-indent: -6pt; }
     .programme .comite .seul, .commun .seul { padding-left: 0; text-indent: 0; }
@@ -135,10 +136,10 @@
         <tr>
             <th class="etroit">N°</th>
             <th class="etroit">Horaire</th>
-            <th class="nom">{{ $candidats ? 'Candidat' : 'Doctorant' }}</th>
+            <th class="nom">{{ $cas_speciaux ? 'Nom' : ($candidats ? 'Candidat' : 'Doctorant') }}</th>
             @unless ($candidats)<th class="etroit">Niveau</th>@endunless
             <th class="etroit">Équipe</th>
-            <th>{{ $candidats ? 'Projet de thèse' : 'Sujet' }}</th>
+            <th>{{ $candidats && ! $cas_speciaux ? 'Projet de thèse' : 'Sujet' }}</th>
             @if ($comite_par_passage)
                 <th class="comite">{{ $soutenance ? 'Jury' : 'Modération' }}</th>
             @endif
@@ -152,7 +153,7 @@
                 <tr>
                     <td class="etroit">{{ $ligne['numero'] }}</td>
                     <td class="etroit"><strong>{{ $ligne['debut'] }} - {{ $ligne['fin'] }}</strong></td>
-                    <td class="nom"><strong>{{ $ligne['nom'] }}</strong></td>
+                    <td class="nom"><strong>{{ $ligne['nom'] }}</strong>@if ($ligne['remarque'])<div class="remarque">{{ $ligne['remarque'] }}</div>@endif</td>
                     @unless ($candidats)<td class="etroit">{{ $ligne['niveau'] }}</td>@endunless
                     <td class="etroit">{{ $ligne['equipe'] }}</td>
                     <td>{{ $ligne['sujet'] }}</td>

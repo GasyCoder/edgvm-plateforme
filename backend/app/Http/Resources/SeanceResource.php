@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\RoleIntervenant;
+use App\Enums\StatutSeance;
 use App\Models\ProcesVerbal;
 use App\Models\Seance;
 use Illuminate\Http\Request;
@@ -19,6 +20,9 @@ class SeanceResource extends JsonResource
     public function toArray(Request $request): array
     {
         $user = $request->user();
+        /* Présentation de projet : PV seulement pour un doctorant déjà inscrit (cas spécial) */
+        $evaluee = ProcesVerbal::seanceConcernee($this->resource)
+            || ($this->relationLoaded('passages') && $this->statut !== StatutSeance::Annulee && $this->aDesCasSpeciaux());
 
         return [
             'id' => $this->id,
@@ -37,9 +41,9 @@ class SeanceResource extends JsonResource
             'exige_paiement_solde' => $this->exige_paiement_solde,
             'pour_candidats' => $this->pourCandidats(),
             'est_soutenance' => $this->estSoutenance(),
-            'fiches_evaluation' => ProcesVerbal::seanceConcernee($this->resource),
+            'fiches_evaluation' => $evaluee,
             'fiches_candidature' => $this->pourCandidats(),
-            'saisie_pv_ouverte' => ProcesVerbal::seanceConcernee($this->resource) && ! $this->date->isFuture(),
+            'saisie_pv_ouverte' => $evaluee && ! $this->date->isFuture(),
             'roles' => array_map(fn (RoleIntervenant $role) => ['valeur' => $role->value, 'libelle' => $role->libelle()], RoleIntervenant::pour($this->type)),
             'annoncee_le' => $this->annoncee_le?->toIso8601String(),
             'statut' => $this->statut->value,

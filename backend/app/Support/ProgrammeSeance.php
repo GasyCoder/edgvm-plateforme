@@ -136,7 +136,7 @@ class ProgrammeSeance
      * Passages dans l'ordre, avec une ligne pour chaque vraie pause. Un extrait n'a pas de pause :
      * l'intervalle y est le plus souvent le passage d'un autre doctorant.
      *
-     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}>
+     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, remarque: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}>
      */
     public function lignes(): Collection
     {
@@ -150,6 +150,7 @@ class ProgrammeSeance
             }
             $lignes->push($this->ligne($index + 1, $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
                 'nom' => $passage->doctorant->nomComplet(),
+                'remarque' => $this->seance->pourCandidats() && $passage->cas_special ? trim('Doctorant '.$passage->doctorant->inscriptionCourante?->niveauAffiche()).', cas spécial' : '',
                 'niveau' => (string) $passage->doctorant->inscriptionCourante?->niveauAffiche(),
                 'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
                 'sujet' => (string) ($passage->sujet ?: $passage->doctorant->sujet_these),
@@ -169,8 +170,8 @@ class ProgrammeSeance
      */
     public function informations(): array
     {
-        $nombre = $this->passages->count();
-        $qui = $this->seance->pourCandidats() ? 'candidat' : 'doctorant';
+        $compte = fn (int $nombre, string $qui): ?string => $nombre > 0 ? $nombre.' '.$qui.($nombre > 1 ? 's' : '') : null;
+        $candidats = $this->seance->pourCandidats() ? $this->passages->where('cas_special', false)->count() : 0;
 
         return array_filter([
             'Date' => Str::ucfirst($this->seance->date->locale('fr')->translatedFormat('l j F Y')),
@@ -179,7 +180,7 @@ class ProgrammeSeance
             /* Inutile quand le titre, juste au-dessus, commence déjà par le type */
             'Type de séance' => $this->seance->intitule() === $this->seance->titre ? '' : $this->seance->type->libelle(),
             'Année universitaire' => (string) $this->seance->anneeUniversitaire?->libelle,
-            'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage'
+            'Passages' => implode(' et ', array_filter([$compte($candidats, 'candidat'), $compte($this->passages->count() - $candidats, 'doctorant')])).', '.$this->seance->duree_passage.' minutes par passage'
                 .(($partage = $this->seance->deroulementPassage()) ? ' : '.$partage : ', questions et réponses incluses'),
         ], fn (string $valeur) => $valeur !== '');
     }
@@ -208,6 +209,7 @@ class ProgrammeSeance
             'comite' => $commun,
             'feuilles' => $parFeuille ? self::feuilles($lignes, $parFeuille) : [$lignes],
             'candidats' => $this->seance->pourCandidats(),
+            'cas_speciaux' => $this->seance->aDesCasSpeciaux(),
             'soutenance' => $this->seance->estSoutenance(),
             'comite_par_passage' => $commun === [],
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
@@ -294,6 +296,7 @@ class ProgrammeSeance
     public function excel(): string
     {
         $candidats = $this->seance->pourCandidats();
+        $melange = $this->seance->aDesCasSpeciaux();
         $soutenance = $this->seance->estSoutenance();
         $adresse = $this->adresseVerification();
         $titres = [
@@ -313,10 +316,10 @@ class ProgrammeSeance
             'numero' => ['titre' => 'N°', 'largeur' => 6, 'centre' => true],
             'debut' => ['titre' => 'Début', 'largeur' => 9, 'centre' => true],
             'fin' => ['titre' => 'Fin', 'largeur' => 9, 'centre' => true],
-            'nom' => ['titre' => $candidats ? 'Candidat' : 'Doctorant', 'largeur' => 28, 'gras' => true],
+            'nom' => ['titre' => $melange ? 'Nom' : ($candidats ? 'Candidat' : 'Doctorant'), 'largeur' => 28, 'gras' => true],
             'niveau' => $candidats ? null : ['titre' => 'Niveau', 'largeur' => 12, 'centre' => true],
             'equipe' => ['titre' => 'Équipe', 'largeur' => 11, 'centre' => true],
-            'sujet' => ['titre' => $candidats ? 'Projet de thèse' : 'Sujet', 'largeur' => 46],
+            'sujet' => ['titre' => $candidats && ! $melange ? 'Projet de thèse' : 'Sujet', 'largeur' => 46],
             'moderation' => $soutenance ? null : ['titre' => 'Modération', 'largeur' => 44],
             'jury' => $soutenance ? ['titre' => 'Jury', 'largeur' => 44] : null,
         ]);
@@ -325,7 +328,7 @@ class ProgrammeSeance
             'nom' => 'Programme',
             'titres' => $titres,
             'colonnes' => array_values($colonnes),
-            'rangees' => $this->lignes()->map(fn (array $ligne): array => [
+            'rangees' => $this->lignes()->map(fn (array $ligne): array => [...$ligne, 'nom' => $ligne['nom'].($ligne['remarque'] !== '' ? "\n".$ligne['remarque'] : '')])->map(fn (array $ligne): array => [
                 'valeurs' => array_map(fn (string $cle): mixed => is_array($ligne[$cle]) ? self::enListe($ligne[$cle]) : $ligne[$cle], array_keys($colonnes)),
                 'gris' => $ligne['pause'],
             ])->all(),
@@ -340,7 +343,7 @@ class ProgrammeSeance
 
     /**
      * @param  array<string, string|array<int, string>>  $valeurs
-     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}
+     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, remarque: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}
      */
     private function ligne(?int $numero, string $debut, string $fin, array $valeurs): array
     {
@@ -348,7 +351,7 @@ class ProgrammeSeance
 
         return [
             'pause' => $pause, 'numero' => $numero, 'debut' => $debut, 'fin' => $fin, 'nom' => $valeurs['nom'],
-            'niveau' => $valeurs['niveau'] ?? '', 'equipe' => $valeurs['equipe'] ?? '', 'sujet' => $valeurs['sujet'] ?? '',
+            'remarque' => $valeurs['remarque'] ?? '', 'niveau' => $valeurs['niveau'] ?? '', 'equipe' => $valeurs['equipe'] ?? '', 'sujet' => $valeurs['sujet'] ?? '',
             'moderation' => ($valeurs['moderation'] ?? []) ?: ($pause ? [] : [self::A_DESIGNER]),
             'jury' => ($valeurs['jury'] ?? []) ?: ($pause ? [] : [self::A_DESIGNER]),
         ];

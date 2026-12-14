@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\AvisEvaluation;
+use App\Enums\NiveauDoctorat;
 use App\Models\Acte;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
+use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\Passage;
@@ -16,7 +18,9 @@ use App\Notifications\ConvocationPassage;
 use App\Notifications\DecisionCandidature;
 use App\Notifications\InvitationPlateforme;
 use App\Support\FichesCandidature;
+use App\Support\GenerateurFichesEvaluation;
 use App\Support\GenerateurPdfActes;
+use App\Support\ProgrammeSeance;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -62,15 +66,15 @@ it('registers a candidate without registration, fees, access or real student id,
     $this->actingAs($this->admin)->getJson(route('candidats.compteurs'))->assertJsonPath('tous', 1)->assertJsonPath('en_attente', 1)->assertJsonPath('admis', 0);
 });
 
-it('only lets candidates present a thesis project, and keeps them out of the other sessions', function (): void {
+it('offers the candidates for a thesis project presentation, and keeps them out of the other sessions', function (): void {
     $candidat = nouveauCandidat($this->equipe);
-    $doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create(['nom' => 'Ancien']);
+    Doctorant::factory()->dansEquipe($this->equipe)->create(['nom' => 'Ancien']);
     $projet = presentation();
     $seminaire = Seance::factory()->create(['date' => '2026-12-11']);
 
     $this->actingAs($this->admin)->getJson(route('seances.candidats', $projet))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $candidat->uuid)->assertJsonPath('data.0.raison', null);
-    $this->actingAs($this->admin)->postJson(route('seances.passages', $projet), ['doctorants' => [$candidat->uuid, $doctorant->uuid]])
-        ->assertJsonPath('ajoutes', 1)->assertJsonPath('refuses.0.raison', 'Déjà doctorant : seuls les candidats présentent leur projet.');
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $projet), ['doctorants' => [$candidat->uuid]])
+        ->assertJsonPath('ajoutes', 1)->assertJsonPath('refuses', []);
     $this->actingAs($this->admin)->postJson(route('seances.passages', $seminaire), ['doctorants' => [$candidat->uuid]])
         ->assertJsonPath('ajoutes', 0)->assertJsonPath('refuses.0.raison', fn (string $r) => str_contains($r, 'présentation de projet'));
 });
@@ -644,4 +648,84 @@ it('delivers the missing evaluation sheet when the admission e-mail is resent', 
     expect($fiches())->toBe(1);
     $doctorant = $passage->doctorant->refresh();
     Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche !== null && count($n->toMail($doctorant->user)->rawAttachments) === 2);
+});
+
+/** Un doctorant D2 ajouté à une présentation de projet de thèse, après un candidat. */
+function casSpecial(Seance $seance, ?Doctorant $candidat = null): Passage
+{
+    $doctorant = Doctorant::factory()->dansEquipe(test()->equipe)->create(['nom' => 'Zafy', 'prenoms' => 'Hery', 'sujet_these' => 'Forêts sèches']);
+    Inscription::factory()->for($doctorant)->for(test()->annee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
+    test()->actingAs(test()->admin)->postJson(route('seances.passages', $seance), ['doctorants' => array_filter([$candidat?->uuid, $doctorant->uuid])])->assertOk()->assertJsonPath('refuses', []);
+
+    return Passage::query()->where('doctorant_id', $doctorant->id)->sole();
+}
+
+it('also takes a registered student in a project presentation, marked as a special case with their level', function (): void {
+    $seance = presentation();
+    $candidat = nouveauCandidat($this->equipe);
+    $suspendu = Doctorant::factory()->create(['statut' => 'suspendu']);
+    $passage = casSpecial($seance, $candidat);
+
+    expect($passage->cas_special)->toBeTrue()
+        ->and(Passage::query()->where('doctorant_id', $candidat->id)->sole()->cas_special)->toBeFalse();
+    $this->getJson(route('seances.show', $seance))->assertOk()
+        ->assertJsonPath('data.passages.0.cas_special', false)->assertJsonPath('data.passages.0.doctorant.niveau', 'Candidat')->assertJsonPath('data.passages.0.fiche_evaluation', false)
+        ->assertJsonPath('data.passages.1.cas_special', true)->assertJsonPath('data.passages.1.doctorant.niveau', 'D2')->assertJsonPath('data.passages.1.fiche_evaluation', true);
+
+    $this->getJson(route('seances.candidats', $seance))->assertJsonPath('data.*.id', [$candidat->uuid]);
+    $this->getJson(route('seances.candidats', [$seance, 'cas_special' => 1]))->assertJsonPath('data.*.id', [$passage->doctorant->uuid]);
+    $this->getJson(route('seances.candidats', [$seance, 'cas_special' => 1, 'niveau' => 'D3']))->assertJsonCount(0, 'data');
+    $this->postJson(route('seances.passages', $seance), ['doctorants' => [$suspendu->uuid]])->assertJsonPath('ajoutes', 0)->assertJsonPath('refuses.0.raison', 'Dossier suspendu.');
+});
+
+it('names the special case and the level on the programme, never for the candidates', function (): void {
+    $seance = presentation();
+    casSpecial($seance, nouveauCandidat($this->equipe));
+    $programme = ProgrammeSeance::complet($seance->fresh());
+
+    expect($programme->lignes()->pluck('remarque')->all())->toBe(['', 'Doctorant D2, cas spécial'])
+        ->and($programme->informations()['Passages'])->toStartWith('1 candidat et 1 doctorant, ')
+        ->and($programme->html())->toContain('Doctorant D2, cas spécial')->toContain('>Nom</th>');
+});
+
+it('convenes the special case to present their work, not a thesis project', function (): void {
+    $passage = casSpecial(presentation());
+    $courriel = (new ConvocationPassage($passage))->toMail($passage->doctorant->user);
+
+    expect((string) $courriel->render())->toContain('pour présenter vos travaux')->toContain('Matricule')->not->toContain('N° de candidature')->not->toContain('projet de thèse. Voici')
+        ->and($courriel->rawAttachments)->toBe([]);
+});
+
+it('evaluates the special case with a student report, and keeps them out of the applications', function (): void {
+    $this->travelTo('2026-12-10 18:00');
+    $seance = presentation();
+    $candidat = nouveauCandidat($this->equipe);
+    $passage = casSpecial($seance, $candidat);
+
+    $this->putJson(route('passages.decision', $passage), ['decision' => 'admis'])->assertUnprocessable();
+    $this->getJson(route('passages.proces-verbal', $passage))->assertOk()->assertJsonPath('saisie_ouverte', true)->assertJsonPath('proposition.niveau', 'D2');
+    $this->getJson(route('passages.proces-verbal', Passage::query()->where('doctorant_id', $candidat->id)->sole()))->assertJsonPath('saisie_ouverte', false);
+    $this->getJson(route('evaluations.candidatures', ['suivi' => 'a_evaluer']))->assertOk()->assertJsonCount(1, 'data');
+    $this->get(route('seances.fiches-evaluation', $seance))->assertOk();
+    expect(GenerateurFichesEvaluation::fiche($passage)['candidature'])->toBeFalse()
+        ->and(GenerateurFichesEvaluation::fiche($passage)['niveau'])->toContain('D2');
+});
+
+it('never takes an admitted candidate for a special case, even when the type of the session changes', function (): void {
+    $seance = presentation();
+    $candidat = nouveauCandidat($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->sole();
+    $this->putJson(route('passages.decision', $passage), ['decision' => 'admis'])->assertOk();
+    $candidat->update(['statut' => 'actif', 'admis_le' => now()]);
+    $valeurs = ['titre' => 'Séance', 'date' => '2026-12-10', 'heure_debut' => '08:00', 'duree_passage' => 30];
+
+    $this->getJson(route('seances.show', $seance))->assertJsonPath('data.passages.0.cas_special', false);
+    $this->putJson(route('seances.update', $seance), [...$valeurs, 'type' => 'etat_avancement'])->assertOk();
+    $this->putJson(route('seances.update', $seance), [...$valeurs, 'type' => 'presentation_projet'])->assertOk()->assertJsonPath('data.passages.0.cas_special', false);
+
+    $autre = presentation(['type' => 'etat_avancement', 'date' => '2026-12-11']);
+    $special = casSpecial($autre);
+    expect($special->cas_special)->toBeFalse();
+    $this->putJson(route('seances.update', $autre), [...$valeurs, 'date' => '2026-12-11', 'type' => 'presentation_projet'])->assertOk()->assertJsonPath('data.passages.0.cas_special', true);
 });

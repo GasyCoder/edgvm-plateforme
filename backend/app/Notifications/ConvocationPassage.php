@@ -15,7 +15,7 @@ use Illuminate\Support\HtmlString;
 
 /**
  * Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury), avec le programme de la séance en PDF.
- * Un candidat reçoit seulement son passage : le programme nommerait les autres candidats.
+ * À une présentation de projet, chacun reçoit seulement son passage : le programme nommerait les candidats.
  */
 class ConvocationPassage extends NotificationPlateforme
 {
@@ -70,9 +70,9 @@ class ConvocationPassage extends NotificationPlateforme
 
     protected function introductionCourriel(): HtmlString
     {
-        $objet = match ($this->passage->seance->type) {
-            TypeSeance::Soutenance => 'pour soutenir votre thèse',
-            TypeSeance::PresentationProjet => 'pour présenter votre projet de thèse',
+        $objet = match (true) {
+            $this->passage->seance->estSoutenance() => 'pour soutenir votre thèse',
+            $this->passage->estCandidature() => 'pour présenter votre projet de thèse',
             default => 'pour présenter vos travaux',
         };
 
@@ -89,7 +89,7 @@ class ConvocationPassage extends NotificationPlateforme
     {
         $seance = $this->passage->seance;
         $doctorant = $this->passage->doctorant;
-        $candidat = $seance->pourCandidats();
+        $candidat = $this->passage->estCandidature();
         $duree = (int) $this->passage->debut->diffInMinutes($this->passage->fin);
 
         return [
