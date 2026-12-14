@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\NiveauDoctorat;
+use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
@@ -217,6 +218,29 @@ it('counts the students by level of the current year, with every filter but the 
     $this->actingAs(User::factory()->membreEad($equipe)->create())->getJson(route('doctorants.compteurs'))
         ->assertOk()->assertJsonPath('total', 6)->assertJsonPath('niveaux.D1', 2);
     $this->actingAs($derogation->user)->getJson(route('doctorants.compteurs'))->assertForbidden();
+});
+
+it('keeps counting, filtering and showing the last known level until the student is registered again', function (): void {
+    $ancienne = anneeCourante();
+    $equipe = EquipeAccueil::factory()->create();
+    $inscrit = fn (string $nom, string $niveau, array $valeurs = []) => tap(Doctorant::factory()->dansEquipe($equipe)->create(['nom' => $nom, ...$valeurs]), fn (Doctorant $d) => Inscription::factory()->for($d)->for($ancienne, 'anneeUniversitaire')->niveau(NiveauDoctorat::from($niveau))->create());
+    $attente = $inscrit('Attente', 'D1');
+    $reinscrit = $inscrit('Reinscrit', 'D1');
+    $inscrit('Docteur', 'D3', ['statut' => 'diplome']);
+    $nouvelle = AnneeUniversitaire::factory()->rentree(2027)->create();
+    $nouvelle->definirCommeCourante();
+    Inscription::factory()->for($reinscrit)->for($nouvelle, 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
+    $admin = superAdmin();
+
+    $this->actingAs($admin)->getJson(route('doctorants.compteurs'))
+        ->assertJsonPath('niveaux', ['D1' => 1, 'D2' => 1, 'D3' => 0, 'derogation' => 0])->assertJsonPath('inscrits', 1);
+    $this->getJson(route('doctorants.index', ['niveau' => 'D1']))->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $attente->uuid)
+        ->assertJsonPath('data.0.inscription_courante', null)
+        ->assertJsonPath('data.0.derniere_inscription.niveau', 'D1')
+        ->assertJsonPath('data.0.derniere_inscription.annee.libelle', $ancienne->libelle);
+    $this->getJson(route('doctorants.index', ['niveau' => 'D2']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $reinscrit->uuid);
+    $this->getJson('/api/tableau-de-bord')->assertJsonPath('data.par_niveau', ['D1' => 1, 'D2' => 1, 'D3' => 0, 'derogation' => 0])->assertJsonPath('data.inscrits', 1);
 });
 
 it('checks one step of the edit wizard without saving anything', function (): void {

@@ -45,7 +45,7 @@ class FichesCandidature
      */
     public static function sources(Collection $candidats): Collection
     {
-        $candidats->load(['equipeAccueil', 'inscriptionCourante', 'passages' => fn ($query) => $query
+        $candidats->load(['equipeAccueil', 'inscriptionCourante', 'derniereInscription', 'passages' => fn ($query) => $query
             ->whereNull('decision')
             ->whereHas('seance', fn ($seance) => $seance->where('type', TypeSeance::PresentationProjet->value)->where('statut', '!=', StatutSeance::Annulee->value))
             ->with(['seance', 'intervenants'])

@@ -119,7 +119,7 @@ const reperes = computed(() => {
   const p = d.paiement
   return [
     { libelle: "Équipe d'accueil", valeur: d.equipe?.sigle ?? 'Non renseignée', detail: d.equipe?.nom, icone: Network },
-    { libelle: 'Inscription', valeur: i ? `${i.niveau_aff}, ${i.annee?.libelle ?? ''}` : 'Pas inscrit cette année', detail: i?.statut_libelle, icone: CalendarPlus },
+    { libelle: 'Inscription', valeur: i ? `${i.niveau_aff}, ${i.annee?.libelle ?? ''}` : 'Pas inscrit cette année', detail: i?.statut_libelle ?? (d.derniere_inscription ? `Dernière : ${d.derniere_inscription.niveau_aff}, ${d.derniere_inscription.annee?.libelle ?? ''}` : null), icone: CalendarPlus },
     { libelle: 'Direction de la thèse', valeur: d.directeur_these || 'Non renseignée', detail: [d.co_directeur, d.co_encadrant].filter(Boolean).join(', ') || null, icone: UserRound },
     ...(p && estSuperAdmin.value ? [{ libelle: 'Reste à payer', valeur: p.reste !== undefined ? formaterMontant(p.reste) : p.statut_libelle, detail: p.reste !== undefined ? p.statut_libelle : null, icone: Wallet }] : p ? [{ libelle: 'Paiement', valeur: p.statut_libelle, detail: null, icone: Wallet }] : []),
   ]
@@ -147,7 +147,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
             <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
               <span class="tabular-nums">{{ doctorant.matricule }}</span>
               <BadgeStatut :statut="doctorant.statut" :libelle="doctorant.statut_libelle" />
-              <BadgeNiveau :inscription="doctorant.inscription_courante" />
+              <BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" />
               <span v-if="doctorant.est_boursier" class="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><GraduationCap class="size-3.5" aria-hidden="true" />Boursier</span>
               <span v-if="doctorant.est_retardataire" class="rounded bg-sun-100 px-1.5 py-0.5 text-xs font-semibold text-sun-800">Retardataire</span>
             </div>

@@ -179,10 +179,15 @@ class Doctorant extends Model
             ->orderByDesc(AnneeUniversitaire::query()->select('debut')->whereColumn('annees_universitaires.id', 'inscriptions.annee_universitaire_id'));
     }
 
-    /** Niveau à écrire sur un programme ou une liste : celui de l'année en cours, sinon le dernier connu (réinscription pas encore faite). */
+    /** Inscription de l'année en cours, sinon la dernière (réinscription pas encore faite) : pour le niveau seulement, jamais pour un acte ni un frais. */
+    public function inscriptionConnue(): ?Inscription
+    {
+        return $this->loadMissing('inscriptionCourante')->inscriptionCourante ?? $this->loadMissing('derniereInscription')->derniereInscription;
+    }
+
     public function niveauConnu(): string
     {
-        return (string) ($this->inscriptionCourante ?? $this->derniereInscription)?->niveauAffiche();
+        return (string) $this->inscriptionConnue()?->niveauAffiche();
     }
 
     /** Code du QR imprimé sur sa carte de doctorat, créé à la première carte et gardé ensuite (l'UUID, lui, est public). */
@@ -352,7 +357,8 @@ class Doctorant extends Model
     }
 
     /**
-     * Doctorants inscrits cette année à un niveau donné (« D1 », « D2 », « D3 » ou « derogation »).
+     * Doctorants à un niveau donné (« D1 », « D2 », « D3 » ou « derogation ») : celui de l'année en cours, sinon, pour un
+     * doctorant actif pas encore réinscrit, celui de sa dernière inscription.
      *
      * @param  Builder<Doctorant>  $query
      */
@@ -362,12 +368,25 @@ class Doctorant extends Model
             return;
         }
 
-        $query->whereHas('inscriptionCourante', function (Builder $inscription) use ($niveau): void {
-            $inscription->where('statut', '!=', StatutInscription::Annulee->value);
+        $auNiveau = function (Builder $inscription) use ($niveau): void {
+            $inscription->where('inscriptions.statut', '!=', StatutInscription::Annulee->value);
             $niveau === 'derogation'
                 ? $inscription->where('est_derogation', true)
                 : $inscription->where('est_derogation', false)->where('niveau', $niveau);
-        });
+        };
+        $laDerniere = Inscription::query()->from('inscriptions as recente')->select('recente.id')
+            ->join('annees_universitaires', 'annees_universitaires.id', '=', 'recente.annee_universitaire_id')
+            ->whereColumn('recente.doctorant_id', 'inscriptions.doctorant_id')
+            ->where('recente.statut', '!=', StatutInscription::Annulee->value)
+            ->orderByDesc('annees_universitaires.debut')
+            ->limit(1);
+
+        $query->where(fn (Builder $q) => $q
+            ->whereHas('inscriptionCourante', $auNiveau)
+            ->orWhere(fn (Builder $attente) => $attente
+                ->where('doctorants.statut', StatutDoctorant::Actif->value)
+                ->whereDoesntHave('inscriptionCourante')
+                ->whereHas('inscriptions', fn (Builder $inscription) => $inscription->tap($auNiveau)->where('inscriptions.id', $laDerniere))));
     }
 
     /**

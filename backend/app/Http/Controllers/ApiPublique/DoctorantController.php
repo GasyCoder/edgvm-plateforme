@@ -23,13 +23,15 @@ class DoctorantController extends Controller
         $page = Doctorant::query()
             ->where('statut', StatutDoctorant::Actif->value)
             ->where('visible_annuaire', true)
-            ->with(['equipeAccueil', 'inscriptionCourante', 'inscriptions.anneeUniversitaire'])
+            ->with(['equipeAccueil', 'inscriptionCourante', 'derniereInscription', 'inscriptions.anneeUniversitaire'])
             ->when($terme !== '', fn (Builder $q) => $q->where(fn (Builder $s) => $s
                 ->where('nom', 'like', "%{$terme}%")
                 ->orWhere('prenoms', 'like', "%{$terme}%")
                 ->orWhere('sujet_these', 'like', "%{$terme}%")))
             ->when($request->filled('equipe'), fn (Builder $q) => $q->whereHas('equipeAccueil', fn (Builder $e) => $e->where('sigle', $request->string('equipe')->trim()->toString())))
-            ->when(in_array($niveau, ['D1', 'D2', 'D3'], true), fn (Builder $q) => $q->whereHas('inscriptionCourante', fn (Builder $i) => $i->where('niveau', $niveau)))
+            ->when(in_array($niveau, ['D1', 'D2', 'D3'], true), fn (Builder $q) => $q->where(fn (Builder $n) => $n->niveauCourant($niveau)
+                /* Une dérogation compte comme D3 : elle n'est jamais signalée au public */
+                ->when($niveau === 'D3', fn (Builder $d) => $d->orWhere(fn (Builder $derogation) => $derogation->niveauCourant('derogation')))))
             ->orderBy('nom')
             ->orderBy('prenoms')
             ->paginate(min(max($request->integer('par_page', 20), 1), 50));
@@ -53,7 +55,7 @@ class DoctorantController extends Controller
         return [
             'id' => $doctorant->uuid,
             'nom' => $doctorant->nomComplet(),
-            'niveau' => $doctorant->inscriptionCourante?->niveau->value,
+            'niveau' => $doctorant->inscriptionConnue()?->niveau->value,
             'annee_inscription' => $doctorant->premiereRentree(),
             'sujet' => $doctorant->sujet_these,
             'equipe' => $doctorant->equipeAccueil ? ['sigle' => $doctorant->equipeAccueil->sigle, 'nom' => $doctorant->equipeAccueil->nom] : null,

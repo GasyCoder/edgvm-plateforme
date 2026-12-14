@@ -39,7 +39,7 @@ class ProcesVerbalController extends Controller
 
         $ids = array_map('intval', (array) $request->input('passages', []));
         $passages = $seance->passages()
-            ->with(['seance', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante', 'intervenants'])
+            ->with(['seance', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante', 'doctorant.derniereInscription', 'intervenants'])
             ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
             ->get();
         abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');
@@ -61,7 +61,7 @@ class ProcesVerbalController extends Controller
         $doctorants = Doctorant::query()
             ->whereIn('uuid', (array) $request->input('ids'))
             ->where('statut', '!=', StatutDoctorant::Candidat->value)
-            ->with(['inscriptionCourante', 'equipeAccueil'])
+            ->with(['inscriptionCourante', 'derniereInscription', 'equipeAccueil'])
             ->orderBy('nom')
             ->orderBy('prenoms')
             ->get();
@@ -134,10 +134,10 @@ class ProcesVerbalController extends Controller
     public function nouveau(Doctorant $doctorant): JsonResponse
     {
         $this->authorize('create', ProcesVerbal::class);
-        $inscription = $doctorant->inscriptionCourante;
+        $inscription = $doctorant->inscriptionConnue();
 
         $passages = $doctorant->passages()
-            ->with(['seance', 'doctorant.inscriptionCourante'])
+            ->with(['seance', 'doctorant.inscriptionCourante', 'doctorant.derniereInscription'])
             ->whereDoesntHave('procesVerbal')
             ->get()
             ->filter(fn (Passage $passage) => ProcesVerbal::raisonSaisieImpossible($passage) === null)
@@ -210,7 +210,7 @@ class ProcesVerbalController extends Controller
      */
     private function creerPour(Doctorant $doctorant, ?Passage $passage, EnregistrerProcesVerbalRequest $request): ProcesVerbal
     {
-        $inscription = $passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionCourante;
+        $inscription = $passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionConnue();
 
         return ProcesVerbal::query()->create([
             ...$this->donnees($request, $inscription?->niveau?->value),

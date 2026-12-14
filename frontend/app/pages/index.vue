@@ -255,7 +255,7 @@ const carte = 'rounded-md border border-gray-300 bg-white p-4 sm:p-5'
       <!-- Graphiques -->
       <div class="grid gap-4 lg:grid-cols-2">
         <section :class="carte" aria-labelledby="titre-niveaux">
-          <h2 id="titre-niveaux" class="font-bold text-slate-700">Inscrits par niveau</h2>
+          <h2 id="titre-niveaux" class="font-bold text-slate-700">Doctorants par niveau</h2>
           <p class="mb-4 text-xs text-slate-400">Année {{ data.annee?.libelle }}, {{ nombre(data.inscrits) }} inscrits</p>
           <GraphiqueBarres :elements="niveaux" parts />
         </section>

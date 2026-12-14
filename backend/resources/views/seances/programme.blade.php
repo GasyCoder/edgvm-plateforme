@@ -23,7 +23,7 @@
     .intitule .cote { width: 2.6cm; text-align: right; }
     .intitule .cote img { width: 1.9cm; height: 1.9cm; }
     h1 { text-align: center; font-size: 13pt; margin: 0; line-height: 1.15; }
-    .titre { text-align: center; font-size: 11pt; margin: 0 0 2pt; line-height: 1.2; }
+    .titre { text-align: center; font-size: 12pt; font-weight: bold; margin: 0 0 2pt; line-height: 1.2; }
     .avis { text-align: center; font-size: 9pt; font-weight: bold; color: #a33a00; margin: 0 0 2pt; }
     .avis.annulee { color: #b3261e; }
     .infos { width: 100%; margin: 3pt 0 5pt; }
@@ -45,7 +45,7 @@
     .commun div { font-weight: bold; }
     .feuille { page-break-before: always; }
     .rappel { width: 100%; margin: 0 0 5pt; }
-    .rappel td { vertical-align: bottom; font-size: 9pt; color: #555; }
+    .rappel td { vertical-align: bottom; font-size: 9pt; color: #333; }
     .rappel .cote { width: 2.6cm; text-align: right; }
     .rappel .cote img { width: 1.9cm; height: 1.9cm; }
     .programme .pause td { background: #f2f4f3; color: #444; font-style: italic; }
@@ -71,7 +71,7 @@
     .dense .intitule { margin-top: 2pt; }
     .dense .intitule .cote img { width: 1.7cm; height: 1.7cm; }
     .dense h1 { font-size: 11.5pt; }
-    .dense .titre { font-size: 10pt; margin-bottom: 0; }
+    .dense .titre { font-size: 10.5pt; margin-bottom: 0; }
     .dense .signature { margin-top: 3pt; font-size: 8.4pt; }
     .dense .signature .place { height: 1cm; }
     .dense .signature .qr img { width: 1.8cm; height: 1.8cm; }

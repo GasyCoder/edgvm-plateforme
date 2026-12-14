@@ -85,6 +85,10 @@ it('filters the directory by search, team and level, and never reveals a derogat
     $this->withToken($jeton)->getJson(route('public.doctorants.index', ['recherche' => 'Rako']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.nom', fn (string $nom) => str_starts_with($nom, 'RAKOTO'));
     $this->withToken($jeton)->getJson(route('public.doctorants.index', ['equipe' => 'EAD 2']))->assertJsonCount(2, 'data');
     $this->withToken($jeton)->getJson(route('public.doctorants.index', ['niveau' => 'd1']))->assertJsonCount(1, 'data');
+
+    /* Nouvelle année, réinscriptions pas encore faites : le dernier niveau reste affiché */
+    AnneeUniversitaire::factory()->rentree(2030)->create()->definirCommeCourante();
+    $this->withToken($jeton)->getJson(route('public.doctorants.index', ['niveau' => 'd1']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.niveau', 'D1');
     $reponse = $this->withToken($jeton)->getJson(route('public.doctorants.index', ['equipe' => 'EAD 2']));
     expect(json_encode($reponse->json()))->not->toContain('rogation')->not->toContain('Terrain');
 });

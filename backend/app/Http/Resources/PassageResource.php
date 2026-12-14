@@ -24,7 +24,7 @@ class PassageResource extends JsonResource
     {
         $admin = $request->user()->estSuperAdmin();
         $sien = $request->user()->doctorant?->id === $this->doctorant_id;
-        $inscription = $this->doctorant->inscriptionCourante;
+        $inscription = $this->doctorant->inscriptionConnue();
 
         return [
             'id' => $this->id,

@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\NiveauDoctorat;
+use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
@@ -124,6 +125,11 @@ class DoctorantResource extends JsonResource
             'inscription_courante' => $this->whenLoaded('inscriptionCourante', fn () => $this->inscriptionCourante
                 ? $this->avecRang(new InscriptionResource($this->inscriptionCourante), $rangs, $personnel)
                 : null),
+            /* Actif pas encore réinscrit : sa dernière inscription, pour son niveau */
+            'derniere_inscription' => $this->when(
+                $this->relationLoaded('derniereInscription') && $this->statut === StatutDoctorant::Actif && $this->inscriptionCourante === null,
+                fn () => $this->derniereInscription ? new InscriptionResource($this->derniereInscription) : null,
+            ),
             'inscriptions' => $this->whenLoaded('inscriptions', fn () => $this->inscriptions
                 ->sortByDesc(fn ($inscription) => $inscription->anneeUniversitaire?->debut)
                 ->values()

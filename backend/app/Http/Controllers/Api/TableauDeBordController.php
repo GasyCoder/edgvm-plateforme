@@ -53,18 +53,14 @@ class TableauDeBordController extends Controller
             ->where('statut', '!=', StatutInscription::Annulee->value)
             ->whereHas('doctorant', fn (Builder $doctorant) => $doctorant->visiblesPour($user));
 
-        $parNiveau = $inscriptions()->where('est_derogation', false)->selectRaw('niveau, count(*) as total')->groupBy('niveau')->pluck('total', 'niveau');
-
         return response()->json(['data' => [
             'annee' => $annee ? new AnneeUniversitaireResource($annee) : null,
             'doctorants_actifs' => $doctorants()->where('statut', StatutDoctorant::Actif->value)->count(),
             'inscrits' => $inscriptions()->count(),
-            'par_niveau' => [
-                'D1' => (int) ($parNiveau['D1'] ?? 0),
-                'D2' => (int) ($parNiveau['D2'] ?? 0),
-                'D3' => (int) ($parNiveau['D3'] ?? 0),
-                'derogation' => $inscriptions()->where('est_derogation', true)->count(),
-            ],
+            /* Comme les cartes de la page Doctorants : le dernier niveau connu tant que la réinscription manque */
+            'par_niveau' => collect(['D1', 'D2', 'D3', 'derogation'])
+                ->mapWithKeys(fn (string $niveau) => [$niveau => $doctorants()->niveauCourant($niveau)->count()])
+                ->all(),
             'derogations_sans_decision' => $inscriptions()->where('est_derogation', true)->whereNull('decision_derogation')->count(),
             'doctorants_en_retard' => $doctorants()->enRetardDePaiement()->count(),
             'reste_a_recouvrer' => $admin ? (int) FraisDoctorant::query()->impayes()->selectRaw('coalesce(sum(montant - montant_paye), 0) as reste')->value('reste') : null,

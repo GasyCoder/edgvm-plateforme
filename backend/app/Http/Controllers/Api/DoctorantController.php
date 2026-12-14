@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\CreerDoctorant;
 use App\Enums\StatutDoctorant;
+use App\Enums\StatutInscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DoctorantRequest;
 use App\Http\Requests\RetardatairesRequest;
@@ -44,7 +45,7 @@ class DoctorantController extends Controller
     {
         return SituationFinanciere::avecTotaux(Doctorant::query())
             ->visiblesPour($request->user())
-            ->with(['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire'])
+            ->with(['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire'])
             ->recherche($request->string('recherche')->trim()->toString())
             ->when($request->integer('equipe'), fn ($requete, int $equipe) => $requete->where('equipe_accueil_id', $equipe))
             ->when(
@@ -63,10 +64,10 @@ class DoctorantController extends Controller
     }
 
     /**
-     * Compteurs des cartes de la liste : doctorants par niveau de l'année courante (D1, D2, D3, dérogation),
+     * Compteurs des cartes de la liste : doctorants par niveau (D1, D2, D3, dérogation ; le dernier connu tant que la réinscription manque),
      * avec tous les filtres de la liste sauf le niveau, pour que les cartes restent comparables quand on en choisit une.
      *
-     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, boursiers: int, retardataires?: int}
+     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, inscrits: int, boursiers: int, retardataires?: int}
      */
     public function compteurs(Request $request): array
     {
@@ -80,6 +81,7 @@ class DoctorantController extends Controller
             'niveaux' => collect(['D1', 'D2', 'D3', 'derogation'])
                 ->mapWithKeys(fn (string $niveau) => [$niveau => $compter(fn (Builder $q) => $q->niveauCourant($niveau))])
                 ->all(),
+            'inscrits' => $compter(fn (Builder $q) => $q->whereHas('inscriptionCourante', fn (Builder $i) => $i->where('statut', '!=', StatutInscription::Annulee->value))),
             'boursiers' => $compter(fn (Builder $q) => $q->where('est_boursier', true)),
             ...($request->user()->estSuperAdmin() ? ['retardataires' => $compter(fn (Builder $q) => $q->where('est_retardataire', true))] : []),
         ];
@@ -108,7 +110,7 @@ class DoctorantController extends Controller
 
         $doctorant = SituationFinanciere::avecTotaux(Doctorant::query()->whereKey($doctorant->id))->firstOrFail();
 
-        return new DoctorantResource($doctorant->load(['user', 'equipeAccueil', 'inscriptions.anneeUniversitaire', 'inscriptions.frais', 'inscriptions.demandeDerogation', 'inscriptionCourante.anneeUniversitaire', 'passages.seance', 'passages.intervenants', 'commissionLecture.equipeAccueil']));
+        return new DoctorantResource($doctorant->load(['user', 'equipeAccueil', 'inscriptions.anneeUniversitaire', 'inscriptions.frais', 'inscriptions.demandeDerogation', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire', 'passages.seance', 'passages.intervenants', 'commissionLecture.equipeAccueil']));
     }
 
     /**

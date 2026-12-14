@@ -109,7 +109,7 @@ class PaiementController extends Controller
         ];
 
         $doctorants = $this->requeteSituation($request)
-            ->with(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire'])
+            ->with(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription'])
             ->withMin(['frais as prochaine_echeance' => fn (Builder $f) => $f->impayes()], 'echeance')
             ->orderBy('nom')->orderBy('prenoms')
             ->paginate(min(max($request->integer('par_page', 20), 5), 100))->withQueryString();
@@ -124,7 +124,7 @@ class PaiementController extends Controller
     public function exporterSituation(Request $request): StreamedResponse
     {
         $this->authorize('viewAny', Paiement::class);
-        $doctorants = $this->requeteSituation($request)->with(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'user'])
+        $doctorants = $this->requeteSituation($request)->with(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription', 'user'])
             ->withMin(['frais as prochaine_echeance' => fn (Builder $f) => $f->impayes()], 'echeance')
             ->orderBy('nom')->orderBy('prenoms')->get();
 
@@ -134,7 +134,7 @@ class PaiementController extends Controller
                 $s = SituationFinanciere::pour($d);
                 $echeance = $d->getAttribute('prochaine_echeance');
 
-                return [$d->matricule, $d->nomComplet(), $d->equipeAccueil?->sigle, $d->inscriptionCourante?->niveauAffiche(), $d->user?->email, $d->user?->telephone,
+                return [$d->matricule, $d->nomComplet(), $d->equipeAccueil?->sigle, $d->niveauConnu(), $d->user?->email, $d->user?->telephone,
                     $s['du'], $s['paye'], $s['reste'], $s['en_retard'], $echeance ? date('d/m/Y', strtotime($echeance)) : '', $s['statut_libelle']];
             }),
         );

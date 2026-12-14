@@ -184,6 +184,8 @@ export interface Doctorant {
   est_retardataire?: boolean
   visible_annuaire: boolean
   inscription_courante?: Inscription | null
+  /** Doctorant actif pas encore réinscrit : sa dernière inscription, pour son niveau */
+  derniere_inscription?: Inscription | null
   inscriptions?: Inscription[]
   prochaine_inscription?: { niveau: Niveau, est_derogation: boolean, type: string }
   paiement?: SituationPaiement

@@ -109,6 +109,19 @@ it('prints the level of the year on the form, in words', function (string $nivea
     'dérogation' => ['D3', true, 'Doctorant en dérogation (au-delà de la troisième année)'],
 ]);
 
+it('evaluates a student not registered again yet at their last level, then registers them at the next one', function (): void {
+    $passage = passagePv($this->equipe, 'D1', ['statut' => 'publiee']);
+    $suivante = AnneeUniversitaire::factory()->rentree(2027)->create();
+    $suivante->definirCommeCourante();
+    $passage->seance->update(['annee_universitaire_id' => $suivante->id]);
+
+    expect(GenerateurFichesEvaluation::fiche($passage->fresh())['niveau'])->toContain('D1');
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true, 'derogation_a_deposer' => false]))->assertCreated();
+
+    expect(ProcesVerbal::query()->sole()->niveau)->toBe('D1')
+        ->and($passage->doctorant->inscriptions()->where('annee_universitaire_id', $suivante->id)->sole()->niveau)->toBe(NiveauDoctorat::D2);
+});
+
 it('leaves the level and the team blank when they are unknown', function (): void {
     $doctorant = Doctorant::factory()->create(['equipe_accueil_id' => null]);
 

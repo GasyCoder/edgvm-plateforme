@@ -68,7 +68,7 @@ class GenerateurFichesEvaluation
         $pv = $source instanceof ProcesVerbal ? $source : null;
         $passage = $pv ? $pv->passage : ($source instanceof Passage ? $source : null);
         $doctorant = $pv?->doctorant ?? $passage?->doctorant ?? $source;
-        $inscription = $pv ? null : ($passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionCourante);
+        $inscription = $pv ? null : ($passage ? ProcesVerbal::inscriptionPour($passage) : $doctorant->inscriptionConnue());
         $version = $pv?->version ?? ProcesVerbal::versionPour($inscription);
         $equipe = $doctorant->equipeAccueil;
         $candidature = ! $pv && ($passage ? $passage->estCandidature() : $doctorant->estCandidat());

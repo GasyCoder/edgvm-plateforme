@@ -24,7 +24,7 @@ class SituationDoctorantResource extends JsonResource
             'nom_complet' => $this->nomComplet(),
             'matricule' => $this->matricule,
             'equipe' => $this->equipeAccueil?->sigle,
-            'niveau' => $this->inscriptionCourante?->niveauAffiche(),
+            'niveau' => $this->niveauConnu() ?: null,
             'prochaine_echeance' => $this->getAttribute('prochaine_echeance') ? substr((string) $this->getAttribute('prochaine_echeance'), 0, 10) : null,
             ...SituationFinanciere::pour($this->resource),
         ];

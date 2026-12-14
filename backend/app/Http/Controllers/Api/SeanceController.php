@@ -40,7 +40,7 @@ use RuntimeException;
  */
 class SeanceController extends Controller
 {
-    public const RELATIONS = ['passages.doctorant.user', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil', 'passages.procesVerbal'];
+    public const RELATIONS = ['passages.doctorant.user', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.doctorant.derniereInscription', 'passages.intervenants.equipeAccueil', 'passages.procesVerbal'];
 
     /** Ce qui reste à faire sur une séance à venir. */
     private const ETATS = ['sans_passage', 'a_convoquer'];
@@ -177,7 +177,7 @@ class SeanceController extends Controller
         $candidats = $seance->pourCandidats() && ! $request->boolean('cas_special');
 
         $doctorants = SituationFinanciere::avecTotaux(Doctorant::query())
-            ->with(['equipeAccueil', 'inscriptionCourante'])
+            ->with(['equipeAccueil', 'inscriptionCourante', 'derniereInscription'])
             ->where('statut', $candidats ? StatutDoctorant::Candidat->value : StatutDoctorant::Actif->value)
             ->recherche($request->string('recherche')->trim()->toString())
             ->when($request->query('equipe') === 'exterieurs', fn (Builder $q) => $q->whereNull('equipe_accueil_id'))
@@ -191,7 +191,7 @@ class SeanceController extends Controller
             'id' => $doctorant->uuid,
             'nom_complet' => $doctorant->nomComplet(),
             'matricule' => $doctorant->matricule,
-            'niveau' => $doctorant->estCandidat() ? ($doctorant->decision_candidature?->libelle() ?? 'Candidat') : $doctorant->inscriptionCourante?->niveauAffiche(),
+            'niveau' => $doctorant->estCandidat() ? ($doctorant->decision_candidature?->libelle() ?? 'Candidat') : ($doctorant->niveauConnu() ?: null),
             'equipe' => $doctorant->equipeAccueil?->sigle,
             'sujet' => $doctorant->sujet_these,
             'deja_programme' => in_array($doctorant->id, $dejaProgrammes, true),

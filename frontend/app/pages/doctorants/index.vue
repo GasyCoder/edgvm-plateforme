@@ -49,8 +49,8 @@ const { data, status, refresh } = useDonnees(
   { watch: [() => route.query] },
 )
 
-/* Cartes compteurs : doctorants par niveau de l'année, avec tous les filtres de la liste sauf le niveau. */
-interface Compteurs { total: number, niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number>, boursiers: number, retardataires?: number }
+/* Cartes compteurs : doctorants par niveau (le dernier connu tant que la réinscription manque), avec tous les filtres de la liste sauf le niveau. */
+interface Compteurs { total: number, niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number>, inscrits: number, boursiers: number, retardataires?: number }
 const { data: compteurs, refresh: actualiserCompteurs } = useDonnees(
   'doctorants-compteurs',
   () => api<Compteurs>('/api/doctorants/compteurs', { query: parametresApi.value }),
@@ -67,7 +67,7 @@ const CARTES = [
 ] as const
 const niveauActif = computed(() => ['D1', 'D2', 'D3', 'derogation'].includes(filtres.value.niveau) ? filtres.value.niveau : 'tous')
 const choisirNiveau = (cle: string) => filtrer({ niveau: cle === 'tous' || niveauActif.value === cle ? undefined : cle })
-const inscritsCetteAnnee = computed(() => compteurs.value ? Object.values(compteurs.value.niveaux).reduce((somme, n) => somme + n, 0) : 0)
+const inscritsCetteAnnee = computed(() => compteurs.value?.inscrits ?? 0)
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {
   const query: Record<string, unknown> = { ...route.query, page: undefined, ...valeurs }
@@ -231,7 +231,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
     <DialogueListe v-if="estSuperAdmin" v-model:open="listeOuverte" qui="doctorants" :filtres="parametresApi" :total="data?.meta.total" :filtree="filtresActifs" :cochees="cochees" />
 
     <!-- Compteurs : un clic filtre la liste, un second clic retire le filtre -->
-    <div class="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-5 sm:gap-3" role="group" aria-label="Niveau cette année">
+    <div class="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-5 sm:gap-3" role="group" aria-label="Niveau">
       <template v-if="compteurs">
         <button
           type="button"
@@ -382,12 +382,12 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
               <!-- Fiche : équipe, niveau, paiement et statut sur une ligne -->
               <p class="col-span-2 col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 ps-12 text-sm @4xl/liste:hidden">
                 <span v-if="doctorant.equipe" class="font-medium text-slate-600">{{ doctorant.equipe.sigle }}</span>
-                <BadgeNiveau :inscription="doctorant.inscription_courante" />
+                <BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" />
                 <BadgePaiement :statut="doctorant.paiement?.statut" :libelle="doctorant.paiement?.statut_libelle" />
                 <span v-if="doctorant.statut !== 'actif'" class="inline-flex items-center gap-1.5 text-slate-600"><span class="size-1.5 rounded-full" :class="PASTILLE_STATUT[doctorant.statut]" />{{ doctorant.statut_libelle }}</span>
               </p>
               <p class="hidden text-sm font-medium text-slate-600 @4xl/liste:block" :title="doctorant.equipe?.nom">{{ doctorant.equipe?.sigle }}</p>
-              <div class="hidden @4xl/liste:block"><BadgeNiveau :inscription="doctorant.inscription_courante" /></div>
+              <div class="hidden @4xl/liste:block"><BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" /></div>
               <div class="hidden @4xl/liste:block"><BadgePaiement :statut="doctorant.paiement?.statut" :libelle="doctorant.paiement?.statut_libelle" /></div>
               <div class="hidden @4xl/liste:block"><StatutDoctorant :statut="doctorant.statut" :libelle="doctorant.statut_libelle" /></div>
               <div class="col-start-3 row-start-1 flex w-[4.5rem] items-start justify-end gap-0.5 @4xl/liste:col-start-auto @4xl/liste:row-start-auto @4xl/liste:items-center">

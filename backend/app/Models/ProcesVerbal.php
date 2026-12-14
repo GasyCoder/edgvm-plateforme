@@ -220,7 +220,7 @@ class ProcesVerbal extends Model
     }
 
     /**
-     * Inscription du doctorant pour l'année de la séance, sinon son inscription courante.
+     * Inscription du doctorant pour l'année de la séance, sinon la courante, sinon la dernière (pas encore réinscrit).
      */
     public static function inscriptionPour(Passage $passage): ?Inscription
     {
@@ -234,7 +234,7 @@ class ProcesVerbal extends Model
             }
         }
 
-        return $doctorant->inscriptionCourante;
+        return $doctorant->inscriptionConnue();
     }
 
     /**
