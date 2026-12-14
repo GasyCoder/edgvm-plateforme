@@ -18,7 +18,11 @@
     .devise { font-style: italic; font-size: 7pt; margin-bottom: 2pt; }
     .etoiles { display: none; }
     .ecole { font-weight: bold; font-size: 8.4pt; margin-top: 1pt; }
-    h1 { text-align: center; font-size: 13pt; margin: 5pt 0 0; line-height: 1.15; }
+    .intitule { width: 100%; margin-top: 4pt; }
+    .intitule td { vertical-align: middle; }
+    .intitule .cote { width: 2.6cm; text-align: right; }
+    .intitule .cote img { width: 1.9cm; height: 1.9cm; }
+    h1 { text-align: center; font-size: 13pt; margin: 0; line-height: 1.15; }
     .titre { text-align: center; font-size: 11pt; margin: 0 0 2pt; line-height: 1.2; }
     .avis { text-align: center; font-size: 9pt; font-weight: bold; color: #a33a00; margin: 0 0 2pt; }
     .avis.annulee { color: #b3261e; }
@@ -31,7 +35,15 @@
     .programme tr { page-break-inside: avoid; }
     .programme .etroit { white-space: nowrap; width: 1%; }
     .programme .nom { width: 17%; }
-    .programme .comite { width: 17%; }
+    .programme .comite { width: 27%; }
+    .programme .comite div, .commun div { padding-left: 6pt; text-indent: -6pt; }
+    .programme .comite .seul, .commun .seul { padding-left: 0; text-indent: 0; }
+    .commun { width: 100%; margin: 0 0 5pt; }
+    .commun td { vertical-align: top; padding: 0 12pt 1pt 0; }
+    .commun .libelle { width: 1%; white-space: nowrap; color: #555; }
+    .commun div { font-weight: bold; }
+    .feuille { page-break-before: always; }
+    .rappel { margin: 0 0 4pt; font-size: 8pt; color: #555; }
     .programme .pause td { background: #f2f4f3; color: #444; font-style: italic; }
     .signature { width: 100%; margin-top: 6pt; page-break-inside: avoid; }
     .signature td { vertical-align: top; }
@@ -44,19 +56,24 @@
     /* Programme chargé : le tableau se resserre, puis tout le reste */
     .serre .programme th { font-size: 8.4pt; padding: 3pt 5pt; }
     .serre .programme td { font-size: 8.4pt; padding: 2.2pt 4.5pt; line-height: 1.12; }
+    .serre .programme .comite { font-size: 7.8pt; }
     .serre .signature { margin-top: 4pt; }
     .serre .signature .place { height: 1.1cm; }
     .dense .programme th { font-size: 7.8pt; padding: 2.2pt 4pt; }
     .dense .programme td { font-size: 7.6pt; padding: 1.3pt 4pt; line-height: 1.06; }
     .dense .programme .nom { width: 16%; }
-    .dense .programme .comite { width: 21%; }
     .dense .infos { margin: 1pt 0 3pt; font-size: 8.4pt; }
     .dense .infos td { padding-top: 0.5pt; padding-bottom: 0.5pt; }
-    .dense h1 { font-size: 11.5pt; margin-top: 3pt; }
+    .dense .intitule { margin-top: 2pt; }
+    .dense .intitule .cote img { width: 1.7cm; height: 1.7cm; }
+    .dense h1 { font-size: 11.5pt; }
     .dense .titre { font-size: 10pt; margin-bottom: 0; }
     .dense .signature { margin-top: 3pt; font-size: 8.4pt; }
     .dense .signature .place { height: 1cm; }
     .dense .signature .qr img { width: 1.8cm; height: 1.8cm; }
+
+    /* Feuilles suivantes, sans en-tête : la place libre va aux lignes */
+    .serre .ample td, .dense .ample td, .aere .ample td { padding-top: 5pt; padding-bottom: 5pt; }
 </style>
 </head>
 <body class="{{ $presentation }}">
@@ -64,10 +81,18 @@
 
 @include('pdf.entete', ['logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite])
 
-<h1>PROGRAMME</h1>
-<p class="titre">{{ $titre }}</p>
-@if ($mention)<p class="avis{{ $seance->statut === \App\Enums\StatutSeance::Annulee ? ' annulee' : '' }}">{{ $mention }}</p>@endif
-@if ($extrait)<p class="avis">{{ \App\Support\ProgrammeSeance::texteExtrait() }}</p>@endif
+<table class="intitule">
+    <tr>
+        <td class="cote"></td>
+        <td>
+            <h1>PROGRAMME</h1>
+            <p class="titre">{{ $titre }}</p>
+            @if ($mention)<p class="avis{{ $seance->statut === \App\Enums\StatutSeance::Annulee ? ' annulee' : '' }}">{{ $mention }}</p>@endif
+            @if ($extrait)<p class="avis">{{ \App\Support\ProgrammeSeance::texteExtrait() }}</p>@endif
+        </td>
+        <td class="cote"><img src="{{ $qr }}" alt="QR code"></td>
+    </tr>
+</table>
 
 <table class="infos">
     @foreach (array_chunk($informations, 3, true) as $groupe)
@@ -77,13 +102,25 @@
             @endforeach
         </tr>
     @endforeach
-    @foreach ($comite as $libelle => $valeur)
-        <tr><td colspan="3"><span>{{ $libelle }} :</span> <strong>{{ $valeur }}</strong></td></tr>
-    @endforeach
 </table>
+@foreach ($comite as $libelle => $noms)
+    <table class="commun">
+        @foreach (array_chunk($noms, 2) as $paire)
+            <tr>
+                <td class="libelle">@if ($loop->first){{ $libelle }} :@endif</td>
+                @foreach ($paire as $nom)
+                    <td><div @class(['seul' => count($noms) === 1])>{{ count($noms) > 1 ? '- ' : '' }}{{ $nom }}</div></td>
+                @endforeach
+                @if (count($paire) === 1)<td></td>@endif
+            </tr>
+        @endforeach
+    </table>
+@endforeach
 
 @php($colonnes = 5 + ($candidats ? 0 : 1) + ($comite_par_passage ? 1 : 0))
-<table class="programme">
+@foreach ($feuilles as $lignes)
+@unless ($loop->first)<p class="rappel feuille">{{ $titre }}, {{ $informations['Date'] }} (suite)</p>@endunless
+<table @class(['programme', 'ample' => ! $loop->first && (! $loop->last || $lignes->count() <= 7)])>
     <thead>
         <tr>
             <th class="etroit">N°</th>
@@ -110,13 +147,15 @@
                     <td class="etroit">{{ $ligne['equipe'] }}</td>
                     <td>{{ $ligne['sujet'] }}</td>
                     @if ($comite_par_passage)
-                        <td class="comite">{{ $soutenance ? $ligne['jury'] : $ligne['moderation'] }}</td>
+                        @php($noms = $soutenance ? $ligne['jury'] : $ligne['moderation'])
+                        <td class="comite">@foreach ($noms as $nom)<div @class(['seul' => count($noms) === 1])>{{ count($noms) > 1 ? '- ' : '' }}{{ $nom }}</div>@endforeach</td>
                     @endif
                 </tr>
             @endif
         @endforeach
     </tbody>
 </table>
+@endforeach
 
 <table class="signature">
     <tr>

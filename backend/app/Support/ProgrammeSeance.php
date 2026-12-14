@@ -25,8 +25,14 @@ class ProgrammeSeance
 
     private const A_DESIGNER = 'À désigner';
 
-    /** Mises en page du PDF, de la plus aérée à la plus serrée (styles de la vue) : la première qui tient sur une page */
+    /** Mises en page du PDF, de la plus aérée à la plus serrée (styles de la vue) : la première qui tient */
     private const PRESENTATIONS = ['aere', 'serre', 'dense'];
+
+    /** Passages par feuille quand le programme en demande plusieurs */
+    private const PAR_FEUILLE = 10;
+
+    /** Au-delà, inutile d'essayer de tout mettre sur une seule feuille */
+    private const MAX_UNE_FEUILLE = 20;
 
     /**
      * @param  Collection<int, Passage>  $passages
@@ -119,7 +125,7 @@ class ProgrammeSeance
      * Passages dans l'ordre, avec une ligne pour chaque vraie pause. Un extrait n'a pas de pause :
      * l'intervalle y est le plus souvent le passage d'un autre doctorant.
      *
-     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: string, jury: string}>
+     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}>
      */
     public function lignes(): Collection
     {
@@ -136,7 +142,7 @@ class ProgrammeSeance
                 'niveau' => (string) $passage->doctorant->inscriptionCourante?->niveauAffiche(),
                 'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
                 'sujet' => (string) ($passage->sujet ?: $passage->doctorant->sujet_these),
-                'moderation' => $passage->nomsIntervenants([RoleIntervenant::Moderateur]),
+                'moderation' => self::abregerGrades($passage->listeIntervenants([RoleIntervenant::Moderateur])),
                 'jury' => $this->jury($passage),
             ]));
             $precedent = $passage;
@@ -171,7 +177,10 @@ class ProgrammeSeance
         return 'programme-'.Str::limit(Str::slug($this->seance->titre), 80, '').'-'.$this->seance->date->toDateString().'.'.$format;
     }
 
-    public function html(string $presentation = 'aere'): string
+    /**
+     * @param  bool  $parFeuille  dix passages par feuille, au lieu d'un tableau continu
+     */
+    public function html(string $presentation = 'aere', bool $parFeuille = false): string
     {
         $lignes = $this->lignes();
         $commun = $this->comiteCommun($lignes);
@@ -185,7 +194,7 @@ class ProgrammeSeance
             'extrait' => $this->extrait,
             'informations' => $this->informations(),
             'comite' => $commun,
-            'lignes' => $lignes,
+            'feuilles' => $parFeuille ? self::feuilles($lignes) : [$lignes],
             'candidats' => $this->seance->pourCandidats(),
             'soutenance' => $this->seance->estSoutenance(),
             'comite_par_passage' => $commun === [],
@@ -201,32 +210,60 @@ class ProgrammeSeance
     }
 
     /**
-     * Sur une seule page tant que c'est lisible (une quinzaine de passages avec de longs titres) ; au-delà, sur plusieurs
-     * pages dans la présentation intermédiaire.
+     * Sur une seule feuille tant que c'est lisible (une quinzaine de passages avec de longs titres) ; au-delà, dix passages
+     * par feuille. Si des listes trop longues ne le permettent pas, le tableau continue simplement d'une page à l'autre.
      */
     public function pdf(): string
     {
-        foreach (self::PRESENTATIONS as $presentation) {
-            $pdf = $this->rendre($presentation);
-            if ($pdf->getDomPDF()->getCanvas()->get_page_count() === 1) {
-                break;
-            }
-        }
+        $pdf = ($this->passages->count() <= self::MAX_UNE_FEUILLE ? $this->premiereQuiTient(1, false) : null)
+            ?? $this->premiereQuiTient((int) ceil($this->passages->count() / self::PAR_FEUILLE), true)
+            ?? $this->rendre('serre', false);
 
-        $dompdf = ($pdf->getDomPDF()->getCanvas()->get_page_count() === 1 ? $pdf : $pdf = $this->rendre('serre'))->getDomPDF();
+        $dompdf = $pdf->getDomPDF();
         $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
 
         return $pdf->output();
     }
 
-    private function rendre(string $presentation): DocumentPdf
+    /** La présentation la plus aérée qui donne ce nombre de pages. */
+    private function premiereQuiTient(int $pages, bool $parFeuille): ?DocumentPdf
     {
-        $pdf = Pdf::loadHTML($this->html($presentation))
+        foreach (self::PRESENTATIONS as $presentation) {
+            $pdf = $this->rendre($presentation, $parFeuille);
+            if ($pdf->getDomPDF()->getCanvas()->get_page_count() === $pages) {
+                return $pdf;
+            }
+        }
+
+        return null;
+    }
+
+    private function rendre(string $presentation, bool $parFeuille): DocumentPdf
+    {
+        $pdf = Pdf::loadHTML($this->html($presentation, $parFeuille))
             ->setPaper('a4', 'landscape')
             ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica']);
         $pdf->render();
 
         return $pdf;
+    }
+
+    /**
+     * Dix passages par feuille ; une pause qui tombe entre deux feuilles ouvre la suivante.
+     *
+     * @param  Collection<int, array<string, mixed>>  $lignes
+     * @return array<int, Collection<int, array<string, mixed>>>
+     */
+    private static function feuilles(Collection $lignes): array
+    {
+        $passages = 0;
+
+        return $lignes->groupBy(function (array $ligne) use (&$passages): int {
+            $feuille = intdiv($passages, self::PAR_FEUILLE);
+            $passages += $ligne['pause'] ? 0 : 1;
+
+            return $feuille;
+        })->values()->all();
     }
 
     /**
@@ -257,8 +294,8 @@ class ProgrammeSeance
             'nom' => ['titre' => $candidats ? 'Candidat' : 'Doctorant', 'largeur' => 28, 'gras' => true],
             'niveau' => $candidats ? null : ['titre' => 'Niveau', 'largeur' => 12, 'centre' => true],
             'equipe' => ['titre' => 'Équipe', 'largeur' => 11, 'centre' => true],
-            'sujet' => ['titre' => $candidats ? 'Projet de thèse' : 'Sujet', 'largeur' => 52],
-            'moderation' => $soutenance ? null : ['titre' => 'Modération', 'largeur' => 32],
+            'sujet' => ['titre' => $candidats ? 'Projet de thèse' : 'Sujet', 'largeur' => 46],
+            'moderation' => $soutenance ? null : ['titre' => 'Modération', 'largeur' => 44],
             'jury' => $soutenance ? ['titre' => 'Jury', 'largeur' => 44] : null,
         ]);
 
@@ -267,7 +304,7 @@ class ProgrammeSeance
             'titres' => $titres,
             'colonnes' => array_values($colonnes),
             'rangees' => $this->lignes()->map(fn (array $ligne): array => [
-                'valeurs' => array_map(fn (string $cle): mixed => $ligne[$cle], array_keys($colonnes)),
+                'valeurs' => array_map(fn (string $cle): mixed => is_array($ligne[$cle]) ? self::enListe($ligne[$cle]) : $ligne[$cle], array_keys($colonnes)),
                 'gris' => $ligne['pause'],
             ])->all(),
             'note' => ['texte' => 'Vérifier l\'authenticité : '.$adresse, 'adresse' => $adresse],
@@ -280,8 +317,8 @@ class ProgrammeSeance
     }
 
     /**
-     * @param  array<string, string>  $valeurs
-     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: string, jury: string}
+     * @param  array<string, string|array<int, string>>  $valeurs
+     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}
      */
     private function ligne(?int $numero, string $debut, string $fin, array $valeurs): array
     {
@@ -290,15 +327,47 @@ class ProgrammeSeance
         return [
             'pause' => $pause, 'numero' => $numero, 'debut' => $debut, 'fin' => $fin, 'nom' => $valeurs['nom'],
             'niveau' => $valeurs['niveau'] ?? '', 'equipe' => $valeurs['equipe'] ?? '', 'sujet' => $valeurs['sujet'] ?? '',
-            'moderation' => ($valeurs['moderation'] ?? '') ?: ($pause ? '' : self::A_DESIGNER),
-            'jury' => ($valeurs['jury'] ?? '') ?: ($pause ? '' : self::A_DESIGNER),
+            'moderation' => ($valeurs['moderation'] ?? []) ?: ($pause ? [] : [self::A_DESIGNER]),
+            'jury' => ($valeurs['jury'] ?? []) ?: ($pause ? [] : [self::A_DESIGNER]),
         ];
     }
 
-    /** Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle. */
-    private function jury(Passage $passage): string
+    /**
+     * Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle.
+     *
+     * @return array<int, string>
+     */
+    private function jury(Passage $passage): array
     {
-        return $this->seance->estSoutenance() ? $passage->juryDecrit() : $passage->nomsIntervenants([RoleIntervenant::Jury]);
+        $soutenance = $this->seance->estSoutenance();
+        $roles = $soutenance ? array_values(array_filter(RoleIntervenant::cases(), fn (RoleIntervenant $role) => $role->estJury())) : [RoleIntervenant::Jury];
+
+        return self::abregerGrades($passage->listeIntervenants($roles, $soutenance));
+    }
+
+    /**
+     * « Professeur Titulaire RAKOTO Jean » devient « Pr Tit. RAKOTO Jean » : un nom tient sur une ligne du tableau.
+     *
+     * @param  array<int, string>  $noms
+     * @return array<int, string>
+     */
+    private static function abregerGrades(array $noms): array
+    {
+        return array_map(fn (string $nom): string => (string) preg_replace(
+            ['/^(Professeure?|Pr)\s+Tit(ulaire\b|\.|\b)\s*/iu', '/^Professeure?\s+/iu', '/^Docteure?\s+/iu'],
+            ['Pr Tit. ', 'Pr ', 'Dr '],
+            $nom,
+        ), $noms);
+    }
+
+    /**
+     * Un nom par ligne, précédé d'un tiret dès qu'il y en a plusieurs.
+     *
+     * @param  array<int, string>  $noms
+     */
+    private static function enListe(array $noms): string
+    {
+        return count($noms) > 1 ? '- '.implode("\n- ", $noms) : (string) ($noms[0] ?? '');
     }
 
     /**
@@ -306,7 +375,7 @@ class ProgrammeSeance
      * Hors soutenance, la fiche ne nomme que les modérateurs : le jury n'y figure pas.
      *
      * @param  Collection<int, array<string, mixed>>  $lignes
-     * @return array<string, string>
+     * @return array<string, array<int, string>>
      */
     private function comiteCommun(Collection $lignes): array
     {

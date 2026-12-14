@@ -268,3 +268,48 @@ it('keeps the roomiest layout for a short programme and goes on to other pages f
     }
     expect(preg_match_all('#/Type\s*/Page\b(?!s)#', ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->pdf()))->toBeGreaterThan(1);
 });
+
+/** Quatre modérateurs aux noms longs, les mêmes pour chaque moitié des passages. */
+function programmeCharge(Seance $seance, int $nombre): ProgrammeSeance
+{
+    $equipes = collect([0, 1])->map(fn (int $moitie) => collect([
+        'Professeur Titulaire' => 'ASSOUMACOU Elia Béatrice', 'Professeur titulaire' => 'RAJAONARISON Jean François', 'Professeur' => 'TSIMANGATAKA Andriamampiandra Tsimiovalaza', 'Docteur HDR' => 'RAKOTOARIVELO Jean Baptiste',
+    ])->map(fn (string $nom, string $titre) => MembreEquipe::factory()->create(['nom' => $nom.' '.$moitie, 'titre' => $titre])->id)->values());
+
+    foreach (range(0, $nombre - 1) as $i) {
+        $debut = now()->setTime(8, 0)->addMinutes(10 * $i);
+        $passage = programmer($seance, 'RANDRIANARIVELO', $debut->format('H:i'), $debut->addMinutes(10)->format('H:i'), passage: ['sujet' => titresDeTheses()[$i % 3]]);
+        $passage->intervenants()->attach($equipes[$i < $nombre / 2 ? 0 : 1], ['role' => RoleIntervenant::Moderateur->value]);
+    }
+
+    return ProgrammeSeance::pour($seance->fresh(), test()->admin);
+}
+
+it('lists the moderators one per line with a dash and a short grade, in the PDF and in Excel', function (): void {
+    $programme = programmeCharge($this->seance, 2);
+    $excel = feuilleExcel(file_get_contents($programme->excel()));
+
+    expect($programme->html())
+        ->toContain('>- Pr Tit. ASSOUMACOU Elia Béatrice 0</div>')->toContain('>- Pr Tit. RAJAONARISON Jean François 0</div>')
+        ->toContain('>- Pr TSIMANGATAKA Andriamampiandra Tsimiovalaza 0</div>')->toContain('>- Dr HDR RAKOTOARIVELO Jean Baptiste 0</div>')
+        ->and($excel)->toContain("- Pr Tit. ASSOUMACOU Elia Béatrice 0\n- ");
+});
+
+it('writes a single moderator without any dash', function (): void {
+    intervenir(programmer($this->seance, 'Rabe', '08:00', '08:30'), 'RAKOTO Jean', RoleIntervenant::Moderateur);
+
+    expect(ProgrammeSeance::pour($this->seance, $this->admin)->html())->toContain('>Pr RAKOTO Jean</div>')->not->toContain('- Pr RAKOTO Jean');
+});
+
+it('prints the QR code at the top right as well as next to the signature', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+
+    expect(substr_count(ProgrammeSeance::pour($this->seance, $this->admin)->html(), 'alt="QR code"'))->toBe(2);
+});
+
+it('puts ten people on each sheet, even with four moderators and long titles', function (int $nombre, int $feuilles): void {
+    $programme = programmeCharge($this->seance, $nombre);
+
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', $programme->pdf()))->toBe($feuilles)
+        ->and(substr_count($programme->html('serre', true), '<thead>'))->toBe($feuilles);
+})->with([[25, 3], [44, 5]]);

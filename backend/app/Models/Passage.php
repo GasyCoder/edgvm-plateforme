@@ -91,12 +91,24 @@ class Passage extends Model
      */
     public function nomsIntervenants(array $roles, bool $avecRole = false): string
     {
+        return implode(', ', $this->listeIntervenants($roles, $avecRole));
+    }
+
+    /**
+     * Les mêmes noms, un par élément.
+     *
+     * @param  array<int, RoleIntervenant>  $roles
+     * @return array<int, string>
+     */
+    public function listeIntervenants(array $roles, bool $avecRole = false): array
+    {
         $valeurs = array_map(fn (RoleIntervenant $role) => $role->value, $roles);
 
         return $this->intervenants
             ->filter(fn (MembreEquipe $membre) => in_array($membre->pivot->role, $valeurs, true))
             ->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre().($avecRole ? ' ('.RoleIntervenant::from($membre->pivot->role)->libelle().')' : ''))
-            ->implode(', ');
+            ->values()
+            ->all();
     }
 
     /** Tout le jury, rôle compris (sans les modérateurs). */
