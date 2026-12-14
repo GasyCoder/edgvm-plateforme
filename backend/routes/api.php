@@ -162,6 +162,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/seances/{seance}/candidats', [SeanceController::class, 'candidats'])->name('seances.candidats');
     Route::post('/seances/{seance}/passages', [SeanceController::class, 'ajouterPassages'])->name('seances.passages');
     Route::post('/seances/{seance}/replanifier', [SeanceController::class, 'replanifierPassages'])->name('seances.replanifier');
+    Route::get('/seances/{seance}/destinations', [SeanceController::class, 'destinations'])->name('seances.destinations');
+    Route::post('/seances/{seance}/deplacer', [SeanceController::class, 'deplacerPassages'])->name('seances.deplacer');
     Route::get('/seances/{seance}/disponibilites', [SeanceController::class, 'disponibilites'])->name('seances.disponibilites');
     Route::post('/seances/{seance}/intervenants', [SeanceController::class, 'affecter'])->name('seances.affecter');
     Route::post('/seances/{seance}/convoquer', [SeanceController::class, 'convoquer'])->name('seances.convoquer');

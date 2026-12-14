@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\DeplacerPassages;
 use App\Enums\AvisEvaluation;
 use App\Enums\DecisionCandidature;
 use App\Enums\FonctionMembre;
@@ -9,6 +10,7 @@ use App\Enums\StatutDoctorant;
 use App\Enums\StatutSeance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
+use App\Http\Requests\DeplacerPassagesRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
 use App\Jobs\EnvoyerDiffusion;
@@ -274,37 +276,93 @@ class SeanceController extends Controller
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Passage modifié.']);
     }
 
-    public function supprimerPassage(Passage $passage): JsonResponse
+    /**
+     * Retire un passage ; avec `combler`, les suivants avancent d'une place.
+     */
+    public function supprimerPassage(Request $request, Passage $passage, DeplacerPassages $deplacer): JsonResponse
     {
         $seance = $passage->seance;
         $this->authorize('update', $seance);
         abort_if($passage->procesVerbal()->exists(), 409, 'Le PV d\'évaluation de ce passage est saisi : le passage ne peut plus être retiré.');
         abort_if($passage->estSoutenue(), 409, 'Le résultat de cette soutenance est saisi dans les évaluations : le passage ne peut plus être retiré.');
-        $passage->delete();
+
+        try {
+            $request->boolean('combler') ? $deplacer->retirer($passage) : $passage->delete();
+        } catch (RuntimeException $exception) {
+            return $this->refusConflits($exception);
+        }
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Passage retiré.']);
     }
 
     /**
-     * Remet les passages bout à bout dans l'ordre donné (ou l'ordre actuel), depuis l'heure de début.
+     * Autres séances où placer un passage : à venir, non annulées, de même nature (une soutenance ne va qu'à une soutenance),
+     * avec leurs places.
      */
-    public function replanifierPassages(Request $request, Seance $seance): JsonResponse
+    public function destinations(Seance $seance): JsonResponse
+    {
+        $this->authorize('update', $seance);
+        $seances = Seance::query()->whereKeyNot($seance->id)->accueillent($seance)->with('passages.doctorant')->orderBy('date')->orderBy('heure_debut')->limit(50)->get();
+
+        return response()->json(['data' => $seances->map(fn (Seance $autre): array => [
+            'id' => $autre->id,
+            'titre' => $autre->titre,
+            'type_libelle' => $autre->type->libelle(),
+            'date' => $autre->date->toDateString(),
+            'heure_debut' => $autre->commencement()->format('H:i'),
+            'passages' => $autre->passages->map(fn (Passage $passage): array => ['id' => $passage->id, 'heure_debut' => $passage->debut->format('H:i'), 'nom_complet' => $passage->doctorant->nomComplet()])->values(),
+        ])]);
+    }
+
+    /**
+     * Place un ou plusieurs passages à une autre heure ou dans une autre séance. Les suivants prennent les places libérées ;
+     * les convocations déjà envoyées sont à renvoyer (jamais d'envoi automatique).
+     */
+    public function deplacerPassages(DeplacerPassagesRequest $request, Seance $seance, DeplacerPassages $deplacer): JsonResponse
+    {
+        $destination = $request->destination();
+        abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
+        abort_unless($destination->is($seance) || Seance::query()->whereKey($destination->id)->accueillent($seance)->exists(), 422, 'Cette séance ne peut pas recevoir ces passages : choisissez une séance à venir du même genre.');
+        $ids = array_map('intval', $request->validated('passages'));
+
+        try {
+            $deplacer->deplacer($seance, $destination, $ids, $request->filled('avant') ? $request->integer('avant') : null, ! $seance->estSoutenance() && $request->input('moderateurs', 'creneau') !== 'passage');
+        } catch (RuntimeException $exception) {
+            return $this->refusConflits($exception);
+        }
+
+        $places = Passage::query()->with('doctorant')->whereKey($ids)->orderBy('debut')->get();
+        $jour = $destination->is($seance) ? '' : ' le '.$destination->date->format('d/m');
+        $aReconvoquer = Passage::query()->with(['seance', 'intervenants'])->whereIn('seance_id', [$seance->id, $destination->id])->get()
+            ->filter(fn (Passage $passage): bool => $passage->etatConvocation() === 'modifiee')->count();
+
+        return response()->json([
+            'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
+            'a_reconvoquer' => $aReconvoquer,
+            'message' => ($places->count() === 1 ? $places->first()->doctorant->nomComplet().' passe' : $places->count().' doctorants passent')
+                .$jour.' à partir de '.$places->first()->debut->format('H:i').'.'
+                .($aReconvoquer ? " {$aReconvoquer} personne(s) déjà convoquée(s) à prévenir de leur nouvel horaire." : ''),
+        ]);
+    }
+
+    /**
+     * Donne un nouvel ordre aux passages, aux mêmes heures (les pauses restent à leur place) ; sans ordre, remet tout bout à
+     * bout depuis l'heure de début.
+     */
+    public function replanifierPassages(Request $request, Seance $seance, DeplacerPassages $deplacer): JsonResponse
     {
         $this->authorize('update', $seance);
         $request->validate(['ordre' => ['nullable', 'array'], 'ordre.*' => ['integer']]);
 
         try {
-            DB::transaction(function () use ($request, $seance): void {
-                foreach ($request->input('ordre', []) as $position => $id) {
-                    $seance->passages()->whereKey($id)->update(['ordre' => $position + 1]);
-                }
-                $this->replanifier($seance);
+            DB::transaction(function () use ($request, $seance, $deplacer): void {
+                $request->filled('ordre') ? $deplacer->reordonner($seance, $request->input('ordre')) : $this->replanifier($seance);
             });
         } catch (RuntimeException $exception) {
             return $this->refusConflits($exception);
         }
 
-        return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Horaires recalculés.']);
+        return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => $request->filled('ordre') ? 'Ordre modifié.' : 'Horaires recalculés.']);
     }
 
     /**

@@ -120,6 +120,18 @@ class Seance extends Model
     }
 
     /**
+     * Séances à venir où placer un passage de la séance donnée : non annulées, et une soutenance seulement avec une soutenance.
+     *
+     * @param  Builder<Seance>  $query
+     */
+    public function scopeAccueillent(Builder $query, Seance $origine): void
+    {
+        $query->where('statut', '!=', StatutSeance::Annulee->value)
+            ->whereDate('date', '>=', today())
+            ->where('type', $origine->estSoutenance() ? '=' : '!=', TypeSeance::Soutenance->value);
+    }
+
+    /**
      * Passages que ce compte a le droit de lire : un doctorant, le sien ; un membre d'équipe, ceux de ses doctorants
      * et ceux où il intervient. Une soutenance annoncée est publique : tous ses passages sont visibles.
      *

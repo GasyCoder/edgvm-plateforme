@@ -80,7 +80,29 @@ async function appeler(chemin: string, options: Parameters<typeof api>[1] = {}) 
 }
 
 const retirerIntervenant = (passage: PassageSeance, intervenant: IntervenantPassage) => appeler(`/api/passages/${passage.id}/intervenants/${intervenant.id}`, { method: 'DELETE' })
-const retirerPassage = (passage: PassageSeance) => appeler(`/api/passages/${passage.id}`, { method: 'DELETE' })
+/* Retirer un passage : les suivants peuvent avancer d'une place */
+const passageRetire = ref<PassageSeance | null>(null)
+const combler = ref(true)
+const dernierPassage = computed(() => passageRetire.value?.id === passages.value.at(-1)?.id)
+function demanderRetrait(passage: PassageSeance) {
+  combler.value = true
+  passageRetire.value = passage
+}
+async function retirerPassage() {
+  const passage = passageRetire.value
+  if (!passage) return
+  const avancer = combler.value && !dernierPassage.value
+  passageRetire.value = null
+  await appeler(`/api/passages/${passage.id}`, { method: 'DELETE', query: avancer ? { combler: 1 } : undefined })
+}
+
+/* Déplacer un ou plusieurs passages : autre heure ou autre séance */
+const dialogueDeplacer = ref(false)
+const passagesDeplaces = ref<PassageSeance[]>([])
+function ouvrirDeplacer(liste: PassageSeance[]) {
+  passagesDeplaces.value = liste
+  dialogueDeplacer.value = true
+}
 const recalculer = (ordre?: number[]) => appeler(`/api/seances/${seance.value!.id}/replanifier`, { method: 'POST', body: { ordre } })
 function deplacer(index: number, sens: -1 | 1) {
   const ids = passages.value.map(p => p.id)
@@ -303,7 +325,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <DropdownMenu>
               <DropdownMenuTrigger as-child><Button variant="outline" size="icon" class="bg-white" aria-label="Plus d'actions"><MoreHorizontal /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem :disabled="!passages.length" @select="recalculer()"><RefreshCw /> Recalculer les horaires</DropdownMenuItem>
+                <DropdownMenuItem :disabled="!passages.length" @select="recalculer()"><RefreshCw /> Remettre les horaires bout à bout</DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem class="text-destructive" @select="confirmationFin = true">
                   <template v-if="seance.convocations_envoyees_le"><Ban /> Annuler la séance</template>
@@ -323,6 +345,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <template v-if="selection.length && gerer">
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</Button>
+            <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirDeplacer(passages.filter(p => selection.includes(p.id)))"><CalendarClock /> Déplacer</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirConvocations([...selection])"><Send /> Convoquer la sélection</Button>
             <Button v-if="aEvaluer.some(p => selection.includes(p.id))" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" size="sm" variant="outline" @click="ouvrirAvis(selection)"><FileText /> Avis de soutenance</Button>
@@ -429,6 +452,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                     <DropdownMenu>
                       <DropdownMenuTrigger as-child><Button variant="ghost" size="icon-sm" class="text-slate-400" :aria-label="`Actions pour ${passage.doctorant.nom_complet}`"><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
+                        <DropdownMenuItem @select="ouvrirDeplacer([passage])"><CalendarClock /> Déplacer (autre jour ou heure)</DropdownMenuItem>
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.fiche_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
@@ -438,7 +462,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem @select="ouvrirConvocations([passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="envoyerProgramme(passage)"><FileText /> Envoyer le programme</DropdownMenuItem>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem class="text-destructive" @select="retirerPassage(passage)"><Trash2 /> Retirer de la séance</DropdownMenuItem>
+                        <DropdownMenuItem class="text-destructive" @select="demanderRetrait(passage)"><Trash2 /> Retirer de la séance</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
@@ -455,6 +479,25 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" @perime="selection = []; refreshNuxtData(`seance-${route.params.id}`)" />
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
+
+      <DialogueDeplacer v-if="gerer" v-model:open="dialogueDeplacer" :seance="seance" :choisis="passagesDeplaces" @deplace="mettreAJour" />
+
+      <AlertDialog :open="passageRetire !== null" @update:open="o => { if (!o) passageRetire = null }">
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Retirer {{ passageRetire?.doctorant.nom_complet }} ?</AlertDialogTitle>
+            <AlertDialogDescription>Son passage de {{ passageRetire?.heure_debut }} est supprimé. Pour le garder un autre jour, choisissez plutôt « Déplacer ».</AlertDialogDescription>
+          </AlertDialogHeader>
+          <label v-if="!dernierPassage" class="flex cursor-pointer gap-3 text-sm text-slate-700">
+            <Checkbox v-model="combler" class="mt-0.5" />
+            <span>Les doctorants suivants avancent d'une place <span class="block text-slate-500">Sinon, le créneau de {{ passageRetire?.heure_debut }} reste vide.</span></span>
+          </label>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <Button variant="destructive" :disabled="occupe" @click="retirerPassage"><Trash2 /> Retirer</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <DialogueAvisSoutenance v-if="gerer && seance.est_soutenance" v-model:open="dialogueAvis" :seance="seance.id" :passages="passagesAvis" sur-place @completer="completerAvis" />
 
