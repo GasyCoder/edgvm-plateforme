@@ -40,3 +40,17 @@ function tarifsInscription(array $tarifs = ['D1' => 1_500_000, 'D2' => 1_200_000
 
     return $type;
 }
+
+/** Texte de la première feuille d'un classeur téléchargé, lignes indexées par numéro. */
+function feuilleExcel(string $contenu): string
+{
+    $chemin = tempnam(sys_get_temp_dir(), 'test');
+    file_put_contents($chemin, $contenu);
+    $archive = new ZipArchive;
+    expect($archive->open($chemin))->toBeTrue();
+    $feuille = (string) $archive->getFromName('xl/worksheets/sheet1.xml');
+    $archive->close();
+    unlink($chemin);
+
+    return html_entity_decode($feuille, ENT_QUOTES | ENT_XML1);
+}

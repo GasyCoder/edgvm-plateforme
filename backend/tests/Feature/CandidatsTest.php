@@ -699,14 +699,14 @@ it('also takes a registered student in a project presentation, marked as a speci
     $this->postJson(route('seances.passages', $seance), ['doctorants' => [$suspendu->uuid]])->assertJsonPath('ajoutes', 0)->assertJsonPath('refuses.0.raison', 'Dossier suspendu.');
 });
 
-it('names the special case and the level on the programme, never for the candidates', function (): void {
+it('prints the special case on the programme like anyone else, without any mention next to the name', function (): void {
     $seance = presentation();
     casSpecial($seance, nouveauCandidat($this->equipe));
     $programme = ProgrammeSeance::complet($seance->fresh());
 
-    expect($programme->lignes()->pluck('remarque')->all())->toBe(['', 'Doctorant D2, cas spécial'])
-        ->and($programme->informations()['Passages'])->toStartWith('1 candidat et 1 doctorant, ')
-        ->and($programme->html())->toContain('Doctorant D2, cas spécial')->toContain('>Nom</th>');
+    expect($programme->informations()['Passages'])->toStartWith('1 candidat et 1 doctorant, ')
+        ->and($programme->html())->toContain('ZAFY Hery')->toContain('>Nom</th>')->not->toContain('cas spécial')->not->toContain('Doctorant D2')
+        ->and(feuilleExcel(file_get_contents($programme->excel())))->toContain('ZAFY Hery')->not->toContain('cas spécial')->not->toContain('Doctorant D2');
 });
 
 it('convenes the special case to present their work, not a thesis project', function (): void {

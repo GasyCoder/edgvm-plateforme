@@ -159,7 +159,7 @@ class ProgrammeSeance
      * Passages dans l'ordre, avec une ligne pour chaque vraie pause. Un extrait n'a pas de pause :
      * l'intervalle y est le plus souvent le passage d'un autre doctorant.
      *
-     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, remarque: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}>
+     * @return Collection<int, array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}>
      */
     public function lignes(): Collection
     {
@@ -173,7 +173,6 @@ class ProgrammeSeance
             }
             $lignes->push($this->ligne($this->rang($index), $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
                 'nom' => $passage->doctorant->nomComplet(),
-                'remarque' => $this->seance->pourCandidats() && $passage->cas_special ? trim('Doctorant '.$passage->doctorant->niveauConnu()).', cas spécial' : '',
                 'niveau' => $passage->doctorant->niveauConnu(),
                 'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
                 'sujet' => (string) ($passage->sujet ?: $passage->doctorant->sujet_these),
@@ -361,7 +360,7 @@ class ProgrammeSeance
             'nom' => 'Programme',
             'titres' => $titres,
             'colonnes' => array_values($colonnes),
-            'rangees' => $this->lignes()->map(fn (array $ligne): array => [...$ligne, 'nom' => $ligne['nom'].($ligne['remarque'] !== '' ? "\n".$ligne['remarque'] : '')])->map(fn (array $ligne): array => [
+            'rangees' => $this->lignes()->map(fn (array $ligne): array => [
                 'valeurs' => array_map(fn (string $cle): mixed => is_array($ligne[$cle]) ? self::enListe($ligne[$cle]) : $ligne[$cle], array_keys($colonnes)),
                 'gris' => $ligne['pause'],
             ])->all(),
@@ -376,7 +375,7 @@ class ProgrammeSeance
 
     /**
      * @param  array<string, string|array<int, string>>  $valeurs
-     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, remarque: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}
+     * @return array{pause: bool, numero: ?int, debut: string, fin: string, nom: string, niveau: string, equipe: string, sujet: string, moderation: array<int, string>, jury: array<int, string>}
      */
     private function ligne(?int $numero, string $debut, string $fin, array $valeurs): array
     {
@@ -384,7 +383,7 @@ class ProgrammeSeance
 
         return [
             'pause' => $pause, 'numero' => $numero, 'debut' => $debut, 'fin' => $fin, 'nom' => $valeurs['nom'],
-            'remarque' => $valeurs['remarque'] ?? '', 'niveau' => $valeurs['niveau'] ?? '', 'equipe' => $valeurs['equipe'] ?? '', 'sujet' => $valeurs['sujet'] ?? '',
+            'niveau' => $valeurs['niveau'] ?? '', 'equipe' => $valeurs['equipe'] ?? '', 'sujet' => $valeurs['sujet'] ?? '',
             'moderation' => ($valeurs['moderation'] ?? []) ?: ($pause ? [] : [self::A_DESIGNER]),
             'jury' => ($valeurs['jury'] ?? []) ?: ($pause ? [] : [self::A_DESIGNER]),
         ];

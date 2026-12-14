@@ -52,20 +52,6 @@ function intervenir(Passage $passage, string $nom, RoleIntervenant $role, array 
     return $membre;
 }
 
-/** Texte de la première feuille d'un classeur téléchargé, lignes indexées par numéro. */
-function feuilleExcel(string $contenu): string
-{
-    $chemin = tempnam(sys_get_temp_dir(), 'test');
-    file_put_contents($chemin, $contenu);
-    $archive = new ZipArchive;
-    expect($archive->open($chemin))->toBeTrue();
-    $feuille = (string) $archive->getFromName('xl/worksheets/sheet1.xml');
-    $archive->close();
-    unlink($chemin);
-
-    return html_entity_decode($feuille, ENT_QUOTES | ENT_XML1);
-}
-
 it('gives the school the programme of a session as a PDF and as an Excel file', function (): void {
     $passage = programmer($this->seance, 'Rabe', '08:00', '08:30', passage: ['sujet' => 'Les lémuriens & la forêt sèche']);
     intervenir($passage, 'RAKOTO Jean', RoleIntervenant::Moderateur);

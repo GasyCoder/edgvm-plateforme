@@ -35,7 +35,6 @@
     .programme tr { page-break-inside: avoid; }
     .programme .etroit { white-space: nowrap; width: 1%; }
     .programme .nom { width: 17%; }
-    .programme .remarque { font-style: italic; color: #a33a00; }
     .programme .comite { width: 27%; }
     /* Les sujets sont en majuscules, plus larges : un corps un peu plus petit garde autant de passages par feuille */
     .programme .sujet { font-size: 8.2pt; }
@@ -159,7 +158,7 @@
                 <tr>
                     <td class="etroit">{{ $ligne['numero'] }}</td>
                     <td class="etroit"><strong>{{ $ligne['debut'] }} - {{ $ligne['fin'] }}</strong></td>
-                    <td class="nom"><strong>{{ $ligne['nom'] }}</strong>@if ($ligne['remarque'])<div class="remarque">{{ $ligne['remarque'] }}</div>@endif</td>
+                    <td class="nom"><strong>{{ $ligne['nom'] }}</strong></td>
                     @unless ($candidats)<td class="etroit">{{ $ligne['niveau'] }}</td>@endunless
                     <td class="etroit">{{ $ligne['equipe'] }}</td>
                     <td class="sujet">{{ $ligne['sujet'] }}</td>
