@@ -23,6 +23,9 @@ class ListeDoctorants
 
     public const TITRE_MAX = 100;
 
+    /** Niveau écrit une fois dans le titre quand toute la liste a le même, au lieu d'une colonne qui se répète */
+    private const NIVEAUX = ['D1' => 'en première année', 'D2' => 'en deuxième année', 'D3' => 'en troisième année', 'Dérogation' => 'en dérogation'];
+
     /** Au-delà, le titre prend deux lignes dans l'en-tête du PDF */
     private const TITRE_UNE_LIGNE = 62;
 
@@ -33,9 +36,10 @@ class ListeDoctorants
 
     /**
      * @param  Collection<int, Doctorant>  $personnes
+     * @param  ?string  $titre  sans titre, celui du groupe : « Liste des doctorants en première année »
      * @param  array<int, ?string>  $sujets  sujet annoncé dans une séance, par doctorant, à la place de celui du dossier
      */
-    public static function pour(Collection $personnes, string $titre, string $ordre = 'nom', array $sujets = []): self
+    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', array $sujets = []): self
     {
         $lignes = $personnes->toBase()->map(fn (Doctorant $personne): array => [
             'nom' => $personne->nomComplet(),
@@ -57,7 +61,7 @@ class ListeDoctorants
             $lignes = $lignes->sortBy(fn (array $ligne): string => $ligne[$ordre] === '' ? '~' : $ligne[$ordre], SORT_NATURAL);
         }
 
-        return new self($lignes->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]), $titre);
+        return new self($lignes->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]), trim((string) $titre) ?: self::titreParDefaut($lignes));
     }
 
     /**
@@ -177,7 +181,10 @@ class ListeDoctorants
     {
         $annee = AnneeUniversitaire::courante()?->libelle;
 
-        return ($annee ? "Année universitaire {$annee} : " : '').self::compter($this->lignes->count(), $this->genre()).' au '.GabaritActe::dateLongue(now());
+        $niveau = self::NIVEAUX[self::niveauCommun($this->lignes) ?? ''] ?? null;
+        $aPreciser = $niveau !== null && ! Str::contains($this->titre, $niveau, ignoreCase: true);
+
+        return ($annee ? "Année universitaire {$annee} : " : '').self::compter($this->lignes->count(), $this->genre()).($aPreciser ? ' '.$niveau : '').' au '.GabaritActe::dateLongue(now());
     }
 
     private function qui(): string
@@ -192,19 +199,49 @@ class ListeDoctorants
     /** Doctorants, candidats, ou les deux (une présentation de projet avec des cas spéciaux) */
     private function genre(): string
     {
-        $candidats = $this->lignes->where('candidat', true)->count();
+        return self::genreDe($this->lignes);
+    }
 
-        return match ($candidats) {
+    /**
+     * @param  Collection<int, array<string, mixed>>  $lignes
+     */
+    private static function genreDe(Collection $lignes): string
+    {
+        return match ($lignes->where('candidat', true)->count()) {
             0 => 'd',
-            $this->lignes->count() => 'c',
+            $lignes->count() => 'c',
             default => 'p',
         };
     }
 
-    /** Un candidat n'a pas encore de niveau. */
+    /** Colonne « Niveau » : inutile pour des candidats, qui n'en ont pas encore, ou quand tous ont le même. */
     private function avecNiveau(): bool
     {
-        return $this->genre() !== 'c';
+        return $this->genre() !== 'c' && self::niveauCommun($this->lignes) === null;
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $lignes
+     */
+    private static function niveauCommun(Collection $lignes): ?string
+    {
+        $niveaux = $lignes->pluck('niveau')->unique();
+
+        return self::genreDe($lignes) === 'd' && $niveaux->count() === 1 && isset(self::NIVEAUX[$niveaux->first()]) ? $niveaux->first() : null;
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $lignes
+     */
+    private static function titreParDefaut(Collection $lignes): string
+    {
+        $niveau = self::niveauCommun($lignes);
+
+        return match (self::genreDe($lignes)) {
+            'c' => 'Liste des candidats au doctorat',
+            'p' => 'Liste des candidats et doctorants',
+            default => 'Liste des doctorants'.($niveau ? ' '.self::NIVEAUX[$niveau] : ''),
+        };
     }
 
     /** « Professeur Titulaire RAKOTO Jean » devient « Pr Tit. RAKOTO Jean », comme sur la fiche de programme. */

@@ -52,9 +52,4 @@ class ListeDoctorantsRequest extends FormRequest
     {
         return $this->input('qui') === 'candidats';
     }
-
-    public function titre(): string
-    {
-        return trim((string) $this->validated('titre')) ?: ($this->candidats() ? 'Liste des candidats au doctorat' : 'Liste des doctorants');
-    }
 }

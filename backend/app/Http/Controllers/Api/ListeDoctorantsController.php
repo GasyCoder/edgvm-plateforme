@@ -42,7 +42,7 @@ class ListeDoctorantsController extends Controller
             $passages = Seance::query()->findOrFail($request->integer('seance'))->passages()
                 ->with(array_map(fn (string $relation): string => 'doctorant.'.$relation, ListeDoctorants::RELATIONS))->orderBy('debut')->get();
 
-            return ListeDoctorants::pour($passages->pluck('doctorant'), $request->titre(), $ordre, $passages->pluck('sujet', 'doctorant_id')->all());
+            return ListeDoctorants::pour($passages->pluck('doctorant'), $request->validated('titre'), $ordre, $passages->pluck('sujet', 'doctorant_id')->all());
         }
 
         $personnes = match (true) {
@@ -51,6 +51,6 @@ class ListeDoctorantsController extends Controller
             default => DoctorantController::requeteFiltree($request),
         };
 
-        return ListeDoctorants::pour($personnes->with(ListeDoctorants::RELATIONS)->get(), $request->titre(), $ordre);
+        return ListeDoctorants::pour($personnes->with(ListeDoctorants::RELATIONS)->get(), $request->validated('titre'), $ordre);
     }
 }

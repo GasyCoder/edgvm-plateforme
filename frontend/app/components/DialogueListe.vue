@@ -25,7 +25,11 @@ const ouvert = defineModel<boolean>('open', { default: false })
 const api = useApi()
 
 const MAX = 500
-const titreParDefaut = computed(() => props.qui === 'candidats' ? 'Liste des candidats au doctorat' : 'Liste des doctorants')
+/* Un seul niveau choisi dans les filtres : il va dans le titre (le serveur fait de même pour toute liste d'un seul niveau, sans titre saisi) */
+const NIVEAUX: Record<string, string> = { D1: ' en première année', D2: ' en deuxième année', D3: ' en troisième année', derogation: ' en dérogation' }
+const titreParDefaut = computed(() => props.qui === 'candidats'
+  ? 'Liste des candidats au doctorat'
+  : `Liste des doctorants${mode.value === 'liste' ? NIVEAUX[String(props.filtres?.niveau)] ?? '' : ''}`)
 const titre = ref('')
 const ordre = ref('nom')
 const mode = ref<'liste' | 'choix'>('liste')
@@ -39,7 +43,6 @@ const ORDRES = computed(() => [
 
 watch(ouvert, (estOuvert) => {
   if (!estOuvert) return
-  titre.value ||= titreParDefaut.value
   if (props.seance) ordre.value = 'programme'
   else if (props.cochees?.length) {
     props.cochees.forEach(ajouter)
@@ -88,7 +91,7 @@ function choisirPremiere() {
 
 const nombre = computed(() => mode.value === 'choix' && !props.seance ? choisies.value.length : props.total ?? 0)
 function telecharger(format: 'pdf' | 'xlsx') {
-  const query = new URLSearchParams({ qui: props.qui, ordre: ordre.value, titre: titre.value.trim() || titreParDefaut.value })
+  const query = new URLSearchParams({ qui: props.qui, ordre: ordre.value, titre: titre.value.trim() })
   if (props.seance) query.append('seance', String(props.seance))
   else if (mode.value === 'choix') choisies.value.forEach(p => query.append('ids[]', p.id))
   else for (const [cle, valeur] of Object.entries(props.filtres ?? {})) if (valeur !== undefined) query.append(cle, String(valeur))
@@ -105,7 +108,7 @@ function telecharger(format: 'pdf' | 'xlsx') {
       </DialogHeader>
 
       <div class="grid gap-4">
-        <ChampFormulaire libelle="Titre de la liste" pour="liste-titre" :aide="qui === 'doctorants' ? 'Par exemple : Liste des doctorants retardataires' : undefined">
+        <ChampFormulaire libelle="Titre de la liste" pour="liste-titre" :aide="qui === 'doctorants' ? 'Laissez vide pour le titre proposé, ou écrivez le vôtre : Liste des doctorants retardataires' : 'Laissez vide pour le titre proposé'">
           <Input id="liste-titre" v-model="titre" maxlength="100" autocomplete="off" :placeholder="titreParDefaut" />
         </ChampFormulaire>
 

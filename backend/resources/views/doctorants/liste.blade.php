@@ -60,7 +60,7 @@
     <thead>
         <tr>
             <th class="centre" style="width: 3%">N°</th>
-            <th style="width: 17%">Nom et prénoms</th>
+            <th style="width: {{ $avec_niveau ? 17 : 21 }}%">Nom et prénoms</th>
             @if ($avec_niveau)<th class="centre" style="width: 6%">Niveau</th>@endif
             <th class="centre" style="width: 6%">Équipe</th>
             <th>Thème de thèse</th>

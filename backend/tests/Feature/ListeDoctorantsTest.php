@@ -64,7 +64,7 @@ it('gives the school the list of students as a PDF and as an Excel file, under t
         ->and($pdf->getContent())->toStartWith('%PDF');
 
     expect(listeExcel(['titre' => 'Doctorants retardataires']))
-        ->toContain('DOCTORANTS RETARDATAIRES')->toContain('RABE Aina')->toContain('D2')->toContain('EAD 2')->toContain('Valorisation des plantes')
+        ->toContain('DOCTORANTS RETARDATAIRES')->toContain('RABE Aina')->toContain('en deuxième année')->toContain('EAD 2')->toContain('Valorisation des plantes')
         ->toContain('Les lémuriens & la forêt')->toContain('Pr DIRECTEUR Rabe')->toContain('Dr CODIRECTEUR Rabe')->toContain('Dr COENCADRANT Rabe')
         ->toContain('Co-directeur')->toContain('Co-encadrant');
 });
@@ -101,7 +101,7 @@ it('makes the same list for the candidates, without any level, apart from the st
     $feuille = listeExcel(['qui' => 'candidats']);
     expect($feuille)->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('VOLA Fanja')->toContain('Projet de Vola')->toContain('1 candidat')
         ->not->toContain('RABE Aina')->not->toContain('Niveau')
-        ->and(listeExcel([]))->toContain('LISTE DES DOCTORANTS')->toContain('Niveau')->toContain('1 doctorant')->not->toContain('VOLA');
+        ->and(listeExcel([]))->toContain('LISTE DES DOCTORANTS EN DEUXIÈME ANNÉE')->toContain('1 doctorant')->not->toContain('VOLA');
 
     $this->get(route('listes.telecharger', ['format' => 'pdf', 'qui' => 'candidats']))->assertOk();
 });
@@ -125,6 +125,28 @@ it('shortens the grades and explains the team codes under the printed table', fu
     $liste = ListeDoctorants::pour(collect([$doctorant]), 'Liste');
     expect($liste->lignes()->first())->toMatchArray(['directeur' => 'Pr Tit. RAKOTO Jean', 'co_directeur' => ''])
         ->and($liste->html())->toContain('<strong>EAD 2</strong> : Valorisation des plantes');
+});
+
+it('writes a level shared by everyone once in the title instead of repeating it in a column', function (NiveauDoctorat $niveau, string $titre): void {
+    inscrit('Rabe', $this->ead2, niveau: $niveau);
+    inscrit('Zafy', $this->ead2, niveau: $niveau);
+
+    $feuille = listeExcel(['niveau' => $niveau->value]);
+    expect($feuille)->toContain('LISTE DES DOCTORANTS '.$titre)->not->toContain('Niveau')->not->toContain('>'.$niveau->value.'<')
+        ->and(ListeDoctorants::pour(Doctorant::query()->with(ListeDoctorants::RELATIONS)->get())->html())->toContain('LISTE DES DOCTORANTS '.$titre)->toContain('2 doctorants au')->not->toContain('Niveau');
+    /* Un titre saisi reste tel quel : le niveau se lit en dessous */
+    expect(listeExcel(['titre' => 'Journée portes ouvertes']))->toContain('JOURNÉE PORTES OUVERTES')->toContain('2 doctorants '.mb_strtolower($titre))->not->toContain('Niveau');
+})->with([
+    'D1' => [NiveauDoctorat::D1, 'EN PREMIÈRE ANNÉE'],
+    'D2' => [NiveauDoctorat::D2, 'EN DEUXIÈME ANNÉE'],
+    'D3' => [NiveauDoctorat::D3, 'EN TROISIÈME ANNÉE'],
+]);
+
+it('keeps the level column as soon as two levels are mixed', function (): void {
+    inscrit('Rabe', $this->ead2, niveau: NiveauDoctorat::D1);
+    inscrit('Zafy', $this->ead2, niveau: NiveauDoctorat::D3);
+
+    expect(listeExcel([]))->toContain('Niveau')->toContain('>D1<')->toContain('>D3<')->toContain('LISTE DES DOCTORANTS<')->toContain('2 doctorants au');
 });
 
 it('never prints registration numbers, contact details nor payments', function (): void {
