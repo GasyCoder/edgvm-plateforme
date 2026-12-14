@@ -68,7 +68,7 @@ async function envoyer() {
           <Input id="programme-email" v-model="email" type="email" inputmode="email" autocomplete="off" maxlength="190" placeholder="nom@exemple.mg" />
         </ChampFormulaire>
         <p class="flex items-center gap-2.5 rounded-md bg-gray-50 px-3 py-2.5 text-sm text-slate-700">
-          <AppFichier nom="programme.pdf" class="h-8 w-6 flex-none" /> Programme {{ seance.statut === 'brouillon' ? 'provisoire ' : '' }}de la séance, en PDF.
+          <AppFichier nom="programme.pdf" class="h-8 w-6 flex-none" /> Programme de la séance, en PDF.
         </p>
         <ul v-if="envoyes.length" class="grid max-h-32 gap-1 overflow-y-auto text-sm text-slate-600" aria-label="Déjà envoyé à">
           <li v-for="adresse in envoyes" :key="adresse" class="flex min-w-0 items-center gap-2"><Check class="size-4 flex-none text-leaf-600" aria-hidden="true" /><span class="truncate">{{ adresse }}</span></li>

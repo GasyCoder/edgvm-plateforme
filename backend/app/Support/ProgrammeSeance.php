@@ -72,11 +72,7 @@ class ProgrammeSeance
     /** Ce qu'il faut savoir avant de distribuer la fiche. */
     public function mention(): ?string
     {
-        return match ($this->seance->statut) {
-            StatutSeance::Brouillon => 'Programme provisoire',
-            StatutSeance::Annulee => 'Séance annulée',
-            default => null,
-        };
+        return $this->seance->statut === StatutSeance::Annulee ? 'Séance annulée' : null;
     }
 
     /**
@@ -97,7 +93,6 @@ class ProgrammeSeance
         return match (true) {
             $seance->statut === StatutSeance::Annulee => ['titre' => 'Séance annulée', 'classe' => 'annule', 'explication' => 'Cette séance n\'aura pas lieu.'],
             ! is_string($empreinte) || ! hash_equals(self::empreinte($seance), $empreinte) => ['titre' => 'Programme modifié', 'classe' => 'attention', 'explication' => 'La fiche présentée ne correspond pas au programme actuel. Demandez la dernière version à la scolarité.'],
-            $seance->statut === StatutSeance::Brouillon => ['titre' => 'Programme provisoire', 'classe' => 'attention', 'explication' => 'La fiche est authentique, mais le programme peut encore changer.'],
             default => ['titre' => 'Programme authentique et à jour', 'classe' => 'valide', 'explication' => null],
         };
     }

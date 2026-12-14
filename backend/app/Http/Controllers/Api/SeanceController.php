@@ -514,7 +514,7 @@ class SeanceController extends Controller
             return response()->json(['message' => $mode === 'intelligent' ? 'Tout le monde a déjà reçu une convocation à jour.' : 'Aucun passage à convoquer.'], 422);
         }
 
-        /* Publiée d'abord : un e-mail peut partir aussitôt, et son programme ne doit plus porter « provisoire » */
+        /* Publiée d'abord : un e-mail peut partir aussitôt, et la séance doit déjà être visible */
         $seance->update(['statut' => StatutSeance::Publiee]);
         $rang = 0;
         foreach ($passages as $passage) {

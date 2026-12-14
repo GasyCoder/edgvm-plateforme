@@ -135,12 +135,13 @@ it('says candidate for a project presentation and names every jury role for a de
     expect(ProgrammeSeance::pour($soutenance, $this->admin)->html())->toContain('Pr RAKOTO Jean (Président du jury)')->not->toContain('Modération');
 });
 
-it('marks a draft as provisional and a cancelled session as cancelled', function (): void {
+it('prints nothing about a draft and marks a cancelled session as cancelled', function (): void {
     programmer($this->seance, 'Rabe', '08:00', '08:30');
     expect(ProgrammeSeance::pour($this->seance, $this->admin)->mention())->toBeNull();
 
     $this->seance->update(['statut' => StatutSeance::Brouillon]);
-    expect(ProgrammeSeance::pour($this->seance, $this->admin)->mention())->toBe('Programme provisoire');
+    expect(ProgrammeSeance::pour($this->seance, $this->admin)->mention())->toBeNull()
+        ->and(ProgrammeSeance::pour($this->seance, $this->admin)->html())->not->toContain('provisoire');
 
     $this->seance->update(['statut' => StatutSeance::Annulee]);
     expect(ProgrammeSeance::pour($this->seance, $this->admin)->mention())->toBe('Séance annulée');
@@ -204,7 +205,7 @@ it('warns that a printed programme is out of date once anything announced change
     'un passage de plus' => [fn (Seance $seance) => programmer($seance, 'Soa', '09:00', '09:30')],
 ]);
 
-it('says when the checked session is a draft, cancelled or unknown, and distrusts a forged link', function (): void {
+it('says when the checked session is cancelled or unknown, treats a draft like any programme, and distrusts a forged link', function (): void {
     programmer($this->seance, 'Rabe', '08:00', '08:30');
     $adresse = ProgrammeSeance::pour($this->seance, $this->admin)->adresseVerification();
     $sansEmpreinte = strtok($adresse, '?');
@@ -216,7 +217,7 @@ it('says when the checked session is a draft, cancelled or unknown, and distrust
     $this->get(route('programmes.verifier', $this->seance->id))->assertNotFound();
 
     $this->seance->update(['statut' => StatutSeance::Brouillon]);
-    $this->get($adresse)->assertSee('Programme provisoire');
+    $this->get($adresse)->assertSee('Programme authentique et à jour')->assertDontSee('provisoire');
     $this->seance->update(['statut' => StatutSeance::Annulee]);
     $this->get($adresse)->assertSee('Séance annulée');
 });
