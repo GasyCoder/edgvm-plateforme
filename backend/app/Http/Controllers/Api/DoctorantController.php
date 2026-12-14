@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\CreerDoctorant;
+use App\Actions\SupprimerDoctorant;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutInscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DoctorantRequest;
 use App\Http\Requests\RetardatairesRequest;
+use App\Http\Requests\SupprimerDoctorantsRequest;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
 use App\Models\ProcesVerbal;
@@ -144,5 +146,38 @@ class DoctorantController extends Controller
         });
 
         return $this->show($doctorant->refresh());
+    }
+
+    /**
+     * Supprime définitivement un dossier sans trace officielle (erreur de saisie, doublon, personne jamais venue).
+     */
+    public function destroy(Doctorant $doctorant, SupprimerDoctorant $supprimer): JsonResponse
+    {
+        $this->authorize('delete', $doctorant);
+
+        if ($refus = SupprimerDoctorant::refus($doctorant)) {
+            return response()->json(['message' => $refus], 422);
+        }
+
+        $supprimer($doctorant);
+
+        return response()->json(['message' => "Dossier de {$doctorant->nomComplet()} supprimé."]);
+    }
+
+    /**
+     * Supprime les dossiers cochés qui peuvent l'être ; les autres sont gardés et nommés.
+     */
+    public function supprimerLot(SupprimerDoctorantsRequest $request, SupprimerDoctorant $supprimer): JsonResponse
+    {
+        ['supprimes' => $nombre, 'gardes' => $gardes] = $supprimer->plusieurs($request->selection());
+
+        return response()->json([
+            'supprimes' => $nombre,
+            'gardes' => $gardes,
+            'message' => implode(' ', array_filter([
+                $nombre > 0 ? ($nombre > 1 ? "{$nombre} dossiers supprimés." : '1 dossier supprimé.') : null,
+                $gardes !== [] ? (count($gardes) > 1 ? 'Gardés' : 'Gardé').' (paiement, acte, PV, reçu à vérifier ou soutenance) : '.implode(', ', $gardes).'.' : null,
+            ])) ?: 'Ces dossiers ont déjà été supprimés.',
+        ], $nombre === 0 && $gardes !== [] ? 409 : 200);
     }
 }

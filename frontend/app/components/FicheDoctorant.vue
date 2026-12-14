@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { CalendarPlus, ClipboardCheck, FileUp, GraduationCap, IdCard, Mail, MoreHorizontal, Network, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert, UserRound, Wallet } from '@lucide/vue'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { CalendarPlus, ClipboardCheck, FileUp, GraduationCap, IdCard, Mail, MoreHorizontal, Network, Paperclip, Pencil, Phone, Send, Stamp, Trash2, TriangleAlert, UserRound, Wallet } from '@lucide/vue'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import type { Doctorant, Inscription, Ressource } from '~/types'
@@ -22,6 +22,7 @@ const actes = ref<{ ouvrir: () => void } | null>(null)
 const dialogueInscription = ref(false)
 const inscriptionModifiee = ref<Inscription | null>(null)
 const envoiLien = ref(false)
+const suppression = ref(false)
 
 /* Lettre de demande et période d'une dérogation déjà enregistrée */
 const dialogueDemande = ref(false)
@@ -171,6 +172,8 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
                 <NuxtLink :to="{ path: '/messages/ecrire', query: { doctorant: doctorant.id } }"><Mail /> Envoyer un e-mail</NuxtLink>
               </DropdownMenuItem>
               <DropdownMenuItem v-if="doctorant.compte" :disabled="envoiLien" @select="renvoyerLien"><Send /> Renvoyer le lien d'accès</DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem class="text-destructive" @select="suppression = true"><Trash2 /> Supprimer le dossier</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -333,6 +336,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
       </div>
     </div>
 
+    <DialogueSuppressionDoctorants v-if="estSuperAdmin" v-model:open="suppression" :doctorants="[{ id: doctorant.id, nom_complet: doctorant.nom_complet }]" @supprime="navigateTo('/doctorants')" />
     <DialogueDemandeDerogation v-if="doctorant.peut.modifier" v-model:open="dialogueDemande" :inscription="inscriptionDemande" @enregistre="refresh()" />
     <DialogueInscription v-if="doctorant.peut.modifier" v-model:open="dialogueInscription" :doctorant="doctorant" :inscription="inscriptionModifiee" @enregistree="refresh()" />
   </div>

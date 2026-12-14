@@ -46,8 +46,11 @@ class DoctorantPolicy
         return $user->estSuperAdmin();
     }
 
+    /**
+     * Un dossier avec un paiement, un acte ou un PV reste refusé par SupprimerDoctorant::refus().
+     */
     public function delete(User $user, Doctorant $doctorant): bool
     {
-        return false;
+        return $user->estSuperAdmin();
     }
 }

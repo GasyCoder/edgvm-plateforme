@@ -493,7 +493,7 @@ it('deletes a candidate file with its account, presentations and attachments, bu
 
     $doctorant = Doctorant::factory()->create();
     $this->actingAs($this->admin)->deleteJson(route('candidats.destroy', $doctorant->uuid))
-        ->assertUnprocessable()->assertJsonPath('message', "{$doctorant->nomComplet()} n'est pas candidat : le dossier d'un doctorant ne se supprime pas.");
+        ->assertUnprocessable()->assertJsonPath('message', "{$doctorant->nomComplet()} n'est pas candidat : supprimez son dossier depuis la page Doctorants.");
     expect($doctorant->fresh())->not->toBeNull();
 });
 

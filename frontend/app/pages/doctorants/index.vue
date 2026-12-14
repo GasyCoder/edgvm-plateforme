@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, ClockAlert, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, ClockAlert, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Trash2, Upload, Users, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -157,6 +157,20 @@ async function signalerRetardataires(doctorants: Doctorant[], retardataire: bool
   }
 }
 
+/* Suppression définitive, sur une ligne ou la sélection ; la page précédente s'affiche si celle-ci se vide */
+const suppression = ref(false)
+const aSupprimer = ref<{ id: string, nom_complet: string }[]>([])
+function supprimer(doctorants: Doctorant[]) {
+  aSupprimer.value = doctorants.map(d => ({ id: d.id, nom_complet: d.nom_complet }))
+  suppression.value = true
+}
+async function apresSuppression(nombre: number) {
+  const pageVide = nombre >= lignes.value.length && filtres.value.page > 1
+  selection.value = []
+  if (pageVide) filtrer({ page: filtres.value.page - 1 > 1 ? filtres.value.page - 1 : undefined })
+  await actualiser()
+}
+
 async function renvoyerLien(doctorant: Doctorant) {
   if (!doctorant.compte) return
   try {
@@ -280,6 +294,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
           <a :href="`/telechargements/fiches-evaluation.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><ClipboardList /> Fiches d'évaluation</a>
         </Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" :disabled="signalement" @click="signalerRetardataires(choisis, !tousRetardataires)"><ClockAlert /> {{ tousRetardataires ? 'Retirer des retardataires' : 'Marquer retardataires' }}</Button>
+        <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white text-destructive hover:text-destructive" @click="supprimer(choisis)"><Trash2 /> Supprimer ({{ choisis.length }})</Button>
         <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
 
@@ -414,6 +429,10 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
                       <DropdownMenuItem @select="renvoyerLien(doctorant)"><Send /> Renvoyer le lien d'accès</DropdownMenuItem>
                     </template>
                     <DropdownMenuItem v-if="doctorant.email" @select="copierEmail(doctorant.email)"><Copy /> Copier l'e-mail</DropdownMenuItem>
+                    <template v-if="estSuperAdmin">
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem class="text-destructive" @select="supprimer([doctorant])"><Trash2 /> Supprimer le dossier</DropdownMenuItem>
+                    </template>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </div>
@@ -469,6 +488,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
     </section>
 
     <DialogueImport v-if="estSuperAdmin" v-model:open="importOuvert" @importe="actualiser()" />
+    <DialogueSuppressionDoctorants v-if="estSuperAdmin" v-model:open="suppression" :doctorants="aSupprimer" @supprime="apresSuppression" />
     <DialogueListeMinistere v-if="estSuperAdmin" v-model:open="ministereOuvert" />
     <DialogueDerogation v-if="estSuperAdmin" v-model:open="derogation" :doctorants="pourDerogation" :ignores="derogationIgnores" @basculee="actualiser()" />
     <DialogueFrais v-if="estSuperAdmin" v-model:open="fraisSelection" :doctorants="lignes.filter(d => selection.includes(d.id)).map(d => ({ id: d.id, nom_complet: d.nom_complet }))" @ajoute="actualiser()" />
