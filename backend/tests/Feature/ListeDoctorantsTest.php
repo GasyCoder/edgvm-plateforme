@@ -99,7 +99,7 @@ it('makes the same list for the candidates, without any level, apart from the st
     candidatDeListe('Vola', $this->ead10);
 
     $feuille = listeExcel(['qui' => 'candidats']);
-    expect($feuille)->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('VOLA Fanja')->toContain('Projet de Vola')->toContain('1 candidat')
+    expect($feuille)->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('VOLA Fanja')->toContain('PROJET DE VOLA')->toContain('1 candidat')
         ->not->toContain('RABE Aina')->not->toContain('Niveau')
         ->and(listeExcel([]))->toContain('LISTE DES DOCTORANTS EN DEUXIÈME ANNÉE')->toContain('1 doctorant')->not->toContain('VOLA');
 

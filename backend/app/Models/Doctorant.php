@@ -37,7 +37,21 @@ class Doctorant extends Model
      */
     protected static function booted(): void
     {
+        static::saving(fn (Doctorant $doctorant) => $doctorant->appliquerReglesCandidat());
         static::saved(fn (Doctorant $doctorant) => ControleAnomalies::apresEnregistrement($doctorant));
+    }
+
+    /**
+     * Un candidat ne figure jamais sur le site et son sujet s'écrit en majuscules ; admis, il devient visible comme tout doctorant.
+     */
+    private function appliquerReglesCandidat(): void
+    {
+        if ($this->estCandidat()) {
+            $this->visible_annuaire = false;
+            $this->sujet_these = $this->sujet_these === null ? null : mb_strtoupper($this->sujet_these);
+        } elseif ($this->exists && $this->getRawOriginal('statut') === StatutDoctorant::Candidat->value) {
+            $this->visible_annuaire = true;
+        }
     }
 
     /**

@@ -210,7 +210,7 @@ const recapitulatif = computed(() => [
       ? ['Boursier', formulaire.taux_bourse !== '' && `${formulaire.taux_bourse} %`, formulaire.bourse_reference && `réf. ${formulaire.bourse_reference}`].filter(Boolean).join(', ')
       : 'Non boursier'],
     ['Retardataire', formulaire.est_retardataire ? 'Oui' : ''],
-    ['Annuaire du site', formulaire.visible_annuaire ? 'Visible' : 'Non visible'],
+    ['Annuaire du site', candidat.value ? '' : formulaire.visible_annuaire ? 'Visible' : 'Non visible'],
     ['Observation', formulaire.observation],
   ] },
 ].map(bloc => ({ ...bloc, lignes: bloc.lignes.filter(([, valeur]) => valeur) as [string, string][] })))
@@ -434,7 +434,7 @@ const recapitulatif = computed(() => [
                 </div>
                 <Switch id="retardataire" v-model="formulaire.est_retardataire" />
               </div>
-              <div class="flex items-start justify-between gap-4 rounded-md border p-4">
+              <div v-if="!candidat" class="flex items-start justify-between gap-4 rounded-md border p-4">
                 <div>
                   <Label for="annuaire">Visible dans l'annuaire du site</Label>
                   <p class="mt-1 text-xs text-slate-400">Visible par défaut. À désactiver si le doctorant demande à ne pas y figurer.</p>

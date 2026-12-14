@@ -294,7 +294,7 @@ it('lists the candidacies to follow up and the followed ones, with their state',
         ->assertJsonPath('data.0.doctorant.id', $aAdmettre->doctorant->uuid)
         ->assertJsonPath('data.0.doctorant.nom_complet', $aAdmettre->doctorant->nomComplet())
         ->assertJsonPath('data.0.doctorant.equipe', 'EAD 1')
-        ->assertJsonPath('data.0.doctorant.sujet_these', 'Plantes du Boeny')
+        ->assertJsonPath('data.0.doctorant.sujet_these', 'PLANTES DU BOENY')
         ->assertJsonPath('data.0.seance.id', $aAdmettre->seance->id)
         ->assertJsonPath('data.0.seance.date', '2026-12-10')
         ->assertJsonPath('data.0.decision', 'admis')

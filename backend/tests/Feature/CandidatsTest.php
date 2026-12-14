@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AdmettreCandidat;
 use App\Enums\AvisEvaluation;
 use App\Enums\NiveauDoctorat;
 use App\Models\Acte;
@@ -64,6 +65,26 @@ it('registers a candidate without registration, fees, access or real student id,
     $this->actingAs($this->admin)->getJson(route('doctorants.index', ['statut' => 'candidat']))->assertJsonCount(1, 'data');
     $this->actingAs($this->admin)->getJson(route('candidats.index'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.est_candidat', true)->assertJsonPath('data.0.candidature.decision', null);
     $this->actingAs($this->admin)->getJson(route('candidats.compteurs'))->assertJsonPath('tous', 1)->assertJsonPath('en_attente', 1)->assertJsonPath('admis', 0);
+});
+
+it('keeps a candidate off the public site, with the subject in capitals, until the admission', function (): void {
+    $id = $this->actingAs($this->admin)->postJson(route('doctorants.store'), [
+        'nom' => 'Soa', 'prenoms' => 'Lala', 'email' => 'soa@exemple.mg', 'equipe_accueil_id' => $this->equipe->id,
+        'sujet_these' => 'Étude de l’érosion à Mahajanga', 'statut' => 'candidat', 'visible_annuaire' => true,
+    ])->assertCreated()->json('data.id');
+    $candidat = Doctorant::query()->where('uuid', $id)->sole();
+
+    expect($candidat->visible_annuaire)->toBeFalse()->and($candidat->sujet_these)->toBe('ÉTUDE DE L’ÉROSION À MAHAJANGA');
+
+    $candidat->update(['visible_annuaire' => true, 'sujet_these' => 'Forêts sèches']);
+    expect($candidat->refresh()->visible_annuaire)->toBeFalse()->and($candidat->sujet_these)->toBe('FORÊTS SÈCHES');
+
+    $candidat->update(['decision_candidature' => 'admis']);
+    app(AdmettreCandidat::class)($candidat, $this->admin);
+    expect($candidat->refresh()->visible_annuaire)->toBeTrue();
+
+    $candidat->update(['visible_annuaire' => false, 'sujet_these' => 'Forêts sèches']);
+    expect($candidat->refresh()->visible_annuaire)->toBeFalse()->and($candidat->sujet_these)->toBe('Forêts sèches');
 });
 
 it('offers the candidates for a thesis project presentation, and keeps them out of the other sessions', function (): void {
@@ -253,7 +274,7 @@ it('prints blank candidacy evaluation sheets for the jury of a project presentat
         ->toContain('Nom du candidat : <strong>'.e($candidat->nomComplet()).'</strong>')
         ->toContain('Candidature en première année (D1)')
         ->toContain('EAD 1 : <strong>'.e($this->equipe->nom).'</strong>')
-        ->toContain('Titre de la thèse : <strong>Plantes du Boeny</strong>')
+        ->toContain('Titre de la thèse : <strong>PLANTES DU BOENY</strong>')
         ->toContain('Évaluation du projet de thèse')
         ->toContain('Avis du jury sur le projet :')
         ->toContain('<th class="comite-valide">Admis</th>')
