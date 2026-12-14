@@ -227,7 +227,6 @@ class ProgrammeSeance
     public function html(string $presentation = 'aere', ?int $parFeuille = null): string
     {
         $lignes = $this->lignes();
-        $commun = $this->comiteCommun($lignes);
         $adresse = $this->adresseVerification();
 
         return view('seances.programme', [
@@ -238,12 +237,10 @@ class ProgrammeSeance
             'extrait' => $this->extrait,
             'personnel' => $this->personnel !== null,
             'informations' => $this->informations(),
-            'comite' => $commun,
             'feuilles' => $parFeuille ? self::feuilles($lignes, $parFeuille) : [$lignes],
             'candidats' => $this->seance->pourCandidats(),
             'cas_speciaux' => $this->aDesCasSpeciaux(),
             'soutenance' => $this->seance->estSoutenance(),
-            'comite_par_passage' => $commun === [],
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'ville' => ReglagesActes::texte('ville'),
@@ -425,25 +422,5 @@ class ProgrammeSeance
     private static function enListe(array $noms): string
     {
         return count($noms) > 1 ? '- '.implode("\n- ", $noms) : (string) ($noms[0] ?? '');
-    }
-
-    /**
-     * Mêmes modérateurs (ou, pour une soutenance, même jury) pour tous les passages : dits une seule fois, au-dessus du tableau.
-     * Hors soutenance, la fiche ne nomme que les modérateurs : le jury n'y figure pas.
-     *
-     * @param  Collection<int, array<string, mixed>>  $lignes
-     * @return array<string, array<int, string>>
-     */
-    private function comiteCommun(Collection $lignes): array
-    {
-        $passages = $lignes->where('pause', false);
-        $moderations = $passages->pluck('moderation')->unique();
-        $jurys = $passages->pluck('jury')->unique();
-        $soutenance = $this->seance->estSoutenance();
-        if ($passages->count() < 2 || ($soutenance ? $jurys : $moderations)->count() > 1) {
-            return [];
-        }
-
-        return $soutenance ? ['Jury' => $jurys->first()] : ['Modération' => $moderations->first()];
     }
 }

@@ -534,3 +534,13 @@ it('gives the address of a student to the school only', function (): void {
     $this->actingAs($this->admin)->getJson(route('seances.show', $this->seance))->assertJsonPath('data.passages.0.doctorant.email', $passage->doctorant->user->email);
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('seances.show', $this->seance))->assertOk()->assertJsonPath('data.passages.0.doctorant.email', null);
 });
+
+it('always lists the moderators in their column, on every line, even when they are the same for every passage', function (): void {
+    $moderateur = intervenir(programmer($this->seance, 'Rabe', '08:00', '08:30'), 'RAKOTO Jean', RoleIntervenant::Moderateur);
+    programmer($this->seance, 'Soa', '08:30', '09:00')->intervenants()->attach($moderateur, ['role' => RoleIntervenant::Moderateur->value]);
+
+    $html = ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->html();
+
+    expect($html)->toContain('<th class="comite">Modération</th>')->not->toContain('class="commun"')
+        ->and(substr_count($html, '>Pr RAKOTO Jean</div>'))->toBe(2);
+});

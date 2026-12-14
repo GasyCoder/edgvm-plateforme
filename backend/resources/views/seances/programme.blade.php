@@ -38,12 +38,8 @@
     .programme .comite { width: 27%; }
     /* Les sujets sont en majuscules, plus larges : un corps un peu plus petit garde autant de passages par feuille */
     .programme .sujet { font-size: 8.2pt; }
-    .programme .comite div, .commun div { padding-left: 6pt; text-indent: -6pt; }
-    .programme .comite .seul, .commun .seul { padding-left: 0; text-indent: 0; }
-    .commun { width: 100%; margin: 0 0 5pt; }
-    .commun td { vertical-align: top; padding: 0 12pt 1pt 0; }
-    .commun .libelle { width: 1%; white-space: nowrap; color: #555; }
-    .commun div { font-weight: bold; }
+    .programme .comite div { padding-left: 6pt; text-indent: -6pt; }
+    .programme .comite .seul { padding-left: 0; text-indent: 0; }
     .feuille { page-break-before: always; }
     .rappel { width: 100%; margin: 0 0 5pt; }
     .rappel td { vertical-align: bottom; font-size: 9pt; color: #333; }
@@ -112,21 +108,8 @@
         </tr>
     @endforeach
 </table>
-@foreach ($comite as $libelle => $noms)
-    <table class="commun">
-        @foreach (array_chunk($noms, 2) as $paire)
-            <tr>
-                <td class="libelle">@if ($loop->first){{ $libelle }} :@endif</td>
-                @foreach ($paire as $nom)
-                    <td><div @class(['seul' => count($noms) === 1])>{{ count($noms) > 1 ? '- ' : '' }}{{ $nom }}</div></td>
-                @endforeach
-                @if (count($paire) === 1)<td></td>@endif
-            </tr>
-        @endforeach
-    </table>
-@endforeach
 
-@php($colonnes = 5 + ($candidats ? 0 : 1) + ($comite_par_passage ? 1 : 0))
+@php($colonnes = 6 + ($candidats ? 0 : 1))
 @foreach ($feuilles as $lignes)
 @unless ($loop->first)
 <table class="rappel feuille">
@@ -145,9 +128,7 @@
             @unless ($candidats)<th class="etroit">Niveau</th>@endunless
             <th class="etroit">Équipe</th>
             <th>{{ $candidats && ! $cas_speciaux ? 'Projet de thèse' : 'Sujet' }}</th>
-            @if ($comite_par_passage)
-                <th class="comite">{{ $soutenance ? 'Jury' : 'Modération' }}</th>
-            @endif
+            <th class="comite">{{ $soutenance ? 'Jury' : 'Modération' }}</th>
         </tr>
     </thead>
     <tbody>
@@ -162,10 +143,8 @@
                     @unless ($candidats)<td class="etroit">{{ $ligne['niveau'] }}</td>@endunless
                     <td class="etroit">{{ $ligne['equipe'] }}</td>
                     <td class="sujet">{{ $ligne['sujet'] }}</td>
-                    @if ($comite_par_passage)
-                        @php($noms = $soutenance ? $ligne['jury'] : $ligne['moderation'])
+                    @php($noms = $soutenance ? $ligne['jury'] : $ligne['moderation'])
                         <td class="comite">@foreach ($noms as $nom)<div @class(['seul' => count($noms) === 1])>{{ count($noms) > 1 ? '- ' : '' }}{{ $nom }}</div>@endforeach</td>
-                    @endif
                 </tr>
             @endif
         @endforeach
