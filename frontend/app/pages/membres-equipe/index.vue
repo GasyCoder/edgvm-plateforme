@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRightLeft, CalendarDays, Contact, Crown, Download, FileDown, FileSpreadsheet, FileText, GraduationCap, Loader2, Mail, MoreHorizontal, Network, Pencil, Phone, Plus, Search, Trash2, Upload, UserRound, UsersRound, X } from '@lucide/vue'
+import { ArrowRightLeft, Contact, Crown, Download, FileDown, FileSpreadsheet, FileText, GraduationCap, Loader2, Mail, MailX, MoreHorizontal, Pencil, Phone, Plus, Search, Trash2, Upload, UserRound, UsersRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
@@ -7,8 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Skeleton } from '@/components/ui/skeleton'
 import type { MembreEquipe, Pagine } from '~/types'
 
 /**
@@ -21,7 +19,6 @@ useHead({ title: "Membres d'équipe" })
 const route = useRoute()
 const router = useRouter()
 const api = useApi()
-const { equipes } = useReferentiels()
 
 /* Les filtres vivent dans l'adresse : le retour arrière et l'export gardent la liste. */
 const filtres = computed(() => ({
@@ -44,17 +41,33 @@ const { data, status, refresh } = useDonnees(
   { watch: [() => route.query] },
 )
 
-/* Compteurs de tout le répertoire (total, chaque équipe, extérieurs, sans e-mail) : un clic filtre la liste */
-interface CompteursMembres { total: number, sans_equipe: number, sans_email: number, equipes: { id: number, sigle: string, nombre: number }[] }
-const compteurs = computed(() => {
+/* Équipes en boutons avec leur nombre (tout le répertoire, même vides) ; onglets par fonction et « Sans e-mail », comptés dans l'équipe et la recherche choisies */
+interface CompteursMembres {
+  total: number
+  sans_equipe: number
+  sans_email: number
+  equipes: { id: number, sigle: string, nombre: number }[]
+  onglets: Record<'tous' | 'responsable' | 'encadrant' | 'membre' | 'sans_email', number>
+}
+type Onglet = keyof CompteursMembres['onglets']
+const ONGLETS = [
+  { valeur: 'tous', libelle: 'Tout le monde', icone: UsersRound },
+  { valeur: 'responsable', libelle: 'Responsables', icone: Crown },
+  { valeur: 'encadrant', libelle: 'Encadrants', icone: GraduationCap },
+  { valeur: 'membre', libelle: 'Membres', icone: UserRound },
+  { valeur: 'sans_email', libelle: 'Sans e-mail', icone: MailX },
+] as const
+const onglet = computed<Onglet>({
+  get: () => filtres.value.email === 'sans' ? 'sans_email' : (['responsable', 'encadrant', 'membre'].includes(filtres.value.fonction) ? filtres.value.fonction as Onglet : 'tous'),
+  set: valeur => filtrer({ fonction: ['tous', 'sans_email'].includes(valeur) ? undefined : valeur, email: valeur === 'sans_email' ? 'sans' : undefined }),
+})
+const boutonsEquipes = computed(() => {
   const c = data.value?.compteurs
   if (!c) return []
-  const sansFiltre = filtres.value.equipe === 'toutes' && filtres.value.email !== 'sans'
   return [
-    { cle: 'total', libelle: 'Total', nombre: c.total, actif: sansFiltre, attention: false, action: () => filtrer({ equipe: undefined, email: undefined }) },
-    ...c.equipes.map(e => ({ cle: `e${e.id}`, libelle: e.sigle, nombre: e.nombre, actif: filtres.value.equipe === String(e.id), attention: false, action: () => filtrer({ equipe: filtres.value.equipe === String(e.id) ? undefined : String(e.id), email: undefined }) })),
-    ...(c.sans_equipe ? [{ cle: 'sans', libelle: 'Extérieurs', nombre: c.sans_equipe, actif: filtres.value.equipe === 'sans', attention: false, action: () => filtrer({ equipe: filtres.value.equipe === 'sans' ? undefined : 'sans', email: undefined }) }] : []),
-    ...(c.sans_email ? [{ cle: 'email', libelle: 'Sans e-mail', nombre: c.sans_email, actif: filtres.value.email === 'sans', attention: true, action: () => filtrer({ email: filtres.value.email === 'sans' ? undefined : 'sans', equipe: undefined }) }] : []),
+    { valeur: 'toutes', libelle: 'Toutes les équipes', nombre: c.total },
+    ...c.equipes.map(e => ({ valeur: String(e.id), libelle: e.sigle, nombre: e.nombre })),
+    ...(c.sans_equipe ? [{ valeur: 'sans', libelle: 'Extérieurs', nombre: c.sans_equipe }] : []),
   ]
 })
 const membres = computed(() => data.value?.data ?? [])
@@ -198,15 +211,9 @@ const description = computed(() => {
   return `${total.value} personne${total.value > 1 ? 's' : ''}${filtresActifs.value ? ' correspondant aux filtres' : ''}. Réutilisables comme modérateurs ou membres du jury.`
 })
 const ICONES_FONCTION = { responsable: Crown, encadrant: GraduationCap, membre: UserRound }
-const COLONNES = [
-  { libelle: 'Nom', icone: UsersRound, classe: '' },
-  { libelle: 'Fonction', icone: GraduationCap, classe: '' },
-  { libelle: 'Équipe', icone: Network, classe: '' },
-  { libelle: 'Contact', icone: Mail, classe: 'hidden lg:table-cell' },
-  { libelle: 'Séances', icone: CalendarDays, classe: 'hidden xl:table-cell' },
-]
-const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-6 last:pe-6'
-const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
+/* Colonnes quand la carte est large ; en dessous, chaque personne devient une fiche */
+const COLONNES = '@4xl/liste:grid-cols-[auto_minmax(0,1.5fr)_minmax(0,0.75fr)_minmax(0,0.55fr)_minmax(0,1.3fr)_minmax(0,0.55fr)_auto]'
+const passages = (n?: number) => n ? `${n} passage${n > 1 ? 's' : ''}` : ''
 </script>
 
 <template>
@@ -232,166 +239,141 @@ const td = 'border-b border-gray-200 px-2 py-3.5 align-top first:ps-6 last:pe-6'
       </template>
     </EnTetePage>
 
-    <!-- Compteurs : total, chaque équipe, extérieurs, sans e-mail ; un clic filtre la liste -->
-    <div class="mb-5 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8 2xl:grid-cols-10" aria-label="Nombre de personnes par équipe">
-      <template v-if="compteurs.length">
-        <button
-          v-for="c in compteurs"
-          :key="c.cle"
-          type="button"
-          class="min-w-0 rounded-md border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-          :class="c.actif ? 'border-brand-600 bg-brand-50' : c.attention ? 'border-sun-300 bg-sun-50 hover:border-sun-400' : 'border-gray-300 bg-white hover:border-brand-400'"
-          :aria-pressed="c.actif"
-          :title="c.cle === 'total' ? 'Toutes les personnes' : c.attention ? 'Personnes sans adresse e-mail : elles ne reçoivent ni convocation ni e-mail' : `Afficher ${c.libelle}`"
-          @click="c.action()"
-        >
-          <span class="block truncate text-xs font-medium" :class="c.actif ? 'text-brand-800' : c.attention ? 'text-sun-800' : 'text-slate-500'">{{ c.libelle }}</span>
-          <span class="block text-xl font-bold tabular-nums" :class="c.actif ? 'text-brand-900' : 'text-slate-800'">{{ c.nombre }}</span>
-        </button>
-      </template>
-      <template v-else>
-        <Skeleton v-for="n in 6" :key="n" class="h-[3.75rem] rounded-md" />
-      </template>
-    </div>
+    <section class="carte-app @container/liste overflow-hidden">
+      <OngletsCompteurs v-model="onglet" :options="ONGLETS" :compteurs="data?.compteurs.onglets" :attention="['sans_email']" libelle="Fonction" />
 
-    <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <!-- Actions sur la sélection, à la place des filtres -->
-      <div v-if="selection.length" class="flex min-h-[4.25rem] flex-wrap items-center gap-2 p-4 sm:min-h-[4.75rem] sm:gap-3 sm:p-5">
-        <p class="w-full text-sm font-semibold text-slate-700 sm:w-auto" aria-live="polite">
+      <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
+        <p class="me-1 w-full text-sm font-semibold text-slate-700 sm:w-auto" aria-live="polite">
           {{ selection.length }} sélectionnée{{ selection.length > 1 ? 's' : '' }}
           <button v-if="pageCochee && selection.length < total && total <= MAX_SELECTION" type="button" class="ms-2 inline-flex items-center gap-1.5 font-medium text-brand-700 underline-offset-4 hover:underline" :disabled="chargementTout" @click="selectionnerTout">
             <Loader2 v-if="chargementTout" class="size-3.5 animate-spin" /> Sélectionner les {{ total }}
           </button>
         </p>
         <Button size="sm" @click="changerEquipe()"><ArrowRightLeft /> Changer d'équipe</Button>
-        <Button size="sm" variant="outline" @click="modificationLot = true"><Pencil /> Modifier</Button>
-        <Button size="sm" variant="outline" @click="ecrire(selection)"><Mail /> Envoyer un e-mail</Button>
+        <Button size="sm" variant="outline" class="bg-white" @click="modificationLot = true"><Pencil /> Modifier</Button>
+        <Button size="sm" variant="outline" class="bg-white" @click="ecrire(selection)"><Mail /> Envoyer un e-mail</Button>
         <DropdownMenu>
           <DropdownMenuTrigger as-child>
-            <Button size="sm" variant="outline"><Download /> Exporter</Button>
+            <Button size="sm" variant="outline" class="bg-white"><Download /> Exporter</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             <DropdownMenuItem @select="exporter('xlsx', true)"><FileSpreadsheet /> La sélection en Excel</DropdownMenuItem>
             <DropdownMenuItem @select="exporter('csv', true)"><FileDown /> La sélection en CSV</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="confirmationLot = true"><Trash2 /> Supprimer</Button>
+        <Button size="sm" variant="outline" class="bg-white text-destructive hover:text-destructive" @click="confirmationLot = true"><Trash2 /> Supprimer</Button>
         <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
 
-      <!-- Recherche et filtres -->
-      <div v-else class="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center">
-        <div class="relative flex-1 lg:max-w-sm">
-          <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-          <Input v-model="recherche" type="search" placeholder="Nom, e-mail ou spécialité" class="pl-9" aria-label="Rechercher un membre d'équipe" />
+      <!-- Recherche et équipes (un clic filtre la liste) -->
+      <div v-else class="grid gap-2.5 border-b border-gray-200 px-4 py-3 sm:px-5">
+        <div class="flex items-center gap-2">
+          <div class="relative flex-1 sm:max-w-xs">
+            <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Input v-model="recherche" type="search" placeholder="Nom, e-mail ou spécialité" class="pl-9" aria-label="Rechercher un membre d'équipe" />
+          </div>
+          <Button v-if="filtresActifs" variant="ghost" class="ms-auto text-slate-500" @click="effacer"><X /> Effacer</Button>
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:ms-auto">
-          <Select :model-value="filtres.equipe" @update:model-value="valeur => filtrer({ equipe: String(valeur) })">
-            <SelectTrigger class="w-full sm:w-56" aria-label="Équipe d'accueil"><span class="flex min-w-0 items-center gap-2"><Network class="size-4 text-slate-400 max-sm:hidden" aria-hidden="true" /><SelectValue class="truncate" /></span></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="toutes">Toutes les équipes</SelectItem>
-              <SelectItem value="sans">Personnes extérieures</SelectItem>
-              <SelectItem v-for="equipe in equipes" :key="equipe.id" :value="String(equipe.id)">{{ equipe.sigle }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select :model-value="filtres.fonction" @update:model-value="valeur => filtrer({ fonction: String(valeur) })">
-            <SelectTrigger class="w-full sm:w-48" aria-label="Fonction"><span class="flex min-w-0 items-center gap-2"><GraduationCap class="size-4 text-slate-400 max-sm:hidden" aria-hidden="true" /><SelectValue class="truncate" /></span></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="toutes">Toutes fonctions</SelectItem>
-              <SelectItem value="responsable">Responsables</SelectItem>
-              <SelectItem value="encadrant">Encadrants</SelectItem>
-              <SelectItem value="membre">Membres</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button v-if="filtresActifs" variant="ghost" class="text-slate-500" @click="effacer"><X /> Effacer</Button>
+        <div v-if="boutonsEquipes.length" class="flex gap-1.5 overflow-x-auto [scrollbar-width:none] @4xl/liste:flex-wrap [&::-webkit-scrollbar]:hidden" role="group" aria-label="Équipe d'accueil">
+          <button
+            v-for="b in boutonsEquipes"
+            :key="b.valeur"
+            type="button"
+            class="flex flex-none items-center gap-1.5 rounded-full border py-1 pe-1.5 ps-3 text-[0.8rem] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-brand-500"
+            :class="filtres.equipe === b.valeur ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-gray-200 text-slate-600 hover:border-gray-300 hover:bg-gray-50'"
+            :aria-pressed="filtres.equipe === b.valeur"
+            @click="filtrer({ equipe: filtres.equipe === b.valeur ? undefined : b.valeur })"
+          >
+            {{ b.libelle }}
+            <span class="min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums" :class="filtres.equipe === b.valeur ? 'bg-brand-100' : b.nombre ? 'bg-gray-100 text-slate-500' : 'text-slate-400'">{{ b.nombre }}</span>
+          </button>
+        </div>
+        <div v-else class="flex gap-1.5" aria-hidden="true">
+          <div v-for="n in 6" :key="n" class="h-7 w-20 animate-pulse rounded-full bg-gray-100" />
         </div>
       </div>
 
-      <SqueletteListe v-if="!data && status === 'pending'" class="mx-4 mb-4 sm:mx-5" />
-      <EtatVide
-        v-else-if="data && !membres.length"
-        :icone="Contact"
-        :titre="filtresActifs ? 'Aucun membre d\'équipe trouvé' : 'Aucun membre d\'équipe'"
-        :texte="filtresActifs ? 'Modifiez la recherche ou les filtres.' : 'Ajoutez les responsables, encadrants et membres, ou importez-les depuis un fichier.'"
-        class="pb-8"
-      />
-      <template v-else-if="data">
-        <!-- Cartes sur mobile -->
-        <label class="flex items-center gap-3 border-t bg-gray-50 px-4 py-2.5 text-sm text-slate-500 md:hidden">
-          <Checkbox :model-value="etatEntete" @update:model-value="coche => basculer(membres.map(m => m.id), coche)" /> Tout sélectionner sur cette page
-        </label>
-        <ul class="divide-y border-t md:hidden" :class="status === 'pending' ? 'opacity-60' : ''">
-          <li v-for="m in membres" :key="m.id" class="flex items-start gap-3 px-4 py-3" :class="selection.includes(m.id) ? 'bg-brand-50/50' : ''">
-            <Checkbox class="mt-1" :model-value="selection.includes(m.id)" :aria-label="`Sélectionner ${m.nom_avec_titre}`" @update:model-value="coche => basculer([m.id], coche)" />
-            <div class="min-w-0 flex-1">
-              <p class="font-semibold text-slate-700">{{ m.nom_avec_titre }}</p>
-              <p class="flex items-center gap-1.5 text-sm text-slate-500"><component :is="ICONES_FONCTION[m.fonction]" class="size-3.5 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}, {{ m.equipe?.sigle ?? 'extérieur' }}</p>
-              <p v-if="m.email" class="flex items-center gap-1.5 text-sm text-slate-400"><Mail class="size-3.5 flex-none" aria-hidden="true" /><span class="truncate">{{ m.email }}</span></p>
-              <AjoutEmailMembre v-else :membre="m" class="mt-1" @enregistre="refresh()" />
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger as-child>
-                <Button variant="ghost" size="icon" :aria-label="`Actions pour ${m.nom_avec_titre}`"><MoreHorizontal /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem @select="ouvrir(m)"><Pencil /> Modifier</DropdownMenuItem>
-                <DropdownMenuItem @select="changerEquipe(m)"><ArrowRightLeft /> {{ m.equipe ? 'Changer d\'équipe' : 'Affecter à une équipe' }}</DropdownMenuItem>
-                <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
-                <DropdownMenuItem class="text-destructive" @select="demanderSuppression(m)"><Trash2 /> Supprimer</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </li>
-        </ul>
-
-        <!-- Tableau à partir de md -->
-        <table class="hidden w-full border-collapse md:table" :class="status === 'pending' ? 'opacity-60' : ''">
-          <thead>
-            <tr>
-              <th :class="th" class="w-12"><Checkbox class="align-middle" :model-value="etatEntete" aria-label="Tout sélectionner sur cette page" @update:model-value="coche => basculer(membres.map(m => m.id), coche)" /></th>
-              <th v-for="c in COLONNES" :key="c.libelle" :class="[th, c.classe]">
-                <span class="inline-flex items-center gap-1.5"><component :is="c.icone" class="size-4 flex-none text-brand-600" aria-hidden="true" />{{ c.libelle }}</span>
-              </th>
-              <th :class="th" class="text-end"><span class="sr-only">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="m in membres" :key="m.id" class="hover:bg-gray-50/60" :class="selection.includes(m.id) ? 'bg-brand-50/50' : ''">
-              <td :class="td"><Checkbox class="mt-1" :model-value="selection.includes(m.id)" :aria-label="`Sélectionner ${m.nom_avec_titre}`" @update:model-value="coche => basculer([m.id], coche)" /></td>
-              <td :class="td">
-                <p class="font-semibold text-slate-700">{{ m.nom_avec_titre }}</p>
-                <p class="text-sm text-slate-400">{{ [m.specialite, m.etablissement].filter(Boolean).join(', ') }}</p>
-                <p v-if="m.email" class="flex items-center gap-1.5 text-sm text-slate-500 lg:hidden"><Mail class="size-3.5 flex-none text-slate-400" aria-hidden="true" /><span class="min-w-0 break-all">{{ m.email }}</span></p>
-                <AjoutEmailMembre v-else :membre="m" class="mt-1 lg:hidden" @enregistre="refresh()" />
-              </td>
-              <td :class="td" class="text-sm text-slate-600"><span class="inline-flex items-center gap-1.5"><component :is="ICONES_FONCTION[m.fonction]" class="size-4 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}</span></td>
-              <td :class="td" class="text-sm">
+      <!-- Tableau : une ligne par personne, en fiche quand la place manque -->
+      <div :class="status === 'pending' && data ? 'opacity-60' : ''">
+        <template v-if="membres.length">
+          <div class="bandeau-app grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 px-4 sm:px-5 @4xl/liste:gap-x-5" :class="COLONNES">
+            <Checkbox :model-value="etatEntete" aria-label="Tout sélectionner sur cette page" @update:model-value="coche => basculer(membres.map(m => m.id), coche)" />
+            <span>{{ total }} personne{{ total > 1 ? 's' : '' }}</span>
+            <span class="hidden @4xl/liste:block">Fonction</span>
+            <span class="hidden @4xl/liste:block">Équipe</span>
+            <span class="hidden @4xl/liste:block">Contact</span>
+            <span class="hidden @4xl/liste:block">Séances</span>
+            <span class="hidden w-8 @4xl/liste:block" />
+          </div>
+          <ul>
+            <li
+              v-for="m in membres"
+              :key="m.id"
+              class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-1 border-gray-200 px-4 py-3 not-last:border-b sm:px-5 @4xl/liste:items-center @4xl/liste:gap-x-5"
+              :class="[COLONNES, m.email ? '' : 'bord-gauche etat-attention', selection.includes(m.id) ? 'bg-brand-50/50' : '']"
+            >
+              <Checkbox class="mt-0.5 @4xl/liste:mt-0" :model-value="selection.includes(m.id)" :aria-label="`Sélectionner ${m.nom_avec_titre}`" @update:model-value="coche => basculer([m.id], coche)" />
+              <div class="min-w-0">
+                <button type="button" class="text-start font-semibold text-slate-800 hover:text-brand-700 hover:underline" @click="ouvrir(m)">{{ m.nom_avec_titre }}</button>
+                <p v-if="m.specialite || m.etablissement" class="truncate text-xs text-slate-500" :title="[m.specialite, m.etablissement].filter(Boolean).join(', ')">{{ [m.specialite, m.etablissement].filter(Boolean).join(', ') }}</p>
+              </div>
+              <!-- Fiche : fonction, équipe et séances sur une ligne -->
+              <p class="col-start-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 @4xl/liste:hidden">
+                <span class="inline-flex items-center gap-1"><component :is="ICONES_FONCTION[m.fonction]" class="size-3.5 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}</span>
+                <span v-if="m.equipe" class="rounded bg-brand-50 px-1.5 py-0.5 font-bold text-brand-800">{{ m.equipe.sigle }}</span>
+                <span v-else class="text-slate-400">Extérieur</span>
+                <span v-if="m.passages_count" class="text-slate-500">{{ passages(m.passages_count) }}</span>
+              </p>
+              <p class="hidden items-center gap-1.5 text-sm text-slate-600 @4xl/liste:flex"><component :is="ICONES_FONCTION[m.fonction]" class="size-4 flex-none text-slate-400" aria-hidden="true" />{{ m.fonction_libelle }}</p>
+              <p class="hidden text-sm @4xl/liste:block">
                 <span v-if="m.equipe" class="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-bold text-brand-800">{{ m.equipe.sigle }}</span>
                 <span v-else class="text-slate-400">Extérieur</span>
-              </td>
-              <td :class="td" class="hidden text-sm lg:table-cell">
-                <p v-if="m.email" class="flex items-center gap-1.5 text-slate-600"><Mail class="size-3.5 text-slate-400" />{{ m.email }}</p>
-                <p v-if="m.telephone" class="flex items-center gap-1.5 text-slate-500"><Phone class="size-3.5 text-slate-400" />{{ m.telephone }}</p>
-                <AjoutEmailMembre v-if="!m.email" :membre="m" @enregistre="refresh()" />
-              </td>
-              <td :class="td" class="hidden text-sm tabular-nums text-slate-500 xl:table-cell">{{ m.passages_count ? `${m.passages_count} passage${m.passages_count > 1 ? 's' : ''}` : '' }}</td>
-              <td :class="td" class="text-end">
+              </p>
+              <div class="col-start-2 min-w-0 text-sm @4xl/liste:col-start-auto">
+                <a v-if="m.email" :href="`mailto:${m.email}`" class="flex items-center gap-1.5 text-slate-600 hover:text-brand-700"><Mail class="size-3.5 flex-none text-slate-400" aria-hidden="true" /><span class="truncate">{{ m.email }}</span></a>
+                <AjoutEmailMembre v-else :membre="m" @enregistre="refresh()" />
+                <p v-if="m.telephone" class="flex items-center gap-1.5 text-slate-500"><Phone class="size-3.5 flex-none text-slate-400" aria-hidden="true" />{{ m.telephone }}</p>
+              </div>
+              <p class="hidden text-sm tabular-nums text-slate-500 @4xl/liste:block">{{ passages(m.passages_count) }}</p>
+              <div class="col-start-3 row-start-1 -my-1 @4xl/liste:col-start-auto @4xl/liste:row-start-auto">
                 <DropdownMenu>
                   <DropdownMenuTrigger as-child>
-                    <Button variant="ghost" size="icon" :aria-label="`Actions pour ${m.nom_avec_titre}`"><MoreHorizontal /></Button>
+                    <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Actions pour ${m.nom_avec_titre}`"><MoreHorizontal /></Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem @select="ouvrir(m)"><Pencil /> Modifier</DropdownMenuItem>
-                <DropdownMenuItem @select="changerEquipe(m)"><ArrowRightLeft /> {{ m.equipe ? 'Changer d\'équipe' : 'Affecter à une équipe' }}</DropdownMenuItem>
-                <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
+                    <DropdownMenuItem @select="changerEquipe(m)"><ArrowRightLeft /> {{ m.equipe ? 'Changer d\'équipe' : 'Affecter à une équipe' }}</DropdownMenuItem>
+                    <DropdownMenuItem v-if="m.email" @select="ecrire([m.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                     <DropdownMenuItem class="text-destructive" @select="demanderSuppression(m)"><Trash2 /> Supprimer</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </template>
-    </div>
+              </div>
+            </li>
+          </ul>
+        </template>
+
+        <EtatVide v-else-if="data && filtresActifs" :icone="Search" titre="Personne pour ces filtres" texte="Modifiez la recherche, l'équipe ou l'onglet." class="rounded-none border-none">
+          <Button variant="outline" size="sm" class="mt-1" @click="effacer"><X /> Effacer les filtres</Button>
+        </EtatVide>
+        <EtatVide v-else-if="data" :icone="Contact" titre="Aucun membre d'équipe" texte="Ajoutez les responsables, encadrants et membres, ou importez-les depuis un fichier." class="rounded-none border-none">
+          <div class="mt-1 flex flex-wrap justify-center gap-2">
+            <Button size="sm" @click="ouvrir()"><Plus /> Ajouter</Button>
+            <Button size="sm" variant="outline" @click="importOuvert = true"><Upload /> Importer</Button>
+          </div>
+        </EtatVide>
+        <div v-else class="divide-y divide-gray-200" aria-busy="true">
+          <div v-for="n in 6" :key="n" class="flex items-center gap-3 px-4 py-4 sm:px-5">
+            <div class="size-4 animate-pulse rounded bg-gray-200" />
+            <div class="grid flex-1 gap-2">
+              <div class="h-4 w-64 max-w-full animate-pulse rounded bg-gray-200" />
+              <div class="h-3 w-40 animate-pulse rounded bg-gray-100" />
+            </div>
+            <div class="hidden h-3 w-44 animate-pulse rounded bg-gray-100 sm:block" />
+          </div>
+        </div>
+      </div>
+    </section>
     <PaginationSimple v-if="data" :meta="data.meta" @page="numero => router.replace({ query: { ...route.query, page: String(numero) } })" />
 
     <DialogueMembreEquipe v-model:open="dialogue" :membre="modifie" @enregistre="refresh()" />

@@ -37,7 +37,7 @@ class MembreEquipeController extends Controller
             ->paginate($request->integer('par_page', 20))
             ->withQueryString();
 
-        return MembreEquipeResource::collection($membres)->additional(['compteurs' => self::compteurs()]);
+        return MembreEquipeResource::collection($membres)->additional(['compteurs' => [...self::compteurs(), 'onglets' => self::onglets($request)]]);
     }
 
     /**
@@ -59,6 +59,24 @@ class MembreEquipeController extends Controller
                 ->sortBy('sigle', SORT_NATURAL)->values()
                 ->map(fn (EquipeAccueil $equipe): array => ['id' => $equipe->id, 'sigle' => $equipe->sigle, 'nombre' => (int) $parEquipe->get($equipe->id, 0)])
                 ->all(),
+        ];
+    }
+
+    /**
+     * Compteurs des onglets de la liste : chaque fonction et les personnes sans e-mail, dans l'équipe et la recherche
+     * choisies (l'onglet ouvert ne change pas les nombres des autres).
+     *
+     * @return array{tous: int, responsable: int, encadrant: int, membre: int, sans_email: int}
+     */
+    private static function onglets(Request $request): array
+    {
+        $base = self::requeteFiltree(new Request($request->only(['recherche', 'equipe'])))->reorder();
+        $parFonction = (clone $base)->selectRaw('fonction, COUNT(*) as nombre')->groupBy('fonction')->pluck('nombre', 'fonction');
+
+        return [
+            'tous' => (int) $parFonction->sum(),
+            ...collect(FonctionMembre::cases())->mapWithKeys(fn (FonctionMembre $f): array => [$f->value => (int) $parFonction->get($f->value, 0)])->all(),
+            'sans_email' => (int) (clone $base)->sansEmail()->count(),
         ];
     }
 

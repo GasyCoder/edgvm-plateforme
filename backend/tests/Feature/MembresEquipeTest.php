@@ -305,6 +305,21 @@ it('counts the people of each team, the outsiders and those without an e-mail, w
         ->toBe(['EAD 1:0', 'EAD 2:2', 'EAD 3:0', 'EAD 10:1']);
 });
 
+it('counts each function and the people without an e-mail within the chosen team and search, whatever the function tab', function (): void {
+    $ead2 = EquipeAccueil::factory()->create(['sigle' => 'EAD 2']);
+    MembreEquipe::factory()->for($ead2)->create(['fonction' => 'responsable', 'nom' => 'RAKOTO Jean']);
+    MembreEquipe::factory()->for($ead2)->count(2)->create(['fonction' => 'encadrant', 'email' => null]);
+    MembreEquipe::factory()->for($this->equipe)->create(['fonction' => 'membre']);
+
+    $this->actingAs(superAdmin())->getJson(route('membres-equipe.index', ['equipe' => $ead2->id, 'fonction' => 'encadrant']))->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('compteurs.onglets', ['tous' => 3, 'responsable' => 1, 'encadrant' => 2, 'membre' => 0, 'sans_email' => 2]);
+
+    $this->actingAs(superAdmin())->getJson(route('membres-equipe.index', ['recherche' => 'rakoto', 'email' => 'sans']))->assertOk()
+        ->assertJsonCount(0, 'data')
+        ->assertJsonPath('compteurs.onglets', ['tous' => 1, 'responsable' => 1, 'encadrant' => 0, 'membre' => 0, 'sans_email' => 0]);
+});
+
 it('lists the people without an e-mail address', function (): void {
     MembreEquipe::factory()->create(['nom' => 'AVEC Adresse']);
     MembreEquipe::factory()->create(['nom' => 'SANS Adresse', 'email' => null]);
