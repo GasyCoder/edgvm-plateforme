@@ -312,6 +312,48 @@
     max-height: 23.75rem;
 }
 
+/* Menus puis « Ma thèse », l'un sous l'autre : les menus prennent la hauteur disponible (jusqu'à leur maximum) */
+.accueil-principal {
+    display: flex;
+    min-height: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.accueil-principal > .accueil-menus {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+/* « Ma thèse » : seulement quand la hauteur le permet, pour ne jamais faire défiler l'accueil */
+.accueil-these {
+    display: none;
+    flex: none;
+}
+
+.accueil-sujet {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+}
+
+@media (max-width: 1023px) and (min-height: 800px) {
+    .accueil-these {
+        display: block;
+    }
+}
+
+@media (min-width: 1024px) and (min-height: 700px) {
+    .accueil-these {
+        display: block;
+    }
+
+    .accueil-sujet {
+        -webkit-line-clamp: 2;
+    }
+}
+
 .tuile-app {
     display: flex;
     flex-direction: column;
@@ -447,9 +489,13 @@
         grid-column: 1 / -1;
     }
 
-    .accueil-menus {
+    .accueil-principal {
         grid-column: 1;
         grid-row: 2 / 4;
+        gap: 1rem;
+    }
+
+    .accueil-menus {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         grid-template-rows: repeat(3, minmax(5.5rem, 1fr));
         gap: 1rem;
