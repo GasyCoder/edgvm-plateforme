@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { CalendarPlus, FileUp, GraduationCap, IdCard, Mail, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert } from '@lucide/vue'
+import { CalendarPlus, ClipboardCheck, FileUp, GraduationCap, IdCard, Mail, MoreHorizontal, Network, Paperclip, Pencil, Phone, Send, Stamp, TriangleAlert, UserRound, Wallet } from '@lucide/vue'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Doctorant, Inscription, Ressource } from '~/types'
 
 /**
@@ -35,7 +35,7 @@ const ouvrirInscription = (inscription: Inscription | null = null) => {
   dialogueInscription.value = true
 }
 
-/* « ?inscrire=1 » (depuis la liste) ouvre la fenêtre d'inscription ; « ?pieces=1 » (après création) amène aux pièces jointes. */
+/* « ?inscrire=1 » (depuis la liste) ouvre la fenêtre d'inscription ; « ?pieces=1 » (après création) ouvre les pièces jointes. */
 const route = useRoute()
 watch(doctorant, async (fiche) => {
   if (!fiche) return
@@ -43,14 +43,9 @@ watch(doctorant, async (fiche) => {
     ouvrirInscription()
     navigateTo({ query: { ...route.query, inscrire: undefined } }, { replace: true })
   }
-  if (route.query.section === 'paiements') {
-    await nextTick()
-    document.getElementById('paiements')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-  if (route.query.pieces === '1') {
-    await nextTick()
-    document.getElementById('pieces')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    navigateTo({ query: { ...route.query, pieces: undefined } }, { replace: true })
+  /* Anciens liens (notifications, e-mails) : « ?section=paiements » et « ?pieces=1 » ouvrent le volet correspondant */
+  if (route.query.section === 'paiements' || route.query.pieces === '1') {
+    navigateTo({ query: { ...route.query, section: undefined, pieces: undefined, volet: route.query.pieces === '1' ? 'pieces' : 'paiements' } }, { replace: true })
   }
 }, { immediate: true })
 
@@ -97,6 +92,39 @@ const parcoursVisible = computed(() => {
   return enD3 || !!(t.livre_depose_le || t.lecture_le || t.corrections_validees_le || t.livre_final_depose_le || t.soutenance || t.commission?.length)
 })
 
+/* Volets de la fiche, gardés dans l'adresse (?volet=) ; tous restent montés pour garder leurs données et leurs fenêtres */
+type Volet = 'these' | 'paiements' | 'evaluations' | 'actes' | 'pieces' | 'identite'
+const volets = computed(() => [
+  { valeur: 'these' as const, libelle: 'Thèse et inscriptions', icone: GraduationCap },
+  ...(estSuperAdmin.value ? [{ valeur: 'paiements' as const, libelle: 'Paiements', icone: Wallet }] : []),
+  { valeur: 'evaluations' as const, libelle: 'Évaluations', icone: ClipboardCheck },
+  { valeur: 'actes' as const, libelle: 'Actes', icone: Stamp },
+  { valeur: 'pieces' as const, libelle: 'Pièces jointes', icone: Paperclip },
+  { valeur: 'identite' as const, libelle: estSuperAdmin.value ? 'Identité et compte' : 'Identité', icone: IdCard },
+])
+const volet = computed<Volet>({
+  get: () => volets.value.find(v => v.valeur === route.query.volet)?.valeur ?? 'these',
+  set: valeur => navigateTo({ query: { ...route.query, volet: valeur === 'these' ? undefined : valeur } }, { replace: true }),
+})
+function delivrerActe() {
+  volet.value = 'actes'
+  actes.value?.ouvrir()
+}
+
+/* Repères du résumé : équipe, inscription de l'année, direction de la thèse, paiement */
+const reperes = computed(() => {
+  const d = doctorant.value
+  if (!d) return []
+  const i = d.inscription_courante
+  const p = d.paiement
+  return [
+    { libelle: "Équipe d'accueil", valeur: d.equipe?.sigle ?? 'Non renseignée', detail: d.equipe?.nom, icone: Network },
+    { libelle: 'Inscription', valeur: i ? `${i.niveau_aff}, ${i.annee?.libelle ?? ''}` : 'Pas inscrit cette année', detail: i?.statut_libelle, icone: CalendarPlus },
+    { libelle: 'Direction de la thèse', valeur: d.directeur_these || 'Non renseignée', detail: [d.co_directeur, d.co_encadrant].filter(Boolean).join(', ') || null, icone: UserRound },
+    ...(p && estSuperAdmin.value ? [{ libelle: 'Reste à payer', valeur: p.reste !== undefined ? formaterMontant(p.reste) : p.statut_libelle, detail: p.reste !== undefined ? p.statut_libelle : null, icone: Wallet }] : p ? [{ libelle: 'Paiement', valeur: p.statut_libelle, detail: null, icone: Wallet }] : []),
+  ]
+})
+
 useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier doctorant' }))
 </script>
 
@@ -107,97 +135,121 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
 
   <FicheCandidat v-else-if="doctorant?.est_candidat" :doctorant="doctorant" @change="refresh()" />
 
-  <div v-else-if="doctorant" class="grid gap-6">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex min-w-0 items-center gap-4">
-        <img v-if="doctorant.photo_url" :src="doctorant.photo_url" :alt="`Photo de ${doctorant.nom_complet}`" class="size-16 flex-none rounded-full border border-gray-200 object-cover object-top">
-        <span v-else class="flex size-14 flex-none items-center justify-center rounded-full bg-brand-800 text-lg font-semibold text-white">{{ initiales(doctorant.nom_complet) }}</span>
-        <div class="min-w-0">
-          <h1 class="truncate text-2xl font-bold tracking-tight text-brand-900">{{ doctorant.nom_complet }}</h1>
-          <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>{{ doctorant.matricule }}</span>
-            <BadgeStatut :statut="doctorant.statut" :libelle="doctorant.statut_libelle" />
-            <BadgeNiveau :inscription="doctorant.inscription_courante" />
-            <span v-if="doctorant.est_boursier" class="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><GraduationCap class="size-3.5" aria-hidden="true" />Boursier</span>
-            <BadgePaiement v-if="doctorant.paiement && doctorant.paiement.statut !== 'rien_a_payer'" :statut="doctorant.paiement.statut" :libelle="doctorant.paiement.statut_libelle" />
+  <div v-else-if="doctorant" class="grid gap-5">
+    <!-- Résumé : identité, actions, repères séparés par des filets -->
+    <section class="carte-app @container/resume overflow-hidden">
+      <div class="flex flex-col gap-4 p-4 sm:p-5 @3xl/resume:flex-row @3xl/resume:items-center @3xl/resume:justify-between">
+        <div class="flex min-w-0 items-center gap-4">
+          <img v-if="doctorant.photo_url" :src="doctorant.photo_url" :alt="`Photo de ${doctorant.nom_complet}`" class="size-16 flex-none rounded-full border border-gray-200 object-cover object-top">
+          <span v-else class="flex size-16 flex-none items-center justify-center rounded-full text-lg font-semibold text-white" :class="couleurAvatar(doctorant.nom_complet)">{{ initiales(doctorant.nom_complet) }}</span>
+          <div class="min-w-0">
+            <h1 class="text-xl font-bold leading-snug tracking-tight text-slate-800 sm:text-2xl">{{ doctorant.nom_complet }}</h1>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
+              <span class="tabular-nums">{{ doctorant.matricule }}</span>
+              <BadgeStatut :statut="doctorant.statut" :libelle="doctorant.statut_libelle" />
+              <BadgeNiveau :inscription="doctorant.inscription_courante" />
+              <span v-if="doctorant.est_boursier" class="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><GraduationCap class="size-3.5" aria-hidden="true" />Boursier</span>
+            </div>
           </div>
         </div>
+        <div v-if="doctorant.peut.modifier" class="flex flex-none flex-wrap gap-2">
+          <Button @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
+          <Button variant="outline" class="bg-white" as-child>
+            <NuxtLink :to="cheminDossier(doctorant, '/modifier')"><Pencil /> Modifier</NuxtLink>
+          </Button>
+          <Button variant="outline" class="bg-white" @click="delivrerActe"><Stamp /> Délivrer un acte</Button>
+          <DropdownMenu v-if="estSuperAdmin">
+            <DropdownMenuTrigger as-child>
+              <Button variant="outline" size="icon" class="bg-white" aria-label="Autres actions"><MoreHorizontal /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-60">
+              <DropdownMenuItem v-if="doctorant.url_carte" as-child>
+                <a :href="doctorant.url_carte" target="_blank" rel="noopener"><IdCard /> Carte de doctorat<span v-if="!doctorant.photo_url" class="ms-auto text-xs text-slate-400">sans photo</span></a>
+              </DropdownMenuItem>
+              <DropdownMenuItem v-if="doctorant.email" as-child>
+                <NuxtLink :to="{ path: '/messages/ecrire', query: { doctorant: doctorant.id } }"><Mail /> Envoyer un e-mail</NuxtLink>
+              </DropdownMenuItem>
+              <DropdownMenuItem v-if="doctorant.compte" :disabled="envoiLien" @select="renvoyerLien"><Send /> Renvoyer le lien d'accès</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
-      <div v-if="doctorant.peut.modifier" class="flex flex-wrap gap-2">
-        <Button variant="outline" as-child>
-          <NuxtLink :to="cheminDossier(doctorant, '/modifier')"><Pencil /> Modifier</NuxtLink>
-        </Button>
-        <Button variant="outline" @click="actes?.ouvrir()"><Stamp /> Délivrer un acte</Button>
-        <Button v-if="doctorant.url_carte" variant="outline" as-child :title="doctorant.photo_url ? undefined : 'Sans photo : ajoutez-la depuis « Modifier »'">
-          <a :href="doctorant.url_carte" target="_blank" rel="noopener"><IdCard /> Carte de doctorat</a>
-        </Button>
-        <Button @click="ouvrirInscription()"><CalendarPlus /> Inscrire</Button>
-        <Button v-if="estSuperAdmin && doctorant.email" variant="outline" as-child>
-          <NuxtLink :to="{ path: '/messages/ecrire', query: { doctorant: doctorant.id } }"><Mail /> Envoyer un e-mail</NuxtLink>
-        </Button>
-      </div>
-    </div>
+      <dl class="grid border-t border-gray-200 @2xl/resume:grid-cols-2 @5xl/resume:auto-cols-fr @5xl/resume:grid-flow-col @5xl/resume:grid-cols-none">
+        <div v-for="r in reperes" :key="r.libelle" class="flex min-w-0 gap-3 border-gray-200 px-4 py-3 not-last:border-b sm:px-5 @2xl/resume:odd:border-e @5xl/resume:not-last:border-e @5xl/resume:border-b-0">
+          <component :is="r.icone" class="mt-0.5 size-[1.15rem] flex-none text-slate-400" :stroke-width="1.8" aria-hidden="true" />
+          <div class="min-w-0">
+            <dt class="text-xs text-slate-500">{{ r.libelle }}</dt>
+            <dd class="text-sm font-semibold leading-snug text-slate-800">{{ r.valeur }}<span v-if="r.detail" class="block truncate text-xs font-normal text-slate-500" :title="r.detail">{{ r.detail }}</span></dd>
+          </div>
+        </div>
+      </dl>
+    </section>
 
     <AnomaliesDossier v-if="estSuperAdmin" :doctorant-id="doctorant.id" @change="refresh()" />
 
-    <div
-      v-if="doctorant.inscription_courante?.derogation_en_attente"
-      class="flex gap-3 rounded-lg border border-sun-300 bg-sun-50 p-4 text-sm text-sun-700"
-    >
-      <TriangleAlert class="size-5 flex-none" />
-      <p>Dérogation en attente de décision pour {{ doctorant.inscription_courante.annee?.libelle }}. Aucune attestation ne pourra être délivrée avant la décision.</p>
-    </div>
+    <p v-if="doctorant.inscription_courante?.derogation_en_attente" class="carte-app bord-gauche etat-attention flex gap-3 px-4 py-3 text-sm text-sun-800 sm:px-5">
+      <TriangleAlert class="size-5 flex-none" aria-hidden="true" />
+      Dérogation en attente de décision pour {{ doctorant.inscription_courante.annee?.libelle }}. Aucune attestation ne pourra être délivrée avant la décision.
+    </p>
 
-    <div class="grid gap-6 lg:grid-cols-3">
-      <div class="grid content-start gap-6 lg:col-span-2">
-        <CarteCandidature v-if="doctorant.candidature && estSuperAdmin" :doctorant="doctorant" @admis="refresh()" @change="refresh()" />
+    <!-- Volets -->
+    <div class="grid gap-5">
+      <div class="carte-app overflow-hidden">
+        <OngletsCompteurs v-model="volet" :options="volets" libelle="Parties du dossier" class="border-b-0" />
+      </div>
 
-        <Card>
-          <CardHeader><CardTitle>Thèse</CardTitle></CardHeader>
-          <CardContent class="grid gap-3 text-sm">
-            <div>
-              <p class="text-muted-foreground">Équipe d'accueil</p>
-              <p class="font-medium">{{ doctorant.equipe ? `${doctorant.equipe.sigle}, ${doctorant.equipe.nom}` : 'Non renseignée' }}</p>
-            </div>
-            <div>
-              <p class="text-muted-foreground">Sujet</p>
-              <p class="font-medium">{{ doctorant.sujet_these || 'Non renseigné' }}</p>
-            </div>
-            <div class="grid gap-3 sm:grid-cols-3">
+      <div v-show="volet === 'these'" class="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div class="grid content-start gap-5">
+          <CarteCandidature v-if="doctorant.candidature && estSuperAdmin" :doctorant="doctorant" @admis="refresh()" @change="refresh()" />
+
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-these">
+            <h2 id="titre-these" class="flex items-center gap-2 border-b border-gray-200 px-5 py-3 font-semibold text-slate-800"><GraduationCap class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Thèse</h2>
+            <div class="grid gap-4 px-5 py-4 text-sm">
               <div>
-                <p class="text-muted-foreground">Directeur de thèse</p>
-                <p class="font-medium">{{ doctorant.directeur_these || 'Non renseigné' }}</p>
+                <p class="text-xs text-slate-500">Sujet</p>
+                <p class="mt-0.5 font-medium leading-relaxed text-slate-800">{{ doctorant.sujet_these || 'Non renseigné' }}</p>
               </div>
-              <div v-if="doctorant.co_directeur">
-                <p class="text-muted-foreground">Co-directeur</p>
-                <p class="font-medium">{{ doctorant.co_directeur }}</p>
+              <div>
+                <p class="text-xs text-slate-500">Équipe d'accueil</p>
+                <p class="mt-0.5 text-slate-700">{{ doctorant.equipe ? `${doctorant.equipe.sigle}, ${doctorant.equipe.nom}` : 'Non renseignée' }}</p>
               </div>
-              <div v-if="doctorant.co_encadrant">
-                <p class="text-muted-foreground">Co-encadrant</p>
-                <p class="font-medium">{{ doctorant.co_encadrant }}</p>
+              <div class="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <p class="text-xs text-slate-500">Directeur de thèse</p>
+                  <p class="mt-0.5 text-slate-700">{{ doctorant.directeur_these || 'Non renseigné' }}</p>
+                </div>
+                <div v-if="doctorant.co_directeur">
+                  <p class="text-xs text-slate-500">Co-directeur</p>
+                  <p class="mt-0.5 text-slate-700">{{ doctorant.co_directeur }}</p>
+                </div>
+                <div v-if="doctorant.co_encadrant">
+                  <p class="text-xs text-slate-500">Co-encadrant</p>
+                  <p class="mt-0.5 text-slate-700">{{ doctorant.co_encadrant }}</p>
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </section>
 
-        <Card>
-          <CardHeader class="flex flex-row items-center justify-between">
-            <CardTitle>Inscriptions</CardTitle>
-            <Button v-if="doctorant.peut.modifier" variant="ghost" size="sm" @click="ouvrirInscription()"><CalendarPlus /> Ajouter</Button>
-          </CardHeader>
-          <CardContent>
-            <p v-if="!doctorant.inscriptions?.length" class="text-sm text-muted-foreground">Aucune inscription enregistrée.</p>
-            <ul v-else class="divide-y">
-              <li v-for="inscription in doctorant.inscriptions" :key="inscription.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-inscriptions">
+            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-2.5">
+              <h2 id="titre-inscriptions" class="flex items-center gap-2 font-semibold text-slate-800">
+                <CalendarPlus class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Inscriptions
+                <span class="min-w-5 rounded-full bg-gray-100 px-1.5 text-center text-xs font-medium tabular-nums text-slate-500">{{ doctorant.inscriptions?.length ?? 0 }}</span>
+              </h2>
+              <Button v-if="doctorant.peut.modifier" variant="outline" size="sm" @click="ouvrirInscription()"><CalendarPlus /> Ajouter</Button>
+            </div>
+            <p v-if="!doctorant.inscriptions?.length" class="px-5 py-4 text-sm text-slate-500">Aucune inscription enregistrée.</p>
+            <ul v-else class="divide-y divide-gray-200">
+              <li v-for="inscription in doctorant.inscriptions" :key="inscription.id" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3" :class="inscription.derogation_en_attente ? 'bord-gauche etat-attention' : ''">
                 <div class="min-w-28">
-                  <p class="font-medium">{{ inscription.annee?.libelle }}</p>
-                  <p class="text-xs text-muted-foreground">{{ inscription.type_libelle }}<template v-if="inscription.code_redoublement_libelle"> · {{ inscription.code_redoublement_libelle }}</template></p>
+                  <p class="font-medium text-slate-800">{{ inscription.annee?.libelle }}</p>
+                  <p class="text-xs text-slate-500">{{ inscription.type_libelle }}<template v-if="inscription.code_redoublement_libelle"> · {{ inscription.code_redoublement_libelle }}</template></p>
                 </div>
                 <BadgeNiveau :inscription="inscription" />
                 <BadgeStatut :statut="inscription.statut" :libelle="inscription.statut_libelle" />
                 <span v-if="inscription.frais" class="text-sm tabular-nums text-slate-500">{{ formaterMontant(inscription.frais) }}</span>
-                <span v-if="inscription.decision_derogation" class="w-full text-xs text-muted-foreground sm:w-auto">{{ inscription.decision_derogation }}</span>
-                <span v-if="inscription.est_derogation && (inscription.duree_derogation_mois || inscription.demande_derogation || doctorant.peut.modifier)" class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:w-auto">
+                <span v-if="inscription.decision_derogation" class="w-full text-xs text-slate-500 sm:w-auto">{{ inscription.decision_derogation }}</span>
+                <span v-if="inscription.est_derogation && (inscription.duree_derogation_mois || inscription.demande_derogation || doctorant.peut.modifier)" class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 sm:w-auto">
                   <template v-if="inscription.duree_derogation_mois">Dérogation de {{ inscription.duree_derogation_mois }} mois</template>
                   <a v-if="inscription.demande_derogation" :href="`/telechargements/pieces/${inscription.demande_derogation.id}?afficher=1`" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-brand-700 underline-offset-2 hover:underline">
                     <Paperclip class="size-3.5" /> Demande
@@ -213,55 +265,70 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
                     {{ inscription.demande_derogation ? 'Remplacer' : 'Joindre la lettre' }}
                   </button>
                 </span>
-                <Button v-if="doctorant.peut.modifier" variant="ghost" size="icon-sm" class="ml-auto" aria-label="Modifier l'inscription" @click="ouvrirInscription(inscription)">
+                <Button v-if="doctorant.peut.modifier" variant="ghost" size="icon-sm" class="ml-auto text-slate-400 hover:text-brand-700" aria-label="Modifier l'inscription" @click="ouvrirInscription(inscription)">
                   <Pencil />
                 </Button>
               </li>
             </ul>
-          </CardContent>
-        </Card>
+          </section>
+        </div>
+        <div class="grid content-start gap-5">
+          <CarteThese v-if="doctorant.these && parcoursVisible" :doctorant="doctorant" @change="refresh()" />
+          <section v-else class="carte-app px-5 py-4 text-sm text-slate-500">
+            <p class="flex items-center gap-2 font-semibold text-slate-800"><GraduationCap class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Parcours de la thèse</p>
+            <p class="mt-2">Dépôt du livre, commission de lecture et soutenance s'affichent à partir de la D3.</p>
+          </section>
+        </div>
+      </div>
 
-        <CartePaiements v-if="estSuperAdmin" :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
+      <div v-if="estSuperAdmin" v-show="volet === 'paiements'" id="paiements">
+        <CartePaiements :doctorant-id="doctorant.id" :nom-complet="doctorant.nom_complet" @change="refresh()" />
+      </div>
 
+      <div v-show="volet === 'evaluations'">
+        <EvaluationsDoctorant :doctorant="doctorant" @enregistre="refresh()" />
+      </div>
+
+      <div v-show="volet === 'actes'">
+        <ActesDoctorant ref="actes" :doctorant="doctorant" />
+      </div>
+
+      <div v-show="volet === 'pieces'" id="pieces">
         <PiecesJointes :doctorant-id="doctorant.id" :peut-ajouter="estSuperAdmin" />
       </div>
 
-      <div class="grid content-start gap-6">
-        <CarteThese v-if="doctorant.these && parcoursVisible" :doctorant="doctorant" @change="refresh()" />
-        <EvaluationsDoctorant :doctorant="doctorant" @enregistre="refresh()" />
-        <ActesDoctorant ref="actes" :doctorant="doctorant" />
+      <div v-show="volet === 'identite'" class="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <section class="carte-app overflow-hidden" aria-labelledby="titre-identite">
+          <h2 id="titre-identite" class="flex items-center gap-2 border-b border-gray-200 px-5 py-3 font-semibold text-slate-800"><IdCard class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Identité</h2>
+          <dl v-if="identite.length" class="grid gap-x-6 gap-y-3 px-5 py-4 text-sm sm:grid-cols-2">
+            <div v-for="[libelle, valeur] in identite" :key="libelle" :class="libelle === 'Adresse' || libelle === 'Bourse' ? 'sm:col-span-2' : ''">
+              <dt class="text-xs text-slate-500">{{ libelle }}</dt>
+              <dd class="mt-0.5 font-medium text-slate-800">{{ valeur }}</dd>
+            </div>
+          </dl>
+          <p v-else class="px-5 py-4 text-sm text-slate-500">Aucune information d'identité.</p>
+        </section>
 
-        <Card>
-          <CardHeader><CardTitle>Contact</CardTitle></CardHeader>
-          <CardContent class="grid gap-3 text-sm">
-            <a v-if="doctorant.email" :href="`mailto:${doctorant.email}`" class="flex items-center gap-2 break-all hover:underline"><Mail class="size-4 flex-none text-muted-foreground" />{{ doctorant.email }}</a>
-            <a v-if="doctorant.telephone" :href="`tel:${doctorant.telephone}`" class="flex items-center gap-2 hover:underline"><Phone class="size-4 flex-none text-muted-foreground" />{{ doctorant.telephone }}</a>
-          </CardContent>
-        </Card>
+        <div class="grid content-start gap-5">
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-contact">
+            <h2 id="titre-contact" class="flex items-center gap-2 border-b border-gray-200 px-5 py-3 font-semibold text-slate-800"><Mail class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Contact</h2>
+            <div class="grid gap-2.5 px-5 py-4 text-sm">
+              <a v-if="doctorant.email" :href="`mailto:${doctorant.email}`" class="flex items-center gap-2 break-all text-slate-700 hover:text-brand-700 hover:underline"><Mail class="size-4 flex-none text-slate-400" />{{ doctorant.email }}</a>
+              <a v-if="doctorant.telephone" :href="`tel:${doctorant.telephone}`" class="flex items-center gap-2 text-slate-700 hover:text-brand-700 hover:underline"><Phone class="size-4 flex-none text-slate-400" />{{ doctorant.telephone }}</a>
+              <p v-if="!doctorant.email && !doctorant.telephone" class="text-slate-500">Aucun contact.</p>
+            </div>
+          </section>
 
-        <Card v-if="identite.length">
-          <CardHeader><CardTitle>Identité</CardTitle></CardHeader>
-          <CardContent>
-            <dl class="grid gap-3 text-sm">
-              <div v-for="[libelle, valeur] in identite" :key="libelle">
-                <dt class="text-muted-foreground">{{ libelle }}</dt>
-                <dd class="font-medium">{{ valeur }}</dd>
-              </div>
-            </dl>
-          </CardContent>
-        </Card>
-
-        <Card v-if="estSuperAdmin && doctorant.compte">
-          <CardHeader><CardTitle>Compte</CardTitle></CardHeader>
-          <CardContent class="grid gap-3 text-sm">
-            <p>
-              {{ doctorant.compte.derniere_connexion_le ? `Dernière connexion : ${formaterDateHeure(doctorant.compte.derniere_connexion_le)}` : "Le doctorant ne s'est jamais connecté." }}
-            </p>
-            <p>Annuaire du site : {{ doctorant.visible_annuaire ? 'visible' : 'non visible' }}</p>
-            <p v-if="doctorant.observation" class="rounded-md bg-muted p-3">{{ doctorant.observation }}</p>
-            <Button variant="outline" size="sm" :disabled="envoiLien" @click="renvoyerLien"><Send /> Renvoyer le lien d'accès</Button>
-          </CardContent>
-        </Card>
+          <section v-if="estSuperAdmin && doctorant.compte" class="carte-app overflow-hidden" aria-labelledby="titre-compte">
+            <h2 id="titre-compte" class="flex items-center gap-2 border-b border-gray-200 px-5 py-3 font-semibold text-slate-800"><UserRound class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Compte</h2>
+            <div class="grid gap-2.5 px-5 py-4 text-sm text-slate-700">
+              <p>{{ doctorant.compte.derniere_connexion_le ? `Dernière connexion : ${formaterDateHeure(doctorant.compte.derniere_connexion_le)}` : "Le doctorant ne s'est jamais connecté." }}</p>
+              <p>Annuaire du site : {{ doctorant.visible_annuaire ? 'visible' : 'non visible' }}</p>
+              <p v-if="doctorant.observation" class="rounded-md bg-gray-50 p-3 text-slate-600">{{ doctorant.observation }}</p>
+              <Button variant="outline" size="sm" class="justify-self-start" :disabled="envoiLien" @click="renvoyerLien"><Send /> Renvoyer le lien d'accès</Button>
+            </div>
+          </section>
+        </div>
       </div>
     </div>
 
