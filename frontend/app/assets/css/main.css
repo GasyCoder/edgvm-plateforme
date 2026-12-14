@@ -224,6 +224,17 @@
         scroll-behavior: smooth;
     }
 
+    /*
+     * Taille de l'interface : tout est en rem, la taille de base suit la fenêtre (largeur et hauteur), pour toute la plateforme.
+     * Téléphone et tablette : 16 px. Ordinateur : 14,4 px sur un portable de 12 à 14 pouces (1280 à 1536 px, fenêtre de 650 à 800 px de haut),
+     * 16 px en 1920 x 1080, jusqu'à 20 px sur un grand écran. Les points de rupture (sm, lg...) restent en px réels.
+     */
+    @media (min-width: 64rem) and (hover: hover) {
+        html {
+            font-size: clamp(90%, min(65.25% + 0.347vw, 50% + 0.833vh), 125%);
+        }
+    }
+
     body {
         @apply bg-background font-sans text-foreground antialiased;
     }

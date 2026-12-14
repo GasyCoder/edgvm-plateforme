@@ -2,11 +2,8 @@
  * Espace doctorant (classe « espace-app » posée sur <html> par la mise en page) : surfaces à plat, contour fin, ni ombre ni dégradé.
  * Les pages de l'administration et des membres d'équipe ne sont pas concernées.
  *
- * Tout est en rem : la taille de base suit la largeur de l'écran. 16 px jusqu'à 15 pouces, environ 18 px en 1920, 20 px en 2560.
+ * Tout est en rem : la taille de base suit la fenêtre, comme pour toute la plateforme (règle sur html dans main.css).
  */
-.espace-app {
-    font-size: max(100%, min(69% + 0.36vw, 160%));
-}
 
 /*
  * Bords de couleur : à gauche, seulement ce qui demande attention (jaune) ou pose problème (rouge), jamais de vert ; en bas, les menus de l'accueil.
