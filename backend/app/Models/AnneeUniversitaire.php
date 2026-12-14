@@ -43,13 +43,14 @@ class AnneeUniversitaire extends Model
     }
 
     /**
-     * Fait de cette année l'année en cours (une seule à la fois).
+     * Fait de cette année l'année en cours (une seule à la fois). Les séances à venir la suivent, les passées gardent la leur.
      */
     public function definirCommeCourante(): void
     {
         DB::transaction(function (): void {
             static::query()->whereKeyNot($this->getKey())->update(['est_courante' => false]);
             $this->update(['est_courante' => true]);
+            Seance::query()->whereDate('date', '>=', today())->update(['annee_universitaire_id' => $this->getKey()]);
         });
     }
 }

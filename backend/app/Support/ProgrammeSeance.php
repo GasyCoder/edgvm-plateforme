@@ -36,7 +36,7 @@ class ProgrammeSeance
     /** Au-delà, inutile d'essayer de tout mettre sur une seule feuille */
     private const MAX_UNE_FEUILLE = 20;
 
-    private const RELATIONS = ['anneeUniversitaire', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants'];
+    private const RELATIONS = ['anneeUniversitaire', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.doctorant.derniereInscription', 'passages.intervenants'];
 
     /**
      * @param  Collection<int, Passage>  $passages
@@ -56,7 +56,7 @@ class ProgrammeSeance
     /** Programme d'une seule personne, joint à sa convocation : son passage, rien sur ceux des autres. */
     public static function individuel(Passage $passage): self
     {
-        $passage->load(['seance.anneeUniversitaire', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante', 'intervenants']);
+        $passage->load(['seance.anneeUniversitaire', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante', 'doctorant.derniereInscription', 'intervenants']);
 
         return new self($passage->seance, collect([$passage]), personnel: $passage);
     }
@@ -173,8 +173,8 @@ class ProgrammeSeance
             }
             $lignes->push($this->ligne($this->rang($index), $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
                 'nom' => $passage->doctorant->nomComplet(),
-                'remarque' => $this->seance->pourCandidats() && $passage->cas_special ? trim('Doctorant '.$passage->doctorant->inscriptionCourante?->niveauAffiche()).', cas spécial' : '',
-                'niveau' => (string) $passage->doctorant->inscriptionCourante?->niveauAffiche(),
+                'remarque' => $this->seance->pourCandidats() && $passage->cas_special ? trim('Doctorant '.$passage->doctorant->niveauConnu()).', cas spécial' : '',
+                'niveau' => $passage->doctorant->niveauConnu(),
                 'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
                 'sujet' => (string) ($passage->sujet ?: $passage->doctorant->sujet_these),
                 'moderation' => self::abregerGrades($passage->listeIntervenants([RoleIntervenant::Moderateur])),

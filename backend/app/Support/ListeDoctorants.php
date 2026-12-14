@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  */
 class ListeDoctorants
 {
-    public const RELATIONS = ['equipeAccueil', 'inscriptionCourante'];
+    public const RELATIONS = ['equipeAccueil', 'inscriptionCourante', 'derniereInscription'];
 
     /** Ordres proposés ; « programme » garde l'ordre donné (passages d'une séance) */
     public const ORDRES = ['nom', 'equipe', 'niveau', 'programme'];
@@ -57,7 +57,7 @@ class ListeDoctorants
             'nom' => $personne->nomComplet(),
             'retardataire' => (bool) $personne->est_retardataire,
             'candidat' => $personne->estCandidat(),
-            'niveau' => (string) $personne->inscriptionCourante?->niveauAffiche(),
+            'niveau' => $personne->niveauConnu(),
             'equipe' => (string) $personne->equipeAccueil?->sigle,
             'equipe_nom' => (string) $personne->equipeAccueil?->nom,
             'theme' => trim((string) ($passages?->get($personne->id)?->sujet ?: $personne->sujet_these)),

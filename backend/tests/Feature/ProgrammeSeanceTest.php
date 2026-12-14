@@ -3,6 +3,7 @@
 use App\Enums\NiveauDoctorat;
 use App\Enums\RoleIntervenant;
 use App\Enums\StatutDoctorant;
+use App\Enums\StatutInscription;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Models\AnneeUniversitaire;
@@ -17,6 +18,7 @@ use App\Notifications\ConvocationIntervenant;
 use App\Notifications\ConvocationPassage;
 use App\Notifications\ProgrammeSeanceEnvoye;
 use App\Support\CodeQr;
+use App\Support\ListeDoctorants;
 use App\Support\ProgrammeSeance;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Events\NotificationSending;
@@ -81,6 +83,32 @@ it('gives the school the programme of a session as a PDF and as an Excel file', 
         ->toContain('08:00')->toContain('08:30')->toContain('RABE Aina')->toContain('EAD 1')
         ->toContain('Les lémuriens & la forêt sèche')->toContain('Pr RAKOTO Jean')->toContain('Modération')
         ->not->toContain('Pr ZAFY Hery')->not->toContain('Jury');
+});
+
+it('follows the academic year in progress for the sessions to come, never for the past ones', function (): void {
+    $ancienne = AnneeUniversitaire::courante();
+    $this->seance->update(['annee_universitaire_id' => $ancienne->id]);
+    $passee = Seance::factory()->create(['date' => '2026-11-20', 'annee_universitaire_id' => $ancienne->id]);
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $nouvelle = AnneeUniversitaire::factory()->rentree(2027)->create();
+
+    $this->actingAs($this->admin)->putJson(route('annees.update', $nouvelle), [
+        'libelle' => $nouvelle->libelle, 'debut' => $nouvelle->debut->toDateString(), 'fin' => $nouvelle->fin->toDateString(), 'est_courante' => true,
+    ])->assertOk();
+
+    expect($this->seance->fresh()->annee_universitaire_id)->toBe($nouvelle->id)
+        ->and($passee->fresh()->annee_universitaire_id)->toBe($ancienne->id)
+        ->and(ProgrammeSeance::complet($this->seance->fresh())->html())->toContain('2027-2028')->not->toContain('2026-2027');
+});
+
+it('keeps the last known level of a student not registered again yet, ignoring a cancelled registration', function (): void {
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $annulee = AnneeUniversitaire::factory()->rentree(2027)->create();
+    Inscription::factory()->for($passage->doctorant)->for($annulee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D3)->create(['statut' => StatutInscription::Annulee]);
+    AnneeUniversitaire::factory()->rentree(2028)->create()->definirCommeCourante();
+
+    expect(ProgrammeSeance::complet($this->seance->fresh())->lignes()->first()['niveau'])->toBe('D2')
+        ->and(ListeDoctorants::deSeance($this->seance->fresh())->lignes()->first()['niveau'])->toBe('D2');
 });
 
 it('shows only the moderators, never the jury, outside a defence', function (): void {

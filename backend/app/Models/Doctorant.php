@@ -167,6 +167,24 @@ class Doctorant extends Model
             ->whereHas('anneeUniversitaire', fn (Builder $annee) => $annee->where('est_courante', true));
     }
 
+    /**
+     * Inscription la plus récente, quelle que soit l'année (annulées exceptées).
+     *
+     * @return HasOne<Inscription, $this>
+     */
+    public function derniereInscription(): HasOne
+    {
+        return $this->hasOne(Inscription::class)
+            ->where('statut', '!=', StatutInscription::Annulee->value)
+            ->orderByDesc(AnneeUniversitaire::query()->select('debut')->whereColumn('annees_universitaires.id', 'inscriptions.annee_universitaire_id'));
+    }
+
+    /** Niveau à écrire sur un programme ou une liste : celui de l'année en cours, sinon le dernier connu (réinscription pas encore faite). */
+    public function niveauConnu(): string
+    {
+        return (string) ($this->inscriptionCourante ?? $this->derniereInscription)?->niveauAffiche();
+    }
+
     /** Code du QR imprimé sur sa carte de doctorat, créé à la première carte et gardé ensuite (l'UUID, lui, est public). */
     public function codeCarte(): string
     {
