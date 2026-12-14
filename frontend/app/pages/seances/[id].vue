@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -35,8 +35,17 @@ function ecrire(qui: 'tous' | 'doctorants' | 'intervenants', passagesChoisis: nu
   navigateTo({ path: '/messages/ecrire', query: { seance: String(seance.value!.id), qui, ...(passagesChoisis.length ? { passages: passagesChoisis.join(',') } : {}) } })
 }
 watch(passages, liste => { selection.value = selection.value.filter(id => liste.some(p => p.id === id)) })
-const toutCoche = computed<boolean | 'indeterminate'>(() => passages.value.length > 0 && passages.value.every(p => selection.value.includes(p.id)) ? true : selection.value.length ? 'indeterminate' : false)
-const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? passages.value.map(p => p.id) : [] }
+/* Recherche dans le programme : les passages cochés le restent d'une recherche à l'autre */
+const recherche = ref('')
+const enRecherche = computed(() => recherche.value.trim() !== '')
+const affiches = computed(() => enRecherche.value
+  ? passages.value.filter(p => contientMots([p.doctorant.nom_complet, p.doctorant.matricule, p.doctorant.niveau, p.doctorant.equipe, p.cas_special ? 'Cas spécial' : null, p.sujet, p.heure_debut, ...p.intervenants.map(i => i.nom_avec_titre)], recherche.value))
+  : passages.value)
+const toutCoche = computed<boolean | 'indeterminate'>(() => affiches.value.length > 0 && affiches.value.every(p => selection.value.includes(p.id)) ? true : affiches.value.some(p => selection.value.includes(p.id)) ? 'indeterminate' : false)
+const basculerTout = (coche: boolean | 'indeterminate') => {
+  const ids = affiches.value.map(p => p.id)
+  selection.value = [...selection.value.filter(id => !ids.includes(id)), ...(coche === true ? ids : [])]
+}
 const basculer = (id: number, coche: boolean | 'indeterminate') => { selection.value = coche === true ? [...selection.value, id] : selection.value.filter(s => s !== id) }
 
 const dialogueSeance = ref(false)
@@ -331,7 +340,20 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
 
         <EtatVide v-if="!passages.length" :icone="UserPlus" titre="Aucun passage" :texte="gerer ? 'Programmez des doctorants : ils se placent à la suite, à partir de l\'heure de début.' : undefined" class="border-none" />
 
-        <div v-else class="relative overflow-x-auto">
+        <div v-if="passages.length > 5 || enRecherche" class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-4 sm:px-5">
+          <div class="relative w-full sm:max-w-md">
+            <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Input v-model="recherche" type="search" placeholder="Nom, sujet, équipe ou modérateur" class="pl-9" aria-label="Rechercher dans le programme" @keydown.esc="recherche = ''" />
+          </div>
+          <p v-if="enRecherche" class="text-sm text-slate-500" role="status">{{ affiches.length }} passage{{ affiches.length > 1 ? 's' : '' }} sur {{ passages.length }}</p>
+        </div>
+
+        <p v-if="passages.length && !affiches.length" class="border-t border-gray-300 px-4 py-10 text-center text-sm text-slate-500">
+          Aucun passage ne correspond à « {{ recherche.trim() }} ».
+          <button type="button" class="font-medium text-brand-700 hover:underline" @click="recherche = ''">Effacer la recherche</button>
+        </p>
+
+        <div v-else-if="passages.length" class="relative overflow-x-auto">
           <table class="w-full border-collapse" :class="occupe ? 'opacity-60' : ''">
             <thead>
               <tr>
@@ -345,7 +367,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(passage, index) in passages" :key="passage.id" class="group transition-colors hover:bg-gray-50" :class="selection.includes(passage.id) ? 'bg-brand-50/50' : ''">
+              <tr v-for="(passage, index) in affiches" :key="passage.id" class="group transition-colors hover:bg-gray-50" :class="selection.includes(passage.id) ? 'bg-brand-50/50' : ''">
                 <td v-if="gerer" :class="td"><Checkbox :model-value="selection.includes(passage.id)" :aria-label="`Sélectionner ${passage.doctorant.nom_complet}`" @update:model-value="v => basculer(passage.id, v)" /></td>
                 <td :class="td" class="whitespace-nowrap">
                   <span class="block text-sm font-bold tabular-nums text-slate-700">{{ passage.heure_debut }}</span>
@@ -402,8 +424,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 </td>
                 <td v-if="gerer" :class="td" class="text-end">
                   <div class="flex justify-end">
-                    <Button variant="ghost" size="icon-sm" class="text-slate-400" :disabled="index === 0 || occupe" :aria-label="`Avancer ${passage.doctorant.nom_complet}`" @click="deplacer(index, -1)"><ArrowUp /></Button>
-                    <Button variant="ghost" size="icon-sm" class="text-slate-400" :disabled="index === passages.length - 1 || occupe" :aria-label="`Reculer ${passage.doctorant.nom_complet}`" @click="deplacer(index, 1)"><ArrowDown /></Button>
+                    <Button variant="ghost" size="icon-sm" class="text-slate-400" :disabled="enRecherche || index === 0 || occupe" :aria-label="`Avancer ${passage.doctorant.nom_complet}`" @click="deplacer(index, -1)"><ArrowUp /></Button>
+                    <Button variant="ghost" size="icon-sm" class="text-slate-400" :disabled="enRecherche || index === passages.length - 1 || occupe" :aria-label="`Reculer ${passage.doctorant.nom_complet}`" @click="deplacer(index, 1)"><ArrowDown /></Button>
                     <DropdownMenu>
                       <DropdownMenuTrigger as-child><Button variant="ghost" size="icon-sm" class="text-slate-400" :aria-label="`Actions pour ${passage.doctorant.nom_complet}`"><MoreHorizontal /></Button></DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
