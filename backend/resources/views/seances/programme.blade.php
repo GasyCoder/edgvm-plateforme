@@ -43,7 +43,10 @@
     .commun .libelle { width: 1%; white-space: nowrap; color: #555; }
     .commun div { font-weight: bold; }
     .feuille { page-break-before: always; }
-    .rappel { margin: 0 0 4pt; font-size: 8pt; color: #555; }
+    .rappel { width: 100%; margin: 0 0 5pt; }
+    .rappel td { vertical-align: bottom; font-size: 9pt; color: #555; }
+    .rappel .cote { width: 2.6cm; text-align: right; }
+    .rappel .cote img { width: 1.9cm; height: 1.9cm; }
     .programme .pause td { background: #f2f4f3; color: #444; font-style: italic; }
     .signature { width: 100%; margin-top: 6pt; page-break-inside: avoid; }
     .signature td { vertical-align: top; }
@@ -98,7 +101,7 @@
     @foreach (array_chunk($informations, 3, true) as $groupe)
         <tr>
             @foreach ($groupe as $libelle => $valeur)
-                <td><span>{{ $libelle }} :</span> <strong>{{ $valeur }}</strong></td>
+                <td @if ($loop->last && $loop->count < 3) colspan="{{ 4 - $loop->count }}" @endif><span>{{ $libelle }} :</span> <strong>{{ $valeur }}</strong></td>
             @endforeach
         </tr>
     @endforeach
@@ -119,7 +122,14 @@
 
 @php($colonnes = 5 + ($candidats ? 0 : 1) + ($comite_par_passage ? 1 : 0))
 @foreach ($feuilles as $lignes)
-@unless ($loop->first)<p class="rappel feuille">{{ $titre }}, {{ $informations['Date'] }} (suite)</p>@endunless
+@unless ($loop->first)
+<table class="rappel feuille">
+    <tr>
+        <td><strong>{{ $titre }}</strong> (suite)<br>{{ $informations['Date'] }}@if ($seance->lieu), {{ $seance->lieu }}@endif @if ($mention)<br>{{ $mention }}@endif</td>
+        <td class="cote"><img src="{{ $qr }}" alt="QR code"></td>
+    </tr>
+</table>
+@endunless
 <table @class(['programme', 'ample' => ! $loop->first && (! $loop->last || $lignes->count() <= 7)])>
     <thead>
         <tr>

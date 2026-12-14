@@ -29,8 +29,8 @@ class ProgrammeSeance
     /** Mises en page du PDF, de la plus aérée à la plus serrée (styles de la vue) : la première qui tient */
     private const PRESENTATIONS = ['aere', 'serre', 'dense'];
 
-    /** Passages par feuille quand le programme en demande plusieurs */
-    private const PAR_FEUILLE = 10;
+    /** Passages par feuille quand le programme en demande plusieurs ; moins si les listes de noms sont trop longues */
+    private const PAR_FEUILLE = [10, 7, 5];
 
     /** Au-delà, inutile d'essayer de tout mettre sur une seule feuille */
     private const MAX_UNE_FEUILLE = 20;
@@ -179,7 +179,7 @@ class ProgrammeSeance
             /* Inutile quand le titre, juste au-dessus, commence déjà par le type */
             'Type de séance' => $this->seance->intitule() === $this->seance->titre ? '' : $this->seance->type->libelle(),
             'Année universitaire' => (string) $this->seance->anneeUniversitaire?->libelle,
-            'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage',
+            'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage, questions et réponses incluses',
         ], fn (string $valeur) => $valeur !== '');
     }
 
@@ -189,9 +189,9 @@ class ProgrammeSeance
     }
 
     /**
-     * @param  bool  $parFeuille  dix passages par feuille, au lieu d'un tableau continu
+     * @param  ?int  $parFeuille  nombre de passages par feuille, au lieu d'un tableau continu
      */
-    public function html(string $presentation = 'aere', bool $parFeuille = false): string
+    public function html(string $presentation = 'aere', ?int $parFeuille = null): string
     {
         $lignes = $this->lignes();
         $commun = $this->comiteCommun($lignes);
@@ -205,7 +205,7 @@ class ProgrammeSeance
             'extrait' => $this->extrait,
             'informations' => $this->informations(),
             'comite' => $commun,
-            'feuilles' => $parFeuille ? self::feuilles($lignes) : [$lignes],
+            'feuilles' => $parFeuille ? self::feuilles($lignes, $parFeuille) : [$lignes],
             'candidats' => $this->seance->pourCandidats(),
             'soutenance' => $this->seance->estSoutenance(),
             'comite_par_passage' => $commun === [],
@@ -222,13 +222,15 @@ class ProgrammeSeance
 
     /**
      * Sur une seule feuille tant que c'est lisible (une quinzaine de passages avec de longs titres) ; au-delà, dix passages
-     * par feuille. Si des listes trop longues ne le permettent pas, le tableau continue simplement d'une page à l'autre.
+     * par feuille, ou moins si des listes trop longues ne le permettent pas. Chaque feuille porte le QR code en haut à droite.
      */
     public function pdf(): string
     {
-        $pdf = ($this->passages->count() <= self::MAX_UNE_FEUILLE ? $this->premiereQuiTient(1, false) : null)
-            ?? $this->premiereQuiTient((int) ceil($this->passages->count() / self::PAR_FEUILLE), true)
-            ?? $this->rendre('serre', false);
+        $pdf = $this->passages->count() <= self::MAX_UNE_FEUILLE ? $this->premiereQuiTient(1) : null;
+        foreach (self::PAR_FEUILLE as $parFeuille) {
+            $pdf ??= $this->premiereQuiTient((int) ceil($this->passages->count() / $parFeuille), $parFeuille);
+        }
+        $pdf ??= $this->rendre('serre');
 
         $dompdf = $pdf->getDomPDF();
         $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
@@ -245,7 +247,7 @@ class ProgrammeSeance
     }
 
     /** La présentation la plus aérée qui donne ce nombre de pages. */
-    private function premiereQuiTient(int $pages, bool $parFeuille): ?DocumentPdf
+    private function premiereQuiTient(int $pages, ?int $parFeuille = null): ?DocumentPdf
     {
         foreach (self::PRESENTATIONS as $presentation) {
             $pdf = $this->rendre($presentation, $parFeuille);
@@ -257,7 +259,7 @@ class ProgrammeSeance
         return null;
     }
 
-    private function rendre(string $presentation, bool $parFeuille): DocumentPdf
+    private function rendre(string $presentation, ?int $parFeuille = null): DocumentPdf
     {
         $pdf = Pdf::loadHTML($this->html($presentation, $parFeuille))
             ->setPaper('a4', 'landscape')
@@ -268,17 +270,17 @@ class ProgrammeSeance
     }
 
     /**
-     * Dix passages par feuille ; une pause qui tombe entre deux feuilles ouvre la suivante.
+     * Le même nombre de passages sur chaque feuille ; une pause qui tombe entre deux feuilles ouvre la suivante.
      *
      * @param  Collection<int, array<string, mixed>>  $lignes
      * @return array<int, Collection<int, array<string, mixed>>>
      */
-    private static function feuilles(Collection $lignes): array
+    private static function feuilles(Collection $lignes, int $parFeuille): array
     {
         $passages = 0;
 
-        return $lignes->groupBy(function (array $ligne) use (&$passages): int {
-            $feuille = intdiv($passages, self::PAR_FEUILLE);
+        return $lignes->groupBy(function (array $ligne) use (&$passages, $parFeuille): int {
+            $feuille = intdiv($passages, $parFeuille);
             $passages += $ligne['pause'] ? 0 : 1;
 
             return $feuille;

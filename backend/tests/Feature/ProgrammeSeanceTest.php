@@ -307,6 +307,25 @@ it('writes a single moderator without any dash', function (): void {
     expect(ProgrammeSeance::pour($this->seance, $this->admin)->html())->toContain('>Pr RAKOTO Jean</div>')->not->toContain('- Pr RAKOTO Jean');
 });
 
+it('says that the time of a passage includes the questions and answers', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+
+    expect(ProgrammeSeance::pour($this->seance, $this->admin)->informations()['Passages'])->toBe('1 doctorant, 30 minutes par passage, questions et réponses incluses');
+});
+
+it('puts fewer people on a sheet rather than losing the QR code when the lists are very long', function (): void {
+    $programme = programmeCharge($this->seance, 12);
+    $this->seance->passages->each(function (Passage $passage): void {
+        foreach (range(1, 6) as $i) {
+            intervenir($passage, 'RABE Hery '.$i, RoleIntervenant::Moderateur);
+        }
+    });
+    $programme = ProgrammeSeance::pour($this->seance->fresh(), $this->admin);
+
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', $programme->pdf()))->toBe(3)
+        ->and(substr_count($programme->html('serre', 5), 'alt="QR code"'))->toBe(4);
+});
+
 it('prints the QR code at the top right as well as next to the signature', function (): void {
     programmer($this->seance, 'Rabe', '08:00', '08:30');
 
@@ -317,7 +336,9 @@ it('puts ten people on each sheet, even with four moderators and long titles', f
     $programme = programmeCharge($this->seance, $nombre);
 
     expect(preg_match_all('#/Type\s*/Page\b(?!s)#', $programme->pdf()))->toBe($feuilles)
-        ->and(substr_count($programme->html('serre', true), '<thead>'))->toBe($feuilles);
+        ->and(substr_count($programme->html('serre', 10), '<thead>'))->toBe($feuilles)
+        /* Un QR code en haut de chaque feuille, et celui de la signature */
+        ->and(substr_count($programme->html('serre', 10), 'alt="QR code"'))->toBe($feuilles + 1);
 })->with([[25, 3], [44, 5]]);
 
 it('attaches the whole programme to the convocation of each student', function (): void {
