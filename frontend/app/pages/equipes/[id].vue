@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRightLeft, BookOpen, ChevronDown, ChevronRight, Contact, KeyRound, Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserPlus, Users, UsersRound } from '@lucide/vue'
+import { ArrowLeft, ArrowRightLeft, BookOpen, ChevronDown, ChevronRight, Contact, FileText, KeyRound, Mail, MoreHorizontal, Pencil, Phone, Plus, Trash2, UserPlus, UserRoundX, Users, UsersRound } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -94,20 +94,23 @@ const niveaux = computed(() => {
 
     <div v-else-if="equipe" class="grid gap-6">
       <!-- En-tête -->
-      <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="flex min-w-0 max-w-4xl items-start gap-4">
-          <AppIcone nom="equipes" class="size-12" />
+      <header class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div class="flex min-w-0 max-w-5xl items-start gap-4">
+          <AppIcone nom="equipes" class="size-12 flex-none" />
           <div class="min-w-0">
-            <p class="text-sm font-bold text-brand-700">{{ equipe.sigle }}<span v-if="equipe.domaine" class="font-normal text-slate-400">, {{ equipe.domaine }}</span></p>
-            <h1 class="mt-1 text-2xl font-bold leading-tight tracking-tight text-brand-900">{{ equipe.nom }}</h1>
+            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span class="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-bold text-brand-800">{{ equipe.sigle }}</span>
+              <span v-if="equipe.domaine" class="text-slate-500">{{ equipe.domaine }}</span>
+            </p>
+            <h1 class="mt-1.5 text-xl font-bold leading-snug tracking-tight text-slate-800 sm:text-2xl">{{ equipe.nom }}</h1>
           </div>
         </div>
-        <div v-if="estSuperAdmin" class="flex flex-wrap gap-2">
+        <div v-if="estSuperAdmin" class="flex flex-none flex-wrap gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger as-child>
               <Button variant="outline" class="bg-white"><Mail /> Envoyer un e-mail <ChevronDown class="text-slate-400" /></Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem @select="ecrire('tous')"><UsersRound /> À toute l'équipe</DropdownMenuItem>
               <DropdownMenuItem @select="ecrire('doctorants')"><Users /> Aux doctorants de l'équipe</DropdownMenuItem>
               <DropdownMenuItem @select="ecrire('membres')"><Contact /> Aux membres de l'équipe</DropdownMenuItem>
@@ -117,80 +120,95 @@ const niveaux = computed(() => {
         </div>
       </header>
 
-      <!-- Doctorants par niveau -->
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-        <NuxtLink :to="`/doctorants?equipe=${equipe.id}`" class="rounded-md border border-gray-300 bg-white p-4 transition-colors hover:border-brand-400">
-          <p class="flex items-center gap-1.5 text-sm text-slate-400"><Users class="size-4" aria-hidden="true" /> Doctorants</p>
-          <p class="mt-1 text-2xl font-bold tabular-nums text-slate-700">{{ equipe.doctorants_count ?? 0 }}</p>
-          <p class="text-xs text-slate-400">voir la liste</p>
+      <!-- Doctorants par niveau : repères séparés par des filets, un clic ouvre la liste -->
+      <nav class="carte-app grid grid-cols-3 overflow-hidden sm:grid-cols-5" aria-label="Doctorants de l'équipe">
+        <NuxtLink :to="`/doctorants?equipe=${equipe.id}`" class="col-span-3 flex items-center gap-3 border-b border-gray-200 px-4 py-3 transition-colors hover:bg-gray-50 sm:col-span-1 sm:block sm:border-e sm:border-b-0 sm:px-5">
+          <p class="flex items-center gap-1.5 text-sm text-slate-500"><Users class="size-4" aria-hidden="true" /> Doctorants</p>
+          <p class="text-2xl font-bold tabular-nums text-slate-800 max-sm:ms-auto">{{ equipe.doctorants_count ?? 0 }}</p>
+          <p class="text-xs text-brand-700 max-sm:hidden">Voir la liste</p>
+          <ChevronRight class="size-4 text-slate-300 sm:hidden" aria-hidden="true" />
         </NuxtLink>
         <NuxtLink
-          v-for="[libelle, nombre] in niveaux"
+          v-for="([libelle, nombre], i) in niveaux"
           :key="libelle"
           :to="`/doctorants?equipe=${equipe.id}&niveau=${libelle === 'Dérogation' ? 'derogation' : libelle}`"
-          class="rounded-md border border-gray-300 bg-white p-4 transition-colors hover:border-brand-400"
+          class="border-gray-200 px-4 py-3 transition-colors hover:bg-gray-50 sm:px-5"
+          :class="[i === 3 ? 'col-span-3 flex items-center justify-between border-t sm:col-span-1 sm:block sm:border-t-0' : i === 2 ? 'sm:border-e' : 'border-e', libelle === 'Dérogation' && nombre ? 'bord-gauche etat-attention' : '']"
         >
-          <span class="rounded px-1.5 py-0.5 text-xs font-bold" :class="libelle === 'Dérogation' ? 'bg-sun-100 text-sun-700' : 'bg-brand-50 text-brand-800'">{{ libelle }}</span>
-          <p class="mt-1 text-2xl font-bold tabular-nums text-slate-700">{{ nombre }}</p>
-          <p class="text-xs text-slate-400">cette année</p>
+          <span class="rounded px-1.5 py-0.5 text-xs font-bold" :class="libelle === 'Dérogation' ? 'bg-sun-100 text-sun-800' : 'bg-brand-50 text-brand-800'">{{ libelle }}</span>
+          <p class="text-2xl font-bold tabular-nums text-slate-800 sm:mt-1">{{ nombre }}</p>
+          <p class="text-xs text-slate-500 max-sm:hidden">cette année</p>
         </NuxtLink>
-      </div>
+      </nav>
 
       <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <!-- Présentation et programmes -->
         <div class="grid content-start gap-6">
-          <section class="rounded-md border border-gray-300 bg-white" aria-labelledby="titre-presentation">
-            <h2 id="titre-presentation" class="border-b border-gray-200 px-5 py-4 font-bold text-slate-700">Présentation</h2>
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-presentation">
+            <h2 id="titre-presentation" class="flex items-center gap-2 border-b border-gray-200 px-5 py-3 font-semibold text-slate-800"><FileText class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Présentation</h2>
             <p v-if="equipe.description" class="whitespace-pre-line px-5 py-4 text-sm leading-relaxed text-slate-600">{{ equipe.description }}</p>
-            <p v-else class="px-5 py-4 text-sm text-slate-400">Aucune présentation. {{ estSuperAdmin ? 'Ajoutez-la avec « Modifier ».' : '' }}</p>
+            <div v-else class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 text-sm text-slate-500">
+              Aucune présentation.
+              <Button v-if="estSuperAdmin" size="sm" variant="outline" @click="dialogueEquipe = true"><Pencil /> Rédiger</Button>
+            </div>
           </section>
 
-          <section class="rounded-md border border-gray-300 bg-white" aria-labelledby="titre-programmes">
-            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3">
-              <h2 id="titre-programmes" class="font-bold text-slate-700">Programmes doctoraux <span class="font-normal text-slate-400">({{ equipe.programmes?.length ?? 0 }})</span></h2>
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-programmes">
+            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-2.5">
+              <h2 id="titre-programmes" class="flex items-center gap-2 font-semibold text-slate-800">
+                <BookOpen class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Programmes doctoraux
+                <span class="min-w-5 rounded-full bg-gray-100 px-1.5 text-center text-xs font-medium tabular-nums text-slate-500">{{ equipe.programmes?.length ?? 0 }}</span>
+              </h2>
               <Button v-if="estSuperAdmin" size="sm" variant="outline" @click="ouvrirProgramme()"><Plus /> Ajouter</Button>
             </div>
-            <ul v-if="equipe.programmes?.length" class="divide-y divide-gray-200">
-              <li v-for="programme in equipe.programmes" :key="programme.id" class="flex items-start gap-3 px-5 py-3">
-                <BookOpen class="mt-0.5 size-5 flex-none text-brand-500" aria-hidden="true" />
+            <ol v-if="equipe.programmes?.length" class="divide-y divide-gray-200">
+              <li v-for="(programme, i) in equipe.programmes" :key="programme.id" class="flex items-start gap-3 px-5 py-3">
+                <span class="mt-px flex size-6 flex-none items-center justify-center rounded-full bg-brand-50 text-xs font-bold tabular-nums text-brand-800">{{ i + 1 }}</span>
                 <div class="min-w-0 flex-1">
                   <p class="text-sm font-semibold leading-snug text-slate-700">{{ programme.nom }}</p>
                   <p v-if="programme.description" class="mt-0.5 whitespace-pre-line text-sm text-slate-500">{{ programme.description }}</p>
                 </div>
-                <div v-if="estSuperAdmin" class="flex flex-none">
-                  <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" :aria-label="`Modifier ${programme.nom}`" @click="ouvrirProgramme(programme)"><Pencil /></Button>
-                  <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-destructive" :aria-label="`Supprimer ${programme.nom}`" @click="demanderSuppression({ type: 'programme', element: programme })"><Trash2 /></Button>
+                <div v-if="estSuperAdmin" class="-my-1 flex flex-none">
+                  <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" :aria-label="`Modifier ${programme.nom}`" title="Modifier" @click="ouvrirProgramme(programme)"><Pencil /></Button>
+                  <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-destructive" :aria-label="`Supprimer ${programme.nom}`" title="Supprimer" @click="demanderSuppression({ type: 'programme', element: programme })"><Trash2 /></Button>
                 </div>
               </li>
-            </ul>
-            <p v-else class="px-5 py-4 text-sm text-slate-400">Aucun programme doctoral.</p>
+            </ol>
+            <p v-else class="px-5 py-4 text-sm text-slate-500">Aucun programme doctoral.</p>
           </section>
         </div>
 
         <!-- Personnes de l'équipe -->
         <div class="grid content-start gap-6">
-          <section class="rounded-md border border-gray-300 bg-white" aria-labelledby="titre-personnes">
-            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3">
-              <h2 id="titre-personnes" class="font-bold text-slate-700">Responsable, encadrants et membres <span class="font-normal text-slate-400">({{ equipe.personnes?.length ?? 0 }})</span></h2>
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-personnes">
+            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-2.5">
+              <h2 id="titre-personnes" class="flex items-center gap-2 font-semibold text-slate-800">
+                <UsersRound class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Personnes de l'équipe
+                <span class="min-w-5 rounded-full bg-gray-100 px-1.5 text-center text-xs font-medium tabular-nums text-slate-500">{{ equipe.personnes?.length ?? 0 }}</span>
+              </h2>
               <Button v-if="estSuperAdmin" size="sm" variant="outline" @click="ouvrirMembre()"><UserPlus /> Ajouter</Button>
             </div>
-            <div v-if="groupes.length" class="divide-y divide-gray-200">
+            <p v-if="estSuperAdmin && !equipe.responsable && !groupes.some(g => g.cle === 'responsable')" class="bord-gauche etat-attention flex items-center gap-2 border-b border-gray-200 px-5 py-2.5 text-sm font-medium text-sun-800">
+              <UserRoundX class="size-4 flex-none" aria-hidden="true" /> Aucun responsable désigné.
+            </p>
+            <div v-if="groupes.length">
               <div v-for="groupe in groupes" :key="groupe.cle">
-                <h3 class="bg-gray-50 px-5 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">{{ groupe.titre }} ({{ groupe.personnes.length }})</h3>
+                <h3 class="bandeau-app px-5">{{ groupe.titre }} ({{ groupe.personnes.length }})</h3>
                 <ul class="divide-y divide-gray-100">
-                  <li v-for="personne in groupe.personnes" :key="personne.id" class="flex items-start gap-3 px-5 py-3">
+                  <li v-for="personne in groupe.personnes" :key="personne.id" class="flex items-start gap-3 px-5 py-3" :class="estSuperAdmin && !personne.email ? 'bord-gauche etat-attention' : ''">
                     <span class="flex size-9 flex-none items-center justify-center rounded-full text-xs font-semibold text-white" :class="couleurAvatar(personne.nom)">{{ initiales(personne.nom) }}</span>
                     <div class="min-w-0 flex-1">
-                      <p class="text-sm font-semibold text-slate-700">{{ personne.nom_avec_titre }}</p>
+                      <p class="text-sm font-semibold text-slate-800">{{ personne.nom_avec_titre }}</p>
                       <p v-if="personne.specialite || personne.etablissement" class="text-xs text-slate-500">{{ [personne.specialite, personne.etablissement].filter(Boolean).join(', ') }}</p>
                       <p v-if="personne.email || personne.telephone" class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs">
                         <a v-if="personne.email" :href="`mailto:${personne.email}`" class="inline-flex min-w-0 items-center gap-1 text-brand-700 hover:underline"><Mail class="size-3.5 flex-none" /><span class="truncate">{{ personne.email }}</span></a>
                         <a v-if="personne.telephone" :href="`tel:${personne.telephone}`" class="inline-flex items-center gap-1 text-slate-500 hover:text-brand-700"><Phone class="size-3.5" />{{ personne.telephone }}</a>
                       </p>
+                      <AjoutEmailMembre v-if="estSuperAdmin && !personne.email" :membre="personne" class="mt-1" @enregistre="refresh()" />
                     </div>
                     <DropdownMenu v-if="estSuperAdmin">
                       <DropdownMenuTrigger as-child>
-                        <Button variant="ghost" size="icon-sm" class="flex-none text-slate-400" :aria-label="`Actions pour ${personne.nom}`"><MoreHorizontal /></Button>
+                        <Button variant="ghost" size="icon-sm" class="-my-1 flex-none text-slate-400" :aria-label="`Actions pour ${personne.nom}`"><MoreHorizontal /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="ouvrirMembre(personne)"><Pencil /> Modifier</DropdownMenuItem>
@@ -204,22 +222,25 @@ const niveaux = computed(() => {
                 </ul>
               </div>
             </div>
-            <p v-else class="px-5 py-4 text-sm text-slate-400">Personne n'est encore inscrit dans cette équipe.</p>
+            <p v-else class="px-5 py-4 text-sm text-slate-500">Personne n'est encore inscrit dans cette équipe.</p>
           </section>
 
-          <section class="rounded-md border border-gray-300 bg-white" aria-labelledby="titre-comptes">
-            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-3">
-              <h2 id="titre-comptes" class="flex items-center gap-2 font-bold text-slate-700"><KeyRound class="size-4 text-slate-400" aria-hidden="true" /> Accès à la plateforme</h2>
+          <section class="carte-app overflow-hidden" aria-labelledby="titre-comptes">
+            <div class="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-2.5">
+              <h2 id="titre-comptes" class="flex items-center gap-2 font-semibold text-slate-800"><KeyRound class="size-[1.15rem] text-brand-600" aria-hidden="true" /> Accès à la plateforme</h2>
               <NuxtLink v-if="estSuperAdmin" to="/utilisateurs" class="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline">Utilisateurs <ChevronRight class="size-4" /></NuxtLink>
             </div>
-            <p class="px-5 pt-3 text-xs text-slate-400">Comptes qui voient les doctorants de l'équipe. Ils se gèrent dans Utilisateurs.</p>
-            <ul v-if="equipe.comptes?.length" class="grid gap-2 px-5 py-3">
-              <li v-for="compte in equipe.comptes" :key="compte.id" class="flex items-center justify-between gap-3 text-sm">
-                <span class="min-w-0 truncate font-medium text-slate-600">{{ compte.name }} <span class="font-normal text-slate-400">{{ compte.email }}</span></span>
-                <span class="flex-none text-xs" :class="compte.actif ? 'text-leaf-600' : 'text-slate-400'">{{ compte.actif ? 'Actif' : 'Désactivé' }}</span>
+            <p class="px-5 pt-3 text-xs text-slate-500">Comptes qui voient les doctorants de l'équipe. Ils se gèrent dans Utilisateurs.</p>
+            <ul v-if="equipe.comptes?.length" class="divide-y divide-gray-100 px-5 py-1">
+              <li v-for="compte in equipe.comptes" :key="compte.id" class="flex items-center justify-between gap-3 py-2 text-sm">
+                <span class="min-w-0">
+                  <span class="block truncate font-medium text-slate-700">{{ compte.name }}</span>
+                  <span class="block truncate text-xs text-slate-500">{{ compte.email }}</span>
+                </span>
+                <span class="flex-none rounded px-1.5 py-0.5 text-xs font-medium" :class="compte.actif ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ compte.actif ? 'Actif' : 'Désactivé' }}</span>
               </li>
             </ul>
-            <p v-else class="px-5 py-3 text-sm text-slate-400">Aucun compte rattaché.</p>
+            <p v-else class="px-5 py-3 text-sm text-slate-500">Aucun compte rattaché.</p>
           </section>
         </div>
       </div>
