@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\PhotoUtilisateurController;
 use App\Http\Controllers\Api\PieceJointeController;
 use App\Http\Controllers\Api\ProcesVerbalController;
 use App\Http\Controllers\Api\ProgrammeDoctoralController;
+use App\Http\Controllers\Api\ProgrammeSeanceController;
 use App\Http\Controllers\Api\ReglagesActesController;
 use App\Http\Controllers\Api\ReglagesApplicationController;
 use App\Http\Controllers\Api\ReglagesMatriculeController;
@@ -164,6 +165,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/seances/{seance}/disponibilites', [SeanceController::class, 'disponibilites'])->name('seances.disponibilites');
     Route::post('/seances/{seance}/intervenants', [SeanceController::class, 'affecter'])->name('seances.affecter');
     Route::post('/seances/{seance}/convoquer', [SeanceController::class, 'convoquer'])->name('seances.convoquer');
+    Route::post('/seances/{seance}/envoyer-programme', [ProgrammeSeanceController::class, 'envoyer'])->middleware('throttle:envoi-programme')->name('seances.envoyer-programme');
     Route::get('/soutenances/avis', [AvisSoutenanceController::class, 'index'])->name('soutenances.avis');
     Route::post('/seances/{seance}/annoncer', [SoutenanceController::class, 'annoncer'])->name('seances.annoncer');
     Route::post('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'deposerPv'])->name('passages.pv-soutenance.deposer');

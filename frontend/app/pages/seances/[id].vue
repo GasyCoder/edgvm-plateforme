@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import type { ModeConvocation } from '@/components/DialogueConvocations.vue'
 import type { IntervenantPassage, PassageSeance, RoleIntervenant, Seance } from '~/types'
 
 /*
@@ -108,21 +109,28 @@ async function enregistrerPassage() {
   }
 }
 
-/* Convocations */
-const confirmationConvocation = ref(false)
-const jamaisConvoques = computed(() => passages.value.filter(p => p.convocation === 'jamais').length)
-const modifies = computed(() => passages.value.filter(p => p.convocation === 'modifiee').length)
-const aEnvoyer = computed(() => jamaisConvoques.value + modifies.value)
-const modeEnvoi = ref<'intelligent' | 'tous'>('intelligent')
-watch(confirmationConvocation, (ouvert) => { if (ouvert) modeEnvoi.value = aEnvoyer.value ? 'intelligent' : 'tous' })
+/* Convocations : toute la séance, les passages cochés ou un seul ; tout passe par la même fenêtre */
+const dialogueConvocations = ref(false)
+const passagesConvoques = ref<number[]>([])
+function ouvrirConvocations(ids: number[] = []) {
+  passagesConvoques.value = ids
+  dialogueConvocations.value = true
+}
+const aEnvoyer = computed(() => passages.value.filter(p => p.convocation !== 'a_jour').length)
 const sansModerateur = computed(() => seance.value?.est_soutenance ? 0 : passages.value.filter(p => !p.intervenants.some(i => i.role === 'moderateur')).length)
 const sansPresident = computed(() => seance.value?.est_soutenance ? passages.value.filter(p => !p.intervenants.some(i => i.role === 'president')).length : 0)
-/* Envoi : intelligent (jamais convoqués et modifiés), à tous, ou à certains passages (un par un, sélection) */
-async function convoquer(mode: 'intelligent' | 'tous' | 'passages', ids: number[] = []) {
-  confirmationConvocation.value = false
-  const reponse = await appeler(`/api/seances/${seance.value!.id}/convoquer`, { method: 'POST', body: { mode, passages: ids } }) as { sans_email?: string[] } | null
+async function convoquer(mode: ModeConvocation, ids: number[], intervenants: boolean) {
+  const reponse = await appeler(`/api/seances/${seance.value!.id}/convoquer`, { method: 'POST', body: { mode, passages: ids, intervenants } }) as { sans_email?: string[] } | null
   if (reponse && mode === 'passages') selection.value = []
-  if (reponse?.sans_email?.length) toast.warning(`Sans e-mail, non convoqués : ${reponse.sans_email.join(', ')}.`)
+  if (reponse?.sans_email?.length) toast.warning(`Sans e-mail, non prévenus : ${reponse.sans_email.join(', ')}.`)
+}
+
+/* Programme envoyé à une adresse saisie, ou à un doctorant depuis son passage */
+const dialogueProgramme = ref(false)
+const passageProgramme = ref<PassageSeance | null>(null)
+function envoyerProgramme(passage: PassageSeance | null = null) {
+  passageProgramme.value = passage
+  dialogueProgramme.value = true
 }
 
 /* Annuler ou supprimer la séance */
@@ -254,6 +262,10 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <DropdownMenuContent align="start">
               <DropdownMenuItem @select="telechargerProgramme('pdf')"><AppFichier nom="programme.pdf" class="!h-7 !w-6" /> PDF, à imprimer ou afficher</DropdownMenuItem>
               <DropdownMenuItem @select="telechargerProgramme('xlsx')"><AppFichier nom="programme.xlsx" class="!h-7 !w-6" /> Excel, modifiable</DropdownMenuItem>
+              <template v-if="gerer">
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @select="envoyerProgramme()"><Mail /> Envoyer par e-mail</DropdownMenuItem>
+              </template>
             </DropdownMenuContent>
           </DropdownMenu>
           <template v-if="gerer">
@@ -273,7 +285,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <DropdownMenuItem @select="ecrire('intervenants')"><Contact /> {{ seance.est_soutenance ? 'Au jury' : 'Aux modérateurs' }}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button :disabled="!passages.length || occupe" @click="confirmationConvocation = true">
+            <Button :disabled="!passages.length || occupe" @click="ouvrirConvocations()">
               <Send /> Envoyer les convocations
               <span v-if="aEnvoyer" class="rounded-full bg-white/20 px-1.5 text-xs font-bold tabular-nums">{{ aEnvoyer }}</span>
             </Button>
@@ -300,7 +312,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <template v-if="selection.length && gerer">
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
             <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</Button>
-            <Button size="sm" variant="outline" :disabled="occupe" @click="convoquer('passages', selection)"><Send /> Convoquer la sélection</Button>
+            <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirConvocations([...selection])"><Send /> Convoquer la sélection</Button>
             <Button v-if="fichesImprimables" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" size="sm" variant="outline" @click="ouvrirAvis(selection)"><FileText /> Avis de soutenance</Button>
             <Button size="sm" variant="outline" @click="ecrire('tous', selection)"><Mail /> E-mail à la sélection</Button>
@@ -397,7 +409,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="seance.fiches_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="ecrire('tous', [passage.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
-                        <DropdownMenuItem @select="convoquer('passages', [passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
+                        <DropdownMenuItem @select="ouvrirConvocations([passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
+                        <DropdownMenuItem @select="envoyerProgramme(passage)"><FileText /> Envoyer le programme</DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem class="text-destructive" @select="retirerPassage(passage)"><Trash2 /> Retirer de la séance</DropdownMenuItem>
                       </DropdownMenuContent>
@@ -469,46 +482,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         </AlertDialogContent>
       </AlertDialog>
 
-      <!-- Convocations -->
-      <AlertDialog v-model:open="confirmationConvocation">
-        <AlertDialogContent class="sm:max-w-lg">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Envoyer les convocations</AlertDialogTitle>
-            <AlertDialogDescription>
-              Chaque doctorant reçoit son horaire ; chaque {{ seance.est_soutenance ? 'membre du jury' : 'modérateur et membre du jury' }}, la liste complète de ses passages. Par e-mail, et dans la plateforme s'il y a un compte.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <fieldset class="grid gap-2">
-            <legend class="sr-only">À qui envoyer</legend>
-            <label class="flex cursor-pointer gap-3 rounded-md border p-3 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500" :class="[modeEnvoi === 'intelligent' ? 'border-brand-500 bg-brand-50' : 'border-gray-300', !aEnvoyer ? 'cursor-not-allowed opacity-60' : '']">
-              <input v-model="modeEnvoi" type="radio" value="intelligent" class="mt-1 accent-brand-700" :disabled="!aEnvoyer">
-              <span>
-                <span class="block font-semibold text-slate-700">Seulement ce qui reste à envoyer <span class="font-normal text-slate-400">(conseillé)</span></span>
-                <span class="text-slate-500">
-                  <template v-if="aEnvoyer">{{ [jamaisConvoques ? `${jamaisConvoques} jamais convoqué(s)` : '', modifies ? `${modifies} modifié(s) depuis l'envoi` : ''].filter(Boolean).join(', ') }}. Les autres ne reçoivent rien en double.</template>
-                  <template v-else>Tout le monde a déjà une convocation à jour.</template>
-                </span>
-              </span>
-            </label>
-            <label class="flex cursor-pointer gap-3 rounded-md border p-3 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500" :class="modeEnvoi === 'tous' ? 'border-brand-500 bg-brand-50' : 'border-gray-300'">
-              <input v-model="modeEnvoi" type="radio" value="tous" class="mt-1 accent-brand-700">
-              <span>
-                <span class="block font-semibold text-slate-700">Tout le monde ({{ passages.length }} passage{{ passages.length > 1 ? 's' : '' }})</span>
-                <span class="text-slate-500">Pour un rappel la veille, par exemple.</span>
-              </span>
-            </label>
-          </fieldset>
-          <p v-if="sansModerateur" class="text-sm text-sun-700">Attention : {{ sansModerateur }} passage(s) sans modérateur.</p>
-          <p class="text-xs text-slate-400">Pour un seul doctorant ou une sélection : utilisez le menu du passage ou cochez les passages.</p>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Annuler</AlertDialogCancel>
-            <Button :disabled="occupe || (modeEnvoi === 'intelligent' && !aEnvoyer)" @click="convoquer(modeEnvoi)">
-              <Loader2 v-if="occupe" class="animate-spin" /><Send v-else />
-              Envoyer {{ modeEnvoi === 'intelligent' ? `(${aEnvoyer})` : `à tous (${passages.length})` }}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DialogueConvocations v-if="gerer" v-model:open="dialogueConvocations" :seance="seance" :choisis="passagesConvoques" :occupe="occupe" @envoyer="convoquer" />
+      <DialogueEnvoyerProgramme v-if="gerer" v-model:open="dialogueProgramme" :seance="seance" :passage="passageProgramme" />
 
       <DialogueFinSeance v-if="gerer" v-model:open="confirmationFin" :seance="seance" @annulee="mettreAJour" @supprimee="quitterSupprimee" />
     </div>

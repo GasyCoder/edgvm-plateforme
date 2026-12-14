@@ -251,7 +251,7 @@ it('sends the convocations to students and to moderators and jury, by e-mail and
     $sansEmail = MembreEquipe::factory()->for($this->equipe)->create(['email' => null, 'nom' => 'SANS Courriel', 'titre' => 'Dr']);
     $passage->intervenants()->attach([$avecCompte->id => ['role' => 'moderateur'], $sansCompte->id => ['role' => 'jury'], $sansEmail->id => ['role' => 'jury']]);
 
-    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance))
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['intervenants' => true])
         ->assertOk()->assertJsonPath('sans_email', ['Dr SANS Courriel'])->assertJsonPath('data.statut', 'publiee');
 
     Notification::assertSentTo($doctorant->user, ConvocationPassage::class, function (ConvocationPassage $n) use ($doctorant): bool {
@@ -270,6 +270,26 @@ it('sends the convocations to students and to moderators and jury, by e-mail and
     $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['nouveaux' => true])->assertUnprocessable();
     $this->actingAs($this->admin)->deleteJson(route('seances.destroy', $seance))->assertStatus(409);
     $this->actingAs($this->admin)->postJson(route('seances.annuler', $seance))->assertOk()->assertJsonPath('data.statut', 'annulee');
+});
+
+it('convenes the students alone by default, whether the moderators have an e-mail or not', function (): void {
+    Notification::fake();
+    $seance = seanceLe();
+    $doctorant = doctorantSeance($this->equipe, 'Rabe');
+    $passage = Passage::factory()->for($seance)->for($doctorant)->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $passage->intervenants()->attach([
+        MembreEquipe::factory()->create(['email' => null])->id => ['role' => 'moderateur'],
+        MembreEquipe::factory()->create(['email' => 'moderateur@exemple.mg'])->id => ['role' => 'moderateur'],
+    ]);
+
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance))->assertOk()
+        ->assertJsonPath('message', 'Convocation envoyée à 1 doctorant(s), avec le programme en pièce jointe.')
+        ->assertJsonPath('sans_email', [])
+        ->assertJsonPath('data.passages.0.convocation', 'a_jour');
+
+    Notification::assertSentTo($doctorant->user, ConvocationPassage::class);
+    Notification::assertSentOnDemandTimes(ConvocationIntervenant::class, 0);
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['mode' => 'tous', 'intervenants' => 'peut-être'])->assertJsonValidationErrors('intervenants');
 });
 
 it('shows a student only their own passage, and a team member those of their students', function (): void {
@@ -312,7 +332,7 @@ it('sends only what is needed: never sent, or changed since, and also one passag
         $passage->intervenants()->attach($moderateur->id, ['role' => 'moderateur']);
     }
 
-    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['mode' => 'passages', 'passages' => [$a->id]])
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['mode' => 'passages', 'passages' => [$a->id], 'intervenants' => true])
         ->assertOk()->assertJsonPath('envoyes', 1)
         ->assertJsonPath('data.passages.0.convocation', 'a_jour')->assertJsonPath('data.passages.1.convocation', 'jamais');
     Notification::assertSentTo($a->doctorant->user, ConvocationPassage::class);

@@ -103,6 +103,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('documents', fn (Request $request): Limit => Limit::perMinute(90)->by($request->user()?->id ?: $request->ip()));
         // Envoi d'un reçu de versement (fichier jusqu'à 10 Mo) : large pour un doctorant, fermé à un envoi en boucle
         RateLimiter::for('versements', fn (Request $request): Limit => Limit::perHour(30)->by($request->user()?->id ?: $request->ip()));
+        // Programme d'une séance envoyé à une adresse saisie : toute une séance à la suite, jamais un envoi en boucle
+        RateLimiter::for('envoi-programme', fn (Request $request): Limit => Limit::perHour(150)->by($request->user()?->id ?: $request->ip()));
         RateLimiter::for('mot-de-passe-actuel', fn (Request $request): Limit => Limit::perMinute(6)->by($request->user()?->id ?: $request->ip()));
     }
 }

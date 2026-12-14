@@ -13,8 +13,14 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
+use App\Notifications\ConvocationPassage;
+use App\Notifications\ProgrammeSeanceEnvoye;
 use App\Support\CodeQr;
 use App\Support\ProgrammeSeance;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
     $this->travelTo('2026-12-01 09:00');
@@ -313,3 +319,108 @@ it('puts ten people on each sheet, even with four moderators and long titles', f
     expect(preg_match_all('#/Type\s*/Page\b(?!s)#', $programme->pdf()))->toBe($feuilles)
         ->and(substr_count($programme->html('serre', true), '<thead>'))->toBe($feuilles);
 })->with([[25, 3], [44, 5]]);
+
+it('attaches the whole programme to the convocation of each student', function (): void {
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+    programmer($this->seance, 'Zafy', '08:30', '09:00', EquipeAccueil::factory()->create());
+
+    $courriel = (new ConvocationPassage($passage->fresh()))->toMail($passage->doctorant->user);
+
+    expect($courriel->rawAttachments)->toHaveCount(1)
+        ->and($courriel->rawAttachments[0]['name'])->toBe('programme-seminaire-doctoral-de-decembre-2026-12-10.pdf')
+        ->and($courriel->rawAttachments[0]['data'])->toStartWith('%PDF')
+        ->and((string) $courriel->render())->toContain('Le programme de la séance est joint')
+        ->and(ProgrammeSeance::complet($this->seance->fresh())->passages)->toHaveCount(2)
+        ->and(ProgrammeSeance::complet($this->seance->fresh())->estExtrait())->toBeFalse();
+});
+
+it('draws the attached programme once for everybody, and again as soon as it changes', function (): void {
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+
+    $premier = ProgrammeSeance::complet($this->seance->fresh())->pdfEnMemoire();
+    $this->travel(5)->minutes();
+    expect(ProgrammeSeance::complet($this->seance->fresh())->pdfEnMemoire())->toBe($premier);
+
+    $passage->update(['sujet' => 'Nouveau sujet']);
+    expect(ProgrammeSeance::complet($this->seance->fresh())->pdfEnMemoire())->not->toBe($premier);
+});
+
+it('never convenes with a programme still marked as provisional', function (): void {
+    $this->seance->update(['statut' => StatutSeance::Brouillon]);
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $mentions = [];
+    Event::listen(NotificationSending::class, function (NotificationSending $envoi) use (&$mentions): void {
+        $mentions[$envoi->channel] = ProgrammeSeance::complet($this->seance->fresh())->mention();
+    });
+
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $this->seance))->assertOk();
+
+    expect($mentions)->toBe(['database' => null, 'mail' => null]);
+});
+
+it('sends the programme to an address typed by the school', function (): void {
+    Notification::fake();
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+
+    $this->actingAs($this->admin)->postJson(route('seances.envoyer-programme', $this->seance), ['email' => ' Pr.Rakoto@Exemple.mg '])
+        ->assertOk()->assertJsonPath('message', 'Programme envoyé à pr.rakoto@exemple.mg.');
+
+    Notification::assertSentOnDemand(ProgrammeSeanceEnvoye::class, function (ProgrammeSeanceEnvoye $n, array $canaux, AnonymousNotifiable $dest): bool {
+        $courriel = $n->toMail($dest);
+        $html = (string) $courriel->render();
+
+        return $dest->routes['mail'] === 'pr.rakoto@exemple.mg' && $canaux === ['mail']
+            && $courriel->rawAttachments[0]['name'] === 'programme-seminaire-doctoral-de-decembre-2026-12-10.pdf'
+            && str_contains($html, 'Amphi A') && str_contains($html, 'Jeudi 10 décembre 2026') && ! str_contains($html, 'Votre passage');
+    });
+    expect($this->seance->passages()->whereNotNull('convoque_le')->count())->toBe(0);
+});
+
+it('recalls the time of the student when the programme is sent from their passage', function (): void {
+    Notification::fake();
+    programmer($this->seance, 'Soa', '08:00', '08:30');
+    $passage = programmer($this->seance, 'Rabe', '08:30', '09:00');
+
+    $this->actingAs($this->admin)->postJson(route('seances.envoyer-programme', $this->seance), ['email' => 'rabe@exemple.mg', 'passage' => $passage->id])->assertOk();
+
+    Notification::assertSentOnDemand(ProgrammeSeanceEnvoye::class, function (ProgrammeSeanceEnvoye $n, array $canaux, AnonymousNotifiable $dest): bool {
+        $html = (string) $n->toMail($dest)->render();
+
+        return str_contains($html, 'RABE Aina') && str_contains($html, 'Votre passage') && str_contains($html, '08:30 à 09:00');
+    });
+});
+
+it('refuses a wrong address, a passage of another session, an empty or a cancelled session', function (): void {
+    Notification::fake();
+    $adresse = route('seances.envoyer-programme', $this->seance);
+    $this->actingAs($this->admin)->postJson($adresse, ['email' => 'rabe@exemple.mg'])->assertUnprocessable()->assertJsonPath('message', 'Aucun passage au programme.');
+
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $ailleurs = programmer(Seance::factory()->create(), 'Soa', '08:00', '08:30');
+    foreach (['', 'rabe', ['a@exemple.mg'], 'a@exemple.mg, b@exemple.mg'] as $email) {
+        $this->postJson($adresse, ['email' => $email])->assertJsonValidationErrors('email');
+    }
+    $this->postJson($adresse, ['email' => 'rabe@exemple.mg', 'passage' => $ailleurs->id])->assertJsonValidationErrors('passage');
+
+    $this->seance->update(['statut' => StatutSeance::Annulee]);
+    $this->postJson($adresse, ['email' => 'rabe@exemple.mg'])->assertStatus(409);
+    Notification::assertNothingSent();
+});
+
+it('lets nobody but the school send the programme', function (): void {
+    Notification::fake();
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $adresse = route('seances.envoyer-programme', $this->seance);
+
+    $this->postJson($adresse, ['email' => 'rabe@exemple.mg'])->assertUnauthorized();
+    $this->actingAs($passage->doctorant->user)->postJson($adresse, ['email' => 'rabe@exemple.mg'])->assertForbidden();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson($adresse, ['email' => 'rabe@exemple.mg'])->assertForbidden();
+    Notification::assertNothingSent();
+});
+
+it('gives the address of a student to the school only', function (): void {
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+
+    $this->actingAs($this->admin)->getJson(route('seances.show', $this->seance))->assertJsonPath('data.passages.0.doctorant.email', $passage->doctorant->user->email);
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->getJson(route('seances.show', $this->seance))->assertOk()->assertJsonPath('data.passages.0.doctorant.email', null);
+});

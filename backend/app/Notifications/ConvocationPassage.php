@@ -8,15 +8,31 @@ use App\Models\Passage;
 use App\Models\User;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
+use App\Support\ProgrammeSeance;
 use App\Support\TableauCourriel;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\HtmlString;
 
-/** Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury). */
+/**
+ * Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury), avec le programme de la séance en PDF.
+ * Un candidat reçoit seulement son passage : le programme nommerait les autres candidats.
+ */
 class ConvocationPassage extends NotificationPlateforme
 {
     protected bool $parEmail = true;
 
     public function __construct(public Passage $passage) {}
+
+    public function toMail(User $notifiable): MailMessage
+    {
+        $courriel = parent::toMail($notifiable);
+        if ($this->passage->seance->pourCandidats()) {
+            return $courriel;
+        }
+        $programme = ProgrammeSeance::complet($this->passage->seance);
+
+        return $courriel->attachData($programme->pdfEnMemoire(), $programme->nomFichier('pdf'), ['mime' => 'application/pdf']);
+    }
 
     protected function cleSms(): string
     {
@@ -89,7 +105,8 @@ class ConvocationPassage extends NotificationPlateforme
 
     protected function suiteCourriel(): string
     {
-        return 'En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.';
+        return ($this->passage->seance->pourCandidats() ? '' : 'Le programme de la séance est joint à cet e-mail, en PDF. ')
+            .'En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.';
     }
 
     /** Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle. */

@@ -456,7 +456,7 @@ export interface PassageSeance {
   /** Soutenance : résultat du jury */
   mention: MentionSoutenance | null
   mention_libelle: string | null
-  doctorant: { id: string, nom_complet: string, matricule: string | null, livre_final_depose_le: string | null, photo_url: string | null, niveau: string | null, est_derogation: boolean, equipe: string | null, statut: Doctorant['statut'], admis_le: string | null }
+  doctorant: { id: string, nom_complet: string, /** Administration seulement ; null si le compte est désactivé */ email: string | null, matricule: string | null, livre_final_depose_le: string | null, photo_url: string | null, niveau: string | null, est_derogation: boolean, equipe: string | null, statut: Doctorant['statut'], admis_le: string | null }
   intervenants: IntervenantPassage[]
   /** Séminaire, état d'avancement : résumé du PV d'évaluation saisi */
   proces_verbal?: { id: number, avis_comite: AvisEvaluation, avis_comite_libelle: string, a_fiche_signee: boolean }

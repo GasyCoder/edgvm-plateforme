@@ -58,6 +58,8 @@ class PassageResource extends JsonResource
             'doctorant' => [
                 'id' => $this->doctorant->uuid,
                 'nom_complet' => $this->doctorant->nomComplet(),
+                /* Adresse qui reçoit ses e-mails ; rien si son compte est désactivé */
+                'email' => $admin && $this->doctorant->user?->recoitCourriels() ? $this->doctorant->user->email : null,
                 'matricule' => $admin || $sien || $request->user()->estMembreEad() ? $this->doctorant->matricule : null,
                 'livre_final_depose_le' => $admin ? $this->doctorant->livre_final_depose_le?->toDateString() : null,
                 'photo_url' => $this->doctorant->photo_chemin ? '/telechargements/doctorants/'.$this->doctorant->uuid.'/photo?v='.substr(md5($this->doctorant->photo_chemin), 0, 8) : null,

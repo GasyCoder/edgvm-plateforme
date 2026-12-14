@@ -347,13 +347,13 @@ it('e-mails the convocation to a candidate, without the platform button, and to 
     $compteInactif = User::factory()->membreEad($this->equipe)->inactif()->create(['email' => 'rabe.hery@exemple.mg']);
     Passage::query()->where('doctorant_id', $candidat->id)->sole()->intervenants()->attach($jury->id, ['role' => 'jury']);
 
-    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance))->assertOk()
+    $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['intervenants' => true])->assertOk()
         ->assertJsonPath('message', 'Convocation envoyée à 1 candidat(s) et 1 modérateur(s) ou membre(s) du jury.');
 
     Notification::assertSentTo($candidat->user, ConvocationPassage::class, function (ConvocationPassage $n, array $canaux) use ($candidat): bool {
         $courriel = $n->toMail($candidat->user);
 
-        return in_array('mail', $canaux, true) && $courriel->actionUrl === null;
+        return in_array('mail', $canaux, true) && $courriel->actionUrl === null && $courriel->rawAttachments === [];
     });
     Notification::assertSentTo($compteInactif, ConvocationIntervenant::class, fn ($n, array $canaux): bool => in_array('mail', $canaux, true));
 });

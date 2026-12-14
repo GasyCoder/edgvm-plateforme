@@ -11,6 +11,7 @@ use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DocumentPdf;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -34,14 +35,24 @@ class ProgrammeSeance
     /** Au-delà, inutile d'essayer de tout mettre sur une seule feuille */
     private const MAX_UNE_FEUILLE = 20;
 
+    private const RELATIONS = ['anneeUniversitaire', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants'];
+
     /**
      * @param  Collection<int, Passage>  $passages
      */
     private function __construct(private readonly Seance $seance, public readonly Collection $passages, private readonly bool $extrait) {}
 
+    /** Programme entier, joint aux e-mails : celui que l'École affiche. */
+    public static function complet(Seance $seance): self
+    {
+        $seance->load(self::RELATIONS);
+
+        return new self($seance, $seance->passages->toBase(), false);
+    }
+
     public static function pour(Seance $seance, User $user): self
     {
-        $seance->load(['anneeUniversitaire', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants']);
+        $seance->load(self::RELATIONS);
         $visibles = $seance->passagesVisiblesPour($user);
 
         return new self($seance, $visibles, $visibles->count() < $seance->passages->count());
@@ -223,6 +234,14 @@ class ProgrammeSeance
         $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
 
         return $pdf->output();
+    }
+
+    /**
+     * Le même PDF pour tous les e-mails d'un envoi : dessiné une fois, puis relu tant que rien n'a changé sur la fiche.
+     */
+    public function pdfEnMemoire(): string
+    {
+        return (string) base64_decode(Cache::remember('programme-seance:'.hash('sha256', $this->html()), now()->addDay(), fn (): string => base64_encode($this->pdf())));
     }
 
     /** La présentation la plus aérée qui donne ce nombre de pages. */

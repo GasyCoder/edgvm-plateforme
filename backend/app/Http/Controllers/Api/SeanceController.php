@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
+use App\Jobs\EnvoyerDiffusion;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
@@ -37,7 +38,7 @@ use RuntimeException;
  */
 class SeanceController extends Controller
 {
-    public const RELATIONS = ['passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil', 'passages.procesVerbal'];
+    public const RELATIONS = ['passages.doctorant.user', 'passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil', 'passages.procesVerbal'];
 
     /** Ce qui reste à faire sur une séance à venir. */
     private const ETATS = ['sans_passage', 'a_convoquer'];
@@ -420,8 +421,9 @@ class SeanceController extends Controller
      *  - « intelligent » (par défaut) : passages jamais convoqués, ou modifiés depuis l'envoi (horaire, lieu, sujet, modérateurs, jury) ;
      *  - « tous » : tous les passages ;
      *  - « passages » : seulement ceux de la liste (un par un ou une sélection).
-     * Chaque doctorant concerné reçoit sa convocation (cloche et e-mail). Chaque modérateur ou jury des passages concernés
-     * reçoit la liste complète de ses passages dans la séance (e-mail, et cloche s'il a un compte avec la même adresse).
+     * Chaque doctorant concerné reçoit sa convocation (cloche et e-mail, avec le programme en PDF). Les modérateurs et le jury
+     * ne sont prévenus que sur demande (`intervenants`) : chacun reçoit alors la liste complète de ses passages dans la séance
+     * (e-mail, et cloche s'il a un compte avec la même adresse) ; ceux qui n'ont pas d'e-mail ne bloquent rien.
      */
     public function convoquer(Request $request, Seance $seance): JsonResponse
     {
@@ -431,7 +433,8 @@ class SeanceController extends Controller
             'mode' => ['nullable', Rule::in(['intelligent', 'tous', 'passages'])],
             'passages' => ['required_if:mode,passages', 'array'],
             'passages.*' => ['integer'],
-        ]);
+            'intervenants' => ['sometimes', 'boolean'],
+        ], ['intervenants.boolean' => 'Dites par oui ou par non si les modérateurs sont prévenus.']);
         $mode = $donnees['mode'] ?? 'intelligent';
 
         $seance->load(['passages.doctorant.user', 'passages.doctorant.inscriptionCourante', 'passages.intervenants']);
@@ -446,13 +449,17 @@ class SeanceController extends Controller
             return response()->json(['message' => $mode === 'intelligent' ? 'Tout le monde a déjà reçu une convocation à jour.' : 'Aucun passage à convoquer.'], 422);
         }
 
+        /* Publiée d'abord : un e-mail peut partir aussitôt, et son programme ne doit plus porter « provisoire » */
+        $seance->update(['statut' => StatutSeance::Publiee]);
+        $rang = 0;
         foreach ($passages as $passage) {
-            $passage->doctorant->user?->notify(new ConvocationPassage($passage));
+            $passage->doctorant->user?->notify((new ConvocationPassage($passage))->delay(['mail' => $rang++ * EnvoyerDiffusion::INTERVALLE_SECONDES]));
         }
 
         $sansEmail = [];
         $intervenants = 0;
-        $passages->flatMap(fn (Passage $p) => $p->intervenants)->unique('id')->each(function (MembreEquipe $membre) use ($seance, &$sansEmail, &$intervenants): void {
+        $aPrevenir = $request->boolean('intervenants') ? $passages->flatMap(fn (Passage $p) => $p->intervenants)->unique('id') : collect();
+        $aPrevenir->each(function (MembreEquipe $membre) use ($seance, &$sansEmail, &$intervenants, &$rang): void {
             if (blank($membre->email)) {
                 $sansEmail[] = $membre->nomAvecTitre();
 
@@ -460,7 +467,7 @@ class SeanceController extends Controller
             }
 
             $siens = $seance->passages->filter(fn (Passage $p) => $p->intervenants->contains('id', $membre->id))->values();
-            $notification = new ConvocationIntervenant($seance, $membre, $siens);
+            $notification = (new ConvocationIntervenant($seance, $membre, $siens))->delay(['mail' => $rang++ * EnvoyerDiffusion::INTERVALLE_SECONDES]);
             ($compte = User::query()->where('email', $membre->email)->first())
                 ? $compte->notify($notification)
                 : Notification::route('mail', $membre->email)->notify($notification);
@@ -470,11 +477,12 @@ class SeanceController extends Controller
         foreach ($passages as $passage) {
             $passage->forceFill(['convoque_le' => now(), 'convocation_empreinte' => $passage->empreinteConvocation()])->save();
         }
-        $seance->update(['statut' => StatutSeance::Publiee, 'convocations_envoyees_le' => now()]);
+        $seance->update(['convocations_envoyees_le' => now()]);
 
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? 'candidat(s)' : 'doctorant(s)')." et {$intervenants} modérateur(s) ou membre(s) du jury.",
+            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? 'candidat(s)' : 'doctorant(s), avec le programme en pièce jointe')
+                .($request->boolean('intervenants') ? ($seance->pourCandidats() ? '' : ',')." et {$intervenants} modérateur(s) ou membre(s) du jury." : '.'),
             'envoyes' => $passages->count(),
             'sans_email' => $sansEmail,
         ]);
