@@ -81,7 +81,7 @@ it('gives the school the programme of a session as a PDF and as an Excel file', 
     expect(feuilleExcel($excel->streamedContent()))
         ->toContain('Séminaire doctoral de décembre')->toContain('Jeudi 10 décembre 2026')->toContain('Amphi A')
         ->toContain('08:00')->toContain('08:30')->toContain('RABE Aina')->toContain('EAD 1')
-        ->toContain('Les lémuriens & la forêt sèche')->toContain('Pr RAKOTO Jean')->toContain('Modération')
+        ->toContain('LES LÉMURIENS & LA FORÊT SÈCHE')->toContain('Pr RAKOTO Jean')->toContain('Modération')
         ->not->toContain('Pr ZAFY Hery')->not->toContain('Jury');
 });
 
@@ -135,7 +135,7 @@ it('lists the passages in order, with their breaks, and the thesis subject when 
         ->and($programme->lignes()->pluck('debut')->all())->toBe(['08:00', '08:35', '09:05', '10:00'])
         ->and($programme->lignes()[2]['fin'])->toBe('10:00')
         ->and($programme->lignes()[3]['numero'])->toBe(3)
-        ->and($programme->lignes()[3]['sujet'])->toBe('Sujet de thèse de Zafy')
+        ->and($programme->lignes()->pluck('sujet')->all())->toBe(['SUJET SAISI', 'AUTRE SUJET', '', 'SUJET DE THÈSE DE ZAFY'])
         ->and($programme->horaire())->toBe('08:00 à 10:30');
 });
 
@@ -403,7 +403,7 @@ it('attaches to each convocation the programme of that student alone', function 
         ->and($programme->passages)->toHaveCount(1)
         ->and($programme->lignes()->first()['numero'])->toBe(2)
         ->and($programme->informations())->toMatchArray(['Horaire' => '08:30 à 09:00'])->not->toHaveKey('Passages')
-        ->and($programme->html())->toContain('PROGRAMME INDIVIDUEL')->toContain('RABE Aina')->toContain('Lémuriens')->toContain('RAKOTO Jean')
+        ->and($programme->html())->toContain('PROGRAMME INDIVIDUEL')->toContain('RABE Aina')->toContain('LÉMURIENS')->toContain('RAKOTO Jean')
         ->not->toContain('ZAFY')->not->toContain('EAD 7')->not->toContain('Extrait');
 });
 

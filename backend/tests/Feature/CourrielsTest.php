@@ -89,7 +89,7 @@ it('gives every detail of the passage in a convocation', function (): void {
 
     expect($courriel->subject)->toBe('Convocation : Séminaire doctoral, 16 décembre 2026 à 07:00, EDGVM')
         ->and($texte)->toContain('Date : Mercredi 16 décembre 2026')->toContain('Horaire : 07:00 à 07:30 (30 minutes)')->toContain('Lieu : Salle Kakal')
-        ->toContain('Sujet présenté : Plantes du Boeny')->toContain('Jury : Pr ZAFY Hery')->toContain('Matricule : '.$this->doctorant->matricule)
+        ->toContain('Sujet présenté : PLANTES DU BOENY')->toContain('Jury : Pr ZAFY Hery')->toContain('Matricule : '.$this->doctorant->matricule)
         ->toContain('empêchement');
 });
 
@@ -113,7 +113,7 @@ it('details fees, reminders and answered requests', function (): void {
         ->toContain("Échéance dépassée : 300\u{00A0}000\u{00A0}Ar")->toContain("Reste total à payer : 800\u{00A0}000\u{00A0}Ar");
 
     expect(versionTexte((new RappelDepotLivre)->toMail($this->doctorant->user)))
-        ->toContain('Sujet de thèse : Plantes du Boeny')->toContain('Directeur de thèse : Pr RAKOTO Jean');
+        ->toContain('Sujet de thèse : PLANTES DU BOENY')->toContain('Directeur de thèse : Pr RAKOTO Jean');
 
     $demande = DemandeDocument::create(['doctorant_id' => $this->doctorant->id, 'libelle_libre' => 'Relevé', 'format' => FormatDemande::Papier, 'exemplaires' => 2, 'statut' => StatutDemande::Prete]);
     expect(versionTexte((new DemandeDocumentTraitee($demande->fresh()))->toMail($this->doctorant->user)))
@@ -123,7 +123,7 @@ it('details fees, reminders and answered requests', function (): void {
 it('presents a public defence line by line', function (): void {
     $texte = versionTexte((new AnnonceSoutenance(passageLe($this->doctorant, TypeSeance::Soutenance)->seance->load('passages.doctorant')))->toMail(User::factory()->create()));
 
-    expect($texte)->toContain('Doctorant : RABE Aina')->toContain('Titre de la thèse : Plantes du Boeny')->toContain('Date : Mercredi 16 décembre 2026')->toContain('Lieu : Salle Kakal');
+    expect($texte)->toContain('Doctorant : RABE Aina')->toContain('Titre de la thèse : PLANTES DU BOENY')->toContain('Date : Mercredi 16 décembre 2026')->toContain('Lieu : Salle Kakal');
 });
 
 it('writes the password e-mail in French, with how long the link lasts', function (): void {

@@ -84,7 +84,7 @@ it('keeps a candidate off the public site, with the subject in capitals, until t
     expect($candidat->refresh()->visible_annuaire)->toBeTrue();
 
     $candidat->update(['visible_annuaire' => false, 'sujet_these' => 'Forêts sèches']);
-    expect($candidat->refresh()->visible_annuaire)->toBeFalse()->and($candidat->sujet_these)->toBe('Forêts sèches');
+    expect($candidat->refresh()->visible_annuaire)->toBeFalse()->and($candidat->sujet_these)->toBe('FORÊTS SÈCHES');
 });
 
 it('offers the candidates for a thesis project presentation, and keeps them out of the other sessions', function (): void {

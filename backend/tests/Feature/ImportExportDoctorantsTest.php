@@ -244,7 +244,7 @@ it('completes existing files found by e-mail, only with the filled columns', fun
 
     expect($doctorant->fresh())
         ->matricule->toBe('025-18')
-        ->sujet_these->toBe('Étude des sols')
+        ->sujet_these->toBe('ÉTUDE DES SOLS')
         ->directeur_these->toBe('Professeur RABE')
         ->co_directeur->toBe('Docteur SOA')
         ->lieu_naissance->toBe('Ancien lieu')

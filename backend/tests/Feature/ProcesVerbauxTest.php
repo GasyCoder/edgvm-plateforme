@@ -76,7 +76,7 @@ it('prints prefilled evaluation forms for the chosen passages, in one PDF', func
     $html = GenerateurFichesEvaluation::html(collect([$passage->load(['seance', 'doctorant.equipeAccueil', 'intervenants'])]));
     expect($html)->toContain("FICHE D'ÉVALUATION")
         ->toContain(e($passage->doctorant->nomComplet()))
-        ->toContain('Résistance du riz à la sécheresse')
+        ->toContain('RÉSISTANCE DU RIZ À LA SÉCHERESSE')
         ->toContain('Pr RAKOTO Jean')
         ->toContain('Pr RABE Hery (Jury)')
         ->toContain('Évaluation du document de thèse')

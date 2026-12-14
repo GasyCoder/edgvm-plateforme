@@ -6,6 +6,7 @@ use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\FraisDoctorant;
 use App\Models\Inscription;
+use App\Models\Passage;
 use App\Models\User;
 use App\Notifications\InvitationPlateforme;
 use Illuminate\Support\Facades\Notification;
@@ -259,4 +260,19 @@ it('checks one step of the edit wizard without saving anything', function (): vo
 
     expect($doctorant->fresh()->nom)->toBe('Avant');
     $this->actingAs($doctorant->user)->putJson(route('doctorants.update', $doctorant), ['etape' => 'identite', 'nom' => 'X'])->assertForbidden();
+});
+
+it('writes every thesis subject in capitals, at the creation, in a change and when it is typed in a session', function (): void {
+    $id = $this->actingAs(superAdmin())->postJson(route('doctorants.store'), nouveauDoctorant(['sujet_these' => 'Étude de l’érosion à Mahajanga']))
+        ->assertCreated()->assertJsonPath('data.sujet_these', 'ÉTUDE DE L’ÉROSION À MAHAJANGA')->json('data.id');
+    $doctorant = Doctorant::query()->where('uuid', $id)->sole();
+
+    $doctorant->update(['sujet_these' => 'Forêts sèches']);
+    expect($doctorant->refresh()->sujet_these)->toBe('FORÊTS SÈCHES');
+
+    $doctorant->update(['sujet_these' => null]);
+    expect($doctorant->refresh()->sujet_these)->toBeNull();
+
+    $passage = Passage::factory()->for($doctorant)->create(['sujet' => 'Lémuriens & forêt sèche']);
+    expect($passage->refresh()->sujet)->toBe('LÉMURIENS & FORÊT SÈCHE');
 });

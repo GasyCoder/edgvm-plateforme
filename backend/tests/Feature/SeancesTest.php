@@ -237,7 +237,7 @@ it('refuses to move a passage onto a slot where its moderator or student is busy
 
     $this->actingAs($this->admin)->putJson(route('passages.update', $passage), ['heure_debut' => '10:15', 'duree' => 30])->assertUnprocessable()->assertJsonValidationErrors('heure_debut');
     $this->actingAs($this->admin)->putJson(route('passages.update', $passage), ['heure_debut' => '11:00', 'duree' => 45, 'sujet' => 'Plantes du Boeny'])
-        ->assertOk()->assertJsonPath('data.passages.0.heure_fin', '11:45')->assertJsonPath('data.passages.0.sujet', 'Plantes du Boeny');
+        ->assertOk()->assertJsonPath('data.passages.0.heure_fin', '11:45')->assertJsonPath('data.passages.0.sujet', 'PLANTES DU BOENY');
 });
 
 it('sends the convocations to students and to moderators and jury, by e-mail and in the platform', function (): void {

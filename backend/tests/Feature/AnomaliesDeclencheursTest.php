@@ -104,7 +104,7 @@ it('records name differences, duplicated cards and unknown lines of an update fi
         ->and($introuvable->doctorant_id)->toBeNull()
         ->and($introuvable->details['valeurs']['sujet_these'])->toBe('Géoressources')
         ->and($bezara->fresh()->matricule)->toBe('269-26')
-        ->and($rama->fresh())->matricule->toBe('010-26')->sujet_these->toBe('Sujet A');
+        ->and($rama->fresh())->matricule->toBe('010-26')->sujet_these->toBe('SUJET A');
 
     $this->actingAs(superAdmin())->post(route('doctorants.import'), ['fichier' => csvAnomalies($csv), 'mise_a_jour' => true])->assertOk();
 

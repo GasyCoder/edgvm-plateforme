@@ -14,6 +14,7 @@ use App\Support\NumeroMatricule;
 use Database\Factories\DoctorantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,16 +43,25 @@ class Doctorant extends Model
     }
 
     /**
-     * Un candidat ne figure jamais sur le site et son sujet s'écrit en majuscules ; admis, il devient visible comme tout doctorant.
+     * Un candidat ne figure jamais sur le site ; admis, il devient visible comme tout doctorant.
      */
     private function appliquerReglesCandidat(): void
     {
         if ($this->estCandidat()) {
             $this->visible_annuaire = false;
-            $this->sujet_these = $this->sujet_these === null ? null : mb_strtoupper($this->sujet_these);
         } elseif ($this->exists && $this->getRawOriginal('statut') === StatutDoctorant::Candidat->value) {
             $this->visible_annuaire = true;
         }
+    }
+
+    /**
+     * Un sujet de thèse s'écrit toujours en majuscules, dans le dossier comme sur les documents.
+     *
+     * @return Attribute<?string, ?string>
+     */
+    protected function sujetThese(): Attribute
+    {
+        return Attribute::set(fn (?string $sujet): ?string => $sujet === null ? null : mb_strtoupper($sujet));
     }
 
     /**

@@ -314,7 +314,7 @@ it('sends the deposited book to the reading committee members who were not infor
         $courriel = (string) $notification->toMail($notifiable)->render();
 
         return $notifiable->routes['mail'] === 'rabe@exemple.mg'
-            && str_contains($courriel, 'Plantes médicinales du Boeny')
+            && str_contains($courriel, 'PLANTES MÉDICINALES DU BOENY')
             && str_contains($courriel, 'La commission se réunira le 10 décembre.');
     });
     Notification::assertSentTo($compte, TransmissionLivreCommission::class, fn (TransmissionLivreCommission $notification, array $canaux) => $canaux === ['database', 'mail']
@@ -415,7 +415,7 @@ it('lists the defenses to evaluate, then the evaluated ones, in the evaluations'
     soutenanceTenue(doctorantSoutenance($this->equipe, 'ANNULEE'), $this->equipe)->seance->update(['statut' => 'annulee']);
 
     $this->actingAs($this->admin)->getJson(route('evaluations.soutenances'))->assertOk()
-        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aSaisir->id)->assertJsonPath('data.0.titre', 'Plantes médicinales du Boeny')
+        ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aSaisir->id)->assertJsonPath('data.0.titre', 'PLANTES MÉDICINALES DU BOENY')
         ->assertJsonPath('compteurs', ['a_evaluer' => 1, 'evaluees' => 1]);
     $this->getJson(route('evaluations.soutenances', ['suivi' => 'evaluees']))->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.mention_libelle', 'Très honorable')->assertJsonPath('data.0.observation', 'Bravo.');

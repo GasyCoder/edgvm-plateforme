@@ -147,7 +147,7 @@ it('publishes the thesis bank: ongoing theses of active students and defended on
         ->assertJsonPath('meta.total', 2)
         ->assertJsonPath('data.0.id', $soutenue->uuid)
         ->assertJsonPath('data.0.statut', 'soutenue')
-        ->assertJsonPath('data.1.titre', 'Plantes médicinales du Boeny')
+        ->assertJsonPath('data.1.titre', 'PLANTES MÉDICINALES DU BOENY')
         ->assertJsonPath('data.1.statut', 'en_cours')
         ->assertJsonPath('data.1.doctorant.nom', $enCours->nomComplet())
         ->assertJsonPath('data.1.directeur.nom', 'Pr RABE Hery')
@@ -157,7 +157,7 @@ it('publishes the thesis bank: ongoing theses of active students and defended on
         ->assertJsonMissingPath('data.1.date_naissance');
     expect($reponse->getContent())->not->toContain($enCours->matricule)->not->toContain($enCours->date_naissance->format('Y-m-d'));
 
-    $this->withToken($jeton)->getJson(route('public.theses.show', $enCours->uuid))->assertOk()->assertJsonPath('data.titre', 'Plantes médicinales du Boeny');
+    $this->withToken($jeton)->getJson(route('public.theses.show', $enCours->uuid))->assertOk()->assertJsonPath('data.titre', 'PLANTES MÉDICINALES DU BOENY');
     $this->withToken($jeton)->getJson(route('public.doctorants.index'))->assertJsonPath('data.0.these_id', $enCours->uuid);
 });
 
@@ -169,10 +169,10 @@ it('filters the thesis bank by status, team and search, and hides what is not pu
     doctorantPublic($autre, 'Zafy', 'D1', ['sujet_these' => 'Géoressources du Boeny']);
     $cache = doctorantPublic($this->equipe, 'Cache', 'D1', ['visible_annuaire' => false]);
 
-    $this->withToken($jeton)->getJson(route('public.theses.index', ['statut' => 'soutenue']))->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.titre', 'Mangroves');
+    $this->withToken($jeton)->getJson(route('public.theses.index', ['statut' => 'soutenue']))->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.titre', 'MANGROVES');
     $this->withToken($jeton)->getJson(route('public.theses.index', ['statut' => 'en_cours']))->assertJsonPath('meta.total', 2);
     $this->withToken($jeton)->getJson(route('public.theses.index', ['equipe' => 'EAD 4']))->assertJsonPath('meta.total', 1);
-    $this->withToken($jeton)->getJson(route('public.theses.index', ['recherche' => 'boeny']))->assertJsonPath('data.0.titre', 'Géoressources du Boeny');
+    $this->withToken($jeton)->getJson(route('public.theses.index', ['recherche' => 'boeny']))->assertJsonPath('data.0.titre', 'GÉORESSOURCES DU BOENY');
     $this->withToken($jeton)->getJson(route('public.theses.show', $cache->uuid))->assertNotFound();
     $this->withoutToken()->getJson(route('public.theses.index'))->assertUnauthorized();
 });

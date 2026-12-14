@@ -37,6 +37,8 @@
     .programme .nom { width: 17%; }
     .programme .remarque { font-style: italic; color: #a33a00; }
     .programme .comite { width: 27%; }
+    /* Les sujets sont en majuscules, plus larges : un corps un peu plus petit garde autant de passages par feuille */
+    .programme .sujet { font-size: 8.2pt; }
     .programme .comite div, .commun div { padding-left: 6pt; text-indent: -6pt; }
     .programme .comite .seul, .commun .seul { padding-left: 0; text-indent: 0; }
     .commun { width: 100%; margin: 0 0 5pt; }
@@ -61,11 +63,15 @@
     .serre .programme th { font-size: 8.4pt; padding: 3pt 5pt; }
     .serre .programme td { font-size: 8.4pt; padding: 2.2pt 4.5pt; line-height: 1.12; }
     .serre .programme .comite { font-size: 7.8pt; }
+    .serre .programme .sujet { font-size: 7.6pt; }
     .serre .signature { margin-top: 4pt; }
     .serre .signature .place { height: 1.1cm; }
     .dense .programme th { font-size: 7.8pt; padding: 2.2pt 4pt; }
     .dense .programme td { font-size: 7.6pt; padding: 1.3pt 4pt; line-height: 1.06; }
     .dense .programme .nom { width: 16%; }
+    .dense .programme.un-nom .comite { width: 23%; }
+    .dense .programme .sujet { font-size: 6.8pt; line-height: 1.12; }
+    .dense .programme.un-nom .sujet { line-height: 1; }
     .dense .infos { margin: 1pt 0 3pt; font-size: 8.4pt; }
     .dense .infos td { padding-top: 0.5pt; padding-bottom: 0.5pt; }
     .dense .intitule { margin-top: 2pt; }
@@ -131,7 +137,7 @@
     </tr>
 </table>
 @endunless
-<table @class(['programme', 'ample' => ! $loop->first && (! $loop->last || $lignes->count() <= 7)])>
+<table @class(['programme', 'un-nom' => $lignes->every(fn (array $ligne) => count($ligne[$soutenance ? 'jury' : 'moderation'] ?? []) <= 1), 'ample' => ! $loop->first && (! $loop->last || $lignes->count() <= 7)])>
     <thead>
         <tr>
             <th class="etroit">N°</th>
@@ -156,7 +162,7 @@
                     <td class="nom"><strong>{{ $ligne['nom'] }}</strong>@if ($ligne['remarque'])<div class="remarque">{{ $ligne['remarque'] }}</div>@endif</td>
                     @unless ($candidats)<td class="etroit">{{ $ligne['niveau'] }}</td>@endunless
                     <td class="etroit">{{ $ligne['equipe'] }}</td>
-                    <td>{{ $ligne['sujet'] }}</td>
+                    <td class="sujet">{{ $ligne['sujet'] }}</td>
                     @if ($comite_par_passage)
                         @php($noms = $soutenance ? $ligne['jury'] : $ligne['moderation'])
                         <td class="comite">@foreach ($noms as $nom)<div @class(['seul' => count($noms) === 1])>{{ count($noms) > 1 ? '- ' : '' }}{{ $nom }}</div>@endforeach</td>

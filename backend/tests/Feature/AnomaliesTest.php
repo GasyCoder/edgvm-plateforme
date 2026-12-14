@@ -161,7 +161,7 @@ it('links an unknown line to a file and copies its values', function (): void {
 
     $this->actingAs(superAdmin())->postJson(route('anomalies.choisir', $anomalie), ['valeur' => $doctorant->uuid])->assertOk();
 
-    expect($doctorant->fresh())->sujet_these->toBe('Géoressources')->directeur_these->toBe('Pr RABE')->matricule->toBe('090-22')
+    expect($doctorant->fresh())->sujet_these->toBe('GÉORESSOURCES')->directeur_these->toBe('Pr RABE')->matricule->toBe('090-22')
         ->and($anomalie->fresh())->action->toBe('rattachee')->doctorant_id->toBe($doctorant->id)
         ->and(Anomalie::query()->where('doctorant_id', $doctorant->id)->where('type', TypeAnomalie::TheseIncomplete)->aTraiter()->exists())->toBeFalse();
 });

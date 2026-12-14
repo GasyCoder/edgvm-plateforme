@@ -65,7 +65,7 @@ it('gives the school the list of students as a PDF and as an Excel file, under t
 
     expect(listeExcel(['titre' => 'Doctorants retardataires']))
         ->toContain('DOCTORANTS RETARDATAIRES')->toContain('RABE Aina')->toContain('en deuxième année')->toContain('EAD 2')->toContain('Valorisation des plantes')
-        ->toContain('Les lémuriens & la forêt')->toContain('Pr DIRECTEUR Rabe')->toContain('Dr CODIRECTEUR Rabe')->toContain('Dr COENCADRANT Rabe')
+        ->toContain('LES LÉMURIENS & LA FORÊT')->toContain('Pr DIRECTEUR Rabe')->toContain('Dr CODIRECTEUR Rabe')->toContain('Dr COENCADRANT Rabe')
         ->toContain('Co-directeur')->toContain('Co-encadrant');
 });
 
@@ -113,7 +113,7 @@ it('lists the people of a session in the order of their passages, with the subje
     Passage::factory()->for($seance)->for(inscrit('Rabe', $this->ead2))->entre('2026-12-17 08:10', '2026-12-17 08:20')->create(['sujet' => null]);
 
     $feuille = listeExcel(['seance' => $seance->id, 'ordre' => 'programme']);
-    expect($feuille)->toContain('Sujet saisi')->toContain('Sujet de Rabe')->toContain('Heure')->toContain('>08:10<')->toContain('séance du jeudi 17 décembre 2026')->not->toContain('ABSENT')
+    expect($feuille)->toContain('SUJET SAISI')->toContain('SUJET DE RABE')->toContain('Heure')->toContain('>08:10<')->toContain('séance du jeudi 17 décembre 2026')->not->toContain('ABSENT')
         ->and(strpos($feuille, 'ZAFY Aina'))->toBeLessThan(strpos($feuille, 'RABE Aina'));
     $alphabetique = listeExcel(['seance' => $seance->id, 'ordre' => 'nom']);
     expect(strpos($alphabetique, 'RABE Aina'))->toBeLessThan(strpos($alphabetique, 'ZAFY Aina'));
