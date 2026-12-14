@@ -17,10 +17,26 @@ const fichiers = readdirSync(join(sortie, '_nuxt')).filter(nom => /\.(js|css)$/.
 /** X.js : X.br.js */
 const nomCompresse = adresse => adresse.replace(/\.(js|css)$/, '.br.$1')
 
+/*
+ * Feuilles de style de démarrage demandées sous leur nom compressé (« --compresse ») : les scripts qui les citent (« ./entry.X.css »)
+ * citent ce même nom, sinon l'application en ajoutait une seconde copie, non compressée (130 Ko de plus à chaque première visite).
+ */
+const stylesCompresses = option === '--compresse'
+  ? fichiers.filter(nom => nom.endsWith('.css') && page.includes(`/_nuxt/${nom}`) && statSync(join(sortie, '_nuxt', nom)).size >= 20_000)
+  : []
+
 let avant = 0
 let apres = 0
 for (const nom of fichiers) {
-  const contenu = readFileSync(join(sortie, '_nuxt', nom))
+  let contenu = readFileSync(join(sortie, '_nuxt', nom))
+  if (nom.endsWith('.js') && stylesCompresses.length) {
+    const texte = contenu.toString('utf8')
+    const corrige = stylesCompresses.reduce((t, style) => t.replaceAll(`"./${style}"`, `"./${nomCompresse(style)}"`), texte)
+    if (corrige !== texte) {
+      contenu = Buffer.from(corrige, 'utf8')
+      writeFileSync(join(sortie, '_nuxt', nom), contenu)
+    }
+  }
   const compresse = brotliCompressSync(contenu, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: contenu.length } })
   writeFileSync(join(sortie, '_nuxt', nomCompresse(nom)), compresse)
   avant += contenu.length

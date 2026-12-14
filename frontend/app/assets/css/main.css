@@ -64,6 +64,8 @@
     --color-sun-500: #d4ae16;
     --color-sun-600: #b28f12;
     --color-sun-700: #8a6d12;
+    --color-sun-800: #6e5610;
+    --color-sun-900: #503f0e;
     --color-gold: #c2b24a;
 
     /* Fond des pages, derrière les cartes blanches */
@@ -149,6 +151,8 @@
     --color-sun-500: #d4ae16;
     --color-sun-600: #e5c43f;
     --color-sun-700: #f2d96e;
+    --color-sun-800: #f7e391;
+    --color-sun-900: #fbefc0;
 
     --color-red-50: #2b1515;
     --color-red-100: #3a1a1a;

@@ -12,6 +12,7 @@ set -euo pipefail
 racine="$(cd "$(dirname "$0")/.." && pwd)"
 hote="${HOTE_DEPLOIEMENT:-umg}"
 dossier="${DOSSIER_DEPLOIEMENT:-edgvm-plateforme-app}"
+adresse="${ADRESSE_PUBLIQUE:-https://plateforme-edgvm.mahajanga-univ.mg}"
 options_ssh=(-o RemoteCommand=none -o RequestTTY=no -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
 ssh_cmd=(ssh "${options_ssh[@]}" "$hote")
 
@@ -65,3 +66,13 @@ php artisan optimize --quiet
 php artisan queue:restart --quiet
 echo "Plateforme à jour : $(php artisan --version)"
 DISTANT
+
+# Cache de Cloudflare : un fichier absent du centre le plus proche (Johannesburg pour Madagascar) met 2 à 3 s à venir de France,
+# contre 0,2 s quand il y est. On demande donc chaque fichier de la nouvelle version une fois, depuis ce poste, par l'adresse publique.
+if [ "${1:-}" != "--sans-construire" ]; then
+  echo "Préparation du cache de Cloudflare ..."
+  agent='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+  grep -oE '"/(_nuxt|fonts)/[^"]+"' "$racine/backend/public/sw.js" | tr -d '"' | sort -u \
+    | xargs -P 8 -I{} curl -s -o /dev/null --max-time 60 -A "$agent" -H 'Accept-Encoding: gzip, deflate, br, zstd' -w '%{http_code}\n' "$adresse{}" \
+    | sort | uniq -c | sed 's/^/  /' || echo "Cache non préparé (sans effet sur la mise en ligne)." >&2
+fi

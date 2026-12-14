@@ -90,17 +90,27 @@ export function avecAnciennes<T>(lire: () => Promise<T>): { reponse: Promise<T>,
   }
 }
 
+/**
+ * Une lecture préparée qui ne répond pas est abandonnée : l'écran qui l'attendait refait alors son propre appel, au lieu d'attendre
+ * sans fin une liaison figée. Celles que l'utilisateur attend comptent pour le bandeau « Connexion lente » ; celles du repos, non.
+ */
 async function demander(adresse: string, discret: boolean): Promise<{ statut: number, corps: unknown } | null> {
+  const suivi = {}
+  if (!discret) debutAppel(suivi)
   try {
     const reponse = await fetch(adresse, {
       credentials: 'include',
       headers: { 'Accept': 'application/json', 'X-Compression': 'gzip' },
       ...(discret ? { priority: 'low' } : {}),
+      ...(typeof AbortSignal.timeout === 'function' ? { signal: AbortSignal.timeout(discret ? 60_000 : 20_000) } : {}),
     })
     return { statut: reponse.status, corps: reponse.ok ? await reponse.json() : null }
   }
   catch {
     return null
+  }
+  finally {
+    finAppel(suivi)
   }
 }
 

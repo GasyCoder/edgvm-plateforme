@@ -1,4 +1,5 @@
 import type { AsyncDataRequestStatus } from '#app'
+import { toast } from 'vue-sonner'
 import type { MultiWatchSources, Ref } from 'vue'
 
 /** Réponses déjà reçues pendant cette visite (mémoire de l'onglet seulement, rien n'est écrit sur l'appareil). */
@@ -47,7 +48,13 @@ export function useDonnees<T, D = undefined>(cle: string | (() => string), lire:
     }
     catch (erreur) {
       /* Réseau coupé : l'écran garde ce qu'il montre. Refus ou adresse introuvable : on oublie. */
-      if ((erreur as { statusCode?: number }).statusCode) memoire.delete(place)
+      const statut = (erreur as { statusCode?: number }).statusCode
+      if (statut) memoire.delete(place)
+      /* Liaison ou serveur en défaut (pas un refus, ni la maintenance qui a son écran) : on le dit, avec de quoi réessayer */
+      const maintenance = statut === 503 && ((erreur as { data?: { maintenance?: boolean } }).data?.maintenance ?? false)
+      if ((!statut || statut >= 500) && !maintenance) {
+        toast.error(messageErreur(erreur), { action: { label: 'Réessayer', onClick: () => { refresh() } } })
+      }
       throw erreur
     }
     finally {

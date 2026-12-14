@@ -12,6 +12,7 @@ const decalage = computed(() => grandEcran.value
 
 <template>
   <NuxtLoadingIndicator color="#f6d94c" :height="3" />
+  <BandeauReseau />
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>

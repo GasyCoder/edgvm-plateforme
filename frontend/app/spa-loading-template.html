@@ -96,9 +96,14 @@
     ecran.className = (espace === 'gestion' || espace === 'doctorant' ? espace : 'connexion')
       + (lire('edgvm-menu-compact') === 'true' ? ' compact' : '') + (lire('edgvm-sombre') === '1' ? ' sombre' : '')
     setTimeout(function () { if (message.hidden) dire('La connexion est lente, le chargement continue...') }, 12000)
-    /* Fichier de l'application introuvable (mise à jour de la plateforme, coupure) : une relance automatique, puis un message. */
+    /*
+     * Fichier de l'application introuvable (mise à jour de la plateforme, coupure) : une relance automatique, puis un message.
+     * Seulement nos propres fichiers : un script ajouté par un tiers (statistiques de Cloudflare, bloquées par la politique
+     * de contenu) relançait la page à chaque ouverture et effaçait l'application gardée sur l'appareil.
+     */
     addEventListener('error', function (e) {
-      if (!e.target || e.target.tagName !== 'SCRIPT' || !document.getElementById('chargement')) return
+      var source = e.target && e.target.tagName === 'SCRIPT' ? e.target.src || '' : ''
+      if (source.indexOf(location.origin + '/_nuxt/') !== 0 || !document.getElementById('chargement')) return
       var cle = 'edgvm-relance', avant = 0
       try { avant = Number(sessionStorage.getItem(cle)) || 0; sessionStorage.setItem(cle, String(Date.now())) } catch (x) { avant = Date.now() }
       if (navigator.onLine && Date.now() - avant > 60000) {
