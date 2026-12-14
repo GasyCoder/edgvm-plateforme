@@ -1,0 +1,193 @@
+<?php
+
+use App\Enums\NiveauDoctorat;
+use App\Enums\StatutDoctorant;
+use App\Models\AnneeUniversitaire;
+use App\Models\Doctorant;
+use App\Models\EquipeAccueil;
+use App\Models\Inscription;
+use App\Models\Passage;
+use App\Models\Seance;
+use App\Models\User;
+use App\Support\CodeQr;
+use App\Support\ListeDoctorants;
+
+beforeEach(function (): void {
+    $this->travelTo('2026-12-14 09:00');
+    anneeCourante();
+    $this->ead2 = EquipeAccueil::factory()->create(['sigle' => 'EAD 2', 'nom' => 'Valorisation des plantes']);
+    $this->ead10 = EquipeAccueil::factory()->create(['sigle' => 'EAD 10', 'nom' => 'Géoressources']);
+    $this->admin = superAdmin();
+});
+
+function inscrit(string $nom, EquipeAccueil $equipe, array $valeurs = [], NiveauDoctorat $niveau = NiveauDoctorat::D2): Doctorant
+{
+    $doctorant = Doctorant::factory()->dansEquipe($equipe)->create([
+        'nom' => $nom, 'prenoms' => 'Aina', 'sujet_these' => 'Sujet de '.$nom, 'directeur_these' => 'Pr DIRECTEUR '.$nom,
+        'co_directeur' => 'Dr CODIRECTEUR '.$nom, 'co_encadrant' => 'Dr COENCADRANT '.$nom, ...$valeurs,
+    ]);
+    Inscription::factory()->for($doctorant)->for(AnneeUniversitaire::courante(), 'anneeUniversitaire')->niveau($niveau)->create();
+
+    return $doctorant;
+}
+
+function candidatDeListe(string $nom, EquipeAccueil $equipe): Doctorant
+{
+    return Doctorant::factory()->dansEquipe($equipe)->create(['nom' => $nom, 'prenoms' => 'Fanja', 'statut' => StatutDoctorant::Candidat, 'sujet_these' => 'Projet de '.$nom, 'directeur_these' => 'Pr DIRECTEUR '.$nom]);
+}
+
+/** Contenu d'un fichier du classeur téléchargé, texte lisible. */
+function partieExcel(string $contenu, string $partie = 'xl/worksheets/sheet1.xml'): string|false
+{
+    $chemin = tempnam(sys_get_temp_dir(), 'test');
+    file_put_contents($chemin, $contenu);
+    $archive = new ZipArchive;
+    expect($archive->open($chemin))->toBeTrue();
+    $texte = $archive->getFromName($partie);
+    $archive->close();
+    unlink($chemin);
+
+    return is_string($texte) && str_ends_with($partie, '.xml') ? html_entity_decode($texte, ENT_QUOTES | ENT_XML1) : $texte;
+}
+
+function listeExcel(array $parametres): string
+{
+    return partieExcel(test()->actingAs(test()->admin)->get(route('listes.telecharger', ['format' => 'xlsx', ...$parametres]))->assertOk()->streamedContent());
+}
+
+it('gives the school the list of students as a PDF and as an Excel file, under the title it typed', function (): void {
+    inscrit('Rabe', $this->ead2, ['sujet_these' => 'Les lémuriens & la forêt']);
+
+    $pdf = $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'pdf', 'titre' => 'Doctorants retardataires']))->assertOk();
+    expect($pdf->headers->get('Content-Type'))->toBe('application/pdf')
+        ->and($pdf->headers->get('Content-Disposition'))->toContain('doctorants-retardataires-2026-12-14.pdf')
+        ->and($pdf->getContent())->toStartWith('%PDF');
+
+    expect(listeExcel(['titre' => 'Doctorants retardataires']))
+        ->toContain('DOCTORANTS RETARDATAIRES')->toContain('RABE Aina')->toContain('D2')->toContain('EAD 2')->toContain('Valorisation des plantes')
+        ->toContain('Les lémuriens & la forêt')->toContain('Pr DIRECTEUR Rabe')->toContain('Dr CODIRECTEUR Rabe')->toContain('Dr COENCADRANT Rabe')
+        ->toContain('Co-directeur')->toContain('Co-encadrant');
+});
+
+it('numbers the people from 1, in alphabetical order, by team or by level', function (string $ordre, array $noms): void {
+    inscrit('Zafy', $this->ead2, niveau: NiveauDoctorat::D3);
+    inscrit('Rabe', $this->ead10, niveau: NiveauDoctorat::D1);
+    inscrit('Soa', $this->ead2, niveau: NiveauDoctorat::D1);
+
+    $lignes = ListeDoctorants::pour(Doctorant::query()->with(ListeDoctorants::RELATIONS)->get(), 'Liste', $ordre)->lignes();
+
+    expect($lignes->pluck('numero')->all())->toBe([1, 2, 3])
+        ->and($lignes->pluck('nom')->all())->toBe($noms);
+})->with([
+    'nom' => ['nom', ['RABE Aina', 'SOA Aina', 'ZAFY Aina']],
+    'équipe (EAD 2 avant EAD 10)' => ['equipe', ['SOA Aina', 'ZAFY Aina', 'RABE Aina']],
+    'niveau' => ['niveau', ['RABE Aina', 'SOA Aina', 'ZAFY Aina']],
+]);
+
+it('follows the filters of the list, or only the people chosen one by one', function (): void {
+    inscrit('Rabe', $this->ead2);
+    $zafy = inscrit('Zafy', $this->ead10, niveau: NiveauDoctorat::D3);
+    $soa = inscrit('Soa', $this->ead2);
+
+    expect(listeExcel(['equipe' => $this->ead10->id]))->toContain('ZAFY Aina')->not->toContain('RABE Aina')
+        ->and(listeExcel(['niveau' => 'D3']))->toContain('ZAFY Aina')->not->toContain('SOA Aina')
+        ->and(listeExcel(['niveau' => 'D3', 'ids' => [$zafy->uuid, $soa->uuid]]))->toContain('ZAFY Aina')->toContain('SOA Aina')->not->toContain('RABE Aina');
+});
+
+it('makes the same list for the candidates, without any level, apart from the students', function (): void {
+    inscrit('Rabe', $this->ead2);
+    candidatDeListe('Vola', $this->ead10);
+
+    $feuille = listeExcel(['qui' => 'candidats']);
+    expect($feuille)->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('VOLA Fanja')->toContain('Projet de Vola')->toContain('1 candidat')
+        ->not->toContain('RABE Aina')->not->toContain('Niveau')
+        ->and(listeExcel([]))->toContain('LISTE DES DOCTORANTS')->toContain('Niveau')->toContain('1 doctorant')->not->toContain('VOLA');
+
+    $this->get(route('listes.telecharger', ['format' => 'pdf', 'qui' => 'candidats']))->assertOk();
+});
+
+it('lists the people of a session in the order of their passages, with the subject of the session', function (): void {
+    $seance = Seance::factory()->create(['type' => 'seminaire', 'titre' => 'Séminaire du 17 décembre', 'date' => '2026-12-17']);
+    inscrit('Absent', $this->ead2);
+    Passage::factory()->for($seance)->for(inscrit('Zafy', $this->ead2))->entre('2026-12-17 08:00', '2026-12-17 08:10')->create(['sujet' => 'Sujet saisi']);
+    Passage::factory()->for($seance)->for(inscrit('Rabe', $this->ead2))->entre('2026-12-17 08:10', '2026-12-17 08:20')->create(['sujet' => null]);
+
+    $feuille = listeExcel(['seance' => $seance->id, 'ordre' => 'programme']);
+    expect($feuille)->toContain('Sujet saisi')->toContain('Sujet de Rabe')->not->toContain('ABSENT')
+        ->and(strpos($feuille, 'ZAFY Aina'))->toBeLessThan(strpos($feuille, 'RABE Aina'));
+    $alphabetique = listeExcel(['seance' => $seance->id, 'ordre' => 'nom']);
+    expect(strpos($alphabetique, 'RABE Aina'))->toBeLessThan(strpos($alphabetique, 'ZAFY Aina'));
+});
+
+it('shortens the grades and explains the team codes under the printed table', function (): void {
+    $doctorant = inscrit('Rabe', $this->ead2, ['directeur_these' => 'Professeur Titulaire RAKOTO Jean', 'co_directeur' => null]);
+
+    $liste = ListeDoctorants::pour(collect([$doctorant]), 'Liste');
+    expect($liste->lignes()->first())->toMatchArray(['directeur' => 'Pr Tit. RAKOTO Jean', 'co_directeur' => ''])
+        ->and($liste->html())->toContain('<strong>EAD 2</strong> : Valorisation des plantes');
+});
+
+it('never prints registration numbers, contact details nor payments', function (): void {
+    $doctorant = inscrit('Rabe', $this->ead2);
+
+    expect(ListeDoctorants::pour(collect([$doctorant->load(ListeDoctorants::RELATIONS)]), 'Liste')->html())
+        ->not->toContain($doctorant->matricule)->not->toContain($doctorant->user->email)->not->toContain((string) $doctorant->user->telephone ?: 'aucun numéro');
+});
+
+it('puts both logos and the QR code in the Excel file', function (): void {
+    inscrit('Rabe', $this->ead2);
+    $contenu = $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'xlsx']))->assertOk()->streamedContent();
+
+    expect(substr_count((string) partieExcel($contenu, 'xl/drawings/drawing1.xml'), '<xdr:pic>'))->toBe(3)
+        ->and(partieExcel($contenu, 'xl/worksheets/sheet1.xml'))->toContain('<drawing r:id="rId1"/>')
+        ->and(partieExcel($contenu, '[Content_Types].xml'))->toContain('drawing+xml')->toContain('Extension="png"');
+    foreach ([1, 2, 3] as $numero) {
+        $images = array_filter([partieExcel($contenu, "xl/media/image1-{$numero}.png"), partieExcel($contenu, "xl/media/image1-{$numero}.jpeg")]);
+        expect($images)->toHaveCount(1)->and(getimagesizefromstring(reset($images)))->not->toBeFalse();
+    }
+});
+
+it('leads the QR code to a public page with the title, the date and the number of people, never the names', function (): void {
+    $liste = ListeDoctorants::pour(collect([inscrit('Rabe', $this->ead2), inscrit('Zafy', $this->ead2)]), 'Doctorants retardataires');
+    $adresse = $liste->adresseVerification();
+
+    expect($liste->html())->toContain(CodeQr::image($adresse));
+    $this->travelTo('2027-03-01 09:00');
+    $this->get($adresse)->assertOk()->assertSee('Liste authentique')->assertSee('Doctorants retardataires')->assertSee('14 décembre 2026')->assertSee('2 doctorants')
+        ->assertDontSee('RABE')->assertDontSee('ZAFY');
+});
+
+it('does not confirm a list whose title, date or number was changed', function (string $cherche, string $remplace): void {
+    $adresse = ListeDoctorants::pour(collect([inscrit('Rabe', $this->ead2)]), 'Doctorants')->adresseVerification();
+    $falsifiee = str_replace($cherche, $remplace, $adresse);
+
+    expect($falsifiee)->not->toBe($adresse);
+    $this->get($falsifiee)->assertNotFound()->assertSee('Aucune liste ne correspond à ce code')->assertDontSee('Liste authentique');
+})->with([
+    'titre' => ['t=Doctorants', 't=Admis'],
+    'date' => ['20261214', '20261215'],
+    'nombre' => ['20261214-1-', '20261214-9-'],
+]);
+
+it('answers a broken verification link without error', function (): void {
+    $this->get('/verifier/liste/inconnu')->assertNotFound()->assertSee('Aucune liste ne correspond à ce code');
+    $this->get('/verifier/liste/20261214-1-d-'.str_repeat('0', 16).'?t[]=x')->assertNotFound();
+});
+
+it('refuses teams, students and guests', function (): void {
+    $doctorant = inscrit('Rabe', $this->ead2);
+    $adresse = route('listes.telecharger', ['format' => 'pdf']);
+
+    $this->get($adresse)->assertRedirect();
+    $this->actingAs($doctorant->user)->get($adresse)->assertForbidden();
+    $this->actingAs(User::factory()->membreEad()->create())->get($adresse)->assertForbidden();
+});
+
+it('answers 404 for an empty list and refuses wrong choices', function (): void {
+    $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'pdf']))->assertNotFound();
+    $this->get('/telechargements/liste-imprimable.csv')->assertNotFound();
+
+    foreach ([['qui' => 'tous'], ['ordre' => 'age'], ['titre' => str_repeat('a', 121)], ['seance' => 999], ['ids' => 'x']] as $choix) {
+        $this->getJson(route('listes.telecharger', ['format' => 'pdf', ...$choix]))->assertUnprocessable();
+    }
+});

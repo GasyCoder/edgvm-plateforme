@@ -51,6 +51,9 @@ function exporter(format: 'xlsx' | 'csv') {
   window.location.href = `/telechargements/candidats.${format}?${query.toString()}`
   toast.success('Export en cours de téléchargement.')
 }
+/* Liste à imprimer (PDF ou Excel avec en-tête et QR code) : les lignes cochées s'y ajoutent */
+const listeOuverte = ref(false)
+const cochees = computed(() => lignes.value.filter(d => selection.value.includes(d.id)).map(d => ({ id: d.id, nom: d.nom_complet, detail: d.equipe?.sigle })))
 const importOuvert = ref(false)
 const apresImport = () => Promise.all([refresh(), actualiserCompteurs()])
 
@@ -160,6 +163,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <Button variant="outline" class="bg-white"><Download /> Exporter</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-64">
+            <DropdownMenuItem @select="listeOuverte = true"><Printer /> Liste à imprimer (PDF, Excel)</DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel class="text-xs font-normal text-slate-400">{{ filtresActifs ? 'Avec les filtres de la liste' : 'Tous les candidats en cours' }}</DropdownMenuLabel>
             <DropdownMenuItem @select="exporter('xlsx')"><FileSpreadsheet /> Excel (.xlsx)</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -175,6 +180,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <Button as-child><NuxtLink to="/candidats/nouveau"><Plus /> Nouveau candidat</NuxtLink></Button>
       </template>
     </EnTetePage>
+    <DialogueListe v-model:open="listeOuverte" qui="candidats" :filtres="parametres" :total="data?.meta.total" :filtree="filtresActifs" :cochees="cochees" />
     <DialogueImport v-model:open="importOuvert" candidats @importe="apresImport" />
 
     <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
@@ -203,6 +209,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <Button v-if="choisis.length" size="sm" variant="outline" as-child>
             <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
           </Button>
+          <Button size="sm" variant="outline" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
           <Button v-if="aAdmettre.length" size="sm" @click="confirmationAdmission = true"><UserCheck /> Admettre ({{ aAdmettre.length }})</Button>
           <Button v-if="aInformer.length" size="sm" variant="outline" :disabled="envoi !== null" @click="agir('informer')">
             <Loader2 v-if="envoi === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ aInformer.length }})

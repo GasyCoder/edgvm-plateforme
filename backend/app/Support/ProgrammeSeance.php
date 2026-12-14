@@ -376,7 +376,7 @@ class ProgrammeSeance
      * @param  array<int, string>  $noms
      * @return array<int, string>
      */
-    private static function abregerGrades(array $noms): array
+    public static function abregerGrades(array $noms): array
     {
         return array_map(fn (string $nom): string => (string) preg_replace(
             ['/^(Professeure?|Pr)\s+Tit(ulaire\b|\.|\b)\s*/iu', '/^Professeure?\s+/iu', '/^Docteure?\s+/iu'],

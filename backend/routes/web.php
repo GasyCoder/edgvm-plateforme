@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
+use App\Http\Controllers\Api\ListeDoctorantsController;
 use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PhotoDoctorantController;
 use App\Http\Controllers\Api\PhotoUtilisateurController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
 use App\Http\Controllers\VerificationAvisController;
 use App\Http\Controllers\VerificationCarteController;
+use App\Http\Controllers\VerificationListeController;
 use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
@@ -36,6 +38,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/doctorants.xlsx', [ImportExportDoctorantsController::class, 'exporterExcel'])->name('doctorants.export-excel');
     Route::get('/liste-ministere.xlsx', [ImportExportDoctorantsController::class, 'exporterMinistere'])->name('doctorants.export-ministere');
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');
+    Route::get('/liste-imprimable.{format}', ListeDoctorantsController::class)->whereIn('format', ['pdf', 'xlsx'])->name('listes.telecharger');
     Route::get('/candidats.{format}', [CandidatController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('candidats.export');
     Route::get('/modele-import-candidats.csv', [ImportExportDoctorantsController::class, 'modeleCandidats'])->name('candidats.modele-import');
     Route::get('/modele-import-doctorants.csv', [ImportExportDoctorantsController::class, 'modele'])->name('doctorants.modele-import');
@@ -75,6 +78,7 @@ Route::get('/robots.txt', [ReglagesApplicationController::class, 'robots'])->nam
 // Vérification publique d'un document (QR code imprimé)
 Route::get('/verifier/soutenance/{code}/{passage}', VerificationAvisController::class)->whereNumber('passage')->middleware('throttle:30,1')->name('soutenances.verifier');
 Route::get('/verifier/programme/{code}', VerificationProgrammeController::class)->middleware('throttle:30,1')->name('programmes.verifier');
+Route::get('/verifier/liste/{code}', VerificationListeController::class)->middleware('throttle:30,1')->name('listes.verifier');
 Route::get('/verifier/carte/{code}', VerificationCarteController::class)->middleware('throttle:30,1')->name('cartes.verifier');
 Route::get('/verifier/{code}', VerificationActeController::class)->middleware('throttle:30,1')->name('actes.verifier');
 

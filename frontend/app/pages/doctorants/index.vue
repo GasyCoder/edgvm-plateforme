@@ -103,6 +103,9 @@ function exporter(seulementSelection = false, format: 'xlsx' | 'csv' = 'xlsx') {
   toast.success('Export en cours de téléchargement.')
 }
 
+/* Liste à imprimer (PDF ou Excel avec en-tête et QR code) : les lignes cochées s'y ajoutent */
+const listeOuverte = ref(false)
+const cochees = computed(() => lignes.value.filter(d => selection.value.includes(d.id)).map(d => ({ id: d.id, nom: d.nom_complet, detail: d.equipe?.sigle })))
 const importOuvert = ref(false)
 const ministereOuvert = ref(false)
 const delivrance = ref(false)
@@ -177,6 +180,10 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
             <Button variant="outline" class="bg-white"><Download /> Exporter</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-64">
+            <template v-if="estSuperAdmin">
+              <DropdownMenuItem @select="listeOuverte = true"><Printer /> Liste à imprimer (PDF, Excel)</DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </template>
             <DropdownMenuLabel class="text-xs font-normal text-slate-400">Excel (.xlsx)</DropdownMenuLabel>
             <DropdownMenuItem @select="exporter()"><FileSpreadsheet /> {{ filtresActifs ? `La liste filtrée (${data?.meta.total ?? 0})` : 'Toute la liste' }}</DropdownMenuItem>
             <DropdownMenuItem :disabled="!selection.length" @select="exporter(true)"><FileSpreadsheet /> La sélection ({{ selection.length }})</DropdownMenuItem>
@@ -199,6 +206,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
         </Button>
       </template>
     </EnTetePage>
+    <DialogueListe v-if="estSuperAdmin" v-model:open="listeOuverte" qui="doctorants" :filtres="parametresApi" :total="data?.meta.total" :filtree="filtresActifs" :cochees="cochees" />
 
     <!-- Compteurs : un clic filtre la liste, un second clic retire le filtre -->
     <div class="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-5 sm:gap-3" role="group" aria-label="Niveau cette année">
@@ -241,6 +249,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
         <Button v-if="estSuperAdmin" size="sm" @click="delivrance = true"><Stamp /> Délivrer un acte</Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="fraisSelection = true"><ReceiptText /> Ajouter un frais</Button>
         <Button v-if="estSuperAdmin && selectionDerogeable.length" size="sm" variant="outline" class="bg-white" @click="passerEnDerogation(lignes.filter(d => selection.includes(d.id)))"><Hourglass /> Passer en dérogation ({{ selectionDerogeable.length }})</Button>
+        <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
         <Button size="sm" variant="outline" class="bg-white" @click="exporter(true)"><FileSpreadsheet /> Exporter en Excel</Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" as-child>
           <a :href="`/telechargements/cartes-doctorat.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><IdCard /> Cartes de doctorat</a>

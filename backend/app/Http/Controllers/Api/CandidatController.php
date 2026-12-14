@@ -34,7 +34,7 @@ class CandidatController extends Controller
     {
         $this->authorize('create', Doctorant::class);
 
-        $candidats = $this->requete($request, $request->input('etat'))
+        $candidats = self::requete($request, $request->input('etat'))
             ->with(['user', 'equipeAccueil', 'passages.seance'])
             ->orderByDesc('candidature_le')->orderBy('nom')
             ->paginate(min(max($request->integer('par_page', 20), 5), 100))
@@ -51,7 +51,7 @@ class CandidatController extends Controller
         $this->authorize('create', Doctorant::class);
 
         return collect(['tous' => null, ...array_combine(self::ETATS, self::ETATS)])
-            ->map(fn (?string $etat) => $this->requete($request, $etat ?? 'tous')->count())
+            ->map(fn (?string $etat) => self::requete($request, $etat ?? 'tous')->count())
             ->all();
     }
 
@@ -86,7 +86,7 @@ class CandidatController extends Controller
     {
         $this->authorize('create', Doctorant::class);
 
-        $candidats = $this->requete($request, $request->input('etat'))
+        $candidats = self::requete($request, $request->input('etat'))
             ->with(['user', 'equipeAccueil', 'passages.seance'])
             ->when($request->filled('ids'), fn (Builder $q) => $q->whereIn('uuid', (array) $request->input('ids')))
             ->orderByDesc('candidature_le')->orderBy('nom')
@@ -314,7 +314,7 @@ class CandidatController extends Controller
      *
      * @return Builder<Doctorant>
      */
-    private function requete(Request $request, ?string $etat): Builder
+    public static function requete(Request $request, ?string $etat): Builder
     {
         $candidat = fn (Builder $q) => $q->where('statut', StatutDoctorant::Candidat->value);
 

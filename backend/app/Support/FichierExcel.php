@@ -31,6 +31,11 @@ class FichierExcel
     /** Hauteur d'une ligne de texte, en points, quand elle n'est pas celle du tableau (16) */
     private const HAUTEURS = ['institution' => 21, 'grand' => 30, 'information' => 19, 'avis' => 21];
 
+    /** Unités de dessin (EMU) : une colonne compte 7 pixels par caractère, un pixel 9 525 unités */
+    private const UNITES_PAR_CARACTERE = 7 * 9525;
+
+    private const UNITES_PAR_CENTIMETRE = 360_000;
+
     /**
      * @param  array<int, string>  $entetes
      * @param  iterable<array<int, mixed>>  $lignes
@@ -73,7 +78,7 @@ class FichierExcel
      * prennent le séparateur de milliers.
      * Une feuille avec « titres » est un document à lire et à imprimer : voir feuilleDocument().
      *
-     * @param  array<int, array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool}|array{nom: string, titres: array<int, array{style: string, texte: string, libelle?: string}>, colonnes: array<int, array{titre: string, largeur: int, centre?: bool, gras?: bool}>, rangees: array<int, array{valeurs: array<int, mixed>, gris?: bool}>, note?: array{texte: string, adresse: string}}>  $feuilles
+     * @param  array<int, array{nom: string, lignes: array<int, array<int, mixed>>, entete?: ?int, gras?: array<int, int>, filtre?: bool, milliers?: bool}|array{nom: string, titres: array<int, array{style: string, texte: string, libelle?: string}>, colonnes: array<int, array{titre: string, largeur: int, centre?: bool, gras?: bool}>, rangees: array<int, array{valeurs: array<int, mixed>, gris?: bool}>, note?: array{texte: string, adresse: string}, images?: array<int, array{contenu: ?string, gauche?: float, droite?: float, hauteur: float}>, plusieurs_pages?: bool}>  $feuilles
      */
     public static function ecrireClasseur(array $feuilles): string
     {
@@ -88,12 +93,21 @@ class FichierExcel
         $relations = '';
         $declarations = '';
         $nomsPris = [];
+        $nomsDefinis = '';
 
         foreach (array_values($feuilles) as $index => $feuille) {
             $numero = $index + 1;
             $types .= '<Override PartName="/xl/worksheets/sheet'.$numero.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
             $relations .= '<Relationship Id="rId'.$numero.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$numero.'.xml"/>';
-            $declarations .= '<sheet name="'.self::texte(self::nomFeuille($feuille['nom'], $nomsPris)).'" sheetId="'.$numero.'" r:id="rId'.$numero.'"/>';
+            $nom = self::nomFeuille($feuille['nom'], $nomsPris);
+            $declarations .= '<sheet name="'.self::texte($nom).'" sheetId="'.$numero.'" r:id="rId'.$numero.'"/>';
+            if (($feuille['images'] ?? []) !== []) {
+                $types .= self::ajouterImages($archive, $numero, $feuille['images'], array_column($feuille['colonnes'], 'largeur'));
+            }
+            if ($feuille['plusieurs_pages'] ?? false) {
+                $entete = '$'.(count($feuille['titres']) + 2);
+                $nomsDefinis .= '<definedName name="_xlnm.Print_Titles" localSheetId="'.$index.'">'.self::texte("'".str_replace("'", "''", $nom)."'!{$entete}:{$entete}").'</definedName>';
+            }
             $archive->addFromString('xl/worksheets/sheet'.$numero.'.xml', isset($feuille['titres']) ? self::feuilleDocument($feuille) : self::feuille($feuille));
         }
 
@@ -101,6 +115,7 @@ class FichierExcel
             .'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             .'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             .'<Default Extension="xml" ContentType="application/xml"/>'
+            .'<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/>'
             .'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
             .$types
             .'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
@@ -112,6 +127,7 @@ class FichierExcel
         $archive->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             .'<sheets>'.$declarations.'</sheets>'
+            .($nomsDefinis === '' ? '' : '<definedNames>'.$nomsDefinis.'</definedNames>')
             .'</workbook>');
         $archive->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -237,7 +253,7 @@ class FichierExcel
         }
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             .'<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
             .'<sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews>'
             .'<cols>'.self::colonnes($largeurs).'</cols>'
@@ -245,7 +261,60 @@ class FichierExcel
             .'<mergeCells count="'.count($fusions).'">'.implode('', array_map(fn (string $zone): string => '<mergeCell ref="'.$zone.'"/>', $fusions)).'</mergeCells>'
             .'<printOptions horizontalCentered="1"/>'
             .'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+            .(($feuille['plusieurs_pages'] ?? false) ? '<headerFooter><oddFooter>&amp;RPage &amp;P sur &amp;N</oddFooter></headerFooter>' : '')
+            .(($feuille['images'] ?? []) !== [] ? '<drawing r:id="rId1"/>' : '')
             .'</worksheet>';
+    }
+
+    /**
+     * Place les images d'une feuille « document » au-dessus de son tableau, à « gauche » ou à « droite » (distance au bord,
+     * en centimètres), et renvoie la déclaration du dessin. Une image illisible ou d'un autre format est laissée de côté.
+     *
+     * @param  array<int, array{contenu: ?string, gauche?: float, droite?: float, hauteur: float}>  $images
+     * @param  array<int, int>  $largeurs  largeurs des colonnes, en caractères
+     */
+    private static function ajouterImages(ZipArchive $archive, int $feuille, array $images, array $largeurs): string
+    {
+        $colonnes = array_map(fn (int $largeur): int => $largeur * self::UNITES_PAR_CARACTERE, $largeurs);
+        $dessins = '';
+        $relations = '';
+        $rang = 0;
+
+        foreach ($images as $image) {
+            $taille = $image['contenu'] === null ? false : @getimagesizefromstring($image['contenu']);
+            $extension = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpeg', IMAGETYPE_GIF => 'gif'][$taille[2] ?? 0] ?? null;
+            if ($extension === null) {
+                continue;
+            }
+
+            $rang++;
+            $hauteur = (int) ($image['hauteur'] * self::UNITES_PAR_CENTIMETRE);
+            $largeur = (int) ($hauteur * $taille[0] / $taille[1]);
+            $position = isset($image['droite'])
+                ? max(0, array_sum($colonnes) - $largeur - (int) ($image['droite'] * self::UNITES_PAR_CENTIMETRE))
+                : (int) ($image['gauche'] * self::UNITES_PAR_CENTIMETRE);
+            $colonne = 0;
+            while ($colonne < count($colonnes) - 1 && $position >= $colonnes[$colonne]) {
+                $position -= $colonnes[$colonne++];
+            }
+
+            $archive->addFromString("xl/media/image{$feuille}-{$rang}.{$extension}", $image['contenu']);
+            $relations .= '<Relationship Id="rId'.$rang.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image'.$feuille.'-'.$rang.'.'.$extension.'"/>';
+            $dessins .= '<xdr:oneCellAnchor><xdr:from><xdr:col>'.$colonne.'</xdr:col><xdr:colOff>'.$position.'</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>60000</xdr:rowOff></xdr:from>'
+                .'<xdr:ext cx="'.$largeur.'" cy="'.$hauteur.'"/>'
+                .'<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="'.($rang + 1).'" name="Image '.$rang.'"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>'
+                .'<xdr:blipFill><a:blip r:embed="rId'.$rang.'"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+                .'<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'.$largeur.'" cy="'.$hauteur.'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>';
+        }
+
+        $declaration = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $paquet = 'http://schemas.openxmlformats.org/package/2006/relationships';
+        $archive->addFromString("xl/drawings/drawing{$feuille}.xml", $declaration
+            .'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'.$dessins.'</xdr:wsDr>');
+        $archive->addFromString("xl/drawings/_rels/drawing{$feuille}.xml.rels", $declaration.'<Relationships xmlns="'.$paquet.'">'.$relations.'</Relationships>');
+        $archive->addFromString("xl/worksheets/_rels/sheet{$feuille}.xml.rels", $declaration.'<Relationships xmlns="'.$paquet.'"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing'.$feuille.'.xml"/></Relationships>');
+
+        return '<Override PartName="/xl/drawings/drawing'.$feuille.'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
     }
 
     private static function celluleDocument(int $index, int $numero, mixed $valeur, string $style): string

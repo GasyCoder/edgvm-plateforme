@@ -239,6 +239,8 @@ async function rechargerSeance() {
 }
 const aEvaluer = computed(() => passages.value.filter(p => p.fiche_evaluation))
 const pvSaisis = computed(() => aEvaluer.value.filter(p => p.proces_verbal).length)
+/* Liste des personnes programmées, avec thème et encadrants */
+const listeOuverte = ref(false)
 const casSpeciaux = computed(() => passages.value.filter(p => p.cas_special).length)
 const th = 'border-y border-gray-300 px-2 py-2.5 text-start text-sm font-normal text-slate-400 first:ps-4 last:pe-4 sm:first:ps-5 sm:last:pe-5'
 const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm:first:ps-5 sm:last:pe-5'
@@ -298,6 +300,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               <template v-if="gerer">
                 <DropdownMenuSeparator />
                 <DropdownMenuItem @select="envoyerProgramme()"><Mail /> Envoyer par e-mail</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem @select="listeOuverte = true"><Printer /> Liste avec thèmes et directeurs</DropdownMenuItem>
               </template>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -552,6 +556,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
       </AlertDialog>
 
       <DialogueConvocations v-if="gerer" v-model:open="dialogueConvocations" :seance="seance" :choisis="passagesConvoques" :occupe="occupe" @envoyer="convoquer" />
+      <DialogueListe v-if="gerer" v-model:open="listeOuverte" :qui="seance.pour_candidats && casSpeciaux < passages.length ? 'candidats' : 'doctorants'" :seance="seance.id" :total="passages.length" />
       <DialogueEnvoyerProgramme v-if="gerer" v-model:open="dialogueProgramme" :seance="seance" :passage="passageProgramme" />
 
       <DialogueFinSeance v-if="gerer" v-model:open="confirmationFin" :seance="seance" @annulee="mettreAJour" @supprimee="quitterSupprimee" />
