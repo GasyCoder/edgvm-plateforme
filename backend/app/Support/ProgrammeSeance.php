@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
  * Fiche de programme d'une séance, à afficher ou à distribuer : en PDF (A4 paysage, en-tête officiel) et en Excel.
  * Seulement ce qui s'annonce publiquement : jamais de matricule, de coordonnées ni de paiement.
  * Un membre d'équipe n'y trouve que les passages qu'il voit dans la plateforme : la fiche est alors un extrait.
+ * Jointe à un e-mail, la fiche est personnelle : le doctorant y trouve son seul passage, un modérateur les siens.
  */
 class ProgrammeSeance
 {
@@ -39,15 +40,34 @@ class ProgrammeSeance
 
     /**
      * @param  Collection<int, Passage>  $passages
+     * @param  ?string  $extrait  ce que contient la fiche quand elle ne donne pas tous les passages
+     * @param  ?Passage  $personnel  le passage auquel la fiche est réservée
      */
-    private function __construct(private readonly Seance $seance, public readonly Collection $passages, private readonly bool $extrait) {}
+    private function __construct(private readonly Seance $seance, public readonly Collection $passages, private readonly ?string $extrait = null, private readonly ?Passage $personnel = null) {}
 
-    /** Programme entier, joint aux e-mails : celui que l'École affiche. */
+    /** Programme entier : celui que l'École affiche. */
     public static function complet(Seance $seance): self
     {
         $seance->load(self::RELATIONS);
 
-        return new self($seance, $seance->passages->toBase(), false);
+        return new self($seance, $seance->passages->toBase());
+    }
+
+    /** Programme d'une seule personne, joint à sa convocation : son passage, rien sur ceux des autres. */
+    public static function individuel(Passage $passage): self
+    {
+        $passage->load(['seance.anneeUniversitaire', 'doctorant.equipeAccueil', 'doctorant.inscriptionCourante', 'intervenants']);
+
+        return new self($passage->seance, collect([$passage]), personnel: $passage);
+    }
+
+    /** Programme d'un modérateur ou d'un membre du jury, joint à sa convocation : les passages où il intervient. */
+    public static function deIntervenant(Seance $seance, MembreEquipe $membre): self
+    {
+        $seance->load(self::RELATIONS);
+        $siens = $seance->passages->toBase()->filter(fn (Passage $passage): bool => $passage->intervenants->contains('id', $membre->id))->values();
+
+        return new self($seance, $siens, $siens->count() < $seance->passages->count() ? 'Extrait : passages où vous intervenez.' : null);
     }
 
     public static function pour(Seance $seance, User $user): self
@@ -55,12 +75,12 @@ class ProgrammeSeance
         $seance->load(self::RELATIONS);
         $visibles = $seance->passagesVisiblesPour($user);
 
-        return new self($seance, $visibles, $visibles->count() < $seance->passages->count());
+        return new self($seance, $visibles, $visibles->count() < $seance->passages->count() ? 'Extrait : passages de vos doctorants et ceux où vous intervenez.' : null);
     }
 
     public function estExtrait(): bool
     {
-        return $this->extrait;
+        return $this->extrait !== null;
     }
 
     /** « 08:00 à 10:30 » */
@@ -80,19 +100,22 @@ class ProgrammeSeance
      */
     public function adresseVerification(): string
     {
-        return rtrim((string) config('app.url'), '/').'/verifier/programme/'.$this->seance->codeVerification().'?v='.self::empreinte($this->seance);
+        return rtrim((string) config('app.url'), '/').'/verifier/programme/'.$this->seance->codeVerification().'?v='
+            .($this->personnel ? self::empreinte($this->seance, $this->passages, $this->personnel->id).'&p='.$this->personnel->id : self::empreinte($this->seance, $this->seance->passages));
     }
 
     /**
      * Ce que dit la page de vérification d'une fiche imprimée avec cette empreinte.
      *
+     * @param  Collection<int, Passage>  $passages  ceux de la fiche : tous, ou le seul passage d'une fiche personnelle
+     * @param  ?int  $personnel  numéro du passage d'une fiche personnelle
      * @return array{titre: string, classe: string, explication: ?string}
      */
-    public static function etatFiche(Seance $seance, mixed $empreinte): array
+    public static function etatFiche(Seance $seance, mixed $empreinte, Collection $passages, ?int $personnel = null): array
     {
         return match (true) {
             $seance->statut === StatutSeance::Annulee => ['titre' => 'Séance annulée', 'classe' => 'annule', 'explication' => 'Cette séance n\'aura pas lieu.'],
-            ! is_string($empreinte) || ! hash_equals(self::empreinte($seance), $empreinte) => ['titre' => 'Programme modifié', 'classe' => 'attention', 'explication' => 'La fiche présentée ne correspond pas au programme actuel. Demandez la dernière version à la scolarité.'],
+            ! is_string($empreinte) || ! hash_equals(self::empreinte($seance, $passages, $personnel), $empreinte) => ['titre' => 'Programme modifié', 'classe' => 'attention', 'explication' => 'La fiche présentée ne correspond pas au programme actuel. Demandez la dernière version à la scolarité.'],
             default => ['titre' => 'Programme authentique et à jour', 'classe' => 'valide', 'explication' => null],
         };
     }
@@ -100,11 +123,12 @@ class ProgrammeSeance
     /**
      * Passages montrés à qui scanne la fiche, sans connexion : horaire, initiales et équipe, jamais le nom.
      *
+     * @param  Collection<int, Passage>  $passages
      * @return Collection<int, array{horaire: string, initiales: string, equipe: string}>
      */
-    public static function passagesPublics(Seance $seance): Collection
+    public static function passagesPublics(Collection $passages): Collection
     {
-        return $seance->passages->toBase()->map(fn (Passage $passage): array => [
+        return $passages->toBase()->map(fn (Passage $passage): array => [
             'horaire' => $passage->debut->format('H:i').' à '.$passage->fin->format('H:i'),
             'initiales' => collect(preg_split('/[\s-]+/u', $passage->doctorant->nomComplet(), -1, PREG_SPLIT_NO_EMPTY))->map(fn (string $mot) => Str::upper(Str::substr($mot, 0, 1)).'.')->implode(' '),
             'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
@@ -113,15 +137,19 @@ class ProgrammeSeance
 
     /**
      * Empreinte de tout ce que la fiche annonce (date, lieu, passages, modérateurs et jury) : elle change avec le programme.
+     * Celle d'une fiche personnelle ne dépend que de son passage.
+     *
+     * @param  Collection<int, Passage>  $passages
      */
-    private static function empreinte(Seance $seance): string
+    private static function empreinte(Seance $seance, Collection $passages, ?int $personnel = null): string
     {
         $contenu = [
             $seance->titre, (string) $seance->lieu, $seance->date->toDateString(),
-            $seance->passages->map(fn (Passage $passage): array => [
+            $passages->map(fn (Passage $passage): array => [
                 $passage->doctorant_id, $passage->debut->format('H:i'), $passage->fin->format('H:i'), (string) $passage->sujet,
                 $passage->intervenants->map(fn (MembreEquipe $membre): string => $membre->pivot->role.':'.$membre->id)->sort()->values()->all(),
-            ])->all(),
+            ])->values()->all(),
+            ...($personnel ? ['passage '.$personnel] : []),
         ];
 
         return substr(hash_hmac('sha256', (string) json_encode($contenu), (string) config('app.key')), 0, 12);
@@ -140,10 +168,10 @@ class ProgrammeSeance
 
         foreach ($this->passages->values() as $index => $passage) {
             $attente = $precedent ? (int) $precedent->fin->diffInMinutes($passage->debut) : 0;
-            if (! $this->extrait && $attente >= self::PAUSE_AFFICHEE && $attente > (int) $this->seance->pause) {
+            if (! $this->estExtrait() && $attente >= self::PAUSE_AFFICHEE && $attente > (int) $this->seance->pause) {
                 $lignes->push($this->ligne(null, $precedent->fin->format('H:i'), $passage->debut->format('H:i'), ['nom' => 'Pause']));
             }
-            $lignes->push($this->ligne($index + 1, $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
+            $lignes->push($this->ligne($this->rang($index), $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
                 'nom' => $passage->doctorant->nomComplet(),
                 'remarque' => $this->seance->pourCandidats() && $passage->cas_special ? trim('Doctorant '.$passage->doctorant->inscriptionCourante?->niveauAffiche()).', cas spécial' : '',
                 'niveau' => (string) $passage->doctorant->inscriptionCourante?->niveauAffiche(),
@@ -158,6 +186,12 @@ class ProgrammeSeance
         return $lignes;
     }
 
+    /** Numéro d'ordre ; sur une fiche personnelle, celui du passage dans la séance. */
+    private function rang(int $index): int
+    {
+        return $this->personnel ? $this->seance->passages()->where('debut', '<', $this->personnel->debut)->count() + 1 : $index + 1;
+    }
+
     /**
      * Séance, date, horaire, lieu... dans l'ordre d'affichage, sans les valeurs vides.
      *
@@ -167,6 +201,8 @@ class ProgrammeSeance
     {
         $compte = fn (int $nombre, string $qui): ?string => $nombre > 0 ? $nombre.' '.$qui.($nombre > 1 ? 's' : '') : null;
         $candidats = $this->seance->pourCandidats() ? $this->passages->where('cas_special', false)->count() : 0;
+        $partage = $this->seance->deroulementPassage();
+        $duree = (int) $this->personnel?->debut->diffInMinutes($this->personnel->fin);
 
         return array_filter([
             'Date' => Str::ucfirst($this->seance->date->locale('fr')->translatedFormat('l j F Y')),
@@ -175,14 +211,15 @@ class ProgrammeSeance
             /* Inutile quand le titre, juste au-dessus, commence déjà par le type */
             'Type de séance' => $this->seance->intitule() === $this->seance->titre ? '' : $this->seance->type->libelle(),
             'Année universitaire' => (string) $this->seance->anneeUniversitaire?->libelle,
-            'Passages' => implode(' et ', array_filter([$compte($candidats, 'candidat'), $compte($this->passages->count() - $candidats, 'doctorant')])).', '.$this->seance->duree_passage.' minutes par passage'
-                .(($partage = $this->seance->deroulementPassage()) ? ' : '.$partage : ', questions et réponses incluses'),
+            'Durée' => $this->personnel ? $duree.' minutes'.($partage && $duree === $this->seance->duree_passage ? ' : '.$partage : ', questions et réponses incluses') : '',
+            'Passages' => $this->personnel ? '' : implode(' et ', array_filter([$compte($candidats, 'candidat'), $compte($this->passages->count() - $candidats, 'doctorant')])).', '.$this->seance->duree_passage.' minutes par passage'
+                .($partage ? ' : '.$partage : ', questions et réponses incluses'),
         ], fn (string $valeur) => $valeur !== '');
     }
 
     public function nomFichier(string $format): string
     {
-        return 'programme-'.Str::limit(Str::slug($this->seance->titre), 80, '').'-'.$this->seance->date->toDateString().'.'.$format;
+        return 'programme-'.Str::limit(Str::slug($this->personnel ? $this->personnel->doctorant->nomComplet() : $this->seance->titre), 80, '').'-'.$this->seance->date->toDateString().'.'.$format;
     }
 
     /**
@@ -200,11 +237,12 @@ class ProgrammeSeance
             'titre' => $this->seance->titre,
             'mention' => $this->mention(),
             'extrait' => $this->extrait,
+            'personnel' => $this->personnel !== null,
             'informations' => $this->informations(),
             'comite' => $commun,
             'feuilles' => $parFeuille ? self::feuilles($lignes, $parFeuille) : [$lignes],
             'candidats' => $this->seance->pourCandidats(),
-            'cas_speciaux' => $this->seance->aDesCasSpeciaux(),
+            'cas_speciaux' => $this->aDesCasSpeciaux(),
             'soutenance' => $this->seance->estSoutenance(),
             'comite_par_passage' => $commun === [],
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
@@ -291,7 +329,7 @@ class ProgrammeSeance
     public function excel(): string
     {
         $candidats = $this->seance->pourCandidats();
-        $melange = $this->seance->aDesCasSpeciaux();
+        $melange = $this->aDesCasSpeciaux();
         $soutenance = $this->seance->estSoutenance();
         $adresse = $this->adresseVerification();
         $titres = [
@@ -300,7 +338,7 @@ class ProgrammeSeance
             ['style' => 'grand', 'texte' => 'PROGRAMME'],
             ['style' => 'institution', 'texte' => $this->seance->titre],
         ];
-        foreach (array_filter([$this->mention(), $this->extrait ? self::texteExtrait() : null]) as $avis) {
+        foreach (array_filter([$this->mention(), $this->extrait]) as $avis) {
             $titres[] = ['style' => 'avis', 'texte' => $avis];
         }
         foreach ($this->informations() as $libelle => $valeur) {
@@ -331,9 +369,9 @@ class ProgrammeSeance
         ]]);
     }
 
-    public static function texteExtrait(): string
+    private function aDesCasSpeciaux(): bool
     {
-        return 'Extrait : passages de vos doctorants et ceux où vous intervenez.';
+        return $this->seance->pourCandidats() && $this->passages->contains('cas_special', true);
     }
 
     /**

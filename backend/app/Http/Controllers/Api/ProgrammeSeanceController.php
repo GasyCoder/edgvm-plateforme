@@ -39,7 +39,7 @@ class ProgrammeSeanceController extends Controller
     }
 
     /**
-     * Envoie le programme entier à une adresse, sans convoquer personne.
+     * Envoie le programme à une adresse, sans convoquer personne : entier, ou le seul passage choisi.
      */
     public function envoyer(EnvoyerProgrammeRequest $request, Seance $seance): JsonResponse
     {

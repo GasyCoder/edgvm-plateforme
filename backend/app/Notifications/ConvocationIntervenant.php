@@ -9,15 +9,17 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
+use App\Support\ProgrammeSeance;
 use App\Support\TableauCourriel;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
- * À un modérateur ou membre du jury : ses passages dans une séance. Par e-mail, et dans la cloche
+ * À un modérateur ou membre du jury : ses passages dans une séance, avec ces seuls passages en PDF. Par e-mail, et dans la cloche
  * s'il a un compte sur la plateforme (même adresse e-mail).
  */
 class ConvocationIntervenant extends Notification implements ShouldQueue
@@ -73,6 +75,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $debut = $this->passages->min('debut');
+        $programme = ProgrammeSeance::deIntervenant($this->seance, $this->membre);
         $message = Courriel::message($this->titre().', '.GabaritActe::dateLongue($this->seance->date).' à '.$debut->format('H:i'), 'Bonjour '.$this->membre->nomAvecTitre().',', $this->titre())
             ->line(TableauCourriel::phrase('L\'École vous remercie d\'intervenir à la séance :seance le :date.', [
                 'seance' => $this->seance->intitule(),
@@ -91,7 +94,8 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
                 $passage->sujet ?: $passage->doctorant->sujet_these,
                 $this->role($passage),
             ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']))
-            ->line('En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.');
+            ->line('Vos passages sont aussi joints à cet e-mail, en PDF. En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.')
+            ->attachData($programme->pdf(), 'programme-'.Str::limit(Str::slug($this->membre->nom), 80, '').'-'.$this->seance->date->toDateString().'.pdf', ['mime' => 'application/pdf']);
 
         if ($notifiable instanceof User && $notifiable->actif) {
             $message->action('Voir sur la plateforme', Courriel::lien('/seances/'.$this->seance->id));

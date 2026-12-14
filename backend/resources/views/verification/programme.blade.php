@@ -13,7 +13,7 @@
             <dt>Séance</dt><dd>{{ $seance->intitule() }}</dd>
             <dt>Date</dt><dd>{{ \App\Support\Courriel::date($seance->date) }}</dd>
             @if ($seance->lieu)<dt>Lieu</dt><dd>{{ $seance->lieu }}</dd>@endif
-            <dt>Passages</dt><dd>{{ $passages->count() }}</dd>
+            @unless ($personnel)<dt>Passages</dt><dd>{{ $passages->count() }}</dd>@endunless
         </dl>
         @if ($passages->isNotEmpty())
             <table>
@@ -25,6 +25,6 @@
                 </tbody>
             </table>
         @endif
-        <p class="note">Comparez ces informations avec la fiche présentée. Les noms sont réduits aux initiales, et une fiche marquée « Extrait » ne montre qu'une partie des passages. En cas de doute, contactez la scolarité de l'École doctorale.</p>
+        <p class="note">Comparez ces informations avec la fiche présentée. {{ $personnel ? 'C\'est le programme d\'une seule personne, son nom est réduit aux initiales.' : 'Les noms sont réduits aux initiales, et une fiche marquée « Extrait » ne montre qu\'une partie des passages.' }} En cas de doute, contactez la scolarité de l'École doctorale.</p>
     @endif
 @endsection

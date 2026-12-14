@@ -486,7 +486,7 @@ class SeanceController extends Controller
      *  - « intelligent » (par défaut) : passages jamais convoqués, ou modifiés depuis l'envoi (horaire, lieu, sujet, modérateurs, jury) ;
      *  - « tous » : tous les passages ;
      *  - « passages » : seulement ceux de la liste (un par un ou une sélection).
-     * Chaque doctorant concerné reçoit sa convocation (cloche et e-mail, avec le programme en PDF). Les modérateurs et le jury
+     * Chaque doctorant concerné reçoit sa convocation (cloche et e-mail, avec son seul passage en PDF). Les modérateurs et le jury
      * ne sont prévenus que sur demande (`intervenants`) : chacun reçoit alors la liste complète de ses passages dans la séance
      * (e-mail, et cloche s'il a un compte avec la même adresse) ; ceux qui n'ont pas d'e-mail ne bloquent rien.
      */
@@ -546,8 +546,8 @@ class SeanceController extends Controller
 
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
-            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? ($seance->aDesCasSpeciaux() ? 'personne(s)' : 'candidat(s)') : 'doctorant(s), avec le programme en pièce jointe')
-                .($request->boolean('intervenants') ? ($seance->pourCandidats() ? '' : ',')." et {$intervenants} modérateur(s) ou membre(s) du jury." : '.'),
+            'message' => "Convocation envoyée à {$passages->count()} ".($seance->pourCandidats() ? ($seance->aDesCasSpeciaux() ? 'personne(s)' : 'candidat(s)') : 'doctorant(s)')
+                .($request->boolean('intervenants') ? " et {$intervenants} modérateur(s) ou membre(s) du jury" : '').', chacun avec son programme en PDF.',
             'envoyes' => $passages->count(),
             'sans_email' => $sansEmail,
         ]);

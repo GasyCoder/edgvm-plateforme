@@ -89,10 +89,10 @@
     <tr>
         <td class="cote"></td>
         <td>
-            <h1>PROGRAMME</h1>
+            <h1>{{ $personnel ? 'PROGRAMME INDIVIDUEL' : 'PROGRAMME' }}</h1>
             <p class="titre">{{ $titre }}</p>
             @if ($mention)<p class="avis{{ $seance->statut === \App\Enums\StatutSeance::Annulee ? ' annulee' : '' }}">{{ $mention }}</p>@endif
-            @if ($extrait)<p class="avis">{{ \App\Support\ProgrammeSeance::texteExtrait() }}</p>@endif
+            @if ($extrait)<p class="avis">{{ $extrait }}</p>@endif
         </td>
         <td class="cote"><img src="{{ $qr }}" alt="QR code"></td>
     </tr>

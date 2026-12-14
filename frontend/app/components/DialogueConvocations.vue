@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import type { Seance } from '~/types'
 
 /**
- * Envoyer les convocations d'une séance : les doctorants, avec le programme en PDF. Les modérateurs (ou le jury) seulement
+ * Envoyer les convocations d'une séance : les doctorants, chacun avec son seul passage en PDF. Les modérateurs (ou le jury) seulement
  * si la case est cochée ; ceux qui n'ont pas d'e-mail sont nommés et ne bloquent rien.
  * `choisis` : passages cochés ou celui d'une ligne ; vide, l'envoi porte sur toute la séance.
  */
@@ -79,8 +79,8 @@ function envoyer() {
         </label>
       </fieldset>
 
-      <p v-if="!seance.pour_candidats" class="flex items-center gap-2.5 rounded-md bg-gray-50 px-3 py-2.5 text-sm text-slate-700">
-        <AppFichier nom="programme.pdf" class="h-8 w-6 flex-none" /> Le programme de la séance est joint à l'e-mail, en PDF.
+      <p class="flex items-center gap-2.5 rounded-md bg-gray-50 px-3 py-2.5 text-sm text-slate-700">
+        <AppFichier nom="programme.pdf" class="h-8 w-6 flex-none" /> Chacun reçoit son propre programme en PDF, sans les passages des autres.
       </p>
 
       <div v-if="intervenants.length" class="text-sm">
