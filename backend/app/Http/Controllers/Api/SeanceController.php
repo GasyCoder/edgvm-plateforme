@@ -11,6 +11,7 @@ use App\Enums\StatutSeance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\DeplacerPassagesRequest;
+use App\Http\Requests\RemplacerIntervenantRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
 use App\Jobs\EnvoyerDiffusion;
@@ -469,6 +470,42 @@ class SeanceController extends Controller
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
             'message' => $membres->count().' personne(s) affectée(s) à '.$passages->count().' passage(s).'
                 .($nouveau !== null ? ' '.$membres->last()->nomAvecTitre().' figure maintenant parmi les membres d\'équipe'.($membres->last()->equipeAccueil ? ' ('.$membres->last()->equipeAccueil->sigle.')' : '').'.' : ''),
+        ]);
+    }
+
+    /**
+     * Remplace une personne par une autre sur les passages choisis, avec le même rôle. Là où la remplaçante intervient déjà,
+     * l'ancienne est seulement retirée. Tout est refusé si la remplaçante est prise à l'une de ces heures ; les convoqués
+     * concernés passent « À reconvoquer » (rien n'est envoyé).
+     */
+    public function remplacerIntervenant(RemplacerIntervenantRequest $request, Seance $seance): JsonResponse
+    {
+        abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
+        $ancien = MembreEquipe::query()->findOrFail($request->integer('ancien'));
+        $membre = MembreEquipe::query()->findOrFail($request->integer('membre'));
+        $passages = $seance->passages()->with('intervenants')->whereIn('id', $request->validated('passages'))->get();
+
+        $conflits = $passages->flatMap(fn (Passage $passage) => Disponibilites::occupationsMembre($membre->id, $passage->debut, $passage->fin, $passages->modelKeys()))
+            ->unique('id')->map(fn (Passage $occupe): string => $membre->nomAvecTitre().' est déjà pris : '.Disponibilites::decrire($occupe).'.')->values()->all();
+
+        if ($conflits !== []) {
+            return response()->json(['message' => 'Personne non disponible sur ce créneau.', 'conflits' => $conflits, 'errors' => ['membre' => [$conflits[0]]]], 422);
+        }
+
+        DB::transaction(function () use ($passages, $ancien, $membre): void {
+            foreach ($passages as $passage) {
+                $role = $passage->intervenants->firstWhere('id', $ancien->id)->pivot->role;
+                $passage->intervenants()->detach($ancien->id);
+
+                if (! $passage->intervenants->contains('id', $membre->id)) {
+                    $passage->intervenants()->attach($membre->id, ['role' => $role]);
+                }
+            }
+        });
+
+        return response()->json([
+            'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
+            'message' => $membre->nomAvecTitre().' remplace '.$ancien->nomAvecTitre().' sur '.$passages->count().' passage'.($passages->count() > 1 ? 's' : '').'.',
         ]);
     }
 

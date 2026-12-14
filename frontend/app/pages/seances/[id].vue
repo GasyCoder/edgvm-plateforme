@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Repeat, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -80,6 +80,13 @@ async function appeler(chemin: string, options: Parameters<typeof api>[1] = {}) 
 }
 
 const retirerIntervenant = (passage: PassageSeance, intervenant: IntervenantPassage) => appeler(`/api/passages/${passage.id}/intervenants/${intervenant.id}`, { method: 'DELETE' })
+/* Remplacer un modérateur (ou un membre du jury) par une autre personne : ce passage ou tous ses passages */
+const dialogueRemplacer = ref(false)
+const remplacement = ref<{ passage: PassageSeance, intervenant: IntervenantPassage } | null>(null)
+function remplacerIntervenant(passage: PassageSeance, intervenant: IntervenantPassage) {
+  remplacement.value = { passage, intervenant }
+  dialogueRemplacer.value = true
+}
 /* Retirer un passage : les suivants peuvent avancer d'une place */
 const passageRetire = ref<PassageSeance | null>(null)
 const combler = ref(true)
@@ -414,9 +421,9 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <span class="text-xs text-slate-400">{{ [passage.cas_special ? null : passage.doctorant.niveau, passage.doctorant.equipe].filter(Boolean).join(', ') }}</span>
                       <p v-if="passage.sujet" class="line-clamp-2 max-w-xs text-xs text-slate-500 lg:hidden">{{ passage.sujet }}</p>
                       <p class="mt-1 text-xs md:hidden">
-                        <template v-if="parRoles(passage, colonnes[0]!.roles).length"><span class="text-slate-400">{{ colonnes[0]!.titre }} : </span><span class="text-slate-600">{{ parRoles(passage, colonnes[0]!.roles).map(i => i.nom_avec_titre).join(', ') }}</span></template>
+                        <template v-if="parRoles(passage, colonnes[0]!.roles).length"><span class="text-slate-400">{{ colonnes[0]!.titre }} : </span><template v-for="(intervenant, rang) in parRoles(passage, colonnes[0]!.roles)" :key="intervenant.id"><button v-if="gerer" type="button" class="text-slate-600 underline decoration-gray-300 underline-offset-2" :aria-label="`Remplacer ${intervenant.nom_avec_titre}`" @click="remplacerIntervenant(passage, intervenant)">{{ intervenant.nom_avec_titre }}</button><span v-else class="text-slate-600">{{ intervenant.nom_avec_titre }}</span><span v-if="rang < parRoles(passage, colonnes[0]!.roles).length - 1" class="text-slate-600">, </span></template></template>
                         <span v-else :class="gerer ? 'text-sun-700' : 'text-slate-400'">{{ seance.est_soutenance ? 'Jury à désigner' : 'Modérateur à désigner' }}</span>
-                        <button v-if="gerer" type="button" class="ms-1.5 font-medium text-brand-700 hover:underline" @click="affecterA([passage])">{{ parRoles(passage, colonnes[0]!.roles).length ? 'Modifier' : 'Choisir' }}</button>
+                        <button v-if="gerer" type="button" class="ms-1.5 font-medium text-brand-700 hover:underline" @click="affecterA([passage])">{{ parRoles(passage, colonnes[0]!.roles).length ? 'Ajouter' : 'Choisir' }}</button>
                       </p>
                     </div>
                   </div>
@@ -424,10 +431,12 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <td :class="td" class="hidden lg:table-cell"><p class="line-clamp-2 max-w-sm text-sm text-slate-500">{{ passage.sujet }}</p></td>
                 <td v-for="colonne in colonnes" :key="colonne.cle" :class="td" class="hidden md:table-cell">
                   <ul v-if="parRoles(passage, colonne.roles).length" class="flex flex-wrap gap-1.5">
-                    <li v-for="intervenant in parRoles(passage, colonne.roles)" :key="intervenant.id" class="inline-flex max-w-[17rem] items-center gap-1.5 rounded-full border border-gray-200 bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600">
+                    <li v-for="intervenant in parRoles(passage, colonne.roles)" :key="intervenant.id" class="inline-flex max-w-[19rem] items-center gap-1 rounded-full border border-gray-200 bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600">
                       <span class="flex size-5 flex-none items-center justify-center rounded-full text-[9px] font-semibold text-white" :class="couleurAvatar(intervenant.nom_avec_titre)" aria-hidden="true">{{ initiales(intervenant.nom_avec_titre) }}</span>
-                      <span class="truncate" :title="intervenant.nom_avec_titre"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</span>
-                      <button v-if="gerer" type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-red-50 hover:text-destructive" :aria-label="`Retirer ${intervenant.nom_avec_titre}`" @click="retirerIntervenant(passage, intervenant)"><X class="size-3" /></button>
+                      <button v-if="gerer" type="button" class="truncate text-start hover:text-brand-700 hover:underline" :title="`Remplacer ${intervenant.nom_avec_titre} par une autre personne`" @click="remplacerIntervenant(passage, intervenant)"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</button>
+                      <span v-else class="truncate" :title="intervenant.nom_avec_titre"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</span>
+                      <button v-if="gerer" type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-brand-50 hover:text-brand-700" :aria-label="`Remplacer ${intervenant.nom_avec_titre}`" title="Remplacer par une autre personne" @click="remplacerIntervenant(passage, intervenant)"><Repeat class="size-3" /></button>
+                      <button v-if="gerer" type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-red-50 hover:text-destructive" :aria-label="`Retirer ${intervenant.nom_avec_titre}`" title="Retirer de ce passage" @click="retirerIntervenant(passage, intervenant)"><X class="size-3" /></button>
                     </li>
                     <li v-if="gerer && colonne === colonnes[0]">
                       <button type="button" class="inline-flex size-6 items-center justify-center rounded-full border border-dashed border-gray-300 text-slate-400 hover:border-brand-400 hover:text-brand-700" :aria-label="seance.est_soutenance ? 'Compléter le jury' : 'Ajouter un modérateur'" :title="seance.est_soutenance ? 'Compléter le jury' : 'Ajouter un modérateur'" @click="affecterA([passage])"><Plus class="size-3.5" /></button>
@@ -462,6 +471,12 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="passage.fiche_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.fiche_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</DropdownMenuItem>
+                        <DropdownMenuSub v-if="parRoles(passage, colonnes[0]!.roles).length">
+                          <DropdownMenuSubTrigger><Repeat class="size-4 text-slate-500" /> {{ seance.est_soutenance ? 'Remplacer un membre du jury' : 'Remplacer un modérateur' }}</DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem v-for="intervenant in parRoles(passage, colonnes[0]!.roles)" :key="intervenant.id" @select="remplacerIntervenant(passage, intervenant)">{{ intervenant.nom_avec_titre }}</DropdownMenuItem>
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
                         <DropdownMenuItem @select="ecrire('tous', [passage.id])"><Mail /> Envoyer un e-mail</DropdownMenuItem>
                         <DropdownMenuItem @select="ouvrirConvocations([passage.id])"><Send /> {{ passage.convocation === 'jamais' ? 'Envoyer la convocation' : 'Renvoyer la convocation' }}</DropdownMenuItem>
                         <DropdownMenuItem @select="envoyerProgramme(passage)"><FileText /> Envoyer le programme</DropdownMenuItem>
@@ -481,6 +496,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueSeance v-model:open="dialogueSeance" :seance="seance" @enregistre="mettreAJour" />
         <DialogueCandidatsSeance v-model:open="dialogueCandidats" :seance="seance" @ajoute="mettreAJour" />
         <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" @perime="selection = []; refreshNuxtData(`seance-${route.params.id}`)" />
+        <DialogueRemplacer v-model:open="dialogueRemplacer" :seance="seance" :passage="remplacement?.passage ?? null" :intervenant="remplacement?.intervenant ?? null" @remplace="mettreAJour" @perime="refreshNuxtData(`seance-${route.params.id}`)" />
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
 

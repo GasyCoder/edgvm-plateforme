@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Notifications\ConvocationIntervenant;
 use App\Notifications\ConvocationPassage;
 use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
 beforeEach(function (): void {
@@ -385,3 +386,103 @@ it('lists the people of a team, or only those from outside the university', func
         ->and($ids(['equipe' => 'exterieurs']))->toBe([$exterieur->id]);
     $this->actingAs(User::factory()->membreEad()->create())->getJson(route('seances.disponibilites', [$seance, 'passages' => [$passage->id], 'equipe' => 'exterieurs']))->assertForbidden();
 });
+
+it('replaces a moderator by another one on one passage or on all their passages, keeping the role', function (): void {
+    $ancien = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RAKOTO Eliot', 'titre' => 'Pr']);
+    $nouveau = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RABE Lova', 'titre' => 'Dr']);
+    $reste = MembreEquipe::factory()->for($this->equipe)->create();
+    $seance = seanceLe();
+    $premier = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $second = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-10 08:30', '2026-12-10 09:00')->create();
+    $troisieme = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Bema'))->entre('2026-12-10 09:00', '2026-12-10 09:30')->create();
+    foreach ([$premier, $second, $troisieme] as $passage) {
+        $passage->intervenants()->attach([$ancien->id => ['role' => 'moderateur'], $reste->id => ['role' => 'moderateur']]);
+    }
+
+    $this->actingAs($this->admin)->postJson(route('seances.remplacer', $seance), ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$premier->id]])
+        ->assertOk()->assertJsonPath('message', 'Dr RABE Lova remplace Pr RAKOTO Eliot sur 1 passage.');
+    expect($premier->intervenants()->pluck('membres_equipe.id')->all())->toEqualCanonicalizing([$reste->id, $nouveau->id])
+        ->and($second->intervenants()->whereKey($ancien->id)->exists())->toBeTrue();
+
+    $this->actingAs($this->admin)->postJson(route('seances.remplacer', $seance), ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$second->id, $troisieme->id]])
+        ->assertOk()->assertJsonPath('data.passages.2.intervenants.1.role', 'moderateur');
+    expect(DB::table('intervenants_passage')->where('membre_equipe_id', $ancien->id)->count())->toBe(0)
+        ->and(DB::table('intervenants_passage')->where('membre_equipe_id', $nouveau->id)->where('role', 'moderateur')->count())->toBe(3);
+});
+
+it('only removes the former moderator where the replacement already moderates', function (): void {
+    $ancien = MembreEquipe::factory()->for($this->equipe)->create();
+    $nouveau = MembreEquipe::factory()->for($this->equipe)->create();
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $passage->intervenants()->attach([$ancien->id => ['role' => 'moderateur'], $nouveau->id => ['role' => 'moderateur']]);
+
+    $this->actingAs($this->admin)->postJson(route('seances.remplacer', $seance), ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$passage->id]])->assertOk();
+
+    expect($passage->intervenants()->pluck('membres_equipe.id')->all())->toBe([$nouveau->id]);
+});
+
+it('gives the jury role of the former member to the replacement in a defence', function (): void {
+    $ancien = MembreEquipe::factory()->for($this->equipe)->create();
+    $nouveau = MembreEquipe::factory()->for($this->equipe)->create();
+    $seance = seanceLe(valeurs: ['type' => 'soutenance']);
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 09:00')->create();
+    $passage->intervenants()->attach($ancien->id, ['role' => 'president']);
+
+    $this->actingAs($this->admin)->postJson(route('seances.remplacer', $seance), ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$passage->id]])->assertOk();
+
+    expect($passage->intervenants()->first())->id->toBe($nouveau->id)->pivot->role->toBe('president');
+});
+
+it('changes nothing when the replacement is busy at one of the times', function (): void {
+    $ancien = MembreEquipe::factory()->for($this->equipe)->create();
+    $nouveau = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RABE Lova', 'titre' => 'Dr']);
+    $seance = seanceLe();
+    $premier = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $second = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-10 08:30', '2026-12-10 09:00')->create();
+    $premier->intervenants()->attach($ancien->id, ['role' => 'moderateur']);
+    $second->intervenants()->attach($ancien->id, ['role' => 'moderateur']);
+    $ailleurs = Passage::factory()->for(seanceLe(valeurs: ['titre' => 'État d\'avancement EAD 1']))->for(doctorantSeance($this->equipe, 'Bema'))->entre('2026-12-10 08:40', '2026-12-10 09:10')->create();
+    $ailleurs->intervenants()->attach($nouveau->id, ['role' => 'moderateur']);
+
+    $this->actingAs($this->admin)->postJson(route('seances.remplacer', $seance), ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$premier->id, $second->id]])
+        ->assertUnprocessable()->assertJsonPath('conflits.0', fn (string $texte) => str_contains($texte, 'Dr RABE Lova est déjà pris'));
+
+    expect($premier->intervenants()->pluck('membres_equipe.id')->all())->toBe([$ancien->id])
+        ->and($second->intervenants()->pluck('membres_equipe.id')->all())->toBe([$ancien->id]);
+});
+
+it('rejects a replacement that makes no sense', function (Closure $donnees, string $champ): void {
+    $ancien = MembreEquipe::factory()->for($this->equipe)->create();
+    $nouveau = MembreEquipe::factory()->for($this->equipe)->create();
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $passage->intervenants()->attach($ancien->id, ['role' => 'moderateur']);
+    $libre = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-10 08:30', '2026-12-10 09:00')->create();
+    $ailleurs = Passage::factory()->for(seanceLe())->for(doctorantSeance($this->equipe, 'Bema'))->entre('2026-12-10 10:00', '2026-12-10 10:30')->create();
+    $ailleurs->intervenants()->attach($ancien->id, ['role' => 'moderateur']);
+
+    $this->actingAs($this->admin)->postJson(route('seances.remplacer', $seance), $donnees($ancien, $nouveau, $passage, $libre, $ailleurs))
+        ->assertUnprocessable()->assertJsonValidationErrors($champ);
+
+    expect($passage->intervenants()->pluck('membres_equipe.id')->all())->toBe([$ancien->id]);
+})->with([
+    'same person' => [fn ($ancien, $nouveau, $passage) => ['ancien' => $ancien->id, 'membre' => $ancien->id, 'passages' => [$passage->id]], 'membre'],
+    'no replacement' => [fn ($ancien, $nouveau, $passage) => ['ancien' => $ancien->id, 'passages' => [$passage->id]], 'membre'],
+    'not on that passage' => [fn ($ancien, $nouveau, $passage, $libre) => ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$libre->id]], 'passages.0'],
+    'passage of another session' => [fn ($ancien, $nouveau, $passage, $libre, $ailleurs) => ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$ailleurs->id]], 'passages.0'],
+    'no passage' => [fn ($ancien, $nouveau) => ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => []], 'passages'],
+]);
+
+it('forbids anyone but the school from replacing a moderator', function (string $role): void {
+    $ancien = MembreEquipe::factory()->for($this->equipe)->create();
+    $nouveau = MembreEquipe::factory()->for($this->equipe)->create();
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $passage->intervenants()->attach($ancien->id, ['role' => 'moderateur']);
+
+    $this->actingAs(User::factory()->{$role}()->create())->postJson(route('seances.remplacer', $seance), ['ancien' => $ancien->id, 'membre' => $nouveau->id, 'passages' => [$passage->id]])
+        ->assertForbidden();
+
+    expect($passage->intervenants()->pluck('membres_equipe.id')->all())->toBe([$ancien->id]);
+})->with(['membreEad', 'doctorant']);
