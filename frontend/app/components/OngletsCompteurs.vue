@@ -2,10 +2,14 @@
 import type { Component } from 'vue'
 
 /**
- * Onglets soulignés en tête d'une carte, chacun avec son compteur (page Évaluations).
+ * Onglets soulignés en tête d'une carte, chacun avec son compteur (pages Évaluations et Séances).
+ * Les onglets de « attention » montrent leur compteur en jaune quand il reste quelque chose à faire.
  * Sur téléphone la barre défile et l'onglet actif reste visible.
  */
-const props = defineProps<{ options: ReadonlyArray<{ valeur: T, libelle: string, icone?: Component }>, compteurs?: Partial<Record<string, number>>, libelle: string }>()
+const props = defineProps<{ options: ReadonlyArray<{ valeur: T, libelle: string, icone?: Component }>, compteurs?: Partial<Record<string, number>>, libelle: string, attention?: readonly string[] }>()
+const classeCompteur = (valeur: T) => props.attention?.includes(valeur) && props.compteurs?.[valeur]
+  ? 'bg-sun-100 text-sun-800'
+  : modele.value === valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'
 const modele = defineModel<T>({ required: true })
 
 const barre = ref<HTMLElement | null>(null)
@@ -39,7 +43,7 @@ function touche(evenement: KeyboardEvent) {
     >
       <component :is="o.icone" v-if="o.icone" class="size-[1.15rem] flex-none" :stroke-width="1.9" aria-hidden="true" />
       {{ o.libelle }}
-      <span v-if="compteurs" class="min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums" :class="modele === o.valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'">{{ compteurs[o.valeur] ?? 0 }}</span>
+      <span v-if="compteurs" class="min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums" :class="classeCompteur(o.valeur)">{{ compteurs[o.valeur] ?? 0 }}</span>
     </button>
   </div>
 </template>

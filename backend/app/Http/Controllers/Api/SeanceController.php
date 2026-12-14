@@ -39,23 +39,52 @@ class SeanceController extends Controller
 {
     public const RELATIONS = ['passages.doctorant.equipeAccueil', 'passages.doctorant.inscriptionCourante', 'passages.intervenants.equipeAccueil', 'passages.procesVerbal'];
 
+    /** Ce qui reste à faire sur une séance à venir. */
+    private const ETATS = ['sans_passage', 'a_convoquer'];
+
+    /**
+     * Séances de la période demandée, avec les compteurs des deux périodes ; pour l'administration, aussi ce qui reste à faire
+     * parmi les séances à venir non annulées (`etat` : `sans_passage`, ou `a_convoquer` quand des passages sont placés sans convocation).
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', Seance::class);
+        $user = $request->user();
         $avenir = $request->input('periode', 'a_venir') === 'a_venir';
+        $etat = $user->estSuperAdmin() && $avenir && in_array($request->input('etat'), self::ETATS, true) ? $request->input('etat') : null;
 
-        $seances = Seance::query()
-            ->visiblesPour($request->user())
+        $base = fn (): Builder => Seance::query()
+            ->visiblesPour($user)
+            ->when($request->filled('type'), fn (Builder $q) => $q->where('type', $request->input('type')));
+
+        $seances = $base()
             ->withCount('passages')
             /* Un doctorant lit l'heure de son passage dès la liste ; la ressource ne garde que les passages qu'il a le droit de voir */
-            ->when($request->user()->estDoctorant(), fn (Builder $q) => $q->with(self::RELATIONS))
-            ->when($request->filled('type'), fn (Builder $q) => $q->where('type', $request->input('type')))
+            ->when($user->estDoctorant(), fn (Builder $q) => $q->with(self::RELATIONS))
             ->when($avenir, fn (Builder $q) => $q->whereDate('date', '>=', today()), fn (Builder $q) => $q->whereDate('date', '<', today()))
+            ->when($etat, fn (Builder $q) => $this->filtrerEtat($q, $etat))
             ->orderBy('date', $avenir ? 'asc' : 'desc')
             ->orderBy('heure_debut')
             ->paginate(20);
 
-        return SeanceResource::collection($seances);
+        $compteurs = [
+            'a_venir' => $base()->whereDate('date', '>=', today())->count(),
+            'passees' => $base()->whereDate('date', '<', today())->count(),
+        ];
+        if ($user->estSuperAdmin()) {
+            foreach (self::ETATS as $cle) {
+                $compteurs[$cle] = $this->filtrerEtat($base()->whereDate('date', '>=', today()), $cle)->count();
+            }
+        }
+
+        return SeanceResource::collection($seances)->additional(['compteurs' => $compteurs]);
+    }
+
+    private function filtrerEtat(Builder $query, string $etat): Builder
+    {
+        return $etat === 'sans_passage'
+            ? $query->where('statut', '!=', StatutSeance::Annulee->value)->whereDoesntHave('passages')
+            : $query->where('statut', StatutSeance::Brouillon->value)->whereHas('passages');
     }
 
     public function store(SeanceRequest $request): JsonResponse

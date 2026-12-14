@@ -46,6 +46,29 @@ it('creates a session and lists it for the school', function (): void {
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson(route('seances.store'), [])->assertForbidden();
 });
 
+it('counts the sessions of each period and what the school still has to do, and filters on it', function (): void {
+    $this->travelTo('2026-12-01 09:00');
+    $vide = seanceLe('2026-12-10', ['titre' => 'Vide']);
+    $aConvoquer = seanceLe('2026-12-11', ['titre' => 'A convoquer', 'type' => 'autre']);
+    Passage::factory()->for($aConvoquer)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-11 08:00', '2026-12-11 08:30')->create();
+    $convoquee = seanceLe('2026-12-12', ['titre' => 'Convoquee', 'statut' => 'publiee']);
+    Passage::factory()->for($convoquee)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-12 08:00', '2026-12-12 08:30')->create();
+    seanceLe('2026-12-13', ['statut' => 'annulee']);
+    seanceLe('2026-11-20');
+
+    $this->actingAs($this->admin)->getJson(route('seances.index'))->assertOk()
+        ->assertJsonPath('compteurs', ['a_venir' => 4, 'passees' => 1, 'sans_passage' => 1, 'a_convoquer' => 1]);
+    $this->actingAs($this->admin)->getJson(route('seances.index', ['etat' => 'sans_passage']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $vide->id);
+    $this->actingAs($this->admin)->getJson(route('seances.index', ['etat' => 'a_convoquer']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $aConvoquer->id);
+    $this->actingAs($this->admin)->getJson(route('seances.index', ['type' => 'autre']))->assertJsonPath('compteurs.a_venir', 1)->assertJsonPath('compteurs.a_convoquer', 1);
+    $this->actingAs($this->admin)->getJson(route('seances.index', ['etat' => 'inconnu']))->assertJsonCount(4, 'data');
+
+    $membre = User::factory()->membreEad($this->equipe)->create();
+    $this->actingAs($membre)->getJson(route('seances.index', ['etat' => 'sans_passage']))->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('compteurs', ['a_venir' => 2, 'passees' => 0]);
+});
+
 it('lists candidates by level and team and refuses those who have not paid everything when required', function (): void {
     $seance = seanceLe(valeurs: ['exige_paiement_solde' => true]);
     $solde = doctorantSeance($this->equipe, 'Solde', 'D1');
