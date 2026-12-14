@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, ClockAlert, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Upload, Users, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -27,6 +27,7 @@ const filtres = computed(() => ({
   sans_inscription: route.query.sans_inscription === '1',
   paiement: (route.query.paiement as string) || 'tous',
   boursier: (route.query.boursier as string) || 'tous',
+  retardataire: route.query.retardataire === '1',
   page: Number(route.query.page) || 1,
   par_page: (route.query.par_page as string) || '20',
 }))
@@ -39,6 +40,7 @@ const parametresApi = computed(() => ({
   sans_inscription: filtres.value.sans_inscription ? 1 : undefined,
   paiement: filtres.value.paiement !== 'tous' ? filtres.value.paiement : undefined,
   boursier: filtres.value.boursier !== 'tous' ? filtres.value.boursier : undefined,
+  retardataire: filtres.value.retardataire ? 1 : undefined,
 }))
 
 const { data, status, refresh } = useDonnees(
@@ -48,7 +50,7 @@ const { data, status, refresh } = useDonnees(
 )
 
 /* Cartes compteurs : doctorants par niveau de l'année, avec tous les filtres de la liste sauf le niveau. */
-interface Compteurs { total: number, niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number>, boursiers: number }
+interface Compteurs { total: number, niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number>, boursiers: number, retardataires?: number }
 const { data: compteurs, refresh: actualiserCompteurs } = useDonnees(
   'doctorants-compteurs',
   () => api<Compteurs>('/api/doctorants/compteurs', { query: parametresApi.value }),
@@ -133,6 +135,26 @@ function passerEnDerogation(doctorants: Doctorant[]) {
   pourDerogation.value = retenus.map(d => ({ id: d.id, nom_complet: d.nom_complet, inscription: d.inscription_courante! }))
   derogationIgnores.value = doctorants.length - retenus.length
   derogation.value = true
+}
+
+/* Retardataires : signalement de la scolarité, sur une ligne ou la sélection */
+const choisis = computed(() => lignes.value.filter(d => selection.value.includes(d.id)))
+const tousRetardataires = computed(() => choisis.value.length > 0 && choisis.value.every(d => d.est_retardataire))
+const signalement = ref(false)
+async function signalerRetardataires(doctorants: Doctorant[], retardataire: boolean) {
+  signalement.value = true
+  try {
+    const reponse = await api<{ message: string }>('/api/doctorants/retardataires', { method: 'POST', body: { ids: doctorants.map(d => d.id), retardataire } })
+    toast.success(reponse.message)
+    selection.value = []
+    await actualiser()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    signalement.value = false
+  }
 }
 
 async function renvoyerLien(doctorant: Doctorant) {
@@ -257,6 +279,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" as-child>
           <a :href="`/telechargements/fiches-evaluation.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><ClipboardList /> Fiches d'évaluation</a>
         </Button>
+        <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" :disabled="signalement" @click="signalerRetardataires(choisis, !tousRetardataires)"><ClockAlert /> {{ tousRetardataires ? 'Retirer des retardataires' : 'Marquer retardataires' }}</Button>
         <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
 
@@ -303,6 +326,16 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
               <SelectItem value="rien">Aucun frais</SelectItem>
             </SelectContent>
           </Select>
+          <Button
+            v-if="estSuperAdmin"
+            variant="outline"
+            class="font-normal"
+            :class="filtres.retardataire ? 'border-brand-600 bg-brand-50 font-semibold text-brand-800 hover:bg-brand-50' : 'bg-white'"
+            :aria-pressed="filtres.retardataire"
+            @click="filtrer({ retardataire: filtres.retardataire ? undefined : 1 })"
+          >
+            <ClockAlert /> Retardataires{{ compteurs?.retardataires !== undefined ? ` (${compteurs.retardataires})` : '' }}
+          </Button>
           <Button v-if="filtresActifs" variant="ghost" class="text-slate-500" @click="effacer"><X /> Effacer</Button>
         </div>
       </div>
@@ -337,6 +370,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
                   <span class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
                     <span class="flex-none tabular-nums">{{ doctorant.matricule }}</span>
                     <span v-if="doctorant.est_boursier" class="flex-none rounded bg-brand-50 px-1 text-[11px] font-semibold text-brand-700">Boursier</span>
+                    <span v-if="doctorant.est_retardataire" class="flex-none rounded bg-sun-100 px-1 text-[11px] font-semibold text-sun-800">Retardataire</span>
                     <span v-if="doctorant.email" class="truncate @6xl/liste:hidden">· {{ doctorant.email }}</span>
                   </span>
                 </span>
@@ -374,6 +408,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
                       <DropdownMenuItem as-child><NuxtLink :to="`/doctorants/${doctorant.id}?inscrire=1`"><CalendarPlus /> Inscrire ou réinscrire</NuxtLink></DropdownMenuItem>
                       <DropdownMenuItem v-if="estSuperAdmin && doctorant.statut !== 'candidat'" @select="evaluer(doctorant)"><ClipboardCheck /> Ajouter une évaluation</DropdownMenuItem>
                       <DropdownMenuItem v-if="estSuperAdmin && peutPasserEnDerogation(doctorant)" @select="passerEnDerogation([doctorant])"><Hourglass /> Passer en dérogation</DropdownMenuItem>
+                      <DropdownMenuItem v-if="estSuperAdmin && doctorant.statut !== 'candidat'" @select="signalerRetardataires([doctorant], !doctorant.est_retardataire)"><ClockAlert /> {{ doctorant.est_retardataire ? 'Retirer des retardataires' : 'Marquer retardataire' }}</DropdownMenuItem>
                       <DropdownMenuItem v-if="estSuperAdmin && doctorant.dernier_pv_id" as-child><a :href="`/telechargements/proces-verbaux/${doctorant.dernier_pv_id}.pdf`" target="_blank" rel="noopener"><Printer /> Imprimer le dernier PV</a></DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem @select="renvoyerLien(doctorant)"><Send /> Renvoyer le lien d'accès</DropdownMenuItem>

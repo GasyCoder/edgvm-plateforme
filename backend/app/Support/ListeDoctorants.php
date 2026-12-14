@@ -4,6 +4,8 @@ namespace App\Support;
 
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
+use App\Models\Passage;
+use App\Models\Seance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -30,24 +32,35 @@ class ListeDoctorants
     private const TITRE_UNE_LIGNE = 62;
 
     /**
-     * @param  Collection<int, array{numero: int, nom: string, candidat: bool, niveau: string, equipe: string, equipe_nom: string, theme: string, directeur: string, co_directeur: string, co_encadrant: string}>  $lignes
+     * @param  Collection<int, array{numero: int, heure: string, nom: string, retardataire: bool, candidat: bool, niveau: string, equipe: string, equipe_nom: string, theme: string, directeur: string, co_directeur: string, co_encadrant: string}>  $lignes
      */
-    private function __construct(private readonly Collection $lignes, private readonly string $titre) {}
+    private function __construct(private readonly Collection $lignes, private readonly string $titre, private readonly ?Seance $seance = null) {}
+
+    /** Personnes programmées dans une séance, avec leur heure de passage et le sujet annoncé. */
+    public static function deSeance(Seance $seance, ?string $titre = null, string $ordre = 'programme'): self
+    {
+        $passages = $seance->passages()->with(array_map(fn (string $relation): string => 'doctorant.'.$relation, self::RELATIONS))->orderBy('debut')->get();
+
+        return self::pour($passages->pluck('doctorant'), $titre, $ordre, $passages, $seance);
+    }
 
     /**
      * @param  Collection<int, Doctorant>  $personnes
      * @param  ?string  $titre  sans titre, celui du groupe : « Liste des doctorants en première année »
-     * @param  array<int, ?string>  $sujets  sujet annoncé dans une séance, par doctorant, à la place de celui du dossier
+     * @param  ?Collection<int, Passage>  $passages  heure et sujet annoncés dans la séance, à la place du sujet du dossier
      */
-    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', array $sujets = []): self
+    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', ?Collection $passages = null, ?Seance $seance = null): self
     {
+        $passages = $passages?->keyBy('doctorant_id');
         $lignes = $personnes->toBase()->map(fn (Doctorant $personne): array => [
+            'heure' => (string) $passages?->get($personne->id)?->debut->format('H:i'),
             'nom' => $personne->nomComplet(),
+            'retardataire' => (bool) $personne->est_retardataire,
             'candidat' => $personne->estCandidat(),
             'niveau' => (string) $personne->inscriptionCourante?->niveauAffiche(),
             'equipe' => (string) $personne->equipeAccueil?->sigle,
             'equipe_nom' => (string) $personne->equipeAccueil?->nom,
-            'theme' => trim((string) (($sujets[$personne->id] ?? null) ?: $personne->sujet_these)),
+            'theme' => trim((string) ($passages?->get($personne->id)?->sujet ?: $personne->sujet_these)),
             'directeur' => self::encadrant($personne->directeur_these),
             'co_directeur' => self::encadrant($personne->co_directeur),
             'co_encadrant' => self::encadrant($personne->co_encadrant),
@@ -61,11 +74,11 @@ class ListeDoctorants
             $lignes = $lignes->sortBy(fn (array $ligne): string => $ligne[$ordre] === '' ? '~' : $ligne[$ordre], SORT_NATURAL);
         }
 
-        return new self($lignes->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]), trim((string) $titre) ?: self::titreParDefaut($lignes));
+        return new self($lignes->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]), trim((string) $titre) ?: self::titreParDefaut($lignes), $seance);
     }
 
     /**
-     * @return Collection<int, array{numero: int, nom: string, candidat: bool, niveau: string, equipe: string, equipe_nom: string, theme: string, directeur: string, co_directeur: string, co_encadrant: string}>
+     * @return Collection<int, array{numero: int, heure: string, nom: string, retardataire: bool, candidat: bool, niveau: string, equipe: string, equipe_nom: string, theme: string, directeur: string, co_directeur: string, co_encadrant: string}>
      */
     public function lignes(): Collection
     {
@@ -112,6 +125,7 @@ class ListeDoctorants
             'precisions' => $this->precisions(),
             'lignes' => $this->lignes,
             'avec_niveau' => $this->avecNiveau(),
+            'avec_heure' => $this->seance !== null,
             'qui' => $this->qui(),
             'equipes' => $this->lignes->where('equipe_nom', '!=', '')->pluck('equipe_nom', 'equipe')->sortKeys(SORT_NATURAL),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
@@ -146,6 +160,7 @@ class ListeDoctorants
         $adresse = $this->adresseVerification();
         $colonnes = array_filter([
             'numero' => ['titre' => 'N°', 'largeur' => 6, 'centre' => true],
+            'heure' => $this->seance ? ['titre' => 'Heure', 'largeur' => 9, 'centre' => true] : null,
             'nom' => ['titre' => 'Nom et prénoms', 'largeur' => 30, 'gras' => true],
             'niveau' => $this->avecNiveau() ? ['titre' => 'Niveau', 'largeur' => 12, 'centre' => true] : null,
             'equipe' => ['titre' => 'Équipe d\'accueil', 'largeur' => 46],
@@ -184,7 +199,8 @@ class ListeDoctorants
         $niveau = self::NIVEAUX[self::niveauCommun($this->lignes) ?? ''] ?? null;
         $aPreciser = $niveau !== null && ! Str::contains($this->titre, $niveau, ignoreCase: true);
 
-        return ($annee ? "Année universitaire {$annee} : " : '').self::compter($this->lignes->count(), $this->genre()).($aPreciser ? ' '.$niveau : '').' au '.GabaritActe::dateLongue(now());
+        return ($annee ? "Année universitaire {$annee} : " : '').self::compter($this->lignes->count(), $this->genre()).($aPreciser ? ' '.$niveau : '')
+            .($this->seance ? ', séance du '.$this->seance->date->locale('fr')->translatedFormat('l j F Y') : ' au '.GabaritActe::dateLongue(now()));
     }
 
     private function qui(): string
@@ -240,7 +256,7 @@ class ListeDoctorants
         return match (self::genreDe($lignes)) {
             'c' => 'Liste des candidats au doctorat',
             'p' => 'Liste des candidats et doctorants',
-            default => 'Liste des doctorants'.($niveau ? ' '.self::NIVEAUX[$niveau] : ''),
+            default => 'Liste des doctorants'.($lignes->isNotEmpty() && $lignes->every('retardataire', true) ? ' retardataires' : '').($niveau ? ' '.self::NIVEAUX[$niveau] : ''),
         };
     }
 

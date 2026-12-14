@@ -6,6 +6,7 @@ use App\Actions\CreerDoctorant;
 use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DoctorantRequest;
+use App\Http\Requests\RetardatairesRequest;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
 use App\Models\ProcesVerbal;
@@ -53,6 +54,8 @@ class DoctorantController extends Controller
             )
             ->niveauCourant($avecFiltreNiveau ? ($request->string('niveau')->toString() ?: null) : null)
             ->when($request->filled('boursier'), fn ($requete) => $requete->where('est_boursier', $request->boolean('boursier')))
+            /* Signalement interne : le filtre ne répond qu'à l'administration */
+            ->when($request->filled('retardataire') && $request->user()->estSuperAdmin(), fn ($requete) => $requete->where('est_retardataire', $request->boolean('retardataire')))
             ->when($request->boolean('sans_inscription'), fn ($requete) => $requete->whereDoesntHave('inscriptionCourante'))
             ->when($request->input('paiement'), fn (Builder $requete, string $situation) => PaiementController::filtrerSituation($requete, $situation))
             ->orderBy('nom')
@@ -63,7 +66,7 @@ class DoctorantController extends Controller
      * Compteurs des cartes de la liste : doctorants par niveau de l'année courante (D1, D2, D3, dérogation),
      * avec tous les filtres de la liste sauf le niveau, pour que les cartes restent comparables quand on en choisit une.
      *
-     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, boursiers: int}
+     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, boursiers: int, retardataires?: int}
      */
     public function compteurs(Request $request): array
     {
@@ -78,7 +81,25 @@ class DoctorantController extends Controller
                 ->mapWithKeys(fn (string $niveau) => [$niveau => $compter(fn (Builder $q) => $q->niveauCourant($niveau))])
                 ->all(),
             'boursiers' => $compter(fn (Builder $q) => $q->where('est_boursier', true)),
+            ...($request->user()->estSuperAdmin() ? ['retardataires' => $compter(fn (Builder $q) => $q->where('est_retardataire', true))] : []),
         ];
+    }
+
+    /**
+     * Signale plusieurs doctorants comme retardataires, ou retire ce signalement. Un candidat n'est pas concerné.
+     */
+    public function retardataires(RetardatairesRequest $request): JsonResponse
+    {
+        $retardataire = $request->boolean('retardataire');
+        $nombre = Doctorant::query()->whereIn('uuid', $request->validated('ids'))->where('statut', '!=', StatutDoctorant::Candidat->value)
+            ->where('est_retardataire', ! $retardataire)->update(['est_retardataire' => $retardataire]);
+        $pluriel = $nombre > 1 ? 's' : '';
+
+        return response()->json(['message' => match (true) {
+            $nombre === 0 => 'Rien à changer.',
+            $retardataire => "{$nombre} doctorant{$pluriel} signalé{$pluriel} retardataire{$pluriel}.",
+            default => "{$nombre} doctorant{$pluriel} retiré{$pluriel} des retardataires.",
+        }]);
     }
 
     public function show(Doctorant $doctorant): DoctorantResource

@@ -60,6 +60,7 @@
     <thead>
         <tr>
             <th class="centre" style="width: 3%">N°</th>
+            @if ($avec_heure)<th class="centre" style="width: 5%">Heure</th>@endif
             <th style="width: {{ $avec_niveau ? 17 : 21 }}%">Nom et prénoms</th>
             @if ($avec_niveau)<th class="centre" style="width: 6%">Niveau</th>@endif
             <th class="centre" style="width: 6%">Équipe</th>
@@ -73,6 +74,7 @@
         @foreach ($lignes as $ligne)
             <tr>
                 <td class="centre">{{ $ligne['numero'] }}</td>
+                @if ($avec_heure)<td class="centre"><strong>{{ $ligne['heure'] }}</strong></td>@endif
                 <td><strong>{{ $ligne['nom'] }}</strong></td>
                 @if ($avec_niveau)<td class="centre">{{ $ligne['niveau'] }}</td>@endif
                 <td class="centre">{{ $ligne['equipe'] }}</td>

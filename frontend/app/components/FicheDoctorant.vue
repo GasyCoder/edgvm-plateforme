@@ -149,6 +149,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
               <BadgeStatut :statut="doctorant.statut" :libelle="doctorant.statut_libelle" />
               <BadgeNiveau :inscription="doctorant.inscription_courante" />
               <span v-if="doctorant.est_boursier" class="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><GraduationCap class="size-3.5" aria-hidden="true" />Boursier</span>
+              <span v-if="doctorant.est_retardataire" class="rounded bg-sun-100 px-1.5 py-0.5 text-xs font-semibold text-sun-800">Retardataire</span>
             </div>
           </div>
         </div>

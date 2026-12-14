@@ -42,7 +42,7 @@ const vide = () => ({
   taux_bourse: '' as string | number, bourse_demandee_le: '', bourse_reference: '',
   equipe_accueil_id: null as number | null, sujet_these: '', directeur_these: '', co_directeur: '', co_encadrant: '',
   inscrire: true, inscription: { annee_universitaire_id: null as number | null, niveau: 'D1' },
-  matricule: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, visible_annuaire: true, observation: '',
+  matricule: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, est_retardataire: false, visible_annuaire: true, observation: '',
 })
 const depuisDossier = (d: Doctorant) => ({
   ...vide(),
@@ -52,7 +52,7 @@ const depuisDossier = (d: Doctorant) => ({
   bac_annee: d.bac_annee ?? '', bac_serie: d.bac_serie ?? '',
   taux_bourse: d.taux_bourse ?? '', bourse_demandee_le: d.bourse_demandee_le ?? '', bourse_reference: d.bourse_reference ?? '',
   equipe_accueil_id: d.equipe?.id ?? null, sujet_these: d.sujet_these ?? '', directeur_these: d.directeur_these ?? '', co_directeur: d.co_directeur ?? '', co_encadrant: d.co_encadrant ?? '',
-  inscrire: false, matricule: d.matricule, statut: d.statut, est_boursier: d.est_boursier, visible_annuaire: d.visible_annuaire, observation: d.observation ?? '',
+  inscrire: false, matricule: d.matricule, statut: d.statut, est_boursier: d.est_boursier, est_retardataire: d.est_retardataire ?? false, visible_annuaire: d.visible_annuaire, observation: d.observation ?? '',
 })
 /* Brouillon de session seulement à la création */
 const brouillon = useSessionStorage(props.candidat ? 'edgvm-nouveau-candidat' : 'edgvm-nouveau-doctorant', vide(), { mergeDefaults: true })
@@ -209,6 +209,7 @@ const recapitulatif = computed(() => [
     ['Bourse', formulaire.est_boursier
       ? ['Boursier', formulaire.taux_bourse !== '' && `${formulaire.taux_bourse} %`, formulaire.bourse_reference && `réf. ${formulaire.bourse_reference}`].filter(Boolean).join(', ')
       : 'Non boursier'],
+    ['Retardataire', formulaire.est_retardataire ? 'Oui' : ''],
     ['Annuaire du site', formulaire.visible_annuaire ? 'Visible' : 'Non visible'],
     ['Observation', formulaire.observation],
   ] },
@@ -426,6 +427,13 @@ const recapitulatif = computed(() => [
                   <Input id="bourse-reference" v-model="formulaire.bourse_reference" />
                 </ChampFormulaire>
               </template>
+              <div v-if="!candidat" class="flex items-start justify-between gap-4 rounded-md border p-4">
+                <div>
+                  <Label for="retardataire">Retardataire</Label>
+                  <p class="mt-1 text-xs text-slate-400">Figure dans la liste des retardataires. Visible uniquement par la scolarité.</p>
+                </div>
+                <Switch id="retardataire" v-model="formulaire.est_retardataire" />
+              </div>
               <div class="flex items-start justify-between gap-4 rounded-md border p-4">
                 <div>
                   <Label for="annuaire">Visible dans l'annuaire du site</Label>

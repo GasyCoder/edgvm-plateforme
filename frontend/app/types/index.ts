@@ -180,6 +180,8 @@ export interface Doctorant {
     } | null
   }
   est_boursier: boolean
+  /** Signalé par la scolarité (administration seulement) */
+  est_retardataire?: boolean
   visible_annuaire: boolean
   inscription_courante?: Inscription | null
   inscriptions?: Inscription[]

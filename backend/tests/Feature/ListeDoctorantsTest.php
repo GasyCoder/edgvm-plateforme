@@ -113,7 +113,7 @@ it('lists the people of a session in the order of their passages, with the subje
     Passage::factory()->for($seance)->for(inscrit('Rabe', $this->ead2))->entre('2026-12-17 08:10', '2026-12-17 08:20')->create(['sujet' => null]);
 
     $feuille = listeExcel(['seance' => $seance->id, 'ordre' => 'programme']);
-    expect($feuille)->toContain('Sujet saisi')->toContain('Sujet de Rabe')->not->toContain('ABSENT')
+    expect($feuille)->toContain('Sujet saisi')->toContain('Sujet de Rabe')->toContain('Heure')->toContain('>08:10<')->toContain('séance du jeudi 17 décembre 2026')->not->toContain('ABSENT')
         ->and(strpos($feuille, 'ZAFY Aina'))->toBeLessThan(strpos($feuille, 'RABE Aina'));
     $alphabetique = listeExcel(['seance' => $seance->id, 'ordre' => 'nom']);
     expect(strpos($alphabetique, 'RABE Aina'))->toBeLessThan(strpos($alphabetique, 'ZAFY Aina'));
@@ -147,6 +147,52 @@ it('keeps the level column as soon as two levels are mixed', function (): void {
     inscrit('Zafy', $this->ead2, niveau: NiveauDoctorat::D3);
 
     expect(listeExcel([]))->toContain('Niveau')->toContain('>D1<')->toContain('>D3<')->toContain('LISTE DES DOCTORANTS<')->toContain('2 doctorants au');
+});
+
+it('marks and unmarks late students, then filters, counts and prints them in two clicks', function (): void {
+    $rabe = inscrit('Rabe', $this->ead2);
+    $zafy = inscrit('Zafy', $this->ead10, niveau: NiveauDoctorat::D3);
+    $soa = inscrit('Soa', $this->ead2);
+    $candidat = candidatDeListe('Vola', $this->ead2);
+
+    $this->actingAs($this->admin)->postJson(route('doctorants.retardataires'), ['ids' => [$rabe->uuid, $zafy->uuid, $candidat->uuid], 'retardataire' => true])
+        ->assertOk()->assertJsonPath('message', '2 doctorants signalés retardataires.');
+    expect($candidat->fresh()->est_retardataire)->toBeFalse();
+
+    $this->getJson(route('doctorants.index', ['retardataire' => 1]))->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.est_retardataire', true);
+    $this->getJson(route('doctorants.index', ['retardataire' => 0]))->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $soa->uuid);
+    $this->getJson(route('doctorants.compteurs'))->assertJsonPath('retardataires', 2);
+    expect(listeExcel(['retardataire' => 1]))->toContain('LISTE DES DOCTORANTS RETARDATAIRES')->toContain('RABE Aina')->toContain('ZAFY Aina')->not->toContain('SOA Aina')->not->toContain('Heure');
+
+    $this->postJson(route('doctorants.retardataires'), ['ids' => [$rabe->uuid], 'retardataire' => false])->assertJsonPath('message', '1 doctorant retiré des retardataires.');
+    expect($rabe->fresh()->est_retardataire)->toBeFalse()->and($zafy->fresh()->est_retardataire)->toBeTrue();
+});
+
+it('saves the late mark from the file of a student', function (): void {
+    $rabe = inscrit('Rabe', $this->ead2);
+    $donnees = ['nom' => 'Rabe', 'email' => $rabe->user->email, 'equipe_accueil_id' => $this->ead2->id, 'statut' => 'actif'];
+
+    $this->actingAs($this->admin)->putJson(route('doctorants.update', $rabe), [...$donnees, 'est_retardataire' => true])->assertOk()->assertJsonPath('data.est_retardataire', true);
+    $this->putJson(route('doctorants.update', $rabe), [...$donnees, 'est_retardataire' => 'peut-être'])->assertUnprocessable()->assertJsonValidationErrors('est_retardataire');
+});
+
+it('keeps the late mark for the school only', function (): void {
+    $rabe = inscrit('Rabe', $this->ead2, ['est_retardataire' => true]);
+    inscrit('Soa', $this->ead2);
+    $choix = ['ids' => [$rabe->uuid], 'retardataire' => false];
+    $membre = User::factory()->membreEad($this->ead2)->create();
+
+    $this->postJson(route('doctorants.retardataires'), $choix)->assertUnauthorized();
+    $this->actingAs($rabe->user)->postJson(route('doctorants.retardataires'), $choix)->assertForbidden();
+    $this->getJson(route('doctorants.show', $rabe))->assertOk()->assertJsonMissingPath('data.est_retardataire');
+    $this->actingAs($membre)->postJson(route('doctorants.retardataires'), $choix)->assertForbidden();
+    $this->getJson(route('doctorants.index', ['retardataire' => 1]))->assertOk()->assertJsonCount(2, 'data')->assertJsonMissingPath('data.0.est_retardataire');
+    $this->getJson(route('doctorants.compteurs'))->assertJsonMissingPath('retardataires');
+    expect($rabe->fresh()->est_retardataire)->toBeTrue();
+
+    foreach ([['ids' => []], ['ids' => ['12']], ['retardataire' => 'non sait']] as $erreur) {
+        $this->actingAs($this->admin)->postJson(route('doctorants.retardataires'), [...$choix, ...$erreur])->assertUnprocessable();
+    }
 });
 
 it('never prints registration numbers, contact details nor payments', function (): void {

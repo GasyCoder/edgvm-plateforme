@@ -29,7 +29,7 @@ const MAX = 500
 const NIVEAUX: Record<string, string> = { D1: ' en première année', D2: ' en deuxième année', D3: ' en troisième année', derogation: ' en dérogation' }
 const titreParDefaut = computed(() => props.qui === 'candidats'
   ? 'Liste des candidats au doctorat'
-  : `Liste des doctorants${mode.value === 'liste' ? NIVEAUX[String(props.filtres?.niveau)] ?? '' : ''}`)
+  : `Liste des doctorants${mode.value === 'liste' ? `${props.filtres?.retardataire ? ' retardataires' : ''}${NIVEAUX[String(props.filtres?.niveau)] ?? ''}` : ''}`)
 const titre = ref('')
 const ordre = ref('nom')
 const mode = ref<'liste' | 'choix'>('liste')
@@ -108,7 +108,7 @@ function telecharger(format: 'pdf' | 'xlsx') {
       </DialogHeader>
 
       <div class="grid gap-4">
-        <ChampFormulaire libelle="Titre de la liste" pour="liste-titre" :aide="qui === 'doctorants' ? 'Laissez vide pour le titre proposé, ou écrivez le vôtre : Liste des doctorants retardataires' : 'Laissez vide pour le titre proposé'">
+        <ChampFormulaire libelle="Titre de la liste" pour="liste-titre" :aide="qui === 'doctorants' ? 'Laissez vide pour le titre proposé, ou écrivez le vôtre.' : 'Laissez vide pour le titre proposé.'">
           <Input id="liste-titre" v-model="titre" maxlength="100" autocomplete="off" :placeholder="titreParDefaut" />
         </ChampFormulaire>
 

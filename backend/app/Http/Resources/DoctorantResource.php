@@ -113,6 +113,8 @@ class DoctorantResource extends JsonResource
                 ] : null,
             ]),
             'est_boursier' => $this->est_boursier,
+            /* Signalement interne de la scolarité */
+            'est_retardataire' => $this->when($user->estSuperAdmin(), fn () => (bool) $this->est_retardataire),
             'visible_annuaire' => $this->visible_annuaire,
             'compte' => $this->when($user->estSuperAdmin() && $this->relationLoaded('user'), fn () => [
                 'id' => $this->user_id,

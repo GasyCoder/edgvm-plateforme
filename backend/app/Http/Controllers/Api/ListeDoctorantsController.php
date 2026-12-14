@@ -39,10 +39,7 @@ class ListeDoctorantsController extends Controller
         $ordre = $request->validated('ordre') ?? 'nom';
 
         if ($request->filled('seance')) {
-            $passages = Seance::query()->findOrFail($request->integer('seance'))->passages()
-                ->with(array_map(fn (string $relation): string => 'doctorant.'.$relation, ListeDoctorants::RELATIONS))->orderBy('debut')->get();
-
-            return ListeDoctorants::pour($passages->pluck('doctorant'), $request->validated('titre'), $ordre, $passages->pluck('sujet', 'doctorant_id')->all());
+            return ListeDoctorants::deSeance(Seance::query()->findOrFail($request->integer('seance')), $request->validated('titre'), $ordre);
         }
 
         $personnes = match (true) {

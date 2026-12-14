@@ -57,7 +57,7 @@ class DoctorantRequest extends FormRequest
         'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'adresse'],
         'contact' => ['email', 'telephone', 'envoyer_invitation'],
         'these' => ['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'],
-        'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
+        'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
     ];
 
     public function estVerificationEtape(): bool
@@ -98,6 +98,7 @@ class DoctorantRequest extends FormRequest
             'co_encadrant' => ['nullable', 'string', 'max:190'],
             'statut' => [$creation ? 'nullable' : 'required', Rule::enum(StatutDoctorant::class)],
             'est_boursier' => ['boolean'],
+            'est_retardataire' => ['boolean'],
             'taux_bourse' => ['nullable', 'integer', 'between:0,100'],
             'bourse_demandee_le' => ['nullable', 'date', 'before_or_equal:today'],
             'bourse_reference' => ['nullable', 'string', 'max:60'],
@@ -131,6 +132,7 @@ class DoctorantRequest extends FormRequest
             'date_naissance.before' => 'La date de naissance semble incorrecte.',
             'equipe_accueil_id.required' => "Choisissez l'équipe d'accueil.",
             'est_boursier.boolean' => 'Boursier : indiquez « Oui » ou « Non ».',
+            'est_retardataire.boolean' => 'Retardataire : indiquez « Oui » ou « Non ».',
         ];
     }
 
@@ -161,6 +163,7 @@ class DoctorantRequest extends FormRequest
             'co_directeur' => 'co-directeur',
             'co_encadrant' => 'co-encadrant',
             'est_boursier' => 'boursier',
+            'est_retardataire' => 'retardataire',
             'nom_mere' => 'nom et prénom de la mère',
             'piece_delivree_le' => 'date de délivrance',
             'piece_delivree_a' => 'lieu de délivrance',
