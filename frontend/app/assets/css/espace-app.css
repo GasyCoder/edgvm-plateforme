@@ -341,7 +341,7 @@
     }
 }
 
-@media (min-width: 1024px) and (min-height: 700px) {
+@media (min-width: 1024px) and (min-height: 700px), (min-width: 1280px) and (min-height: 600px) {
     .accueil-these {
         display: block;
     }
