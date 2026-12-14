@@ -31,6 +31,7 @@ class SeanceResource extends JsonResource
             'heure_debut' => substr((string) $this->heure_debut, 0, 5),
             'heure_fin' => $this->when($this->relationLoaded('passages'), fn () => $this->passages->max('fin')?->format('H:i')),
             'duree_passage' => $this->duree_passage,
+            'duree_questions' => $this->duree_questions,
             'pause' => $this->pause,
             'annee_universitaire_id' => $this->annee_universitaire_id,
             'exige_paiement_solde' => $this->exige_paiement_solde,

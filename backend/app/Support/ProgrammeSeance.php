@@ -179,7 +179,8 @@ class ProgrammeSeance
             /* Inutile quand le titre, juste au-dessus, commence déjà par le type */
             'Type de séance' => $this->seance->intitule() === $this->seance->titre ? '' : $this->seance->type->libelle(),
             'Année universitaire' => (string) $this->seance->anneeUniversitaire?->libelle,
-            'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage, questions et réponses incluses',
+            'Passages' => $nombre.' '.$qui.($nombre > 1 ? 's' : '').', '.$this->seance->duree_passage.' minutes par passage'
+                .(($partage = $this->seance->deroulementPassage()) ? ' : '.$partage : ', questions et réponses incluses'),
         ], fn (string $valeur) => $valeur !== '');
     }
 

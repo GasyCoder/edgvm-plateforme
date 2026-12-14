@@ -32,6 +32,7 @@ class SeanceRequest extends FormRequest
             'date' => ['required', 'date_format:Y-m-d'],
             'heure_debut' => ['required', 'date_format:H:i'],
             'duree_passage' => ['required', 'integer', 'min:5', 'max:480'],
+            'duree_questions' => ['nullable', 'integer', 'min:1', 'lt:duree_passage'],
             'pause' => ['nullable', 'integer', 'min:0', 'max:120'],
             'annee_universitaire_id' => ['nullable', 'integer', Rule::exists('annees_universitaires', 'id')],
             'exige_paiement_solde' => ['boolean'],
@@ -50,6 +51,7 @@ class SeanceRequest extends FormRequest
             'heure_debut.date_format' => 'Heure au format 08:30.',
             'duree_passage.min' => 'Un passage dure au moins 5 minutes.',
             'duree_passage.max' => 'Un passage dure au plus 8 heures.',
+            'duree_questions.*' => 'Moins que la durée du passage, en minutes.',
         ];
     }
 }

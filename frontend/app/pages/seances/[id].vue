@@ -245,7 +245,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
               <span class="inline-flex items-center gap-1.5 first-letter:uppercase"><CalendarClock class="size-4" aria-hidden="true" />{{ jour(seance.date) }}, {{ seance.heure_debut }}{{ seance.heure_fin ? ` à ${seance.heure_fin}` : '' }}</span>
               <span v-if="seance.lieu" class="inline-flex items-center gap-1.5"><MapPin class="size-4" aria-hidden="true" />{{ seance.lieu }}</span>
-              <span class="inline-flex items-center gap-1.5"><Clock class="size-4" aria-hidden="true" />{{ seance.duree_passage }} min par passage{{ seance.pause ? `, ${seance.pause} min de pause` : '' }}</span>
+              <span class="inline-flex items-center gap-1.5"><Clock class="size-4" aria-hidden="true" />{{ seance.duree_passage }} min par passage{{ seance.duree_questions ? `, dont ${seance.duree_questions} min de questions` : '' }}{{ seance.pause ? `, ${seance.pause} min de pause` : '' }}</span>
             </p>
             <div class="mt-2 flex flex-wrap gap-2 text-xs">
               <span class="rounded px-2 py-0.5 font-semibold" :class="{ brouillon: 'bg-gray-100 text-slate-600', publiee: 'bg-leaf-50 text-leaf-600', annulee: 'bg-red-50 text-destructive' }[seance.statut]">{{ seance.statut_libelle }}</span>

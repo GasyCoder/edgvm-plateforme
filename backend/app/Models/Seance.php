@@ -24,7 +24,7 @@ use Illuminate\Support\Str;
  * chacun devant ses modérateurs et son jury.
  */
 #[Table('seances')]
-#[Fillable(['type', 'titre', 'description', 'lieu', 'date', 'heure_debut', 'duree_passage', 'pause', 'annee_universitaire_id', 'exige_paiement_solde', 'statut', 'convocations_envoyees_le', 'annoncee_le', 'cree_par'])]
+#[Fillable(['type', 'titre', 'description', 'lieu', 'date', 'heure_debut', 'duree_passage', 'duree_questions', 'pause', 'annee_universitaire_id', 'exige_paiement_solde', 'statut', 'convocations_envoyees_le', 'annoncee_le', 'cree_par'])]
 class Seance extends Model
 {
     /** @use HasFactory<SeanceFactory> */
@@ -177,6 +177,14 @@ class Seance extends Model
         return $this->statut !== StatutSeance::Annulee;
     }
 
+    /** « 5 min de présentation et 5 min de questions et réponses », si le partage est précisé. */
+    public function deroulementPassage(): ?string
+    {
+        return $this->duree_questions && $this->duree_questions < $this->duree_passage
+            ? ($this->duree_passage - $this->duree_questions).' min de présentation et '.$this->duree_questions.' min de questions et réponses'
+            : null;
+    }
+
     protected function casts(): array
     {
         return [
@@ -184,6 +192,7 @@ class Seance extends Model
             'statut' => StatutSeance::class,
             'date' => 'date',
             'duree_passage' => 'integer',
+            'duree_questions' => 'integer',
             'pause' => 'integer',
             'exige_paiement_solde' => 'boolean',
             'convocations_envoyees_le' => 'datetime',

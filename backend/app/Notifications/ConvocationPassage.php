@@ -90,11 +90,13 @@ class ConvocationPassage extends NotificationPlateforme
         $seance = $this->passage->seance;
         $doctorant = $this->passage->doctorant;
         $candidat = $seance->pourCandidats();
+        $duree = (int) $this->passage->debut->diffInMinutes($this->passage->fin);
 
         return [
             'Séance' => $seance->intitule(),
             'Date' => Courriel::date($this->passage->debut),
-            'Horaire' => $this->passage->debut->format('H:i').' à '.$this->passage->fin->format('H:i').' ('.(int) $this->passage->debut->diffInMinutes($this->passage->fin).' minutes)',
+            'Horaire' => $this->passage->debut->format('H:i').' à '.$this->passage->fin->format('H:i').' ('.$duree.' minutes)',
+            'Déroulement' => $duree === $seance->duree_passage ? $seance->deroulementPassage() : null,
             'Lieu' => $seance->lieu ?: 'Précisé par la scolarité',
             $candidat ? 'N° de candidature' : 'Matricule' => $doctorant->matricule,
             $candidat ? 'Projet présenté' : 'Sujet présenté' => $this->passage->sujet ?: $doctorant->sujet_these,

@@ -313,6 +313,23 @@ it('says that the time of a passage includes the questions and answers', functio
     expect(ProgrammeSeance::pour($this->seance, $this->admin)->informations()['Passages'])->toBe('1 doctorant, 30 minutes par passage, questions et réponses incluses');
 });
 
+it('splits the time of a passage between the presentation and the questions once the school gives it', function (): void {
+    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+    $valeurs = ['type' => 'seminaire', 'titre' => $this->seance->titre, 'date' => '2026-12-10', 'heure_debut' => '08:00', 'duree_passage' => 30];
+
+    foreach ([0, 30, 45, 'dix'] as $refuse) {
+        $this->actingAs($this->admin)->putJson(route('seances.update', $this->seance), [...$valeurs, 'duree_questions' => $refuse])->assertJsonValidationErrors('duree_questions');
+    }
+    $this->putJson(route('seances.update', $this->seance), [...$valeurs, 'duree_questions' => 10])->assertOk()->assertJsonPath('data.duree_questions', 10);
+
+    $partage = '20 min de présentation et 10 min de questions et réponses';
+    expect(ProgrammeSeance::pour($this->seance->fresh(), $this->admin)->informations()['Passages'])->toBe('1 doctorant, 30 minutes par passage : '.$partage)
+        ->and((string) (new ConvocationPassage($passage->fresh()))->toMail($passage->doctorant->user)->render())->toContain($partage);
+
+    $passage->update(['fin' => '2026-12-10 08:45']);
+    expect((string) (new ConvocationPassage($passage->fresh()))->toMail($passage->doctorant->user)->render())->not->toContain($partage);
+});
+
 it('puts fewer people on a sheet rather than losing the QR code when the lists are very long', function (): void {
     $programme = programmeCharge($this->seance, 12);
     $this->seance->passages->each(function (Passage $passage): void {

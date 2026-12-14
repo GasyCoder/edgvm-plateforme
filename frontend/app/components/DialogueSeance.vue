@@ -22,7 +22,7 @@ const TYPES = computed(() => [...TYPES_PROPOSES, ...ANCIENS_TYPES.filter(([v]) =
 
 const api = useApi()
 const { anneeCourante } = useReferentiels()
-const vide = () => ({ type: 'etat_avancement' as TypeSeance, titre: '', description: '', lieu: '', date: '', heure_debut: '08:00', duree_passage: 30, pause: 0, annee_universitaire_id: anneeCourante.value?.id ?? null as number | null, exige_paiement_solde: true })
+const vide = () => ({ type: 'etat_avancement' as TypeSeance, titre: '', description: '', lieu: '', date: '', heure_debut: '08:00', duree_passage: 30, duree_questions: '' as number | '', pause: 0, annee_universitaire_id: anneeCourante.value?.id ?? null as number | null, exige_paiement_solde: true })
 const formulaire = reactive(vide())
 const erreurs = ref<Record<string, string>>({})
 const conflits = ref<string[]>([])
@@ -32,7 +32,7 @@ watch(ouvert, (estOuvert) => {
   if (!estOuvert) return
   const s = props.seance
   Object.assign(formulaire, s
-    ? { type: s.type, titre: s.titre, description: s.description ?? '', lieu: s.lieu ?? '', date: s.date, heure_debut: s.heure_debut, duree_passage: s.duree_passage, pause: s.pause, annee_universitaire_id: s.annee_universitaire_id, exige_paiement_solde: s.exige_paiement_solde }
+    ? { type: s.type, titre: s.titre, description: s.description ?? '', lieu: s.lieu ?? '', date: s.date, heure_debut: s.heure_debut, duree_passage: s.duree_passage, duree_questions: s.duree_questions ?? '', pause: s.pause, annee_universitaire_id: s.annee_universitaire_id, exige_paiement_solde: s.exige_paiement_solde }
     : vide())
   erreurs.value = {}
   conflits.value = []
@@ -100,8 +100,11 @@ async function enregistrer() {
         <ChampFormulaire libelle="Heure de début" pour="seance-heure" :erreur="erreurs.heure_debut" requis>
           <Input id="seance-heure" v-model="formulaire.heure_debut" type="time" />
         </ChampFormulaire>
-        <ChampFormulaire libelle="Durée d'un passage (minutes)" pour="seance-duree" :erreur="erreurs.duree_passage" requis aide="Présentation et questions.">
+        <ChampFormulaire libelle="Durée d'un passage (minutes)" pour="seance-duree" :erreur="erreurs.duree_passage" requis aide="Présentation et questions comprises.">
           <Input id="seance-duree" v-model.number="formulaire.duree_passage" type="number" min="5" max="480" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Dont questions et réponses (minutes)" pour="seance-questions" :erreur="erreurs.duree_questions" :aide="formulaire.duree_questions && formulaire.duree_questions < formulaire.duree_passage ? `Soit ${formulaire.duree_passage - formulaire.duree_questions} min de présentation, puis ${formulaire.duree_questions} min de questions.` : 'Facultatif, imprimé sur le programme.'">
+          <Input id="seance-questions" v-model.number="formulaire.duree_questions" type="number" min="1" :max="formulaire.duree_passage - 1" />
         </ChampFormulaire>
         <ChampFormulaire libelle="Pause entre deux passages (minutes)" pour="seance-pause" :erreur="erreurs.pause">
           <Input id="seance-pause" v-model.number="formulaire.pause" type="number" min="0" max="120" />

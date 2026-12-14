@@ -473,6 +473,8 @@ export interface Seance {
   heure_debut: string
   heure_fin?: string | null
   duree_passage: number
+  /** Minutes de questions et réponses, comprises dans la durée d'un passage */
+  duree_questions: number | null
   pause: number
   annee_universitaire_id: number | null
   exige_paiement_solde: boolean
