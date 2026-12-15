@@ -12,6 +12,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\ConvocationIntervenant;
 use App\Notifications\ConvocationPassage;
+use Carbon\CarbonImmutable;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -486,3 +487,31 @@ it('forbids anyone but the school from replacing a moderator', function (string 
 
     expect($passage->intervenants()->pluck('membres_equipe.id')->all())->toBe([$ancien->id]);
 })->with(['membreEad', 'doctorant']);
+
+it('removes a moderator from all the chosen passages at once, and only from them', function (): void {
+    $membre = MembreEquipe::factory()->for($this->equipe)->create(['nom' => 'RAKOTO Eliot', 'titre' => 'Pr']);
+    $seance = seanceLe();
+    $passages = collect(['08:00', '08:30', '09:00'])->map(fn (string $h, int $i) => Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, "Doc{$i}"))
+        ->entre("2026-12-10 {$h}", '2026-12-10 '.CarbonImmutable::parse("2026-12-10 {$h}")->addMinutes(30)->format('H:i'))->create());
+    $passages->each(fn (Passage $p) => $p->intervenants()->attach($membre->id, ['role' => 'moderateur']));
+
+    $this->actingAs($this->admin)->postJson(route('seances.retirer-intervenant', $seance), ['ancien' => $membre->id, 'passages' => [$passages[0]->id, $passages[1]->id]])
+        ->assertOk()->assertJsonPath('message', 'Pr RAKOTO Eliot retiré de 2 passages.');
+
+    expect($passages->map(fn (Passage $p) => $p->intervenants()->count())->all())->toBe([0, 0, 1]);
+});
+
+it('refuses to remove a moderator from a passage they do not moderate, or for someone else than the school', function (): void {
+    $membre = MembreEquipe::factory()->for($this->equipe)->create();
+    $seance = seanceLe();
+    $passage = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Rabe'))->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $libre = Passage::factory()->for($seance)->for(doctorantSeance($this->equipe, 'Zafy'))->entre('2026-12-10 08:30', '2026-12-10 09:00')->create();
+    $passage->intervenants()->attach($membre->id, ['role' => 'moderateur']);
+
+    $this->actingAs($this->admin)->postJson(route('seances.retirer-intervenant', $seance), ['ancien' => $membre->id, 'passages' => [$passage->id, $libre->id]])
+        ->assertUnprocessable()->assertJsonValidationErrors('passages.1');
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->postJson(route('seances.retirer-intervenant', $seance), ['ancien' => $membre->id, 'passages' => [$passage->id]])
+        ->assertForbidden();
+
+    expect($passage->intervenants()->count())->toBe(1);
+});

@@ -104,11 +104,25 @@ const retirerPause = (passage: PassageSeance) => appeler(`/api/passages/${passag
 
 /* Remplacer un modérateur (ou un membre du jury) par une autre personne : ce passage ou tous ses passages */
 const dialogueRemplacer = ref(false)
-const remplacement = ref<{ passage: PassageSeance, intervenant: IntervenantPassage } | null>(null)
-function remplacerIntervenant(passage: PassageSeance, intervenant: IntervenantPassage) {
-  remplacement.value = { passage, intervenant }
+const remplacement = ref<{ passages: PassageSeance[], intervenant: IntervenantPassage } | null>(null)
+function remplacerIntervenant(passage: PassageSeance | PassageSeance[], intervenant: IntervenantPassage) {
+  remplacement.value = { passages: Array.isArray(passage) ? passage : [passage], intervenant }
+  dialogueIntervenants.value = false
   dialogueRemplacer.value = true
 }
+/* Passages cochés et les modérateurs (ou le jury) qu'ils ont, avec sur combien de ces passages */
+const passagesCoches = computed(() => passages.value.filter(p => selection.value.includes(p.id)))
+const intervenantsCoches = computed(() => {
+  const liste = new Map<number, { intervenant: IntervenantPassage, nombre: number }>()
+  passagesCoches.value.forEach(p => parRoles(p, colonnes.value[0]!.roles).forEach((i) => {
+    liste.set(i.id, { intervenant: i, nombre: (liste.get(i.id)?.nombre ?? 0) + 1 })
+  }))
+  return [...liste.values()].sort((a, b) => b.nombre - a.nombre || a.intervenant.nom_avec_titre.localeCompare(b.intervenant.nom_avec_titre))
+})
+const retirerDesCoches = (intervenant: IntervenantPassage) => appeler(`/api/seances/${seance.value!.id}/retirer-intervenant`, {
+  method: 'POST',
+  body: { ancien: intervenant.id, passages: passagesCoches.value.filter(p => p.intervenants.some(i => i.id === intervenant.id)).map(p => p.id) },
+})
 /* Retirer un passage : les suivants peuvent avancer d'une place */
 const passageRetire = ref<PassageSeance | null>(null)
 const combler = ref(true)
@@ -379,7 +393,18 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <div class="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
           <template v-if="selection.length && gerer">
             <span class="text-sm font-semibold text-slate-700">{{ selection.length }} passage{{ selection.length > 1 ? 's' : '' }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
-            <Button size="sm" @click="affecterA(passages.filter(p => selection.includes(p.id)))"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</Button>
+            <Button size="sm" @click="affecterA(passagesCoches)"><UserCheck /> {{ seance.est_soutenance ? 'Ajouter au jury' : 'Ajouter des modérateurs' }}</Button>
+            <DropdownMenu v-if="intervenantsCoches.length">
+              <DropdownMenuTrigger as-child><Button size="sm" variant="outline" :disabled="occupe"><Repeat /> {{ seance.est_soutenance ? 'Modifier le jury' : 'Modifier les modérateurs' }} <ChevronDown /></Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="start" class="w-[min(26rem,calc(100vw-2rem))]">
+                <template v-for="({ intervenant, nombre }, rang) in intervenantsCoches" :key="intervenant.id">
+                  <DropdownMenuSeparator v-if="rang" />
+                  <p class="truncate px-2 pt-1.5 text-xs font-semibold text-slate-700" :title="intervenant.nom_avec_titre">{{ intervenant.nom_avec_titre }} <span class="font-normal text-slate-400">({{ nombre }} sur {{ selection.length }})</span></p>
+                  <DropdownMenuItem @select="remplacerIntervenant(passagesCoches, intervenant)"><Repeat /> Remplacer sur ces passages</DropdownMenuItem>
+                  <DropdownMenuItem class="text-destructive" @select="retirerDesCoches(intervenant)"><X /> Retirer de ces passages</DropdownMenuItem>
+                </template>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirDeplacer(passages.filter(p => selection.includes(p.id)))"><CalendarClock /> Déplacer</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirConvocations([...selection])"><Send /> Convoquer la sélection</Button>
             <Button v-if="aEvaluer.some(p => selection.includes(p.id))" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
@@ -389,7 +414,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           </template>
           <template v-else>
             <h2 id="titre-programme" class="font-bold text-slate-700">Programme <span class="font-normal text-slate-400">({{ passages.length }} passage{{ passages.length > 1 ? 's' : '' }}{{ casSpeciaux ? `, dont ${casSpeciaux} cas spécia${casSpeciaux > 1 ? 'ux' : 'l'}` : '' }})</span></h2>
-            <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner les mêmes modérateurs.</p>
+            <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner ou modifier les mêmes modérateurs.</p>
             <p v-if="gerer && sansModerateur" class="ms-auto text-sm text-sun-700">{{ sansModerateur }} sans modérateur</p>
             <p v-if="gerer && sansPresident" class="ms-auto text-sm text-sun-700">{{ sansPresident }} sans président du jury</p>
             <p v-if="gerer && seance.saisie_pv_ouverte && aEvaluer.length" class="text-sm" :class="[pvSaisis < aEvaluer.length ? 'text-sun-700' : 'text-leaf-600', sansModerateur ? '' : 'ms-auto']">PV saisis : {{ pvSaisis }} sur {{ aEvaluer.length }}</p>
@@ -537,7 +562,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueCandidatsSeance v-model:open="dialogueCandidats" :seance="seance" @ajoute="mettreAJour" />
         <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" @perime="selection = []; refreshNuxtData(`seance-${route.params.id}`)" />
         <DialoguePause v-model:open="dialoguePause" :seance="seance" :passage="passagePause" @enregistre="mettreAJour" />
-        <DialogueRemplacer v-model:open="dialogueRemplacer" :seance="seance" :passage="remplacement?.passage ?? null" :intervenant="remplacement?.intervenant ?? null" @remplace="mettreAJour" @perime="refreshNuxtData(`seance-${route.params.id}`)" />
+        <DialogueRemplacer v-model:open="dialogueRemplacer" :seance="seance" :passages="remplacement?.passages ?? []" :intervenant="remplacement?.intervenant ?? null" @remplace="mettreAJour" @perime="refreshNuxtData(`seance-${route.params.id}`)" />
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>
 

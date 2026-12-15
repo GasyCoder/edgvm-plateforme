@@ -14,6 +14,7 @@ use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\DeplacerPassagesRequest;
 use App\Http\Requests\PauseSeanceRequest;
 use App\Http\Requests\RemplacerIntervenantRequest;
+use App\Http\Requests\RetirerIntervenantRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
 use App\Jobs\EnvoyerDiffusion;
@@ -577,6 +578,22 @@ class SeanceController extends Controller
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
             'message' => $membre->nomAvecTitre().' remplace '.$ancien->nomAvecTitre().' sur '.$passages->count().' passage'.($passages->count() > 1 ? 's' : '').'.',
+        ]);
+    }
+
+    /**
+     * Retire une personne de plusieurs passages à la fois (les passages cochés).
+     */
+    public function retirerDePassages(RetirerIntervenantRequest $request, Seance $seance): JsonResponse
+    {
+        abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
+        $membre = MembreEquipe::query()->findOrFail($request->integer('ancien'));
+        $passages = $seance->passages()->whereIn('id', $request->validated('passages'))->get();
+        DB::transaction(fn () => $passages->each(fn (Passage $passage) => $passage->intervenants()->detach($membre->id)));
+
+        return response()->json([
+            'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
+            'message' => $membre->nomAvecTitre().' retiré de '.$passages->count().' passage'.($passages->count() > 1 ? 's' : '').'.',
         ]);
     }
 

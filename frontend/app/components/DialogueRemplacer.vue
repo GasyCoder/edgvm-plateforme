@@ -13,7 +13,8 @@ import type { IntervenantPassage, PassageSeance, Seance } from '~/types'
  */
 interface Personne { id: number, nom_avec_titre: string, fonction_libelle: string, equipe: string | null, email: string | null, deja_affecte: number, occupations: string[] }
 
-const props = defineProps<{ seance: Seance, passage: PassageSeance | null, intervenant: IntervenantPassage | null }>()
+/* `passages` : le passage cliqué, ou les passages cochés ; seuls ceux où la personne intervient sont concernés */
+const props = defineProps<{ seance: Seance, passages: PassageSeance[], intervenant: IntervenantPassage | null }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ remplace: [seance: Seance], perime: [] }>()
 
@@ -30,7 +31,9 @@ const conflits = ref<string[]>([])
 
 /* Tous les passages de la séance où cette personne intervient */
 const sesPassages = computed(() => (props.seance.passages ?? []).filter(p => p.intervenants.some(i => i.id === props.intervenant?.id)))
-const cibles = computed(() => portee.value === 'tous' ? sesPassages.value : props.passage ? [props.passage] : [])
+const choisis = computed(() => props.passages.filter(p => p.intervenants.some(i => i.id === props.intervenant?.id)))
+const passage = computed(() => choisis.value.length === 1 ? choisis.value[0]! : null)
+const cibles = computed(() => portee.value === 'tous' ? sesPassages.value : choisis.value)
 const plage = (liste: PassageSeance[]) => liste.length ? `${liste[0]!.heure_debut} à ${liste.at(-1)!.heure_fin}` : ''
 const libelleRole = computed(() => props.intervenant?.role === 'moderateur' ? 'modérateur' : props.intervenant?.role_libelle.toLowerCase() ?? '')
 
@@ -117,10 +120,10 @@ async function remplacer() {
       </DialogHeader>
 
       <div class="flex flex-col gap-3 sm:min-h-0 sm:flex-1">
-        <div v-if="sesPassages.length > 1" class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Passages concernés">
+        <div v-if="sesPassages.length > choisis.length" class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Passages concernés">
           <button
             v-for="option in [
-              { valeur: 'passage', titre: 'Ce passage seulement', detail: passage ? `${passage.heure_debut} à ${passage.heure_fin}, ${passage.doctorant.nom_complet}` : '' },
+              { valeur: 'passage', titre: passage ? 'Ce passage seulement' : `Les ${choisis.length} passages cochés`, detail: passage ? `${passage.heure_debut} à ${passage.heure_fin}, ${passage.doctorant.nom_complet}` : `De ${plage(choisis)}` },
               { valeur: 'tous', titre: `Ses ${sesPassages.length} passages de la séance`, detail: `De ${plage(sesPassages)}` },
             ] as const"
             :key="option.valeur"
@@ -141,6 +144,7 @@ async function remplacer() {
           </button>
         </div>
         <p v-else-if="passage" class="text-sm text-slate-500">Passage de {{ passage.doctorant.nom_complet }}, {{ passage.heure_debut }} à {{ passage.heure_fin }}.</p>
+        <p v-else-if="choisis.length" class="text-sm text-slate-500">Ses {{ choisis.length }} passages cochés, de {{ plage(choisis) }}.</p>
 
         <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <div class="relative">
