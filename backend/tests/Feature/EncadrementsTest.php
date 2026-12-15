@@ -8,6 +8,8 @@ use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\Reglage;
 use App\Models\User;
+use App\Support\Encadrements;
+use App\Support\ListeDoctorants;
 
 beforeEach(function (): void {
     anneeCourante();
@@ -87,7 +89,7 @@ it('gives the list as an Excel file', function (): void {
         encadre('D1', ['directeur_these' => 'Pr RAKOTO Jean']);
     }
 
-    $excel = $this->actingAs($this->admin)->get(route('encadrements.export'))->assertOk();
+    $excel = $this->actingAs($this->admin)->get(route('encadrements.export', 'xlsx'))->assertOk();
     expect(feuilleExcel($excel->streamedContent()))->toContain('Pr RAKOTO Jean')->toContain('Limite atteinte')->toContain('12');
 });
 
@@ -96,7 +98,8 @@ it('keeps the supervision list to the school', function (string $role): void {
 
     $this->actingAs($utilisateur)->getJson(route('encadrements.index'))->assertForbidden();
     $this->actingAs($utilisateur)->putJson(route('encadrements.reglages'), ['limite' => 20, 'co_direction' => 1])->assertForbidden();
-    $this->actingAs($utilisateur)->get(route('encadrements.export'))->assertForbidden();
+    $this->actingAs($utilisateur)->get(route('encadrements.export', 'xlsx'))->assertForbidden();
+    $this->actingAs($utilisateur)->get(route('encadrements.export', 'pdf'))->assertForbidden();
 })->with(['membreEad', 'doctorant']);
 
 it('warns when the director typed in a file has reached the limit, without counting the student being edited twice', function (): void {
@@ -131,3 +134,20 @@ it('warns before admitting candidates whose director has no place left', functio
 it('keeps the director check to the school', function (string $role): void {
     $this->actingAs(User::factory()->{$role}()->create())->getJson(route('encadrements.verifier', ['nom' => 'Pr RAKOTO Jean']))->assertForbidden();
 })->with(['membreEad', 'doctorant']);
+
+it('prints the list as a PDF with the tab chosen, and a QR code that checks it without giving any name', function (): void {
+    foreach (range(1, 13) as $rang) {
+        encadre('D1', ['directeur_these' => 'Pr RAKOTO Jean']);
+    }
+    encadre('D2', ['directeur_these' => 'Dr RABE Lova']);
+
+    $pdf = $this->actingAs($this->admin)->get(route('encadrements.export', ['pdf', 'etat' => 'atteint']))->assertOk();
+    expect($pdf->headers->get('Content-Type'))->toBe('application/pdf')
+        ->and($pdf->getContent())->toStartWith('%PDF');
+
+    $html = Encadrements::html('atteint');
+    expect($html)->toContain('DIRECTEURS DE THÈSE AYANT ATTEINT LA LIMITE')->toContain('Pr RAKOTO Jean')->toContain('Dépassé de 1')
+        ->not->toContain('RABE Lova');
+
+    $this->get(ListeDoctorants::adresseSignee('Directeurs de thèse ayant atteint la limite', 1))->assertOk()->assertSee('1 personne')->assertDontSee('RAKOTO');
+});

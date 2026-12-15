@@ -95,9 +95,18 @@ class ListeDoctorants
      */
     public function adresseVerification(): string
     {
-        $contenu = now()->format('Ymd').'-'.$this->lignes->count().'-'.$this->genre();
+        return self::adresseSignee($this->titre, $this->lignes->count(), $this->genre());
+    }
 
-        return rtrim((string) config('app.url'), '/').'/verifier/liste/'.$contenu.'-'.self::signature($contenu, $this->titre).'?'.http_build_query(['t' => $this->titre]);
+    /**
+     * Adresse de vérification d'une liste imprimée, quelle qu'elle soit : date du jour, nombre et titre signés.
+     * Genre : « d » doctorants, « c » candidats, « p » personnes.
+     */
+    public static function adresseSignee(string $titre, int $nombre, string $genre = 'p'): string
+    {
+        $contenu = now()->format('Ymd').'-'.$nombre.'-'.$genre;
+
+        return rtrim((string) config('app.url'), '/').'/verifier/liste/'.$contenu.'-'.self::signature($contenu, $titre).'?'.http_build_query(['t' => $titre]);
     }
 
     /**

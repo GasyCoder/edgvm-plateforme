@@ -6,6 +6,7 @@ use App\Enums\StatutDoctorant;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\Reglage;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -133,6 +134,78 @@ class Encadrements
 
             return ['nom' => $encadrant['nom'] ?? $ajout['saisi'], 'actuels' => $actuels, 'ajout' => $ajout['ajout'], 'apres' => $apres, 'limite' => $limite, 'depasse' => $apres > $limite];
         })->filter(fn (array $v): bool => $v['apres'] >= $limite)->values()->all();
+    }
+
+    /** Titre de la liste imprimée selon l'onglet choisi */
+    public const TITRES_LISTE = [
+        'tous' => 'Directeurs de thèse et doctorants encadrés',
+        'atteint' => 'Directeurs de thèse ayant atteint la limite',
+        'proche' => 'Directeurs de thèse proches de la limite',
+        'disponible' => 'Directeurs de thèse avec des places disponibles',
+    ];
+
+    /**
+     * Liste filtrée par état (« atteint », « proche », « disponible ») et par texte (nom, équipe, doctorant).
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public static function filtree(?string $etat = null, ?string $recherche = null): Collection
+    {
+        $terme = Str::lower(Str::ascii(trim((string) $recherche)));
+
+        return self::liste()
+            ->when(isset(self::ETATS[(string) $etat]), fn (Collection $l) => $l->where('etat', $etat))
+            ->when($terme !== '', fn (Collection $l) => $l->filter(fn (array $e): bool => str_contains(
+                Str::lower(Str::ascii(implode(' ', [$e['nom'], $e['equipe'], ...array_column($e['doctorants'], 'nom')]))), $terme)))
+            ->values();
+    }
+
+    /** Ce que dit la colonne « Nouveaux candidats » */
+    public static function libelleEtat(array $encadrant): string
+    {
+        $nombre = fn (int|float $v): string => str_replace('.', ',', (string) $v);
+
+        return match ($encadrant['etat']) {
+            'atteint' => $encadrant['charge'] > $encadrant['limite'] ? 'Dépassé de '.$nombre(self::nombre($encadrant['charge'] - $encadrant['limite'])) : 'Déjà atteint',
+            'proche' => 'Plus que '.$nombre($encadrant['places']).' place'.($encadrant['places'] > 1 ? 's' : ''),
+            default => $nombre($encadrant['places']).' places',
+        };
+    }
+
+    public static function html(?string $etat = null, ?string $recherche = null): string
+    {
+        $liste = self::filtree($etat, $recherche);
+        $titre = self::TITRES_LISTE[isset(self::ETATS[(string) $etat]) ? $etat : 'tous'];
+        $adresse = ListeDoctorants::adresseSignee($titre, $liste->count());
+        $poids = self::poidsCoDirection();
+
+        return view('encadrements.liste', [
+            'titre' => Str::upper($titre),
+            'precisions' => 'Limite de l\'École : '.self::limite().' doctorants actifs par directeur. '
+                .($poids == 0 ? 'Seule la direction compte dans la limite.' : 'Une co-direction compte pour '.($poids == 1 ? '1.' : 'moitié.'))
+                .(trim((string) $recherche) !== '' ? ' Recherche : « '.trim((string) $recherche).' ».' : ''),
+            'lignes' => $liste->map(fn (array $e): array => [...$e, 'libelle_etat' => self::libelleEtat($e)]),
+            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+            'qr' => CodeQr::image($adresse),
+            'ville' => ReglagesActes::texte('ville'),
+            'fait_le' => GabaritActe::dateLongue(now()),
+            'fonction' => ReglagesActes::texte('signataire_fonction'),
+            'directeur' => ReglagesApplication::directeurAvecGrade(),
+        ])->render();
+    }
+
+    /** A4 paysage ; l'en-tête, le titre et le QR code sont sur chaque feuille. */
+    public static function pdf(?string $etat = null, ?string $recherche = null): string
+    {
+        $pdf = Pdf::loadHTML(self::html($etat, $recherche))
+            ->setPaper('a4', 'landscape')
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica']);
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
+
+        return $pdf->output();
     }
 
     /** Doctorants actifs sans directeur de thèse saisi */

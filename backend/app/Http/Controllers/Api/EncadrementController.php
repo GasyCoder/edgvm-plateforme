@@ -9,6 +9,7 @@ use App\Support\FichierExcel;
 use App\Support\JournalSecurite;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -62,13 +63,27 @@ class EncadrementController extends Controller
         return response()->json(['message' => 'Limite enregistrée : '.$donnees['limite'].' doctorants par directeur.']);
     }
 
-    public function exporter(Request $request): StreamedResponse
+    /**
+     * Liste en PDF (à imprimer, QR code de vérification) ou en Excel, avec l'onglet et la recherche de la page.
+     */
+    public function exporter(Request $request, string $format): Response|StreamedResponse
     {
         abort_unless($request->user()->estSuperAdmin(), 403);
+        $etat = $request->string('etat')->toString() ?: null;
+        $recherche = $request->string('recherche')->toString() ?: null;
+        $nom = 'directeurs-de-these-'.now()->format('Y-m-d');
 
-        return FichierExcel::telecharger('directeurs-de-these-'.now()->format('Y-m-d').'.xlsx', [
+        if ($format === 'pdf') {
+            return response(Encadrements::pdf($etat, $recherche), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$nom.'.pdf"',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        }
+
+        return FichierExcel::telecharger($nom.'.xlsx', [
             'Directeur de thèse', 'Équipe', 'D1', 'D2', 'D3', 'Dérogation', 'Sans inscription', 'Direction', 'Co-direction', 'Co-encadrement', 'Charge', 'Limite', 'Places restantes', 'État', 'Candidats',
-        ], Encadrements::liste()->map(fn (array $e): array => [
+        ], Encadrements::filtree($etat, $recherche)->map(fn (array $e): array => [
             $e['nom'], $e['equipe'] ?? '', $e['niveaux']['D1'], $e['niveaux']['D2'], $e['niveaux']['D3'], $e['niveaux']['Dérogation'], $e['niveaux']['Autre'],
             $e['direction'], $e['co_direction'], $e['co_encadrement'], $e['charge'], $e['limite'], $e['places'], Encadrements::ETATS[$e['etat']], $e['candidats'],
         ]), 'Directeurs de thèse');

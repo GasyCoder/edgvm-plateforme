@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, CircleAlert, CircleCheck, FileSpreadsheet, GraduationCap, Loader2, Search, Settings2, UserRoundCheck, UsersRound, X } from '@lucide/vue'
+import { ChevronDown, CircleAlert, CircleCheck, FileSpreadsheet, FileText, GraduationCap, Loader2, Search, Settings2, UserRoundCheck, UsersRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -58,6 +58,20 @@ const liste = computed(() => {
     .filter(e => onglet.value === 'tous' || e.etat === onglet.value)
     .filter(e => !terme || sansAccents([e.nom, e.equipe, ...e.doctorants.map(d => d.nom)].filter(Boolean).join(' ')).includes(terme))
 })
+/** Adresse d'export : garde l'onglet et la recherche affichés. */
+function adresseExport(format: 'pdf' | 'xlsx'): string {
+  const parametres = new URLSearchParams()
+  if (onglet.value !== 'tous') {
+    parametres.set('etat', onglet.value)
+  }
+  const terme = ((route.query.recherche as string) || '').trim()
+  if (terme) {
+    parametres.set('recherche', terme)
+  }
+  const suite = parametres.toString()
+  return `/telechargements/directeurs-de-these.${format}${suite ? `?${suite}` : ''}`
+}
+
 const filtresActifs = computed(() => Boolean(route.query.recherche) || onglet.value !== 'tous')
 function effacer() {
   recherche.value = ''
@@ -107,10 +121,11 @@ const COLONNES = '@5xl/liste:grid-cols-[minmax(0,2.2fr)_repeat(4,minmax(0,0.45fr
 
 <template>
   <div>
-    <EnTetePage icone="membres" titre="Directeurs de thèse" description="Doctorants actifs que chaque directeur encadre, par niveau, comparés à la limite de l'École : qui peut encore accueillir un candidat.">
+    <EnTetePage icone="membres" titre="Directeurs de thèse" description="Doctorants actifs de chaque directeur, comparés à la limite de l'École.">
       <template #actions>
-        <Button variant="outline" class="bg-white" @click="ouvrirReglage"><Settings2 /> Limite : {{ reponse?.meta.limite ?? 12 }} par directeur</Button>
-        <Button variant="outline" class="bg-white" as-child><a href="/telechargements/directeurs-de-these.xlsx"><FileSpreadsheet /> Excel</a></Button>
+        <Button variant="outline" class="bg-white" :title="`${reponse?.meta.limite ?? 12} doctorants au plus par directeur`" @click="ouvrirReglage"><Settings2 /> Limite : {{ reponse?.meta.limite ?? 12 }}</Button>
+        <Button variant="outline" class="bg-white" as-child><a :href="adresseExport('pdf')" target="_blank" rel="noopener"><FileText /> PDF</a></Button>
+        <Button variant="outline" class="bg-white" as-child><a :href="adresseExport('xlsx')"><FileSpreadsheet /> Excel</a></Button>
       </template>
     </EnTetePage>
 
