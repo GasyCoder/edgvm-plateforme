@@ -14,8 +14,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\HtmlString;
 
 /**
- * Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury), avec son programme personnel en PDF.
- * Chacun reçoit seulement son passage, jamais celui des autres.
+ * Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury), avec deux PDF :
+ * son programme personnel (son seul passage) et le programme complet de la séance.
  */
 class ConvocationPassage extends NotificationPlateforme
 {
@@ -27,7 +27,10 @@ class ConvocationPassage extends NotificationPlateforme
     {
         $programme = ProgrammeSeance::individuel($this->passage);
 
-        return parent::toMail($notifiable)->attachData($programme->pdf(), $programme->nomFichier('pdf'), ['mime' => 'application/pdf']);
+        return ProgrammeSeance::joindreComplet(
+            parent::toMail($notifiable)->attachData($programme->pdf(), $programme->nomFichier('pdf'), ['mime' => 'application/pdf']),
+            $this->passage->seance,
+        );
     }
 
     protected function cleSms(): string
@@ -103,7 +106,7 @@ class ConvocationPassage extends NotificationPlateforme
 
     protected function suiteCourriel(): string
     {
-        return 'Votre programme personnel est joint à cet e-mail, en PDF. En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.';
+        return 'Votre programme personnel et le programme complet de la séance sont joints à cet e-mail, en PDF. En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.';
     }
 
     /** Jury d'une séance de communication ; pour une soutenance, chaque nom avec son rôle. */

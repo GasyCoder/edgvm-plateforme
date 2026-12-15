@@ -37,8 +37,8 @@ class ProgrammeSeanceEnvoye extends Notification implements ShouldQueue
         $date = GabaritActe::dateLongue($this->seance->date);
         $doctorant = $this->passage?->doctorant;
 
-        return Courriel::message('Programme : '.$this->seance->titre.', '.$date, $doctorant ? 'Bonjour '.$doctorant->nomComplet().',' : 'Bonjour,', 'Programme de la séance')
-            ->line(TableauCourriel::phrase('Vous trouverez ci-joint, en PDF, '.($this->passage ? 'votre programme personnel pour' : 'le programme de').' la séance :seance le :date.', [
+        $message = Courriel::message('Programme : '.$this->seance->titre.', '.$date, $doctorant ? 'Bonjour '.$doctorant->nomComplet().',' : 'Bonjour,', 'Programme de la séance')
+            ->line(TableauCourriel::phrase('Vous trouverez ci-joint, en PDF, '.($this->passage ? 'votre programme personnel et le programme complet de' : 'le programme de').' la séance :seance le :date.', [
                 'seance' => $this->seance->intitule(),
                 'date' => $date,
             ]))
@@ -50,5 +50,7 @@ class ProgrammeSeanceEnvoye extends Notification implements ShouldQueue
             ])))
             ->line('Pour toute question, répondez à ce message.')
             ->attachData($this->passage ? $programme->pdf() : $programme->pdfEnMemoire(), $programme->nomFichier('pdf'), ['mime' => 'application/pdf']);
+
+        return $this->passage ? ProgrammeSeance::joindreComplet($message, $this->seance) : $message;
     }
 }

@@ -386,12 +386,12 @@ it('e-mails the convocation to a candidate, without the platform button, and to 
     Passage::query()->where('doctorant_id', $candidat->id)->sole()->intervenants()->attach($jury->id, ['role' => 'jury']);
 
     $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance), ['intervenants' => true])->assertOk()
-        ->assertJsonPath('message', 'Convocation envoyée à 1 candidat(s) et 1 modérateur(s) ou membre(s) du jury, chacun avec son programme en PDF.');
+        ->assertJsonPath('message', 'Convocation envoyée à 1 candidat(s) et 1 modérateur(s) ou membre(s) du jury, chacun avec son programme et le programme complet en PDF.');
 
     Notification::assertSentTo($candidat->user, ConvocationPassage::class, function (ConvocationPassage $n, array $canaux) use ($candidat): bool {
         $courriel = $n->toMail($candidat->user);
 
-        return in_array('mail', $canaux, true) && $courriel->actionUrl === null && count($courriel->rawAttachments) === 1;
+        return in_array('mail', $canaux, true) && $courriel->actionUrl === null && count($courriel->rawAttachments) === 2;
     });
     Notification::assertSentTo($compteInactif, ConvocationIntervenant::class, fn ($n, array $canaux): bool => in_array('mail', $canaux, true));
 });
@@ -727,7 +727,7 @@ it('convenes the special case to present their work, not a thesis project', func
     $courriel = (new ConvocationPassage($passage))->toMail($passage->doctorant->user);
 
     expect((string) $courriel->render())->toContain('pour présenter vos travaux')->toContain('Matricule')->not->toContain('N° de candidature')->not->toContain('projet de thèse. Voici')
-        ->and($courriel->rawAttachments)->toHaveCount(1);
+        ->and($courriel->rawAttachments)->toHaveCount(2);
 });
 
 it('evaluates the special case with a student report, and keeps them out of the applications', function (): void {

@@ -94,8 +94,9 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
                 $passage->sujet ?: $passage->doctorant->sujet_these,
                 $this->role($passage),
             ])->all(), ['serree', '32%', 'serree', 'masquable', 'serree']))
-            ->line('Vos passages sont aussi joints à cet e-mail, en PDF. En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.')
+            ->line('Vos passages et le programme complet de la séance sont joints à cet e-mail, en PDF. En cas d\'empêchement, prévenez la scolarité dès que possible en répondant à ce message.')
             ->attachData($programme->pdf(), 'programme-'.Str::limit(Str::slug($this->membre->nom), 80, '').'-'.$this->seance->date->toDateString().'.pdf', ['mime' => 'application/pdf']);
+        ProgrammeSeance::joindreComplet($message, $this->seance);
 
         if ($notifiable instanceof User && $notifiable->actif) {
             $message->action('Voir sur la plateforme', Courriel::lien('/seances/'.$this->seance->id));

@@ -10,6 +10,7 @@ use App\Models\Seance;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Barryvdh\DomPDF\PDF as DocumentPdf;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -215,6 +216,17 @@ class ProgrammeSeance
             'Passages' => $this->personnel ? '' : implode(' et ', array_filter([$compte($candidats, 'candidat'), $compte($this->passages->count() - $candidats, 'doctorant')])).', '.$this->seance->duree_passage.' minutes par passage'
                 .($partage ? ' : '.$partage : ', questions et réponses incluses'),
         ], fn (string $valeur) => $valeur !== '');
+    }
+
+    /**
+     * Programme complet de la séance, joint en second fichier à côté d'un programme personnel
+     * (convocations, envoi depuis un passage) : dessiné une fois pour tous les e-mails (`pdfEnMemoire`).
+     */
+    public static function joindreComplet(MailMessage $message, Seance $seance): MailMessage
+    {
+        $complet = self::complet($seance);
+
+        return $message->attachData($complet->pdfEnMemoire(), 'programme-complet-'.Str::limit(Str::slug($seance->titre), 80, '').'-'.$seance->date->toDateString().'.pdf', ['mime' => 'application/pdf']);
     }
 
     public function nomFichier(string $format): string

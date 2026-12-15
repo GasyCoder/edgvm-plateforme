@@ -374,7 +374,7 @@ it('puts ten people on each sheet, even with four moderators and long titles', f
         ->and(substr_count($programme->html('serre', 10), 'alt="QR code"'))->toBe($feuilles + 1);
 })->with([[25, 3], [44, 5]]);
 
-it('attaches to each convocation the programme of that student alone', function (): void {
+it('attaches to each convocation the programme of that student, and the complete programme as a second file', function (): void {
     programmer($this->seance, 'Zafy', '08:00', '08:30', EquipeAccueil::factory()->create(['sigle' => 'EAD 7']));
     $passage = programmer($this->seance, 'Rabe', '08:30', '09:00', passage: ['sujet' => 'Lémuriens']);
     intervenir($passage, 'RAKOTO Jean', RoleIntervenant::Moderateur);
@@ -382,10 +382,12 @@ it('attaches to each convocation the programme of that student alone', function 
     $courriel = (new ConvocationPassage($passage->fresh()))->toMail($passage->doctorant->user);
     $programme = ProgrammeSeance::individuel($passage->fresh());
 
-    expect($courriel->rawAttachments)->toHaveCount(1)
+    expect($courriel->rawAttachments)->toHaveCount(2)
         ->and($courriel->rawAttachments[0]['name'])->toBe('programme-rabe-aina-2026-12-10.pdf')
         ->and($courriel->rawAttachments[0]['data'])->toStartWith('%PDF')
-        ->and((string) $courriel->render())->toContain('Votre programme personnel est joint')
+        ->and($courriel->rawAttachments[1]['name'])->toBe('programme-complet-seminaire-doctoral-de-decembre-2026-12-10.pdf')
+        ->and($courriel->rawAttachments[1]['data'])->toBe(ProgrammeSeance::complet($this->seance->fresh())->pdfEnMemoire())
+        ->and((string) $courriel->render())->toContain('Votre programme personnel et le programme complet de la séance sont joints')
         ->and($programme->passages)->toHaveCount(1)
         ->and($programme->lignes()->first()['numero'])->toBe(2)
         ->and($programme->informations())->toMatchArray(['Horaire' => '08:30 à 09:00'])->not->toHaveKey('Passages')
@@ -393,19 +395,20 @@ it('attaches to each convocation the programme of that student alone', function 
         ->not->toContain('ZAFY')->not->toContain('EAD 7')->not->toContain('Extrait');
 });
 
-it('gives a candidate their own programme too, without the name of any other candidate', function (): void {
+it('gives a candidate their own programme too, without the name of any other candidate, and the complete programme apart', function (): void {
     $selection = Seance::factory()->create(['type' => TypeSeance::PresentationProjet, 'date' => '2026-12-10', 'heure_debut' => '08:00', 'statut' => StatutSeance::Publiee]);
     programmer($selection, 'Autre', '08:00', '08:30', doctorant: ['statut' => StatutDoctorant::Candidat]);
     $passage = programmer($selection, 'Candide', '08:30', '09:00', doctorant: ['statut' => StatutDoctorant::Candidat]);
 
     $courriel = (new ConvocationPassage($passage->fresh()))->toMail($passage->doctorant->user);
 
-    expect($courriel->rawAttachments)->toHaveCount(1)
+    expect($courriel->rawAttachments)->toHaveCount(2)
         ->and($courriel->rawAttachments[0]['name'])->toBe('programme-candide-aina-2026-12-10.pdf')
+        ->and($courriel->rawAttachments[1]['name'])->toStartWith('programme-complet-')
         ->and(ProgrammeSeance::individuel($passage->fresh())->html())->toContain('CANDIDE Aina')->not->toContain('AUTRE');
 });
 
-it('attaches to the e-mail of a moderator the passages they moderate, not the others', function (): void {
+it('attaches to the e-mail of a moderator the passages they moderate, and the complete programme as a second file', function (): void {
     programmer($this->seance, 'Zafy', '08:00', '08:30');
     $passage = programmer($this->seance, 'Rabe', '08:30', '09:00');
     $membre = intervenir($passage, 'RAKOTO Jean', RoleIntervenant::Moderateur, ['email' => 'rakoto@exemple.mg']);
@@ -414,9 +417,11 @@ it('attaches to the e-mail of a moderator the passages they moderate, not the ot
     $siens = $seance->passages->filter(fn (Passage $p) => $p->intervenants->contains('id', $membre->id))->values();
     $courriel = (new ConvocationIntervenant($seance, $membre, $siens))->toMail(new AnonymousNotifiable);
 
-    expect($courriel->rawAttachments)->toHaveCount(1)
+    expect($courriel->rawAttachments)->toHaveCount(2)
         ->and($courriel->rawAttachments[0]['name'])->toBe('programme-rakoto-jean-2026-12-10.pdf')
         ->and($courriel->rawAttachments[0]['data'])->toStartWith('%PDF')
+        ->and($courriel->rawAttachments[1]['name'])->toBe('programme-complet-seminaire-doctoral-de-decembre-2026-12-10.pdf')
+        ->and((string) $courriel->render())->toContain('le programme complet de la séance')
         ->and(ProgrammeSeance::deIntervenant($seance, $membre)->html())->toContain('RABE Aina')->toContain('Extrait : passages où vous intervenez.')->not->toContain('ZAFY');
 });
 
@@ -484,7 +489,7 @@ it('sends the programme to an address typed by the school', function (): void {
     expect($this->seance->passages()->whereNotNull('convoque_le')->count())->toBe(0);
 });
 
-it('sends their own programme alone when it leaves from the passage of a student', function (): void {
+it('sends their own programme, and the complete programme apart, when it leaves from the passage of a student', function (): void {
     Notification::fake();
     programmer($this->seance, 'Soa', '08:00', '08:30');
     $passage = programmer($this->seance, 'Rabe', '08:30', '09:00');
@@ -495,7 +500,8 @@ it('sends their own programme alone when it leaves from the passage of a student
         $courriel = $n->toMail($dest);
         $html = (string) $courriel->render();
 
-        return $courriel->rawAttachments[0]['name'] === 'programme-rabe-aina-2026-12-10.pdf' && ! str_contains($html, 'SOA')
+        return count($courriel->rawAttachments) === 2 && $courriel->rawAttachments[0]['name'] === 'programme-rabe-aina-2026-12-10.pdf'
+            && $courriel->rawAttachments[1]['name'] === 'programme-complet-seminaire-doctoral-de-decembre-2026-12-10.pdf' && ! str_contains($html, 'SOA')
             && str_contains($html, 'RABE Aina') && str_contains($html, 'Votre passage') && str_contains($html, '08:30 à 09:00');
     });
 });

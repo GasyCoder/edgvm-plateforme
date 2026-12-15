@@ -285,7 +285,7 @@ it('convenes the students alone by default, whether the moderators have an e-mai
     ]);
 
     $this->actingAs($this->admin)->postJson(route('seances.convoquer', $seance))->assertOk()
-        ->assertJsonPath('message', 'Convocation envoyée à 1 doctorant(s), chacun avec son programme en PDF.')
+        ->assertJsonPath('message', 'Convocation envoyée à 1 doctorant(s), chacun avec son programme et le programme complet en PDF.')
         ->assertJsonPath('sans_email', [])
         ->assertJsonPath('data.passages.0.convocation', 'a_jour');
 
