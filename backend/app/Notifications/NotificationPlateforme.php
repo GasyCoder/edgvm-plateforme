@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\User;
 use App\Notifications\Canaux\CanalSms;
+use App\Notifications\Concerns\RespecteRythme;
 use App\Support\Courriel;
 use App\Support\Sms;
 use App\Support\TableauCourriel;
@@ -20,7 +21,7 @@ use Illuminate\Support\HtmlString;
  */
 abstract class NotificationPlateforme extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RespecteRythme;
 
     /** Trois essais par e-mail, espacés : une messagerie qui refuse un moment n'est pas assaillie de connexions */
     public int $tries = 3;

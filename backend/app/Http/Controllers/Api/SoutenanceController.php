@@ -50,7 +50,7 @@ class SoutenanceController extends Controller
             ->where('actif', true)
             ->whereHas('doctorant', fn (Builder $d) => $d->where('statut', StatutDoctorant::Actif->value))
             ->chunkById(200, function (Collection $comptes) use ($seance, &$destinataires): void {
-                /* Un e-mail toutes les 3 secondes, la cloche tout de suite : un envoi en rafale passe pour du courrier indésirable */
+                /* Les e-mails l'un après l'autre (`RythmeEnvoi`), la cloche tout de suite */
                 $comptes->each(function (User $compte) use ($seance, &$destinataires): void {
                     $compte->notify((new AnnonceSoutenance($seance))->delay(['mail' => RythmeEnvoi::prochain()]));
                     $destinataires++;

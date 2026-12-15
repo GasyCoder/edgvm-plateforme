@@ -115,4 +115,10 @@ return [
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
+    /*
+    | Rythme des envois (App\Support\RythmeEnvoi), à partager avec le site vitrine quand ils utilisent la même boîte :
+    | même chemin absolu dans les deux fichiers .env.
+    */
+    'rythme_fichier' => env('RYTHME_ENVOI_FICHIER') ?: storage_path('app/rythme-envoi.json'),
+
 ];

@@ -24,6 +24,7 @@ use App\Notifications\InformationEcole;
 use App\Support\DestinatairesDiffusion;
 use App\Support\JournalSecurite;
 use App\Support\NettoyeurHtml;
+use App\Support\RythmeEnvoi;
 use App\Support\Telephone;
 use App\Support\TexteSms;
 use Illuminate\Http\JsonResponse;
@@ -299,7 +300,7 @@ class DiffusionController extends Controller
 
         JournalSecurite::noter('diffusion.envoyee', ['diffusion' => $diffusion->id, 'destinataires' => $nombre]);
         $diffusion->refresh()->loadCount(Diffusion::suivi());
-        $duree = (int) ceil(max($diffusion->emails_count * EnvoyerDiffusion::INTERVALLE_SECONDES, $diffusion->sms_count * EnvoyerSmsDiffusion::INTERVALLE_SECONDES) / 60);
+        $duree = (int) ceil(max($diffusion->emails_count > 0 ? RythmeEnvoi::restant() : 0, $diffusion->sms_count * EnvoyerSmsDiffusion::INTERVALLE_SECONDES) / 60);
 
         return response()->json([
             'data' => new DiffusionResource($diffusion),

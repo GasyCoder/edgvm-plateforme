@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Passage;
 use App\Models\Seance;
+use App\Notifications\Concerns\RespecteRythme;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\ProgrammeSeance;
@@ -19,7 +20,7 @@ use Illuminate\Notifications\Notification;
  */
 class ProgrammeSeanceEnvoye extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RespecteRythme;
 
     public function __construct(public Seance $seance, public ?Passage $passage = null) {}
 

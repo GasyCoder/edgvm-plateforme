@@ -7,6 +7,7 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
+use App\Notifications\Concerns\RespecteRythme;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\ProgrammeSeance;
@@ -24,7 +25,7 @@ use Illuminate\Support\Str;
  */
 class ConvocationIntervenant extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RespecteRythme;
 
     /** Trois essais, espacés (voir `NotificationPlateforme`) */
     public int $tries = 3;

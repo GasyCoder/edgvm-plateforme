@@ -15,6 +15,7 @@ use App\Notifications\AnnonceSoutenance;
 use App\Notifications\ConvocationPassage;
 use App\Notifications\RappelDepotLivre;
 use App\Notifications\TransmissionLivreCommission;
+use App\Support\RythmeEnvoi;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -396,7 +397,7 @@ it('spaces out the announcement e-mails', function (): void {
             return true;
         });
     }
-    expect(collect($attentes)->sort()->values()->all())->toBe([0, 3]);
+    expect(collect($attentes)->sort()->values()->all())->toBe([0, RythmeEnvoi::INTERVALLE_SECONDES]);
 });
 
 /** Soutenance déjà tenue, prête à être évaluée. */

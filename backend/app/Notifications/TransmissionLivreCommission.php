@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\User;
+use App\Notifications\Concerns\RespecteRythme;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\TableauCourriel;
@@ -19,7 +20,7 @@ use Illuminate\Notifications\Notification;
  */
 class TransmissionLivreCommission extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RespecteRythme;
 
     public function __construct(public Doctorant $doctorant, public MembreEquipe $membre, public ?string $precision = null) {}
 

@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Doctorant;
 use App\Notifications\RappelDepotLivre;
+use App\Support\RythmeEnvoi;
 
 /**
  * Rappelle à un doctorant de déposer son livre de thèse : seulement si son compte est actif
@@ -19,7 +20,7 @@ class RappelerDepotLivre
             return false;
         }
 
-        $user->notify(new RappelDepotLivre);
+        $user->notify((new RappelDepotLivre)->delay(['mail' => RythmeEnvoi::prochain()]));
 
         return true;
     }

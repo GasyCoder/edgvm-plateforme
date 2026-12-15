@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Models\Acte;
 use App\Models\ProcesVerbal;
 use App\Models\User;
+use App\Notifications\Concerns\RespecteRythme;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\TableauCourriel;
@@ -22,7 +23,7 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
     /** Pièces jointes lourdes : le temps de les envoyer même sur une connexion lente (secondes). */
     public int $timeout = 300;
 
-    use Queueable;
+    use Queueable, RespecteRythme;
 
     public function __construct(public ProcesVerbal $pv, public string $directeur, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?Acte $lettre = null) {}
 

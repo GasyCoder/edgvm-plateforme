@@ -704,7 +704,8 @@ class SeanceController extends Controller
         return response()->json([
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
             'message' => ($seance->type->convoque() ? 'Convocation' : 'Programme détaillé').' envoyé'.($seance->type->convoque() ? 'e' : '')." à {$passages->count()} ".($seance->pourCandidats() ? ($seance->aDesCasSpeciaux() ? 'personne(s)' : 'candidat(s)') : 'doctorant(s)')
-                .($request->boolean('intervenants') ? " et {$intervenants} modérateur(s) ou membre(s) du jury" : '').', chacun avec son programme et le programme complet en PDF.',
+                .($request->boolean('intervenants') ? " et {$intervenants} modérateur(s) ou membre(s) du jury" : '').', chacun avec son programme et le programme complet en PDF.'
+                .(($duree = (int) ceil(RythmeEnvoi::restant() / 60)) > 1 ? " Les e-mails partent l'un après l'autre, terminé dans environ {$duree} min." : ''),
             'envoyes' => $passages->count(),
             'sans_email' => $sansEmail,
         ]);

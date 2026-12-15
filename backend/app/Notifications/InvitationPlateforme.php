@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\User;
+use App\Notifications\Concerns\RespecteRythme;
 use App\Support\Courriel;
 use App\Support\GabaritActe;
 use App\Support\ReglagesApplication;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
 
 class InvitationPlateforme extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, RespecteRythme;
 
     public function __construct(public string $jeton) {}
 

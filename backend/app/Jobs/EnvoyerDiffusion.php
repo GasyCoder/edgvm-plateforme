@@ -3,11 +3,13 @@
 namespace App\Jobs;
 
 use App\Enums\StatutEnvoi;
+use App\Jobs\Middleware\RythmeCourriel;
 use App\Models\DestinataireDiffusion;
 use App\Notifications\InformationEcole;
 use App\Support\RythmeEnvoi;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Throwable;
 
@@ -18,15 +20,32 @@ class EnvoyerDiffusion implements ShouldQueue
 {
     use Queueable;
 
-    /** Un e-mail toutes les 3 secondes pour toute la plateforme (`RythmeEnvoi`) : un envoi en rafale fait suspendre le compte d'envoi */
+    /** Rythme commun à toute la plateforme et au site (`RythmeEnvoi`) */
     public const INTERVALLE_SECONDES = RythmeEnvoi::INTERVALLE_SECONDES;
 
-    public int $tries = 3;
+    /** Abandon après trois vraies erreurs ; attendre son tour n'en est pas une */
+    public int $maxExceptions = 3;
 
     /** @var array<int, int> */
     public array $backoff = [60, 300];
 
     public function __construct(public int $destinataireId) {}
+
+    /**
+     * Un e-mail attend son tour un jour au plus.
+     */
+    public function retryUntil(): Carbon
+    {
+        return now()->addDay();
+    }
+
+    /**
+     * @return array<int, object>
+     */
+    public function middleware(): array
+    {
+        return [new RythmeCourriel(enNombre: true)];
+    }
 
     /**
      * @param  iterable<int>  $destinataires

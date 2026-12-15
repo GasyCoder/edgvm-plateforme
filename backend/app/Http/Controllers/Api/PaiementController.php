@@ -16,6 +16,7 @@ use App\Models\Paiement;
 use App\Notifications\RappelPaiement;
 use App\Support\FichierCsv;
 use App\Support\ReglagesActes;
+use App\Support\RythmeEnvoi;
 use App\Support\SituationFinanciere;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Database\Eloquent\Builder;
@@ -165,7 +166,7 @@ class PaiementController extends Controller
             }
 
             $echeance = $doctorant->getAttribute('prochaine_echeance');
-            $user->notify(new RappelPaiement($situation['en_retard'], $situation['reste'], $echeance ? Carbon::parse($echeance) : null));
+            $user->notify((new RappelPaiement($situation['en_retard'], $situation['reste'], $echeance ? Carbon::parse($echeance) : null))->delay(['mail' => RythmeEnvoi::prochain()]));
             $envoyes++;
         }
 

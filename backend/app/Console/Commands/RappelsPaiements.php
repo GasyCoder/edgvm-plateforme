@@ -7,6 +7,7 @@ use App\Models\Doctorant;
 use App\Models\User;
 use App\Notifications\RappelPaiement;
 use App\Notifications\RecapitulatifRetards;
+use App\Support\RythmeEnvoi;
 use App\Support\SituationFinanciere;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -36,7 +37,7 @@ class RappelsPaiements extends Command
                 continue;
             }
 
-            $user->notify(new RappelPaiement($situation['en_retard'], $situation['reste']));
+            $user->notify((new RappelPaiement($situation['en_retard'], $situation['reste']))->delay(['mail' => RythmeEnvoi::prochain()]));
             $rappels++;
         }
 
