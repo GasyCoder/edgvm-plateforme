@@ -18,16 +18,16 @@
     .devise { font-style: italic; font-size: 7pt; margin-bottom: 2pt; }
     .etoiles { display: none; }
     .ecole { font-weight: bold; font-size: 8.4pt; margin-top: 1pt; }
-    .intitule { width: 100%; margin-top: 4pt; }
+    .intitule { width: 100%; margin-top: 2pt; }
     .intitule td { vertical-align: middle; }
     .intitule .cote { width: 2.6cm; text-align: right; }
-    .intitule .cote img { width: 1.9cm; height: 1.9cm; }
-    h1 { text-align: center; font-size: 13pt; margin: 0; line-height: 1.15; }
-    .titre { text-align: center; font-size: 12pt; font-weight: bold; margin: 0 0 2pt; line-height: 1.2; }
-    .niveau { text-align: center; font-size: 10.5pt; font-weight: bold; margin: 0 0 2pt; }
-    .avis { text-align: center; font-size: 9pt; font-weight: bold; color: #a33a00; margin: 0 0 2pt; }
+    .intitule .cote img { width: 1.6cm; height: 1.6cm; }
+    h1 { text-align: center; font-size: 11pt; margin: 0; line-height: 1; }
+    .titre { text-align: center; font-size: 10pt; font-weight: bold; margin: 0; line-height: 1; }
+    .niveau { text-align: center; font-size: 9pt; font-weight: bold; margin: 0; line-height: 1; }
+    .avis { text-align: center; font-size: 8.5pt; font-weight: bold; color: #a33a00; margin: 0; line-height: 1; }
     .avis.annulee { color: #b3261e; }
-    .infos { width: 100%; margin: 3pt 0 5pt; }
+    .infos { width: 100%; margin: 2pt 0 4pt; }
     .infos td { width: 33.3%; padding: 1.5pt 12pt 1.5pt 0; vertical-align: top; }
     .infos span { color: #555; }
     .programme { width: 100%; }
@@ -70,10 +70,10 @@
     .dense .programme.un-nom .sujet { line-height: 1; }
     .dense .infos { margin: 1pt 0 3pt; font-size: 8.4pt; }
     .dense .infos td { padding-top: 0.5pt; padding-bottom: 0.5pt; }
-    .dense .intitule { margin-top: 2pt; }
-    .dense .intitule .cote img { width: 1.7cm; height: 1.7cm; }
-    .dense h1 { font-size: 11.5pt; }
-    .dense .titre { font-size: 10.5pt; margin-bottom: 0; }
+    .dense .intitule { margin-top: 1pt; }
+    .dense .intitule .cote img { width: 1.5cm; height: 1.5cm; }
+    .dense h1 { font-size: 10.5pt; }
+    .dense .titre { font-size: 9.5pt; }
     .dense .signature { margin-top: 3pt; font-size: 8.4pt; }
     .dense .signature .place { height: 1cm; }
     .dense .signature .qr img { width: 1.8cm; height: 1.8cm; }
