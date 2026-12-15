@@ -336,6 +336,19 @@ it('prints the evaluation sheets of the chosen candidates, from their presentati
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('candidats.fiches-evaluation', ['ids' => [$libre->uuid]]))->assertForbidden();
 });
 
+it('prints the evaluation sheets of every candidate of the filtered list, not only the page shown', function (): void {
+    $autre = EquipeAccueil::factory()->create();
+    nouveauCandidat($this->equipe);
+    nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+    nouveauCandidat($autre, 'Koto', 'koto@exemple.mg');
+    $pages = fn ($reponse): int => preg_match_all('#/Type\s*/Page[^s]#', $reponse->assertOk()->getContent());
+
+    expect($pages($this->actingAs($this->admin)->get(route('candidats.fiches-evaluation', ['tous' => 1, 'equipe' => $this->equipe->id]))))->toBe(2)
+        ->and($pages($this->actingAs($this->admin)->get(route('candidats.fiches-evaluation', ['tous' => 1]))))->toBe(3);
+    $this->actingAs($this->admin)->get(route('candidats.fiches-evaluation', ['tous' => 1, 'recherche' => 'personne inconnue']))->assertNotFound();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('candidats.fiches-evaluation', ['tous' => 1]))->assertForbidden();
+});
+
 it('admits and informs the chosen candidates at once, and says why the others were left aside', function (): void {
     $admis = nouveauCandidat($this->equipe);
     $ajourne = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');

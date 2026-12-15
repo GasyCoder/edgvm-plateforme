@@ -166,6 +166,18 @@ it('prints a QR code to the platform at the bottom of each form, on a single pag
     expect($pages[0])->toHaveCount(2);
 });
 
+it('prints blank evaluation forms for every student of the filtered list, without candidates', function (): void {
+    passagePv($this->equipe, 'D1');
+    passagePv($this->equipe, 'D2');
+    passagePv($this->equipe, 'D2');
+    Doctorant::factory()->create(['statut' => StatutDoctorant::Candidat]);
+    $pages = fn ($reponse): int => preg_match_all('#/Type\s*/Page[^s]#', $reponse->assertOk()->getContent());
+
+    expect($pages($this->actingAs($this->admin)->get(route('doctorants.fiches-evaluation', ['tous' => 1, 'niveau' => 'D2']))))->toBe(2)
+        ->and($pages($this->actingAs($this->admin)->get(route('doctorants.fiches-evaluation', ['tous' => 1]))))->toBe(3);
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('doctorants.fiches-evaluation', ['tous' => 1]))->assertForbidden();
+});
+
 it('prints blank evaluation forms for the students ticked in the list, without candidates', function (): void {
     $d1 = passagePv($this->equipe, 'D1')->doctorant;
     $d2 = passagePv($this->equipe, 'D2')->doctorant;

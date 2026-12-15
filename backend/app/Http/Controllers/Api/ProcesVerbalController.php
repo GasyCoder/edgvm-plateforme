@@ -50,16 +50,23 @@ class ProcesVerbalController extends Controller
     }
 
     /**
-     * Fiches d'évaluation vierges des doctorants cochés dans la liste (sans séance), par ordre alphabétique.
+     * Fiches d'évaluation vierges des doctorants cochés dans la liste (sans séance), ou de tous ceux de la liste filtrée (`tous`), par ordre alphabétique.
      * Les candidats n'en reçoivent pas : leur présentation de projet a sa propre fiche.
      */
     public function fichesDoctorants(Request $request): Response
     {
         $this->authorize('create', ProcesVerbal::class);
-        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:300'], 'ids.*' => ['string']]);
+        $tous = $request->boolean('tous');
+        if (! $tous) {
+            $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.CandidatController::MAX_FICHES], 'ids.*' => ['string']]);
+        }
 
-        $doctorants = Doctorant::query()
-            ->whereIn('uuid', (array) $request->input('ids'))
+        $requete = $tous
+            ? DoctorantController::requeteFiltree($request)->reorder()
+            : Doctorant::query()->whereIn('uuid', (array) $request->input('ids'));
+        abort_if($tous && (clone $requete)->count() > CandidatController::MAX_FICHES, 422, 'Plus de '.CandidatController::MAX_FICHES.' doctorants : filtrez la liste (niveau, équipe, statut) avant d\'imprimer.');
+
+        $doctorants = $requete
             ->where('statut', '!=', StatutDoctorant::Candidat->value)
             ->with(['inscriptionCourante', 'derniereInscription', 'equipeAccueil'])
             ->orderBy('nom')

@@ -90,6 +90,29 @@ const lignes = computed(() => data.value?.data ?? [])
 const toutCoche = computed(() => lignes.value.length > 0 && lignes.value.every(d => selection.value.includes(d.id)))
 const etatEntete = computed<boolean | 'indeterminate'>(() => toutCoche.value ? true : selection.value.length ? 'indeterminate' : false)
 const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? lignes.value.map(d => d.id) : [] }
+/* Toute la liste filtrée (au-delà de la page affichée) : proposé quand toute la page est cochée */
+const totalListe = computed(() => data.value?.meta.total ?? 0)
+const toutesPages = ref(false)
+const peutToutPrendre = computed(() => toutCoche.value && totalListe.value > lignes.value.length)
+watch(selection, () => { if (!toutCoche.value) toutesPages.value = false })
+const MAX_FICHES = 300
+const lienFiches = computed(() => {
+  const query = new URLSearchParams()
+  if (toutesPages.value) {
+    query.append('tous', '1')
+    Object.entries(parametresApi.value).forEach(([cle, valeur]) => { if (valeur !== undefined) query.append(cle, String(valeur)) })
+  }
+  else {
+    selection.value.forEach(id => query.append('ids[]', id))
+  }
+  return `/telechargements/fiches-evaluation.pdf?${query.toString()}`
+})
+function trop(evenement: Event) {
+  if (toutesPages.value && totalListe.value > MAX_FICHES) {
+    evenement.preventDefault()
+    toast.error(`Plus de ${MAX_FICHES} doctorants : filtrez la liste (niveau, équipe, statut) avant d'imprimer.`)
+  }
+}
 const basculer = (id: string, coche: boolean | 'indeterminate') => {
   selection.value = coche === true ? [...selection.value, id] : selection.value.filter(s => s !== id)
 }
@@ -242,7 +265,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
         </Button>
       </template>
     </EnTetePage>
-    <DialogueListe v-if="estSuperAdmin" v-model:open="listeOuverte" qui="doctorants" :filtres="parametresApi" :total="data?.meta.total" :filtree="filtresActifs" :cochees="cochees" />
+    <DialogueListe v-if="estSuperAdmin" v-model:open="listeOuverte" qui="doctorants" :filtres="parametresApi" :total="data?.meta.total" :filtree="filtresActifs" :cochees="toutesPages ? [] : cochees" />
 
     <!-- Compteurs : un clic filtre la liste, un second clic retire le filtre -->
     <div class="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-5 sm:gap-3" role="group" aria-label="Niveau">
@@ -281,7 +304,19 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
 
       <!-- Actions sur la sélection, à la place des filtres -->
       <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
-        <span class="me-1 w-full text-sm font-semibold text-slate-700 sm:w-auto" aria-live="polite">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
+        <span class="me-1 w-full text-sm font-semibold text-slate-700 sm:w-auto" aria-live="polite">
+          <template v-if="toutesPages">Les {{ totalListe }} doctorants de la liste</template>
+          <template v-else>{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</template>
+        </span>
+        <Button v-if="estSuperAdmin && peutToutPrendre && !toutesPages" size="sm" variant="link" class="px-0" @click="toutesPages = true">Sélectionner les {{ totalListe }} doctorants</Button>
+        <template v-if="toutesPages">
+          <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" as-child>
+            <a :href="lienFiches" target="_blank" rel="noopener" @click="trop"><ClipboardList /> Fiches d'évaluation ({{ totalListe }})</a>
+          </Button>
+          <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
+          <Button size="sm" variant="outline" class="bg-white" @click="exporter()"><FileSpreadsheet /> Exporter en Excel</Button>
+        </template>
+        <template v-else>
         <Button v-if="estSuperAdmin" size="sm" @click="delivrance = true"><Stamp /> Délivrer un acte</Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="fraisSelection = true"><ReceiptText /> Ajouter un frais</Button>
         <Button v-if="estSuperAdmin && selectionDerogeable.length" size="sm" variant="outline" class="bg-white" @click="passerEnDerogation(lignes.filter(d => selection.includes(d.id)))"><Hourglass /> Passer en dérogation ({{ selectionDerogeable.length }})</Button>
@@ -291,10 +326,11 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
           <a :href="`/telechargements/cartes-doctorat.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><IdCard /> Cartes de doctorat</a>
         </Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" as-child>
-          <a :href="`/telechargements/fiches-evaluation.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><ClipboardList /> Fiches d'évaluation</a>
+          <a :href="lienFiches" target="_blank" rel="noopener"><ClipboardList /> Fiches d'évaluation</a>
         </Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" :disabled="signalement" @click="signalerRetardataires(choisis, !tousRetardataires)"><ClockAlert /> {{ tousRetardataires ? 'Retirer des retardataires' : 'Marquer retardataires' }}</Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white text-destructive hover:text-destructive" @click="supprimer(choisis)"><Trash2 /> Supprimer ({{ choisis.length }})</Button>
+        </template>
         <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
 

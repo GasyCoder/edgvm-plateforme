@@ -30,6 +30,9 @@ class CandidatController extends Controller
 {
     private const ETATS = ['en_attente', 'ajourne', 'non_admis', 'admis_jury', 'admis'];
 
+    /** Fiches d'évaluation imprimées d'un coup, au plus */
+    public const MAX_FICHES = 300;
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('create', Doctorant::class);
@@ -147,11 +150,19 @@ class CandidatController extends Controller
     }
 
     /**
-     * Fiches d'évaluation des candidats cochés dans la liste, par ordre alphabétique.
+     * Fiches d'évaluation des candidats cochés dans la liste, ou de tous ceux de la liste filtrée (`tous`, mêmes filtres
+     * que la liste, au plus MAX_FICHES), par ordre alphabétique.
      */
     public function fichesEvaluation(Request $request): Response
     {
-        $candidats = $this->selection($request)->get();
+        if ($request->boolean('tous')) {
+            $this->authorize('create', Doctorant::class);
+            $requete = self::requete($request, $request->input('etat'))->where('statut', StatutDoctorant::Candidat->value)->orderBy('nom')->orderBy('prenoms');
+            abort_if($requete->count() > self::MAX_FICHES, 422, 'Plus de '.self::MAX_FICHES.' candidats : filtrez la liste (état, équipe, année) avant d\'imprimer.');
+            $candidats = $requete->get();
+        } else {
+            $candidats = $this->selection($request)->get();
+        }
         abort_if($candidats->isEmpty(), 404, 'Aucun candidat à imprimer.');
 
         return response(FichesCandidature::generer(FichesCandidature::sources($candidats)), 200, [
@@ -268,10 +279,10 @@ class CandidatController extends Controller
     private function selection(Request $request): Builder
     {
         $this->authorize('create', Doctorant::class);
-        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:300'], 'ids.*' => ['string']], [
+        $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_FICHES], 'ids.*' => ['string']], [
             'ids.required' => 'Cochez au moins un candidat.',
             'ids.min' => 'Cochez au moins un candidat.',
-            'ids.max' => 'Pas plus de 300 candidats à la fois.',
+            'ids.max' => 'Pas plus de '.self::MAX_FICHES.' candidats à la fois.',
         ]);
 
         return Doctorant::query()

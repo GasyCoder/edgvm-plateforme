@@ -110,6 +110,12 @@ const { rafraichir: rafraichirEvaluations } = useEvaluations()
 const lignes = computed(() => data.value?.data ?? [])
 const selection = ref<string[]>([])
 watch(() => route.query, () => { selection.value = [] })
+/* Toute la liste filtrée (au-delà de la page affichée) : proposé quand toute la page est cochée */
+const total = computed(() => data.value?.meta.total ?? 0)
+const toutesPages = ref(false)
+const peutToutPrendre = computed(() => etatEntete.value === true && total.value > lignes.value.length)
+watch(selection, () => { if (etatEntete.value !== true) toutesPages.value = false })
+const MAX_FICHES = 300
 const choisis = computed(() => lignes.value.filter(d => selection.value.includes(d.id) && d.est_candidat))
 const etatEntete = computed<boolean | 'indeterminate'>(() => lignes.value.length > 0 && lignes.value.every(d => selection.value.includes(d.id)) ? true : selection.value.length ? 'indeterminate' : false)
 const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? lignes.value.map(d => d.id) : [] }
@@ -117,7 +123,18 @@ const basculer = (id: string, coche: boolean | 'indeterminate') => { selection.v
 const aAdmettre = computed(() => choisis.value.filter(d => d.candidature?.decision === 'admis'))
 /* Ajournés et non admis dont une décision n'a pas encore été annoncée par e-mail */
 const aInformer = computed(() => choisis.value.filter(d => d.candidature?.presentations?.some(p => ['ajourne', 'non_admis'].includes(p.decision ?? '') && !p.informe_le)))
-const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${choisis.value.map(d => `ids[]=${encodeURIComponent(d.id)}`).join('&')}`)
+const lienFiches = computed(() => {
+  if (!toutesPages.value) return `/telechargements/fiches-candidature.pdf?${choisis.value.map(d => `ids[]=${encodeURIComponent(d.id)}`).join('&')}`
+  const query = new URLSearchParams({ tous: '1' })
+  Object.entries(parametres.value).forEach(([cle, valeur]) => { if (valeur !== undefined) query.append(cle, String(valeur)) })
+  return `/telechargements/fiches-candidature.pdf?${query.toString()}`
+})
+function trop(evenement: Event) {
+  if (toutesPages.value && total.value > MAX_FICHES) {
+    evenement.preventDefault()
+    toast.error(`Plus de ${MAX_FICHES} candidats : filtrez la liste (état, EAD, année) avant d'imprimer.`)
+  }
+}
 const confirmationAdmission = ref(false)
 /* Suppression : candidats jamais admis seulement (une ligne, ou la sélection) */
 const aSupprimer = ref<{ id: string, nom_complet: string }[]>([])
@@ -180,7 +197,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <Button as-child><NuxtLink to="/candidats/nouveau"><Plus /> Nouveau candidat</NuxtLink></Button>
       </template>
     </EnTetePage>
-    <DialogueListe v-model:open="listeOuverte" qui="candidats" :filtres="parametres" :total="data?.meta.total" :filtree="filtresActifs" :cochees="cochees" />
+    <DialogueListe v-model:open="listeOuverte" qui="candidats" :filtres="parametres" :total="data?.meta.total" :filtree="filtresActifs" :cochees="toutesPages ? [] : cochees" />
     <DialogueImport v-model:open="importOuvert" candidats @importe="apresImport" />
 
     <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
@@ -205,16 +222,22 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
     <div class="-mx-3 border-y border-gray-300 bg-white sm:mx-0 sm:rounded-md sm:border-x">
       <div class="flex flex-col gap-3 p-4 sm:p-5 lg:flex-row lg:items-center">
         <div v-if="selection.length" class="flex flex-1 flex-wrap items-center gap-3">
-          <span class="text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
+          <span class="text-sm font-semibold text-slate-700">
+            <template v-if="toutesPages">Les {{ total }} candidats de la liste</template>
+            <template v-else>{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</template>
+          </span>
+          <Button v-if="peutToutPrendre && !toutesPages" size="sm" variant="link" class="px-0" @click="toutesPages = true">Sélectionner les {{ total }} candidats</Button>
           <Button v-if="choisis.length" size="sm" variant="outline" as-child>
-            <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
+            <a :href="lienFiches" target="_blank" rel="noopener" @click="trop"><Printer /> Fiches d'évaluation{{ toutesPages ? ` (${total})` : '' }}</a>
           </Button>
           <Button size="sm" variant="outline" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
+          <template v-if="!toutesPages">
           <Button v-if="aAdmettre.length" size="sm" @click="confirmationAdmission = true"><UserCheck /> Admettre ({{ aAdmettre.length }})</Button>
           <Button v-if="aInformer.length" size="sm" variant="outline" :disabled="envoi !== null" @click="agir('informer')">
             <Loader2 v-if="envoi === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ aInformer.length }})
           </Button>
           <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="supprimer(lotSupprimable)"><Trash2 /> Supprimer ({{ lotSupprimable.length }})</Button>
+          </template>
           <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
         </div>
         <template v-else>
