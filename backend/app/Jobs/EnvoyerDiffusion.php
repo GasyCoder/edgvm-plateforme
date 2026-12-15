@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\StatutEnvoi;
 use App\Models\DestinataireDiffusion;
 use App\Notifications\InformationEcole;
+use App\Support\RythmeEnvoi;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Notification;
@@ -17,8 +18,8 @@ class EnvoyerDiffusion implements ShouldQueue
 {
     use Queueable;
 
-    /** Un e-mail toutes les 3 secondes : un envoi en rafale passe pour du courrier indésirable */
-    public const INTERVALLE_SECONDES = 3;
+    /** Un e-mail toutes les 3 secondes pour toute la plateforme (`RythmeEnvoi`) : un envoi en rafale fait suspendre le compte d'envoi */
+    public const INTERVALLE_SECONDES = RythmeEnvoi::INTERVALLE_SECONDES;
 
     public int $tries = 3;
 
@@ -32,10 +33,8 @@ class EnvoyerDiffusion implements ShouldQueue
      */
     public static function etaler(iterable $destinataires): void
     {
-        $rang = 0;
-
         foreach ($destinataires as $id) {
-            self::dispatch($id)->delay(now()->addSeconds($rang++ * self::INTERVALLE_SECONDES));
+            self::dispatch($id)->delay(now()->addSeconds(RythmeEnvoi::prochain()));
         }
     }
 
@@ -57,7 +56,11 @@ class EnvoyerDiffusion implements ShouldQueue
     {
         DestinataireDiffusion::query()->whereKey($this->destinataireId)->where('statut', '!=', StatutEnvoi::Envoye->value)->update([
             'statut' => StatutEnvoi::Echec->value,
-            'erreur' => in_array($exception?->getCode(), [550, 551, 552, 553, 554], true) ? 'Adresse refusée par la messagerie' : 'Envoi impossible, à relancer',
+            'erreur' => match (true) {
+                RythmeEnvoi::messagerieIndisponible($exception) => "Messagerie de l'École indisponible, à relancer",
+                in_array($exception?->getCode(), [550, 551, 552, 553, 554], true) => 'Adresse refusée par la messagerie',
+                default => 'Envoi impossible, à relancer',
+            },
         ]);
     }
 }

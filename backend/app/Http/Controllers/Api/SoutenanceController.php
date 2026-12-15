@@ -9,12 +9,12 @@ use App\Http\Requests\PvSoutenanceRequest;
 use App\Http\Requests\ResultatSoutenanceRequest;
 use App\Http\Resources\SeanceResource;
 use App\Http\Resources\SoutenanceEvaluationResource;
-use App\Jobs\EnvoyerDiffusion;
 use App\Models\Passage;
 use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\AnnonceSoutenance;
 use App\Support\AvisSoutenance;
+use App\Support\RythmeEnvoi;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -52,7 +52,7 @@ class SoutenanceController extends Controller
             ->chunkById(200, function (Collection $comptes) use ($seance, &$destinataires): void {
                 /* Un e-mail toutes les 3 secondes, la cloche tout de suite : un envoi en rafale passe pour du courrier indésirable */
                 $comptes->each(function (User $compte) use ($seance, &$destinataires): void {
-                    $compte->notify((new AnnonceSoutenance($seance))->delay(['mail' => $destinataires * EnvoyerDiffusion::INTERVALLE_SECONDES]));
+                    $compte->notify((new AnnonceSoutenance($seance))->delay(['mail' => RythmeEnvoi::prochain()]));
                     $destinataires++;
                 });
             });

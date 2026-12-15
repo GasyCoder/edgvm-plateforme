@@ -22,6 +22,17 @@ abstract class NotificationPlateforme extends Notification implements ShouldQueu
 {
     use Queueable;
 
+    /** Trois essais par e-mail, espacés : une messagerie qui refuse un moment n'est pas assaillie de connexions */
+    public int $tries = 3;
+
+    /**
+     * @return array<int, int>
+     */
+    public function backoff(): array
+    {
+        return [120, 600];
+    }
+
     /** Envoyer aussi par e-mail */
     protected bool $parEmail = false;
 

@@ -26,6 +26,17 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /** Trois essais, espacés (voir `NotificationPlateforme`) */
+    public int $tries = 3;
+
+    /**
+     * @return array<int, int>
+     */
+    public function backoff(): array
+    {
+        return [120, 600];
+    }
+
     /**
      * @param  Collection<int, Passage>  $passages
      */

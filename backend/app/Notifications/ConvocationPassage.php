@@ -12,6 +12,7 @@ use App\Support\ProgrammeSeance;
 use App\Support\TableauCourriel;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\HtmlString;
+use Throwable;
 
 /**
  * Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury), avec deux PDF :
@@ -32,6 +33,14 @@ class ConvocationPassage extends NotificationPlateforme
             parent::toMail($notifiable)->attachData($programme->pdf(), $programme->nomFichier('pdf'), ['mime' => 'application/pdf']),
             $this->passage->seance,
         );
+    }
+
+    /**
+     * L'e-mail n'est jamais parti (trois essais) : le passage redevient « non convoqué », pour que le prochain envoi le reprenne.
+     */
+    public function failed(?Throwable $exception = null): void
+    {
+        $this->passage->newQuery()->whereKey($this->passage->id)->update(['convoque_le' => null, 'convocation_empreinte' => null]);
     }
 
     protected function cleSms(): string

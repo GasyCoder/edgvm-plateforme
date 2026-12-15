@@ -18,7 +18,6 @@ use App\Http\Requests\RemplacerIntervenantRequest;
 use App\Http\Requests\RetirerIntervenantRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
-use App\Jobs\EnvoyerDiffusion;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
@@ -27,6 +26,7 @@ use App\Models\User;
 use App\Notifications\ConvocationIntervenant;
 use App\Notifications\ConvocationPassage;
 use App\Support\Disponibilites;
+use App\Support\RythmeEnvoi;
 use App\Support\SituationFinanciere;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -674,15 +674,14 @@ class SeanceController extends Controller
 
         /* Publiée d'abord : un e-mail peut partir aussitôt, et la séance doit déjà être visible */
         $seance->update(['statut' => StatutSeance::Publiee]);
-        $rang = 0;
         foreach ($passages as $passage) {
-            $passage->doctorant->user?->notify((new ConvocationPassage($passage))->delay(['mail' => $rang++ * EnvoyerDiffusion::INTERVALLE_SECONDES]));
+            $passage->doctorant->user?->notify((new ConvocationPassage($passage))->delay(['mail' => RythmeEnvoi::prochain()]));
         }
 
         $sansEmail = [];
         $intervenants = 0;
         $aPrevenir = $request->boolean('intervenants') ? $passages->flatMap(fn (Passage $p) => $p->intervenants)->unique('id') : collect();
-        $aPrevenir->each(function (MembreEquipe $membre) use ($seance, &$sansEmail, &$intervenants, &$rang): void {
+        $aPrevenir->each(function (MembreEquipe $membre) use ($seance, &$sansEmail, &$intervenants): void {
             if (blank($membre->email)) {
                 $sansEmail[] = $membre->nomAvecTitre();
 
@@ -690,7 +689,7 @@ class SeanceController extends Controller
             }
 
             $siens = $seance->passages->filter(fn (Passage $p) => $p->intervenants->contains('id', $membre->id))->values();
-            $notification = (new ConvocationIntervenant($seance, $membre, $siens))->delay(['mail' => $rang++ * EnvoyerDiffusion::INTERVALLE_SECONDES]);
+            $notification = (new ConvocationIntervenant($seance, $membre, $siens))->delay(['mail' => RythmeEnvoi::prochain()]);
             ($compte = User::query()->where('email', $membre->email)->first())
                 ? $compte->notify($notification)
                 : Notification::route('mail', $membre->email)->notify($notification);
