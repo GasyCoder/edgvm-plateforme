@@ -32,6 +32,22 @@ class EncadrementController extends Controller
         ]);
     }
 
+    /**
+     * Avertissement avant de choisir un directeur dans un dossier ou d'admettre des candidats.
+     */
+    public function verifier(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->estSuperAdmin(), 403);
+        $donnees = $request->validate([
+            'nom' => ['nullable', 'string', 'max:190'],
+            'sauf' => ['nullable', 'string', 'max:64'],
+            'doctorants' => ['nullable', 'array', 'max:200'],
+            'doctorants.*' => ['string', 'max:64'],
+        ]);
+
+        return response()->json(['data' => Encadrements::verifier($donnees['nom'] ?? null, $donnees['sauf'] ?? null, $donnees['doctorants'] ?? [])]);
+    }
+
     public function reglages(Request $request): JsonResponse
     {
         abort_unless($request->user()->estSuperAdmin(), 403);

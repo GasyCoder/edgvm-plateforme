@@ -362,6 +362,7 @@ const recapitulatif = computed(() => [
                 <Input id="coencadrant" v-model="formulaire.co_encadrant" />
               </ChampFormulaire>
             </div>
+            <AvertissementDirecteurs :nom="formulaire.directeur_these" :sauf="doctorant?.id" />
           </div>
 
           <!-- 4. Inscription et suivi -->

@@ -330,6 +330,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         <ul class="max-h-48 overflow-y-auto text-sm text-slate-600">
           <li v-for="c in lotAdmettre" :key="c.id">{{ c.doctorant.nom_complet }}</li>
         </ul>
+        <AvertissementDirecteurs v-if="confirmationLot" :candidats="lotAdmettre.map(c => c.doctorant.id)" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="envoiLot !== null">Annuler</AlertDialogCancel>
           <Button :disabled="envoiLot !== null" @click="agirLot('admettre')"><Loader2 v-if="envoiLot === 'admettre'" class="animate-spin" /><UserCheck v-else /> Admettre</Button>
@@ -349,6 +350,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
           <li>l'attestation d'admission et la fiche d'évaluation sont délivrées ;</li>
           <li>il reçoit un e-mail avec ces documents et son lien d'accès à la plateforme.</li>
         </ul>
+        <AvertissementDirecteurs v-if="confirmation && aAdmettre" :candidats="[aAdmettre.doctorant.id]" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="enCours !== null">Annuler</AlertDialogCancel>
           <Button :disabled="enCours !== null" @click="admettre"><Loader2 v-if="enCours !== null" class="animate-spin" /><UserCheck v-else /> Admettre</Button>

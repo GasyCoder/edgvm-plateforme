@@ -187,6 +187,7 @@ async function admettre() {
           <li>l'attestation d'admission est délivrée ;</li>
           <li>il reçoit un e-mail avec l'attestation et son lien d'accès à la plateforme.</li>
         </ul>
+        <AvertissementDirecteurs v-if="confirmation" :candidats="[doctorant.id]" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="envoi">Annuler</AlertDialogCancel>
           <Button :disabled="envoi" @click="admettre"><Loader2 v-if="envoi" class="animate-spin" /><UserCheck v-else /> Admettre</Button>

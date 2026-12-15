@@ -98,3 +98,36 @@ it('keeps the supervision list to the school', function (string $role): void {
     $this->actingAs($utilisateur)->putJson(route('encadrements.reglages'), ['limite' => 20, 'co_direction' => 1])->assertForbidden();
     $this->actingAs($utilisateur)->get(route('encadrements.export'))->assertForbidden();
 })->with(['membreEad', 'doctorant']);
+
+it('warns when the director typed in a file has reached the limit, without counting the student being edited twice', function (): void {
+    foreach (range(1, 12) as $rang) {
+        $dernier = encadre('D1', ['directeur_these' => 'Professeur RAKOTO Jean']);
+    }
+    foreach (range(1, 11) as $rang) {
+        encadre('D2', ['directeur_these' => 'Dr RABE Lova']);
+    }
+    encadre('D3', ['directeur_these' => 'Pr ZAFY Bema']);
+
+    $this->actingAs($this->admin)->getJson(route('encadrements.verifier', ['nom' => 'Pr Rakoto Jean']))->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0', ['nom' => 'Professeur RAKOTO Jean', 'actuels' => 12, 'ajout' => 1, 'apres' => 13, 'limite' => 12, 'depasse' => true]);
+    $this->getJson(route('encadrements.verifier', ['nom' => 'Dr RABE Lova']))->assertJsonPath('data.0.apres', 12)->assertJsonPath('data.0.depasse', false);
+    $this->getJson(route('encadrements.verifier', ['nom' => 'Pr ZAFY Bema']))->assertJsonCount(0, 'data');
+    $this->getJson(route('encadrements.verifier', ['nom' => 'Pr RAKOTO Jean', 'sauf' => $dernier->uuid]))->assertJsonPath('data.0.apres', 12)->assertJsonPath('data.0.depasse', false);
+});
+
+it('warns before admitting candidates whose director has no place left', function (): void {
+    foreach (range(1, 11) as $rang) {
+        encadre('D2', ['directeur_these' => 'Dr RABE Lova']);
+    }
+    $candidats = Doctorant::factory()->count(2)->create(['statut' => 'candidat', 'directeur_these' => 'Docteur RABE Lova']);
+    $autre = Doctorant::factory()->create(['statut' => 'candidat', 'directeur_these' => 'Pr ZAFY Bema']);
+
+    $this->actingAs($this->admin)->getJson(route('encadrements.verifier', ['doctorants' => [...$candidats->pluck('uuid'), $autre->uuid]]))->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0', ['nom' => 'Dr RABE Lova', 'actuels' => 11, 'ajout' => 2, 'apres' => 13, 'limite' => 12, 'depasse' => true]);
+});
+
+it('keeps the director check to the school', function (string $role): void {
+    $this->actingAs(User::factory()->{$role}()->create())->getJson(route('encadrements.verifier', ['nom' => 'Pr RAKOTO Jean']))->assertForbidden();
+})->with(['membreEad', 'doctorant']);

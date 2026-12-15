@@ -99,6 +99,42 @@ class Encadrements
         })->sortBy([['charge', 'desc'], ['nom', 'asc']])->values();
     }
 
+    /**
+     * Directeurs qui atteindraient ou dépasseraient la limite : le nom saisi dans un dossier (sans recompter le doctorant
+     * modifié, « sauf »), ou les directeurs proposés par les candidats que l'on va admettre. Rien n'est bloqué : l'École décide.
+     *
+     * @param  array<int, string>  $candidats  UUID des candidats à admettre
+     * @return array<int, array{nom: string, actuels: int|float, ajout: int, apres: int|float, limite: int, depasse: bool}>
+     */
+    public static function verifier(?string $nom, ?string $sauf = null, array $candidats = []): array
+    {
+        $ajouts = [];
+        if (($cle = self::cle($nom)) !== '') {
+            $ajouts[$cle] = ['saisi' => trim(preg_replace('/\s+/', ' ', (string) $nom)), 'ajout' => 1];
+        }
+        $aAdmettre = $candidats === [] ? collect() : Doctorant::query()->whereIn('uuid', $candidats)->where('statut', '!=', StatutDoctorant::Actif)->get(['uuid', 'directeur_these']);
+        foreach ($aAdmettre as $candidat) {
+            if (($cle = self::cle($candidat->directeur_these)) !== '') {
+                $ajouts[$cle] = ['saisi' => $ajouts[$cle]['saisi'] ?? trim((string) $candidat->directeur_these), 'ajout' => ($ajouts[$cle]['ajout'] ?? 0) + 1];
+            }
+        }
+        if ($ajouts === []) {
+            return [];
+        }
+
+        $liste = self::liste()->keyBy('cle');
+        $limite = self::limite();
+
+        return collect($ajouts)->map(function (array $ajout, string $cle) use ($liste, $limite, $sauf): array {
+            $encadrant = $liste->get($cle);
+            $dejaCompte = $sauf !== null && collect($encadrant['doctorants'] ?? [])->contains(fn (array $d): bool => $d['uuid'] === $sauf && $d['role'] === 'directeur');
+            $actuels = self::nombre(($encadrant['charge'] ?? 0) - ($dejaCompte ? 1 : 0));
+            $apres = self::nombre($actuels + $ajout['ajout']);
+
+            return ['nom' => $encadrant['nom'] ?? $ajout['saisi'], 'actuels' => $actuels, 'ajout' => $ajout['ajout'], 'apres' => $apres, 'limite' => $limite, 'depasse' => $apres > $limite];
+        })->filter(fn (array $v): bool => $v['apres'] >= $limite)->values()->all();
+    }
+
     /** Doctorants actifs sans directeur de thèse saisi */
     public static function sansDirecteur(): int
     {

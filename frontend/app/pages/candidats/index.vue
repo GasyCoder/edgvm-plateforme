@@ -330,6 +330,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <ul class="max-h-48 overflow-y-auto text-sm text-slate-600">
           <li v-for="d in aAdmettre" :key="d.id">{{ d.nom_complet }}</li>
         </ul>
+        <AvertissementDirecteurs v-if="confirmationAdmission" :candidats="aAdmettre.map(d => d.id)" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="envoi !== null">Annuler</AlertDialogCancel>
           <Button :disabled="envoi !== null" @click="agir('admettre')"><Loader2 v-if="envoi === 'admettre'" class="animate-spin" /><UserCheck v-else /> Admettre</Button>
