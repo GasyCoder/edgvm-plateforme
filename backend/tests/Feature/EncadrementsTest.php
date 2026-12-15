@@ -65,6 +65,19 @@ it('counts the students of each thesis director, whatever the way the name is wr
         ->and($reponse->json('meta.compteurs'))->toMatchArray(['tous' => 2, 'atteint' => 1, 'proche' => 0, 'disponible' => 1]);
 });
 
+it('groups a director written with a first name, or with the words in another order, under the name of the team members directory', function (): void {
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'ROUKIA', 'equipe_accueil_id' => $this->equipe->id]);
+    encadre('D1', ['directeur_these' => 'Professeur ROUKIA Djoudi']);
+    encadre('D2', ['directeur_these' => 'Pr ROUKIA']);
+    encadre('D3', ['directeur_these' => 'Djoudi ROUKIA']);
+
+    $liste = Encadrements::liste();
+
+    expect($liste)->toHaveCount(1)
+        ->and(encadrant($liste->all(), 'Pr ROUKIA'))->toMatchArray(['direction' => 3, 'equipe' => 'EAD 1'])
+        ->and(Encadrements::verifier('Professeur Djoudi ROUKIA'))->toBe([]);
+});
+
 it('follows the limit and the weight of a co-direction chosen by the school', function (): void {
     encadre('D1', ['directeur_these' => 'Dr RABE Lova']);
     encadre('D2', ['directeur_these' => 'Dr RABE Lova']);

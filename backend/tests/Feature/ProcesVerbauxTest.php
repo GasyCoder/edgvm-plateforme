@@ -83,7 +83,7 @@ it('prints prefilled evaluation forms for the chosen passages, in one PDF', func
         ->not->toContain($passage->doctorant->matricule)
         ->toContain('Niveau : <strong>Doctorant en deuxième année (D2)</strong>')
         ->toContain('EAD 1 : <strong>'.e($this->equipe->nom).'</strong>')
-        ->toContain('Nom du Co-directeur de thèse : <strong></strong>');
+        ->not->toContain('Co-directeur');
 });
 
 it('prints the co-director of the thesis under the director', function (): void {
@@ -95,6 +95,29 @@ it('prints the co-director of the thesis under the director', function (): void 
         ->and(GenerateurFichesEvaluation::html(collect([$doctorant])))
         ->toContain('Nom du Directeur de thèse : <strong>Pr RAKOTO Jean</strong>')
         ->toContain('Nom du Co-directeur de thèse : <strong>Dr RABE Hery</strong>');
+});
+
+it('prints the director and co-director as written in the team members directory, however the file spells them', function (): void {
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'ROUKIA']);
+    MembreEquipe::factory()->create(['titre' => 'Dr', 'nom' => 'RASOLONJATOVO Zozime Martial']);
+    $passage = passagePv($this->equipe);
+    $passage->doctorant->update(['directeur_these' => 'Professeur ROUKIA Djoudi', 'co_directeur' => 'Docteur RASOLONJATOVO Martial Zozime']);
+    $doctorant = $passage->doctorant->fresh()->load(['inscriptionCourante', 'equipeAccueil']);
+
+    expect(GenerateurFichesEvaluation::fiche($doctorant))->toMatchArray(['directeur' => 'Pr ROUKIA', 'co_directeur' => 'Dr RASOLONJATOVO Zozime Martial'])
+        ->and(GenerateurFichesEvaluation::html(collect([$doctorant])))
+        ->toContain('Nom du Directeur de thèse : <strong>Pr ROUKIA</strong>')
+        ->toContain('Nom et signature du directeur de thèse : <strong>Pr ROUKIA</strong>')
+        ->toContain('Nom du Co-directeur de thèse : <strong>Dr RASOLONJATOVO Zozime Martial</strong>');
+});
+
+it('keeps the name written in the file when nobody, or more than one person, matches it in the directory', function (): void {
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RANDRIA Jean']);
+    MembreEquipe::factory()->create(['titre' => 'Dr', 'nom' => 'RANDRIA Paul']);
+    $passage = passagePv($this->equipe);
+    $passage->doctorant->update(['directeur_these' => 'Professeur RANDRIA', 'co_directeur' => 'Docteur INCONNU Marc']);
+
+    expect(GenerateurFichesEvaluation::fiche($passage->doctorant->fresh()))->toMatchArray(['directeur' => 'Professeur RANDRIA', 'co_directeur' => 'Docteur INCONNU Marc']);
 });
 
 it('prints the level of the year on the form, in words', function (string $niveau, bool $derogation, string $texte): void {

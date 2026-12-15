@@ -106,9 +106,9 @@ class GabaritActe
             'sujet_these' => (string) $doctorant->sujet_these,
             'equipe' => (string) $doctorant->equipeAccueil?->nom,
             'equipe_sigle' => (string) $doctorant->equipeAccueil?->sigle,
-            'directeur_these' => (string) $doctorant->directeur_these,
-            'co_directeur' => (string) $doctorant->co_directeur,
-            'co_encadrant' => (string) $doctorant->co_encadrant,
+            'directeur_these' => (string) DirecteurThese::nomOfficiel($doctorant->directeur_these),
+            'co_directeur' => (string) DirecteurThese::nomOfficiel($doctorant->co_directeur),
+            'co_encadrant' => (string) DirecteurThese::nomOfficiel($doctorant->co_encadrant),
             'date_du_jour' => self::dateLongue($date),
             'ville' => $ville,
             'numero_acte' => $numero,
@@ -202,13 +202,28 @@ class GabaritActe
         return $valeurs;
     }
 
+    /** Encadrants facultatifs : sans eux, leur ligne entière est retirée de l'acte (« Co-Directeur : ») */
+    private const LIGNES_FACULTATIVES = ['co_directeur', 'co_encadrant'];
+
     /**
-     * Remplace les variables par leurs valeurs (échappées) ; une variable vide disparaît.
+     * Remplace les variables par leurs valeurs (échappées) ; une variable vide disparaît,
+     * et le paragraphe d'un co-directeur ou d'un co-encadrant absent avec elle.
      *
      * @param  array<string, string>  $valeurs
      */
     public static function remplir(string $texte, array $valeurs, bool $html = true): string
     {
+        if ($html) {
+            $texte = (string) preg_replace_callback('#<p\b[^>]*>(?:(?!</p>).)*</p>\n?#is', function (array $paragraphe) use ($valeurs): string {
+                preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', $paragraphe[0], $trouves);
+                $variables = array_map('strtolower', $trouves[1]);
+                $absentes = $variables !== [] && array_diff($variables, self::LIGNES_FACULTATIVES) === []
+                    && collect($variables)->every(fn (string $cle): bool => trim((string) ($valeurs[$cle] ?? '')) === '');
+
+                return $absentes ? '' : $paragraphe[0];
+            }, $texte);
+        }
+
         return preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', function (array $trouve) use ($valeurs, $html): string {
             $valeur = $valeurs[strtolower($trouve[1])] ?? '';
 

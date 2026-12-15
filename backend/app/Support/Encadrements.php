@@ -49,37 +49,62 @@ class Encadrements
     }
 
     /**
+     * Personne désignée par un nom écrit dans un dossier : la fiche « Membres d'équipe » qui lui correspond
+     * (prénom en plus ou en moins, mots dans un autre ordre : `DirecteurThese::trouver`), dont le nom sert de clé ;
+     * sinon le nom écrit, sans ses titres.
+     *
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return array{cle: string, membre: ?MembreEquipe}
+     */
+    private static function reconnaitre(?string $nom, Collection $membres): array
+    {
+        if (self::cle($nom) === '') {
+            return ['cle' => '', 'membre' => null];
+        }
+        $membre = DirecteurThese::trouver($nom, $membres);
+
+        return ['cle' => self::cle($membre?->nom ?? $nom), 'membre' => $membre];
+    }
+
+    /**
      * @return Collection<int, array{cle: string, nom: string, equipe: ?string, niveaux: array<string, int>, direction: int, co_direction: int, co_encadrement: int, candidats: int, charge: int|float, limite: int, places: int|float, etat: string, doctorants: array<int, array{uuid: string, nom: string, niveau: string, role: string}>}>
      */
     public static function liste(): Collection
     {
         $limite = self::limite();
         $poids = self::poidsCoDirection();
-        $membres = MembreEquipe::query()->with('equipeAccueil')->orderBy('id')->get()->keyBy(fn (MembreEquipe $membre): string => self::cle($membre->nom));
+        $membres = MembreEquipe::query()->with('equipeAccueil')->orderBy('id')->get();
+        $reconnus = [];
+        $reconnaitre = function (?string $nom) use ($membres, &$reconnus): array {
+            $texte = trim(preg_replace('/\s+/', ' ', (string) $nom));
+
+            return $reconnus[$texte] ??= self::reconnaitre($texte, $membres);
+        };
         $actifs = Doctorant::query()->with(['inscriptionCourante', 'derniereInscription'])->where('statut', StatutDoctorant::Actif)->orderBy('id')
             ->get(['id', 'uuid', 'nom', 'prenoms', 'directeur_these', 'co_directeur', 'co_encadrant']);
         $candidats = Doctorant::query()->where('statut', StatutDoctorant::Candidat)->where(fn ($q) => $q->whereNull('decision_candidature')->orWhere('decision_candidature', '!=', 'non_admis'))
-            ->pluck('directeur_these')->filter()->countBy(fn (string $nom): string => self::cle($nom));
+            ->pluck('directeur_these')->filter()->countBy(fn (string $nom): string => $reconnaitre($nom)['cle']);
 
         $personnes = [];
         foreach ($actifs as $doctorant) {
             foreach (['directeur_these' => 'directeur', 'co_directeur' => 'co_directeur', 'co_encadrant' => 'co_encadrant'] as $champ => $role) {
-                $cle = self::cle($doctorant->{$champ});
+                ['cle' => $cle, 'membre' => $membre] = $reconnaitre($doctorant->{$champ});
                 if ($cle === '') {
                     continue;
                 }
+                $personnes[$cle]['membre'] = $membre;
                 $personnes[$cle]['formes'][] = trim(preg_replace('/\s+/', ' ', (string) $doctorant->{$champ}));
                 $personnes[$cle]['doctorants'][] = ['uuid' => $doctorant->uuid, 'nom' => $doctorant->nomComplet(), 'niveau' => $doctorant->niveauConnu(), 'role' => $role];
             }
         }
 
-        return collect($personnes)->map(function (array $personne, string $cle) use ($membres, $candidats, $limite, $poids): array {
+        return collect($personnes)->map(function (array $personne, string $cle) use ($candidats, $limite, $poids): array {
             $roles = collect($personne['doctorants'])->countBy('role');
             $direction = (int) $roles->get('directeur', 0);
             $niveaux = collect($personne['doctorants'])->where('role', 'directeur')->countBy(fn (array $d): string => $d['niveau'] ?: 'Autre');
             $charge = self::nombre($direction + $poids * (int) $roles->get('co_directeur', 0));
             $places = self::nombre(max(0, $limite - $charge));
-            $membre = $membres->get($cle);
+            $membre = $personne['membre'];
 
             return [
                 'cle' => $cle,
@@ -110,12 +135,13 @@ class Encadrements
     public static function verifier(?string $nom, ?string $sauf = null, array $candidats = []): array
     {
         $ajouts = [];
-        if (($cle = self::cle($nom)) !== '') {
+        $membres = MembreEquipe::query()->orderBy('id')->get();
+        if (($cle = self::reconnaitre($nom, $membres)['cle']) !== '') {
             $ajouts[$cle] = ['saisi' => trim(preg_replace('/\s+/', ' ', (string) $nom)), 'ajout' => 1];
         }
         $aAdmettre = $candidats === [] ? collect() : Doctorant::query()->whereIn('uuid', $candidats)->where('statut', '!=', StatutDoctorant::Actif)->get(['uuid', 'directeur_these']);
         foreach ($aAdmettre as $candidat) {
-            if (($cle = self::cle($candidat->directeur_these)) !== '') {
+            if (($cle = self::reconnaitre($candidat->directeur_these, $membres)['cle']) !== '') {
                 $ajouts[$cle] = ['saisi' => $ajouts[$cle]['saisi'] ?? trim((string) $candidat->directeur_these), 'ajout' => ($ajouts[$cle]['ajout'] ?? 0) + 1];
             }
         }

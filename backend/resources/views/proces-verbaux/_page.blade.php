@@ -15,7 +15,9 @@
         @endif
         <p class="these">Titre de la thèse : <strong>{{ $fiche['these'] ?? '' }}</strong></p>
         <p>Nom du Directeur de thèse : <strong>{{ $fiche['directeur'] ?? '' }}</strong></p>
-        <p>Nom du Co-directeur de thèse : <strong>{{ $fiche['co_directeur'] ?? '' }}</strong></p>
+        @if ($fiche['co_directeur'])
+            <p>Nom du Co-directeur de thèse : <strong>{{ $fiche['co_directeur'] }}</strong></p>
+        @endif
     </div>
 
     <table class="grille">

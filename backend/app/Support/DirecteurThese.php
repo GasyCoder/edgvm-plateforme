@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\MembreEquipe;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -12,7 +13,8 @@ use Illuminate\Support\Str;
 class DirecteurThese
 {
     /** Titres et grades écrits devant le nom, ignorés pour comparer les personnes */
-    public const TITRES = ['professeur', 'prof', 'pr', 'docteur', 'dr', 'hdr', 'titulaire', 'tit', 'maitre', 'conferences', 'de', 'monsieur', 'madame', 'mr', 'mme', 'emerite'];
+    public const TITRES = ['professeure', 'professeur', 'prof', 'pr', 'docteure', 'docteur', 'dr', 'hdr', 'titulaire', 'tit', 'maitre', 'conferences', 'de', 'mcf', 'associe', 'associee',
+        'monsieur', 'madame', 'mr', 'mme', 'emerite', 'ingenieur', 'ing'];
 
     /**
      * Titre (mots de titre en tête) et nom.
@@ -32,29 +34,74 @@ class DirecteurThese
     }
 
     /**
-     * Le membre d'équipe qui porte ce nom (titres, casse et accents ignorés), ou null.
+     * Le membre d'équipe qui porte ce nom (titres, casse, accents et ordre des mots ignorés), ou null.
+     * À défaut du nom exact, un nom avec un prénom en plus ou en moins (« ROUKIA Djoudi » pour la fiche « Pr ROUKIA »)
+     * est reconnu s'il ne désigne qu'une seule personne du répertoire et que le nom de famille y figure.
+     *
+     * @param  Collection<int, MembreEquipe>|null  $membres  répertoire déjà lu (sinon il est lu ici)
      */
-    public static function trouver(?string $directeur): ?MembreEquipe
+    public static function trouver(?string $directeur, ?Collection $membres = null): ?MembreEquipe
     {
-        $cle = self::cle((string) $directeur);
+        $mots = self::mots((string) $directeur);
 
-        if ($cle === '') {
+        if ($mots === []) {
             return null;
         }
 
-        return MembreEquipe::query()->get()->first(fn (MembreEquipe $membre): bool => self::cle($membre->nom) === $cle);
+        $membres ??= MembreEquipe::query()->orderBy('id')->get();
+        $cle = implode(' ', $mots);
+        $exact = $membres->first(fn (MembreEquipe $membre): bool => implode(' ', self::mots($membre->nom)) === $cle);
+
+        if ($exact !== null) {
+            return $exact;
+        }
+
+        $proches = $membres->filter(function (MembreEquipe $membre) use ($mots): bool {
+            $siens = self::mots($membre->nom);
+            $famille = self::mot(Str::before(Str::squish($membre->nom), ' '));
+
+            return $siens !== [] && in_array($famille, $mots, true)
+                && (array_diff($siens, $mots) === [] || array_diff($mots, $siens) === []);
+        });
+
+        return $proches->count() === 1 ? $proches->first() : null;
+    }
+
+    /**
+     * Nom à imprimer : celui du répertoire des membres d'équipe, avec son grade, sinon le nom tel qu'écrit dans le dossier.
+     *
+     * @param  Collection<int, MembreEquipe>|null  $membres
+     */
+    public static function nomOfficiel(?string $directeur, ?Collection $membres = null): ?string
+    {
+        $saisi = Str::squish((string) $directeur);
+
+        if ($saisi === '') {
+            return null;
+        }
+
+        return self::trouver($saisi, $membres)?->nomAvecTitre() ?? $saisi;
     }
 
     /** Nom sans titre, en majuscules sans accents, mots triés : « RASOANANDRASANA Émilienne » = « Emilienne RASOANANDRASANA » */
     public static function cle(string $texte): string
     {
-        $mots = collect(preg_split('/\s+/u', Str::squish($texte)) ?: [])
+        return mb_strtoupper(implode(' ', self::mots($texte)));
+    }
+
+    /**
+     * Mots du nom, sans titre, en minuscules sans accents, triés.
+     *
+     * @return array<int, string>
+     */
+    private static function mots(string $texte): array
+    {
+        return collect(preg_split('/[\s.,;:()]+/u', Str::squish($texte)) ?: [])
             ->map(fn (string $mot) => self::mot($mot))
             ->reject(fn (string $mot) => $mot === '' || in_array($mot, self::TITRES, true))
             ->sort()
-            ->values();
-
-        return mb_strtoupper($mots->implode(' '));
+            ->values()
+            ->all();
     }
 
     private static function mot(string $mot): string

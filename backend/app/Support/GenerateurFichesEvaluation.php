@@ -47,9 +47,10 @@ class GenerateurFichesEvaluation
     {
         @set_time_limit(300);
         $plateforme = rtrim((string) config('app.url'), '/');
+        $membres = MembreEquipe::query()->orderBy('id')->get();
 
         return view('proces-verbaux.fiche', [
-            'fiches' => $sources->map(fn (Passage|Doctorant|ProcesVerbal $source) => self::fiche($source, $remarquesEcole))->values(),
+            'fiches' => $sources->map(fn (Passage|Doctorant|ProcesVerbal $source) => self::fiche($source, $remarquesEcole, $membres))->values(),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'qr' => CodeQr::image($plateforme),
@@ -60,10 +61,12 @@ class GenerateurFichesEvaluation
     /**
      * Ce que la fiche papier demande et que la plateforme connaît déjà.
      * Depuis une séance, les modérateurs et le jury du passage sont imprimés avant leurs signatures.
+     * Directeur et co-directeur sont écrits comme dans le répertoire des membres d'équipe (`DirecteurThese::nomOfficiel`).
      *
+     * @param  Collection<int, MembreEquipe>|null  $membres  répertoire déjà lu, pour plusieurs fiches
      * @return array{candidature: bool, doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
      */
-    public static function fiche(Passage|Doctorant|ProcesVerbal $source, bool $remarquesEcole = true): array
+    public static function fiche(Passage|Doctorant|ProcesVerbal $source, bool $remarquesEcole = true, ?Collection $membres = null): array
     {
         $pv = $source instanceof ProcesVerbal ? $source : null;
         $passage = $pv ? $pv->passage : ($source instanceof Passage ? $source : null);
@@ -72,6 +75,7 @@ class GenerateurFichesEvaluation
         $version = $pv?->version ?? ProcesVerbal::versionPour($inscription);
         $equipe = $doctorant->equipeAccueil;
         $candidature = ! $pv && ($passage ? $passage->estCandidature() : $doctorant->estCandidat());
+        $membres ??= MembreEquipe::query()->orderBy('id')->get();
 
         return [
             'candidature' => $candidature,
@@ -81,8 +85,8 @@ class GenerateurFichesEvaluation
                 : self::niveauEnLettres($inscription?->niveau, (bool) $inscription?->est_derogation)),
             'equipe' => $equipe ? ['sigle' => $equipe->sigle, 'nom' => $equipe->nom] : null,
             'these' => $doctorant->sujet_these ?: $passage?->sujet,
-            'directeur' => $doctorant->directeur_these,
-            'co_directeur' => $doctorant->co_directeur,
+            'directeur' => DirecteurThese::nomOfficiel($doctorant->directeur_these, $membres),
+            'co_directeur' => DirecteurThese::nomOfficiel($doctorant->co_directeur, $membres),
             'comite' => $passage ? self::comite($passage) : [],
             'libelles' => $version->libelles(),
             'pv' => $pv ? self::valeurs($pv, $remarquesEcole) : null,

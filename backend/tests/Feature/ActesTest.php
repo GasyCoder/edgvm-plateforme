@@ -6,6 +6,7 @@ use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\Inscription;
+use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\User;
 use App\Support\GenerateurPdfActes;
@@ -45,6 +46,36 @@ it('delivers a numbered registration certificate with the student details', func
         ->toContain('Pr RAKOTO Jean')
         ->and($acte->signataire['nom'])->toBe('ASSOUMACOU Elia Béatrice');
 });
+
+it('writes the thesis director on an act as in the team members directory', function (): void {
+    MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'ROUKIA']);
+    $doctorant = doctorantInscrit($this->annee, ['directeur_these' => 'Professeur ROUKIA Djoudi']);
+
+    $this->actingAs(superAdmin())->postJson(route('actes.store'), [
+        'modele_acte_id' => $this->attestation->id,
+        'doctorant' => $doctorant->uuid,
+        'annee_universitaire_id' => $this->annee->id,
+    ])->assertCreated();
+
+    expect(Acte::query()->sole()->contenu)->toContain('Pr ROUKIA')->not->toContain('Djoudi');
+});
+
+it('leaves out the co-director line of an act when the thesis has none', function (?string $coDirecteur, bool $imprime): void {
+    $doctorant = doctorantInscrit($this->annee, ['co_directeur' => $coDirecteur]);
+
+    $this->actingAs(superAdmin())->postJson(route('actes.store'), [
+        'modele_acte_id' => $this->attestation->id,
+        'doctorant' => $doctorant->uuid,
+        'annee_universitaire_id' => $this->annee->id,
+    ])->assertCreated();
+
+    $contenu = Acte::query()->sole()->contenu;
+    expect(str_contains($contenu, 'Co-Directeur'))->toBe($imprime)
+        ->and($contenu)->toContain('Directeur de thèse : <strong>Pr RAKOTO Jean</strong>');
+})->with([
+    'sans co-directeur' => [null, false],
+    'avec co-directeur' => ['Dr RABE Hery', true],
+]);
 
 it('numbers acts one after the other within the year', function (): void {
     $admin = superAdmin();
