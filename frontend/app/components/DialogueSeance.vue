@@ -22,7 +22,7 @@ const TYPES = computed(() => [...TYPES_PROPOSES, ...ANCIENS_TYPES.filter(([v]) =
 
 const api = useApi()
 const { anneeCourante } = useReferentiels()
-const vide = () => ({ type: 'etat_avancement' as TypeSeance, titre: '', description: '', lieu: '', date: '', heure_debut: '08:00', duree_passage: 30, duree_questions: '' as number | '', pause: 0, annee_universitaire_id: anneeCourante.value?.id ?? null as number | null, exige_paiement_solde: true })
+const vide = () => ({ type: 'etat_avancement' as TypeSeance, titre: '', description: '', lieu: '', date: '', heure_debut: '08:00', duree_passage: 30, duree_questions: '' as number | '', pause: 0, suit_seance_id: null as number | null, ecart_suite: 10, annee_universitaire_id: anneeCourante.value?.id ?? null as number | null, exige_paiement_solde: true })
 const formulaire = reactive(vide())
 const erreurs = ref<Record<string, string>>({})
 const conflits = ref<string[]>([])
@@ -32,10 +32,40 @@ watch(ouvert, (estOuvert) => {
   if (!estOuvert) return
   const s = props.seance
   Object.assign(formulaire, s
-    ? { type: s.type, titre: s.titre, description: s.description ?? '', lieu: s.lieu ?? '', date: s.date, heure_debut: s.heure_debut, duree_passage: s.duree_passage, duree_questions: s.duree_questions ?? '', pause: s.pause, annee_universitaire_id: s.annee_universitaire_id, exige_paiement_solde: s.exige_paiement_solde }
+    ? { type: s.type, titre: s.titre, description: s.description ?? '', lieu: s.lieu ?? '', date: s.date, heure_debut: s.heure_debut, duree_passage: s.duree_passage, duree_questions: s.duree_questions ?? '', pause: s.pause, suit_seance_id: s.suit_seance_id, ecart_suite: s.ecart_suite, annee_universitaire_id: s.annee_universitaire_id, exige_paiement_solde: s.exige_paiement_solde }
     : vide())
   erreurs.value = {}
   conflits.value = []
+}, { immediate: true })
+
+/* Enchaînement : les autres séances du même jour, pour commencer à la fin de l'une d'elles */
+interface SeanceDuJour { id: number, titre: string, lieu: string | null, heure_debut: string, heure_fin: string, suivie_par: number | null }
+const memeJour = ref<SeanceDuJour[]>([])
+const enchainee = computed({
+  get: () => formulaire.suit_seance_id !== null,
+  set: (oui: boolean) => { formulaire.suit_seance_id = oui ? (proposables.value.at(-1)?.id ?? null) : null },
+})
+const proposables = computed(() => memeJour.value.filter(s => s.suivie_par === null || s.suivie_par === props.seance?.id))
+const precedente = computed(() => memeJour.value.find(s => s.id === formulaire.suit_seance_id) ?? null)
+const ajouter = (heure: string, minutes: number) => {
+  const [h, m] = heure.split(':').map(Number)
+  const total = h! * 60 + m! + minutes
+  return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+const debutCalcule = computed(() => precedente.value ? ajouter(precedente.value.heure_fin, Number(formulaire.ecart_suite) || 0) : null)
+watch(debutCalcule, (heure) => { if (heure) formulaire.heure_debut = heure })
+watch([ouvert, () => formulaire.date], async ([estOuvert, date]) => {
+  if (!estOuvert || !date) {
+    memeJour.value = []
+    return
+  }
+  try {
+    memeJour.value = (await api<{ data: SeanceDuJour[] }>('/api/seances/meme-jour', { query: { date, sauf: props.seance?.id } })).data
+  }
+  catch {
+    memeJour.value = []
+  }
+  if (formulaire.suit_seance_id !== null && !memeJour.value.some(s => s.id === formulaire.suit_seance_id)) formulaire.suit_seance_id = null
 }, { immediate: true })
 
 /* Titre proposé d'après le type, tant qu'il n'a pas été écrit à la main */
@@ -97,9 +127,32 @@ async function enregistrer() {
         <ChampFormulaire libelle="Date" pour="seance-date" :erreur="erreurs.date" requis>
           <Input id="seance-date" v-model="formulaire.date" type="date" />
         </ChampFormulaire>
-        <ChampFormulaire libelle="Heure de début" pour="seance-heure" :erreur="erreurs.heure_debut" requis>
-          <Input id="seance-heure" v-model="formulaire.heure_debut" type="time" />
+        <ChampFormulaire libelle="Heure de début" pour="seance-heure" :erreur="erreurs.heure_debut" requis :aide="precedente ? 'Calculée : elle suit la séance choisie ci-dessous.' : undefined">
+          <Input id="seance-heure" v-model="formulaire.heure_debut" type="time" :disabled="precedente !== null" />
         </ChampFormulaire>
+        <div v-if="proposables.length || formulaire.suit_seance_id" class="grid gap-3 rounded-md border p-4 sm:col-span-2">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <Label for="seance-enchainee">Commence après une autre séance du même jour</Label>
+              <p class="mt-1 text-xs text-slate-400">Son heure de début suit la fin de l'autre séance : si l'autre finit plus tôt ou plus tard, celle-ci se décale toute seule.</p>
+            </div>
+            <Switch id="seance-enchainee" v-model="enchainee" />
+          </div>
+          <div v-if="enchainee" class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]">
+            <ChampFormulaire libelle="Après la séance" pour="seance-precedente" :erreur="erreurs.suit_seance_id">
+              <Select :model-value="formulaire.suit_seance_id === null ? undefined : String(formulaire.suit_seance_id)" @update:model-value="v => formulaire.suit_seance_id = v ? Number(v) : null">
+                <SelectTrigger id="seance-precedente" class="w-full min-w-0 [&>span]:truncate"><SelectValue placeholder="Choisir" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem v-for="s in proposables" :key="s.id" :value="String(s.id)">{{ s.titre }} ({{ s.heure_debut }} à {{ s.heure_fin }})</SelectItem>
+                </SelectContent>
+              </Select>
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Écart (minutes)" pour="seance-ecart" :erreur="erreurs.ecart_suite">
+              <Input id="seance-ecart" v-model.number="formulaire.ecart_suite" type="number" min="0" max="240" />
+            </ChampFormulaire>
+            <p v-if="precedente" class="text-sm text-brand-800 sm:col-span-2">« {{ precedente.titre }} » finit à {{ precedente.heure_fin }} : cette séance commence à <strong>{{ debutCalcule }}</strong>.</p>
+          </div>
+        </div>
         <ChampFormulaire libelle="Durée d'un passage (minutes)" pour="seance-duree" :erreur="erreurs.duree_passage" requis aide="Présentation et questions comprises.">
           <Input id="seance-duree" v-model.number="formulaire.duree_passage" type="number" min="5" max="480" />
         </ChampFormulaire>

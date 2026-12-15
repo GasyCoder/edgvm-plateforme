@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Contact, Download, FileText, Loader2, Mail, MapPin, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Repeat, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Coffee, Contact, Download, FileText, Loader2, Mail, MapPin, Link2, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Repeat, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -80,6 +80,28 @@ async function appeler(chemin: string, options: Parameters<typeof api>[1] = {}) 
 }
 
 const retirerIntervenant = (passage: PassageSeance, intervenant: IntervenantPassage) => appeler(`/api/passages/${passage.id}/intervenants/${intervenant.id}`, { method: 'DELETE' })
+/* Pauses : ligne entre deux passages quand l'attente est plus longue que l'écart habituel, ou nommée */
+const enMinutes = (heure: string) => {
+  const [h, m] = heure.split(':').map(Number)
+  return h! * 60 + m!
+}
+function pauseAvant(index: number) {
+  if (enRecherche.value || index === 0 || !seance.value) return null
+  const precedent = passages.value[index - 1]!
+  const minutes = enMinutes(passages.value[index]!.heure_debut) - enMinutes(precedent.heure_fin)
+  const nom = seance.value.pauses?.[precedent.heure_fin] ?? null
+  if (minutes <= 0 || (!nom && (minutes < 10 || minutes <= seance.value.pause))) return null
+  return { apres: precedent, debut: precedent.heure_fin, fin: passages.value[index]!.heure_debut, minutes, nom: nom ?? 'Pause' }
+}
+const nombreColonnes = computed(() => 3 + (gerer.value ? 2 : 0) + colonnes.value.length + (seance.value?.fiches_evaluation ? 1 : 0))
+const dialoguePause = ref(false)
+const passagePause = ref<PassageSeance | null>(null)
+function ouvrirPause(passage: PassageSeance) {
+  passagePause.value = passage
+  dialoguePause.value = true
+}
+const retirerPause = (passage: PassageSeance) => appeler(`/api/passages/${passage.id}/pause`, { method: 'PUT', body: { duree: 0 } })
+
 /* Remplacer un modérateur (ou un membre du jury) par une autre personne : ce passage ou tous ses passages */
 const dialogueRemplacer = ref(false)
 const remplacement = ref<{ passage: PassageSeance, intervenant: IntervenantPassage } | null>(null)
@@ -287,6 +309,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-500">
               <span class="inline-flex items-center gap-1.5 first-letter:uppercase"><CalendarClock class="size-4" aria-hidden="true" />{{ jour(seance.date) }}, {{ seance.heure_debut }}{{ seance.heure_fin ? ` à ${seance.heure_fin}` : '' }}</span>
               <span v-if="seance.lieu" class="inline-flex items-center gap-1.5"><MapPin class="size-4" aria-hidden="true" />{{ seance.lieu }}</span>
+              <NuxtLink v-if="seance.precedente" :to="`/seances/${seance.precedente.id}`" class="inline-flex items-center gap-1.5 text-brand-700 hover:underline"><Link2 class="size-4" aria-hidden="true" />{{ seance.ecart_suite }} min après « {{ seance.precedente.titre }} » (fin à {{ seance.precedente.heure_fin }})</NuxtLink>
+              <NuxtLink v-if="seance.suivante" :to="`/seances/${seance.suivante.id}`" class="inline-flex items-center gap-1.5 text-brand-700 hover:underline"><Link2 class="size-4" aria-hidden="true" />Puis « {{ seance.suivante.titre }} » à {{ seance.suivante.heure_debut }}</NuxtLink>
               <span class="inline-flex items-center gap-1.5"><Clock class="size-4" aria-hidden="true" />{{ seance.duree_passage }} min par passage{{ seance.duree_questions ? `, dont ${seance.duree_questions} min de questions` : '' }}{{ seance.pause ? `, ${seance.pause} min de pause` : '' }}</span>
             </p>
             <div class="mt-2 flex flex-wrap gap-2 text-xs">
@@ -401,7 +425,21 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
               </tr>
             </thead>
             <tbody>
-              <tr v-for="(passage, index) in affiches" :key="passage.id" class="group transition-colors hover:bg-gray-50" :class="selection.includes(passage.id) ? 'bg-brand-50/50' : ''">
+              <template v-for="(passage, index) in affiches" :key="passage.id">
+              <tr v-if="pauseAvant(index)" class="bg-gray-50">
+                <td :colspan="nombreColonnes" class="border-b border-gray-100 px-3 py-2">
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                    <Coffee class="size-4 flex-none text-slate-400" aria-hidden="true" />
+                    <span class="font-semibold text-slate-700">{{ pauseAvant(index)!.nom }}</span>
+                    <span class="tabular-nums text-slate-500">{{ pauseAvant(index)!.debut }} à {{ pauseAvant(index)!.fin }}, {{ pauseAvant(index)!.minutes }} min</span>
+                    <span v-if="gerer" class="ms-auto flex gap-1">
+                      <Button variant="ghost" size="sm" class="h-7 text-brand-700" :disabled="occupe" @click="ouvrirPause(pauseAvant(index)!.apres)"><Pencil /> Modifier</Button>
+                      <Button variant="ghost" size="sm" class="h-7 text-slate-500 hover:text-destructive" :disabled="occupe" @click="retirerPause(pauseAvant(index)!.apres)"><X /> Retirer</Button>
+                    </span>
+                  </div>
+                </td>
+              </tr>
+              <tr class="group transition-colors hover:bg-gray-50" :class="selection.includes(passage.id) ? 'bg-brand-50/50' : ''">
                 <td v-if="gerer" :class="td"><Checkbox :model-value="selection.includes(passage.id)" :aria-label="`Sélectionner ${passage.doctorant.nom_complet}`" @update:model-value="v => basculer(passage.id, v)" /></td>
                 <td :class="td" class="whitespace-nowrap">
                   <span class="block text-sm font-bold tabular-nums text-slate-700">{{ passage.heure_debut }}</span>
@@ -467,6 +505,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem @select="ouvrirDeplacer([passage])"><CalendarClock /> Déplacer (autre jour ou heure)</DropdownMenuItem>
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
+                        <DropdownMenuItem v-if="passage.id !== passages.at(-1)?.id" @select="ouvrirPause(passage)"><Coffee /> Ajouter une pause après</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.fiche_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.fiche_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
@@ -487,6 +526,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   </div>
                 </td>
               </tr>
+              </template>
             </tbody>
           </table>
         </div>
@@ -496,6 +536,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueSeance v-model:open="dialogueSeance" :seance="seance" @enregistre="mettreAJour" />
         <DialogueCandidatsSeance v-model:open="dialogueCandidats" :seance="seance" @ajoute="mettreAJour" />
         <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" @perime="selection = []; refreshNuxtData(`seance-${route.params.id}`)" />
+        <DialoguePause v-model:open="dialoguePause" :seance="seance" :passage="passagePause" @enregistre="mettreAJour" />
         <DialogueRemplacer v-model:open="dialogueRemplacer" :seance="seance" :passage="remplacement?.passage ?? null" :intervenant="remplacement?.intervenant ?? null" @remplace="mettreAJour" @perime="refreshNuxtData(`seance-${route.params.id}`)" />
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />
       </template>

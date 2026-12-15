@@ -484,6 +484,13 @@ export interface Seance {
   /** Minutes de questions et réponses, comprises dans la durée d'un passage */
   duree_questions: number | null
   pause: number
+  /** Séance du même jour après laquelle celle-ci commence, `ecart_suite` minutes après sa fin */
+  suit_seance_id: number | null
+  ecart_suite: number
+  /** Pauses nommées de la journée : « 12:00 » => « Déjeuner » */
+  pauses: Record<string, string>
+  precedente?: { id: number, titre: string, heure_fin: string } | null
+  suivante?: { id: number, titre: string, heure_debut: string } | null
   annee_universitaire_id: number | null
   exige_paiement_solde: boolean
   pour_candidats: boolean

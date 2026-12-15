@@ -37,6 +37,15 @@ class SeanceResource extends JsonResource
             'duree_passage' => $this->duree_passage,
             'duree_questions' => $this->duree_questions,
             'pause' => $this->pause,
+            'suit_seance_id' => $this->suit_seance_id,
+            'ecart_suite' => $this->ecart_suite,
+            'pauses' => (object) ($this->pauses ?? []),
+            'precedente' => $this->when($this->relationLoaded('passages'), fn (): ?array => ($precedente = $this->precedente) === null ? null : [
+                'id' => $precedente->id, 'titre' => $precedente->titre, 'heure_fin' => $precedente->finPrevue()->format('H:i'),
+            ]),
+            'suivante' => $this->when($this->relationLoaded('passages'), fn (): ?array => ($suivante = $this->suivante) === null ? null : [
+                'id' => $suivante->id, 'titre' => $suivante->titre, 'heure_debut' => $suivante->commencement()->format('H:i'),
+            ]),
             'annee_universitaire_id' => $this->annee_universitaire_id,
             'exige_paiement_solde' => $this->exige_paiement_solde,
             'pour_candidats' => $this->pourCandidats(),

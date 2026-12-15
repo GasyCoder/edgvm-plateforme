@@ -37,6 +37,26 @@ class Disponibilites
     }
 
     /**
+     * Ce qui empêche ce passage d'être à son heure : son doctorant ou l'un de ses intervenants est pris ailleurs.
+     *
+     * @return array<int, string>
+     */
+    public static function conflits(Passage $passage): array
+    {
+        $passage->loadMissing(['doctorant', 'intervenants']);
+        $conflits = self::occupationsDoctorant($passage->doctorant_id, $passage->debut, $passage->fin, [$passage->id])
+            ->map(fn (Passage $occupe): string => $passage->doctorant->nomComplet().' est déjà pris : '.self::decrire($occupe).'.')->all();
+
+        foreach ($passage->intervenants as $membre) {
+            foreach (self::occupationsMembre($membre->id, $passage->debut, $passage->fin, [$passage->id]) as $occupe) {
+                $conflits[] = $membre->nomAvecTitre().' est déjà pris : '.self::decrire($occupe).'.';
+            }
+        }
+
+        return $conflits;
+    }
+
+    /**
      * « Séminaire doctoral, 20/11 de 09:00 à 09:30 (RABE Fanja) »
      */
     public static function decrire(Passage $passage): string

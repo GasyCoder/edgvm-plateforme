@@ -159,6 +159,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/doctorants/{doctorant}/admettre', [CandidatController::class, 'admettre'])->name('candidats.admettre');
     Route::put('/passages/{passage}/decision', [SeanceController::class, 'decider'])->name('passages.decision');
     Route::post('/passages/{passage}/informer', [CandidatController::class, 'informer'])->name('passages.informer');
+    Route::get('/seances/meme-jour', [SeanceController::class, 'memeJour'])->name('seances.meme-jour');
     Route::apiResource('seances', SeanceController::class);
     Route::post('/seances/{seance}/annuler', [SeanceController::class, 'annuler'])->name('seances.annuler');
     Route::get('/seances/{seance}/candidats', [SeanceController::class, 'candidats'])->name('seances.candidats');
@@ -176,6 +177,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'deposerPv'])->name('passages.pv-soutenance.deposer');
     Route::delete('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'retirerPv'])->name('passages.pv-soutenance.retirer');
     Route::put('/passages/{passage}/resultat', [SoutenanceController::class, 'resultat'])->name('passages.resultat');
+    Route::put('/passages/{passage}/pause', [SeanceController::class, 'pause'])->name('passages.pause');
     Route::put('/passages/{passage}', [SeanceController::class, 'modifierPassage'])->name('passages.update');
     Route::delete('/passages/{passage}', [SeanceController::class, 'supprimerPassage'])->name('passages.destroy');
     Route::delete('/passages/{passage}/intervenants/{membre}', [SeanceController::class, 'retirerIntervenant'])->name('passages.retirer-intervenant');

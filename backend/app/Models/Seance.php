@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 /**
@@ -24,7 +25,7 @@ use Illuminate\Support\Str;
  * chacun devant ses modérateurs et son jury.
  */
 #[Table('seances')]
-#[Fillable(['type', 'titre', 'description', 'lieu', 'date', 'heure_debut', 'duree_passage', 'duree_questions', 'pause', 'annee_universitaire_id', 'exige_paiement_solde', 'statut', 'convocations_envoyees_le', 'annoncee_le', 'cree_par'])]
+#[Fillable(['type', 'titre', 'description', 'lieu', 'date', 'heure_debut', 'duree_passage', 'duree_questions', 'pause', 'suit_seance_id', 'ecart_suite', 'pauses', 'annee_universitaire_id', 'exige_paiement_solde', 'statut', 'convocations_envoyees_le', 'annoncee_le', 'cree_par'])]
 class Seance extends Model
 {
     /** @use HasFactory<SeanceFactory> */
@@ -36,6 +37,34 @@ class Seance extends Model
     public function passages(): HasMany
     {
         return $this->hasMany(Passage::class)->orderBy('debut')->orderBy('ordre');
+    }
+
+    /**
+     * Séance du même jour à la fin de laquelle celle-ci commence.
+     *
+     * @return BelongsTo<Seance, $this>
+     */
+    public function precedente(): BelongsTo
+    {
+        return $this->belongsTo(Seance::class, 'suit_seance_id');
+    }
+
+    /**
+     * Séance qui commence à la fin de celle-ci.
+     *
+     * @return HasOne<Seance, $this>
+     */
+    public function suivante(): HasOne
+    {
+        return $this->hasOne(Seance::class, 'suit_seance_id');
+    }
+
+    /** Fin du dernier passage, ou le début de la séance si elle n'en a pas encore. */
+    public function finPrevue(): CarbonImmutable
+    {
+        $fin = $this->passages()->reorder()->max('fin');
+
+        return $fin === null ? $this->commencement() : CarbonImmutable::parse($fin);
     }
 
     /**
@@ -215,6 +244,9 @@ class Seance extends Model
             'duree_passage' => 'integer',
             'duree_questions' => 'integer',
             'pause' => 'integer',
+            'suit_seance_id' => 'integer',
+            'ecart_suite' => 'integer',
+            'pauses' => 'array',
             'exige_paiement_solde' => 'boolean',
             'convocations_envoyees_le' => 'datetime',
             'annoncee_le' => 'datetime',

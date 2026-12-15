@@ -168,8 +168,9 @@ class ProgrammeSeance
 
         foreach ($this->passages->values() as $index => $passage) {
             $attente = $precedent ? (int) $precedent->fin->diffInMinutes($passage->debut) : 0;
-            if (! $this->estExtrait() && $attente >= self::PAUSE_AFFICHEE && $attente > (int) $this->seance->pause) {
-                $lignes->push($this->ligne(null, $precedent->fin->format('H:i'), $passage->debut->format('H:i'), ['nom' => 'Pause']));
+            $nommee = $precedent ? ($this->seance->pauses[$precedent->fin->format('H:i')] ?? null) : null;
+            if (! $this->estExtrait() && $attente > 0 && ($nommee !== null || ($attente >= self::PAUSE_AFFICHEE && $attente > (int) $this->seance->pause))) {
+                $lignes->push($this->ligne(null, $precedent->fin->format('H:i'), $passage->debut->format('H:i'), ['nom' => $nommee ?? 'Pause']));
             }
             $lignes->push($this->ligne($this->rang($index), $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
                 'nom' => $passage->doctorant->nomComplet(),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\DeplacerPassages;
+use App\Actions\EnchainerSeances;
 use App\Enums\AvisEvaluation;
 use App\Enums\DecisionCandidature;
 use App\Enums\FonctionMembre;
@@ -11,6 +12,7 @@ use App\Enums\StatutSeance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\DeplacerPassagesRequest;
+use App\Http\Requests\PauseSeanceRequest;
 use App\Http\Requests\RemplacerIntervenantRequest;
 use App\Http\Requests\SeanceRequest;
 use App\Http\Resources\SeanceResource;
@@ -93,13 +95,16 @@ class SeanceController extends Controller
 
     public function store(SeanceRequest $request): JsonResponse
     {
-        $seance = Seance::query()->create([
+        $seance = new Seance([
             ...$request->validated(),
             'pause' => $request->integer('pause'),
+            'ecart_suite' => $request->filled('ecart_suite') ? $request->integer('ecart_suite') : 10,
             'exige_paiement_solde' => $request->boolean('exige_paiement_solde'),
             'statut' => StatutSeance::Brouillon,
             'cree_par' => $request->user()->id,
         ]);
+        $this->caler($seance);
+        $seance->save();
 
         return (new SeanceResource($seance->load(self::RELATIONS)))->response()->setStatusCode(201);
     }
@@ -117,11 +122,16 @@ class SeanceController extends Controller
     public function update(SeanceRequest $request, Seance $seance): SeanceResource|JsonResponse
     {
         abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
-        $seance->fill([...$request->validated(), 'pause' => $request->integer('pause')]);
-        $horaires = $seance->isDirty(['date', 'heure_debut', 'duree_passage', 'pause']);
+        $debut = $seance->commencement();
+        $seance->fill([...$request->validated(), 'pause' => $request->integer('pause'), 'ecart_suite' => $request->filled('ecart_suite') ? $request->integer('ecart_suite') : $seance->ecart_suite]);
+        $this->caler($seance);
+        $horaires = $seance->isDirty(['date', 'duree_passage', 'pause']);
+        /* Seule l'heure de début change : tout se décale, pauses comprises */
+        $decalage = $horaires ? 0 : (int) $debut->diffInMinutes($seance->commencement(), false);
 
         try {
-            DB::transaction(function () use ($seance, $horaires): void {
+            DB::transaction(function () use ($seance, $horaires, $decalage): void {
+                $enchainer = app(EnchainerSeances::class);
                 $seance->save();
                 if ($seance->wasChanged('type')) {
                     /* Décision déjà rendue : c'était bien la présentation d'un candidat, même admis depuis */
@@ -130,7 +140,11 @@ class SeanceController extends Controller
                 }
                 if ($horaires) {
                     $this->replanifier($seance->refresh());
+                } else {
+                    $enchainer->decalerPassages($seance, null, $decalage);
                 }
+                $enchainer->suivantes($seance->refresh());
+                $enchainer->verifier();
             });
         } catch (RuntimeException $exception) {
             return $this->refusConflits($exception);
@@ -216,29 +230,36 @@ class SeanceController extends Controller
         $ajoutes = 0;
         $refuses = [];
 
-        foreach ($doctorants as $doctorant) {
-            if ($seance->passages()->where('doctorant_id', $doctorant->id)->exists()) {
-                $refuses[] = ['doctorant' => $doctorant->nomComplet(), 'raison' => 'Déjà programmé dans cette séance.'];
+        try {
+            DB::transaction(function () use ($doctorants, $seance, &$prochain, &$ordre, &$ajoutes, &$refuses): void {
+                foreach ($doctorants as $doctorant) {
+                    if ($seance->passages()->where('doctorant_id', $doctorant->id)->exists()) {
+                        $refuses[] = ['doctorant' => $doctorant->nomComplet(), 'raison' => 'Déjà programmé dans cette séance.'];
 
-                continue;
-            }
+                        continue;
+                    }
 
-            if ($raison = $seance->raisonInadmissible($doctorant)) {
-                $refuses[] = ['doctorant' => $doctorant->nomComplet(), 'raison' => $raison];
+                    if ($raison = $seance->raisonInadmissible($doctorant)) {
+                        $refuses[] = ['doctorant' => $doctorant->nomComplet(), 'raison' => $raison];
 
-                continue;
-            }
+                        continue;
+                    }
 
-            $fin = $prochain->addMinutes($seance->duree_passage);
-            if (($occupe = Disponibilites::occupationsDoctorant($doctorant->id, $prochain, $fin))->isNotEmpty()) {
-                $refuses[] = ['doctorant' => $doctorant->nomComplet(), 'raison' => 'Déjà pris à cette heure : '.Disponibilites::decrire($occupe->first()).'.'];
+                    $fin = $prochain->addMinutes($seance->duree_passage);
+                    if (($occupe = Disponibilites::occupationsDoctorant($doctorant->id, $prochain, $fin))->isNotEmpty()) {
+                        $refuses[] = ['doctorant' => $doctorant->nomComplet(), 'raison' => 'Déjà pris à cette heure : '.Disponibilites::decrire($occupe->first()).'.'];
 
-                continue;
-            }
+                        continue;
+                    }
 
-            $seance->passages()->create(['doctorant_id' => $doctorant->id, 'cas_special' => $seance->estCasSpecial($doctorant), 'debut' => $prochain, 'fin' => $fin, 'ordre' => ++$ordre]);
-            $prochain = $fin->addMinutes($seance->pause);
-            $ajoutes++;
+                    $seance->passages()->create(['doctorant_id' => $doctorant->id, 'cas_special' => $seance->estCasSpecial($doctorant), 'debut' => $prochain, 'fin' => $fin, 'ordre' => ++$ordre]);
+                    $prochain = $fin->addMinutes($seance->pause);
+                    $ajoutes++;
+                }
+                $this->recalerSuite($seance);
+            });
+        } catch (RuntimeException $exception) {
+            return $this->refusConflits($exception);
         }
 
         return response()->json([
@@ -272,9 +293,52 @@ class SeanceController extends Controller
             return response()->json(['message' => 'Ce créneau est déjà pris.', 'conflits' => $conflits, 'errors' => ['heure_debut' => [$conflits[0]]]], 422);
         }
 
-        $passage->update(['debut' => $debut, 'fin' => $fin, 'sujet' => $donnees['sujet'] ?? null, ...array_intersect_key($donnees, ['specialite' => true])]);
+        try {
+            DB::transaction(function () use ($passage, $debut, $fin, $donnees, $seance): void {
+                $passage->update(['debut' => $debut, 'fin' => $fin, 'sujet' => $donnees['sujet'] ?? null, ...array_intersect_key($donnees, ['specialite' => true])]);
+                $this->recalerSuite($seance);
+            });
+        } catch (RuntimeException $exception) {
+            return $this->refusConflits($exception);
+        }
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Passage modifié.']);
+    }
+
+    /**
+     * Pause après un passage (« Pause café », « Déjeuner ») : les passages suivants et les séances qui suivent se décalent.
+     * Une durée de 0 retire la pause. Rien ne change si quelqu'un se retrouve pris ailleurs.
+     */
+    public function pause(PauseSeanceRequest $request, Passage $passage, EnchainerSeances $enchainer): JsonResponse
+    {
+        $seance = $passage->seance;
+        abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
+        $suivant = $seance->passages()->reorder('debut')->whereKeyNot($passage->id)->where('debut', '>=', $passage->fin)->first();
+
+        if ($suivant === null) {
+            return response()->json(['message' => 'Après le dernier passage, il n\'y a rien à décaler.', 'errors' => ['duree' => ['Après le dernier passage, il n\'y a rien à décaler.']]], 422);
+        }
+
+        $duree = $request->integer('duree');
+
+        try {
+            DB::transaction(function () use ($enchainer, $passage, $suivant, $duree, $request, $seance): void {
+                $enchainer->pause($passage, $suivant, $duree, $request->validated('libelle'));
+                $enchainer->suivantes($seance->refresh());
+                $enchainer->verifier();
+            });
+        } catch (RuntimeException $exception) {
+            return $this->refusConflits($exception);
+        }
+
+        $nom = $seance->refresh()->pauses[$passage->fin->format('H:i')] ?? null;
+
+        return response()->json([
+            'data' => new SeanceResource($seance->load(self::RELATIONS)),
+            'message' => $duree > 0
+                ? 'Pause'.($nom !== null && $nom !== 'Pause' ? " « {$nom} »" : '')." de {$duree} min à {$passage->fin->format('H:i')} : la suite est décalée."
+                : 'Pause retirée : la suite avance.',
+        ]);
     }
 
     /**
@@ -288,7 +352,10 @@ class SeanceController extends Controller
         abort_if($passage->estSoutenue(), 409, 'Le résultat de cette soutenance est saisi dans les évaluations : le passage ne peut plus être retiré.');
 
         try {
-            $request->boolean('combler') ? $deplacer->retirer($passage) : $passage->delete();
+            DB::transaction(function () use ($request, $deplacer, $passage, $seance): void {
+                $request->boolean('combler') ? $deplacer->retirer($passage) : $passage->delete();
+                $this->recalerSuite($seance);
+            });
         } catch (RuntimeException $exception) {
             return $this->refusConflits($exception);
         }
@@ -327,7 +394,10 @@ class SeanceController extends Controller
         $ids = array_map('intval', $request->validated('passages'));
 
         try {
-            $deplacer->deplacer($seance, $destination, $ids, $request->filled('avant') ? $request->integer('avant') : null, ! $seance->estSoutenance() && $request->input('moderateurs', 'creneau') !== 'passage');
+            DB::transaction(function () use ($deplacer, $seance, $destination, $ids, $request): void {
+                $deplacer->deplacer($seance, $destination, $ids, $request->filled('avant') ? $request->integer('avant') : null, ! $seance->estSoutenance() && $request->input('moderateurs', 'creneau') !== 'passage');
+                $this->recalerSuite($seance, $destination);
+            });
         } catch (RuntimeException $exception) {
             return $this->refusConflits($exception);
         }
@@ -358,6 +428,7 @@ class SeanceController extends Controller
         try {
             DB::transaction(function () use ($request, $seance, $deplacer): void {
                 $request->filled('ordre') ? $deplacer->reordonner($seance, $request->input('ordre')) : $this->replanifier($seance);
+                $this->recalerSuite($seance);
             });
         } catch (RuntimeException $exception) {
             return $this->refusConflits($exception);
@@ -631,6 +702,7 @@ class SeanceController extends Controller
         $passages = $seance->passages()->with(['doctorant', 'intervenants'])->reorder('ordre')->orderBy('debut')->get();
         $prochain = $seance->commencement();
         $conflits = [];
+        $seance->update(['pauses' => null]);
 
         foreach ($passages as $passage) {
             $fin = $prochain->addMinutes($seance->duree_passage);
@@ -663,6 +735,49 @@ class SeanceController extends Controller
         }
 
         return $conflits;
+    }
+
+    /**
+     * Une séance qui suit une autre commence `ecart_suite` minutes après la fin de son dernier passage.
+     */
+    private function caler(Seance $seance): void
+    {
+        if ($seance->suit_seance_id !== null && ($precedente = Seance::query()->find($seance->suit_seance_id)) !== null) {
+            $seance->heure_debut = $precedente->finPrevue()->addMinutes($seance->ecart_suite)->format('H:i');
+        }
+    }
+
+    /**
+     * Après un changement de passages : les séances qui suivent se recalent ; tout est refusé au moindre conflit.
+     */
+    private function recalerSuite(Seance ...$seances): void
+    {
+        $enchainer = app(EnchainerSeances::class);
+        foreach ($seances as $seance) {
+            $enchainer->suivantes($seance->refresh());
+        }
+        $enchainer->verifier();
+    }
+
+    /**
+     * Séances du même jour après lesquelles une séance peut commencer, avec l'heure de fin de leur dernier passage.
+     */
+    public function memeJour(Request $request): JsonResponse
+    {
+        $this->authorize('create', Seance::class);
+        $request->validate(['date' => ['required', 'date_format:Y-m-d'], 'sauf' => ['nullable', 'integer']]);
+
+        $seances = Seance::query()->with('suivante')->whereDate('date', $request->input('date'))->where('statut', '!=', StatutSeance::Annulee->value)
+            ->when($request->integer('sauf'), fn (Builder $q, int $sauf) => $q->whereKeyNot($sauf))->orderBy('heure_debut')->get();
+
+        return response()->json(['data' => $seances->map(fn (Seance $seance): array => [
+            'id' => $seance->id,
+            'titre' => $seance->titre,
+            'lieu' => $seance->lieu,
+            'heure_debut' => $seance->commencement()->format('H:i'),
+            'heure_fin' => $seance->finPrevue()->format('H:i'),
+            'suivie_par' => $seance->suivante?->id,
+        ])->values()]);
     }
 
     private function refusConflits(RuntimeException $exception): JsonResponse
