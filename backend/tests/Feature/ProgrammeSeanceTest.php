@@ -173,12 +173,11 @@ it('gives a team member only the passages they may see, and says so', function (
     expect(ProgrammeSeance::pour($this->seance, $this->admin)->estExtrait())->toBeFalse();
 });
 
-it('refuses students, strangers to the session and guests', function (string $format): void {
-    $passage = programmer($this->seance, 'Rabe', '08:00', '08:30');
+it('refuses students of another level, strangers to the session and guests', function (string $format): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
     $adresse = route('seances.programme', [$this->seance, $format]);
 
     $this->get($adresse)->assertRedirect();
-    $this->actingAs($passage->doctorant->user)->get($adresse)->assertForbidden();
     $this->actingAs(Doctorant::factory()->create()->user)->get($adresse)->assertForbidden();
     $this->actingAs(User::factory()->membreEad(EquipeAccueil::factory()->create())->create())->get($adresse)->assertForbidden();
 })->with(['pdf', 'xlsx']);

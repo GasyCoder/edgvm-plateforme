@@ -2,11 +2,11 @@
 import { Download, ExternalLink, FileText } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import type { DocumentEcole } from '~/types'
+import type { DocumentEcole, DocumentsNiveau } from '~/types'
 
 /*
  * Documents communs de l'École (charte de thèse, fiche d'inscription, formulaires), déposés par la scolarité dans
- * les Paramètres. Les documents individuels (attestations, fiches) restent dans « Mes actes ».
+ * les Paramètres. Un doctorant y trouve aussi les programmes et la liste de son niveau. Les documents individuels (attestations, fiches) restent dans « Mes actes ».
  */
 definePageMeta({ roles: ['doctorant', 'membre_ead'] })
 useHead({ title: 'Documents' })
@@ -15,6 +15,8 @@ const api = useApi()
 const { estDoctorant } = useAuth()
 const { data, status, error } = useDonnees('documents-ecole', () => api<{ data: DocumentEcole[] }>('/api/documents-ecole'))
 const documents = computed(() => data.value?.data)
+const { data: deMonNiveau, status: statutNiveau, error: erreurNiveau } = useDonnees('documents-niveau', () => api<{ data: DocumentsNiveau }>('/api/documents-niveau'), { immediate: estDoctorant.value })
+const enChargement = computed(() => (status.value === 'pending' && !documents.value) || (statutNiveau.value === 'pending' && !deMonNiveau.value))
 
 /** « PDF, 526 Ko » */
 function format(d: DocumentEcole): string {
@@ -25,10 +27,17 @@ function format(d: DocumentEcole): string {
 
 <template>
   <div v-if="estDoctorant">
-    <AppTitre icone="documents" titre="Documents" texte="Les documents de l'École, à consulter ou à télécharger." />
-    <div v-if="status === 'pending' && !documents" class="grid gap-3.5 @2xl/page:grid-cols-2 @4xl/page:gap-5 @5xl/page:grid-cols-3" aria-busy="true"><Skeleton v-for="n in 4" :key="n" class="h-24 rounded-3xl" /></div>
-    <p v-else-if="error" class="px-1 text-sm text-destructive">{{ messageErreur(error) }}</p>
-    <DoctorantDocuments v-else :documents="documents ?? []" />
+    <AppTitre icone="documents" titre="Documents" texte="Les programmes et la liste de votre niveau, et les documents de l'École." />
+    <div v-if="enChargement" class="grid gap-8" aria-busy="true">
+      <div v-for="n in 2" :key="n">
+        <Skeleton class="mb-2.5 h-6 w-52 rounded-md" />
+        <div class="grid gap-3.5 @3xl/page:grid-cols-2 @4xl/page:gap-5"><Skeleton v-for="c in 2" :key="c" class="h-28 rounded-xl" /></div>
+      </div>
+    </div>
+    <template v-else>
+      <p v-if="error || erreurNiveau" class="mb-5 px-1 text-sm text-destructive">{{ messageErreur(error || erreurNiveau) }}</p>
+      <DoctorantDocuments v-if="documents || deMonNiveau" :documents="documents ?? []" :niveau="deMonNiveau?.data" />
+    </template>
   </div>
 
   <div v-else>

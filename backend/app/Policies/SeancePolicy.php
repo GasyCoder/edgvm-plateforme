@@ -21,10 +21,14 @@ class SeancePolicy
         return $user->estSuperAdmin() || Seance::query()->whereKey($seance->id)->visiblesPour($user)->exists();
     }
 
-    /** Fiche de programme (PDF, Excel) : un doctorant a déjà son passage à l'écran et dans sa convocation. */
+    /** Fiche de programme : un doctorant ouvre celle des séances de son niveau et de celles où il passe (menu « Documents »). */
     public function programme(User $user, Seance $seance): bool
     {
-        return ! $user->estDoctorant() && $this->view($user, $seance);
+        if ($user->estDoctorant()) {
+            return $user->doctorant !== null && Seance::query()->whereKey($seance->id)->auProgrammeDe($user->doctorant)->exists();
+        }
+
+        return $this->view($user, $seance);
     }
 
     public function create(User $user): bool

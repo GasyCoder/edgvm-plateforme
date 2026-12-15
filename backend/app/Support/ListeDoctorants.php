@@ -255,6 +255,12 @@ class ListeDoctorants
         return self::genreDe($lignes) === 'd' && $niveaux->count() === 1 && isset(self::NIVEAUX[$niveaux->first()]) ? $niveaux->first() : null;
     }
 
+    /** « Liste des doctorants en première année », même si tous sont retardataires : ce signalement reste à l'École. */
+    public static function titreNiveau(string $niveau): string
+    {
+        return trim('Liste des doctorants '.(self::NIVEAUX[$niveau] ?? ''));
+    }
+
     /**
      * @param  Collection<int, array<string, mixed>>  $lignes
      */

@@ -200,6 +200,14 @@ class Doctorant extends Model
         return (string) $this->inscriptionConnue()?->niveauAffiche();
     }
 
+    /** Son niveau tel que le lit `niveauCourant` : « D1 », « D2 », « D3 », « derogation », ou null sans inscription. */
+    public function niveauFiltre(): ?string
+    {
+        $inscription = $this->inscriptionConnue();
+
+        return $inscription?->est_derogation ? 'derogation' : $inscription?->niveau->value;
+    }
+
     /** Code du QR imprimé sur sa carte de doctorat, créé à la première carte et gardé ensuite (l'UUID, lui, est public). */
     public function codeCarte(): string
     {
@@ -397,6 +405,19 @@ class Doctorant extends Model
                 ->where('doctorants.statut', StatutDoctorant::Actif->value)
                 ->whereDoesntHave('inscriptionCourante')
                 ->whereHas('inscriptions', fn (Builder $inscription) => $inscription->tap($auNiveau)->where('inscriptions.id', $laDerniere))));
+    }
+
+    /**
+     * Doctorants actifs au même niveau que lui ; personne s'il n'a pas d'inscription.
+     *
+     * @param  Builder<Doctorant>  $query
+     */
+    public function scopeDuNiveauDe(Builder $query, Doctorant $doctorant): void
+    {
+        $niveau = $doctorant->niveauFiltre();
+        $niveau === null
+            ? $query->whereRaw('1 = 0')
+            : $query->where('statut', StatutDoctorant::Actif->value)->niveauCourant($niveau);
     }
 
     /**

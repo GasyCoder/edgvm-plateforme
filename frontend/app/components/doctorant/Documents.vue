@@ -1,22 +1,58 @@
 <script setup lang="ts">
-import { Download } from '@lucide/vue'
-import type { DocumentEcole } from '~/types'
+import { CalendarDays, FolderOpen, UsersRound } from '@lucide/vue'
+import type { DocumentEcole, DocumentsNiveau } from '~/types'
 
-/** « Documents » : les fichiers communs de l'École. Toucher la ligne ouvre le fichier, la flèche le télécharge. */
-defineProps<{ documents: DocumentEcole[] }>()
+/** « Documents » : les programmes et la liste de son niveau, puis les fichiers communs de l'École. */
+const props = defineProps<{ documents: DocumentEcole[], niveau?: DocumentsNiveau }>()
+
+const programmes = computed(() => {
+  const tous = props.niveau?.programmes ?? []
+  /* Les prochains d'abord, du plus proche au plus lointain ; puis les passés, du plus récent au plus ancien */
+  return [...tous.filter(p => !p.passee), ...tous.filter(p => p.passee).reverse()]
+})
+/* Un seul programme : la liste se place à côté, pour ne pas laisser la moitié de l'écran vide */
+const coteACote = computed(() => programmes.value.length === 1 && !!props.niveau?.liste)
+const extension = (d: DocumentEcole) => d.nom_original.includes('.') ? d.nom_original.split('.').pop()!.toUpperCase() : ''
+const vide = computed(() => !props.documents.length && !programmes.value.length && !props.niveau?.liste)
 </script>
 
 <template>
-  <AppVide v-if="!documents.length" icone="documents" titre="Aucun document" texte="Les documents de l'École s'afficheront ici." />
-  <div v-else class="grid gap-3.5 @2xl/page:grid-cols-2 @4xl/page:gap-5 @5xl/page:grid-cols-3">
-    <div v-for="d in documents" :key="d.id" class="carte-app carte-lien relative flex items-center gap-3.5 p-3.5">
-      <AppFichier :nom="d.nom_original" :type="d.type_mime"  />
-      <div class="min-w-0 flex-1">
-        <a :href="d.affichable ? `${d.url}?afficher=1` : d.url" :target="d.affichable ? '_blank' : undefined" rel="noopener" class="ouvrir block text-base font-semibold leading-snug text-slate-800 outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-brand-500">{{ d.titre }}</a>
-        <p v-if="d.description" class="mt-0.5 line-clamp-2 text-[0.8rem] leading-snug text-slate-500">{{ d.description }}</p>
-        <p class="mt-0.5 text-[0.8rem] text-slate-500">{{ formaterTaille(d.taille) }}</p>
-      </div>
-      <a :href="d.url" class="relative z-10 flex size-11 flex-none items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-brand-100 hover:text-brand-800" :aria-label="`Télécharger ${d.titre}`" title="Télécharger"><Download class="size-5" :stroke-width="2.2" aria-hidden="true" /></a>
+  <AppVide v-if="vide" icone="documents" titre="Aucun document" texte="Les programmes et les documents de l'École s'afficheront ici." />
+  <div v-else class="grid gap-8">
+    <div v-if="programmes.length || niveau?.liste" class="grid gap-8" :class="coteACote ? '@3xl/page:grid-cols-2 @3xl/page:gap-x-3.5 @4xl/page:gap-x-5' : ''">
+      <section v-if="programmes.length" aria-labelledby="titre-programmes">
+        <h2 id="titre-programmes" class="titre-section"><CalendarDays aria-hidden="true" />Programmes des séances</h2>
+        <div class="grid gap-3.5 @4xl/page:gap-5" :class="coteACote ? '' : '@3xl/page:grid-cols-2'">
+          <DoctorantDocumentCarte v-for="p in programmes" :key="p.id" :titre="p.titre" :url="p.url" affichable>
+            <template #icone><AppIcone nom="seances" :date="p.date" class="size-12" :class="p.passee ? 'opacity-60' : ''" /></template>
+            <p>{{ formaterJour(p.date) }}, {{ p.heure_debut }} à {{ p.heure_fin }}</p>
+            <p v-if="p.lieu">{{ p.lieu }}</p>
+            <p v-if="p.mon_heure" class="font-semibold text-brand-800">Votre passage : {{ p.mon_heure }}</p>
+            <p v-else-if="p.passee">Séance passée</p>
+          </DoctorantDocumentCarte>
+        </div>
+      </section>
+
+      <section v-if="niveau?.liste" aria-labelledby="titre-liste">
+        <h2 id="titre-liste" class="titre-section"><UsersRound aria-hidden="true" />Doctorants de mon niveau</h2>
+        <div class="grid gap-3.5 @4xl/page:gap-5" :class="coteACote ? '' : '@3xl/page:grid-cols-2'">
+          <DoctorantDocumentCarte :titre="niveau.liste.titre" :url="niveau.liste.url" affichable>
+            <template #icone><AppFichier nom="liste.pdf" /></template>
+            <p>{{ niveau.liste.nombre }} {{ niveau.liste.nombre > 1 ? 'doctorants' : 'doctorant' }} : équipe, thème et encadrants</p>
+          </DoctorantDocumentCarte>
+        </div>
+      </section>
     </div>
+
+    <section v-if="documents.length" aria-labelledby="titre-ecole">
+      <h2 id="titre-ecole" class="titre-section"><FolderOpen aria-hidden="true" />Documents de l'École</h2>
+      <div class="grid gap-3.5 @3xl/page:grid-cols-2 @4xl/page:gap-5">
+        <DoctorantDocumentCarte v-for="d in documents" :key="d.id" :titre="d.titre" :url="d.url" :affichable="d.affichable" telechargeable>
+          <template #icone><AppFichier :nom="d.nom_original" :type="d.type_mime" /></template>
+          <p v-if="d.description" class="line-clamp-2">{{ d.description }}</p>
+          <p>{{ [extension(d), formaterTaille(d.taille)].filter(Boolean).join(', ') }}</p>
+        </DoctorantDocumentCarte>
+      </div>
+    </section>
   </div>
 </template>

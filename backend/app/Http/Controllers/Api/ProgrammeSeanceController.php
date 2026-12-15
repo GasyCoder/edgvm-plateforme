@@ -24,14 +24,18 @@ class ProgrammeSeanceController extends Controller
     {
         $this->authorize('programme', $seance);
 
-        $programme = ProgrammeSeance::pour($seance, $request->user());
+        /* Un doctorant lit le programme complet, en PDF seulement : le même que celui joint à sa convocation */
+        $lecteur = $request->user()->estDoctorant();
+        abort_if($lecteur && $format !== 'pdf', 403);
+
+        $programme = $lecteur ? ProgrammeSeance::complet($seance) : ProgrammeSeance::pour($seance, $request->user());
         abort_if($programme->passages->isEmpty(), 404, 'Aucun passage au programme.');
 
         if ($format === 'xlsx') {
             return FichierExcel::envoyer($programme->excel(), $programme->nomFichier('xlsx'));
         }
 
-        return response($programme->pdf(), 200, [
+        return response($lecteur ? $programme->pdfEnMemoire() : $programme->pdf(), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$programme->nomFichier('pdf').'"',
             'Cache-Control' => 'private, no-store',

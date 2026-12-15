@@ -641,6 +641,25 @@ export interface DocumentEcole {
   ajoute_le: string | null
 }
 
+/** Menu « Documents » d'un doctorant : ce qui dépend de son niveau */
+export interface DocumentsNiveau {
+  niveau: string | null
+  liste: { titre: string, nombre: number, url: string } | null
+  programmes: Array<{
+    id: number
+    titre: string
+    type_libelle: string
+    date: string
+    passee: boolean
+    heure_debut: string
+    heure_fin: string
+    lieu: string | null
+    passages: number
+    mon_heure: string | null
+    url: string
+  }>
+}
+
 export type StatutDemande = 'en_attente' | 'prete' | 'delivree' | 'remise' | 'refusee' | 'annulee'
 
 /** Demande d'un document par un doctorant (PDF ou original papier avec cachet) */

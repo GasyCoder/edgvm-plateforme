@@ -36,7 +36,7 @@ const ECRANS: Record<Role, Record<string, string[]>> = {
     '/': ['/api/mon-espace'],
     '/seances': ['/api/seances?periode=a_venir'],
     '/actes': ['/api/actes?page=1', '/api/demandes-documents'],
-    '/documents': ['/api/documents-ecole'],
+    '/documents': ['/api/documents-ecole', '/api/documents-niveau'],
   },
 }
 

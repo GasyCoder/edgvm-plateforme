@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\DeuxFacteursController;
 use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DoctorantController;
 use App\Http\Controllers\Api\DocumentEcoleController;
+use App\Http\Controllers\Api\DocumentsNiveauController;
 use App\Http\Controllers\Api\DossierTheseController;
 use App\Http\Controllers\Api\EncadrementController;
 use App\Http\Controllers\Api\EquipeAccueilController;
@@ -206,6 +207,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/demandes-documents/{demande}/prete', [DemandeDocumentController::class, 'prete'])->name('demandes-documents.prete');
     Route::post('/demandes-documents/{demande}/remise', [DemandeDocumentController::class, 'remise'])->name('demandes-documents.remise');
     Route::post('/demandes-documents/{demande}/refuser', [DemandeDocumentController::class, 'refuser'])->name('demandes-documents.refuser');
+    Route::get('/documents-niveau', [DocumentsNiveauController::class, 'index'])->name('documents-niveau.index');
     Route::get('/documents-ecole', [DocumentEcoleController::class, 'index'])->name('documents-ecole.index');
     Route::post('/documents-ecole', [DocumentEcoleController::class, 'store'])->name('documents-ecole.store');
     Route::put('/documents-ecole/{document}', [DocumentEcoleController::class, 'update'])->name('documents-ecole.update');

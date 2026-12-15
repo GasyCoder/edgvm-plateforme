@@ -149,6 +149,24 @@ class Seance extends Model
     }
 
     /**
+     * Séances dont un doctorant peut ouvrir le programme complet : publiées, de l'année en cours, où il passe lui-même,
+     * ou séances de communication où passent des doctorants de son niveau. Jamais la sélection des candidats ni une
+     * soutenance où il ne passe pas.
+     *
+     * @param  Builder<Seance>  $query
+     */
+    public function scopeAuProgrammeDe(Builder $query, Doctorant $doctorant): void
+    {
+        $query->where('statut', StatutSeance::Publiee->value)
+            ->where('annee_universitaire_id', AnneeUniversitaire::courante()?->id)
+            ->where(fn (Builder $q) => $q
+                ->whereHas('passages', fn (Builder $p) => $p->where('doctorant_id', $doctorant->id))
+                ->orWhere(fn (Builder $communication) => $communication
+                    ->whereNotIn('type', [TypeSeance::PresentationProjet->value, TypeSeance::Soutenance->value])
+                    ->whereHas('passages.doctorant', fn (Builder $d) => $d->duNiveauDe($doctorant))));
+    }
+
+    /**
      * Séances à venir où placer un passage de la séance donnée : non annulées, et une soutenance seulement avec une soutenance.
      *
      * @param  Builder<Seance>  $query

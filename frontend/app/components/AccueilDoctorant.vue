@@ -74,7 +74,7 @@ const tuiles = computed<Tuile[]>(() => {
       cle: 'documents',
       titre: 'Documents',
       vers: '/documents',
-      resume: e.documents ? pluriel(e.documents, 'document') : 'Aucun document',
+      resume: e.documents ? pluriel(e.documents, 'document') : 'Programmes et liste',
       detail: 'Charte, fiches à télécharger',
     },
     {
