@@ -11,6 +11,7 @@ const ECRANS: Record<Role, Record<string, string[]>> = {
     '/candidats': ['/api/candidats?page=1', '/api/candidats/compteurs'],
     '/equipes': ['/api/equipes'],
     '/membres-equipe': ['/api/membres-equipe?page=1'],
+    '/encadrants': ['/api/encadrements'],
     '/seances': ['/api/seances?periode=a_venir'],
     '/messages': ['/api/diffusions?onglet=envoyes&page=1'],
     '/evaluations': ['/api/evaluations?onglet=a_notifier&page=1', '/api/evaluations/compte'],
@@ -48,7 +49,7 @@ const COMMUNES: Record<Role, string[]> = {
 
 /** Écrans préparés pendant que l'application est au repos : la liste et ses compteurs (un ou deux appels en tout) */
 const AU_REPOS: Record<Role, string[]> = {
-  super_admin: ['/', '/doctorants', '/candidats', '/equipes', '/membres-equipe', '/seances', '/messages', '/evaluations', '/paiements', '/actes', '/demandes', '/anomalies', '/utilisateurs', '/parametres'],
+  super_admin: ['/', '/doctorants', '/candidats', '/equipes', '/membres-equipe', '/encadrants', '/seances', '/messages', '/evaluations', '/paiements', '/actes', '/demandes', '/anomalies', '/utilisateurs', '/parametres'],
   membre_ead: ['/', '/doctorants', '/equipes', '/seances', '/actes', '/documents'],
   doctorant: ['/', '/mon-dossier', '/paiements', '/seances', '/actes', '/documents'],
 }

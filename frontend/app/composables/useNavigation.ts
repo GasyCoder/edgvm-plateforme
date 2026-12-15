@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, House, ClipboardCheck, Mail, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
+import { CalendarDays, CalendarRange, House, ClipboardCheck, Mail, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, UserRoundCheck, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { NomIcone } from '~/components/app/Icone.vue'
 import type { Role } from '~/types'
@@ -30,6 +30,7 @@ const LIENS: LienNavigation[] = [
   { libelle: 'Candidats', vers: '/candidats', icone: UserRoundPlus, roles: ['super_admin'], section: 'Gestion' },
   { libelle: "Équipes d'accueil", court: 'Équipes', vers: '/equipes', icone: Network, roles: ['super_admin', 'membre_ead'], section: 'Gestion' },
   { libelle: "Membres d'équipe", court: 'Membres', vers: '/membres-equipe', icone: Contact, roles: ['super_admin'], section: 'Gestion' },
+  { libelle: 'Directeurs de thèse', court: 'Directeurs', vers: '/encadrants', icone: UserRoundCheck, roles: ['super_admin'], section: 'Gestion' },
   { libelle: 'Séances', court: 'Séances', vers: '/seances', icone: Presentation, roles: ['super_admin', 'membre_ead'], section: 'Communication' },
   { libelle: 'E-mails et SMS', court: 'Messages', vers: '/messages', icone: Mail, roles: ['super_admin'], section: 'Communication' },
   { libelle: 'Évaluations', vers: '/evaluations', icone: ClipboardCheck, roles: ['super_admin'], section: 'Communication', badge: 'evaluations' },

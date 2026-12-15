@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DoctorantController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\DossierTheseController;
+use App\Http\Controllers\Api\EncadrementController;
 use App\Http\Controllers\Api\EquipeAccueilController;
 use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\FraisController;
@@ -150,6 +151,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/modeles-actes/disponibles', [ModeleActeController::class, 'disponibles'])->name('modeles-actes.disponibles');
     Route::post('/modeles-actes/apercu', [ModeleActeController::class, 'apercu'])->name('modeles-actes.apercu');
     Route::apiResource('modeles-actes', ModeleActeController::class)->parameters(['modeles-actes' => 'modele']);
+    Route::get('/encadrements', [EncadrementController::class, 'index'])->name('encadrements.index');
+    Route::put('/encadrements/reglages', [EncadrementController::class, 'reglages'])->name('encadrements.reglages');
     Route::get('/candidats', [CandidatController::class, 'index'])->name('candidats.index');
     Route::get('/candidats/compteurs', [CandidatController::class, 'compteurs'])->name('candidats.compteurs');
     Route::post('/candidats/admettre', [CandidatController::class, 'admettreLot'])->name('candidats.admettre-lot');
