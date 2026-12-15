@@ -37,6 +37,20 @@ class Disponibilites
     }
 
     /**
+     * Raison de refus si l'un de ces passages finit après minuit : une séance tient dans sa journée
+     * (sinon ses passages tombent sur les séances du lendemain).
+     *
+     * @param  iterable<Passage>  $passages
+     */
+    public static function debordement(iterable $passages): ?string
+    {
+        $dernier = collect($passages)->filter(fn (Passage $passage): bool => $passage->fin->toDateString() !== $passage->seance->date->toDateString())
+            ->sortByDesc('fin')->first();
+
+        return $dernier ? 'Le dernier passage finirait le '.$dernier->fin->format('d/m \à H:i').' : la séance doit finir le jour même.' : null;
+    }
+
+    /**
      * Ce qui empêche ce passage d'être à son heure : son doctorant ou l'un de ses intervenants est pris ailleurs.
      *
      * @return array<int, string>

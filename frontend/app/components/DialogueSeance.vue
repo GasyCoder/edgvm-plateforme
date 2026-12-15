@@ -53,6 +53,15 @@ const ajouter = (heure: string, minutes: number) => {
   return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 const debutCalcule = computed(() => precedente.value ? ajouter(precedente.value.heure_fin, Number(formulaire.ecart_suite) || 0) : null)
+/* Fin des passages si on les remet bout à bout avec l'écart saisi (séance existante) */
+const nombrePassages = computed(() => props.seance?.passages?.length ?? props.seance?.passages_count ?? 0)
+const finMinutes = computed(() => {
+  if (!nombrePassages.value || !formulaire.heure_debut || !formulaire.duree_passage) return null
+  const [h, m] = formulaire.heure_debut.split(':').map(Number)
+  return h! * 60 + m! + nombrePassages.value * Number(formulaire.duree_passage) + (nombrePassages.value - 1) * (Number(formulaire.pause) || 0)
+})
+const finLendemain = computed(() => finMinutes.value !== null && finMinutes.value > 24 * 60)
+const finPrevue = computed(() => finMinutes.value === null || finLendemain.value || !formulaire.pause ? null : ajouter('00:00', finMinutes.value))
 watch(debutCalcule, (heure) => { if (heure) formulaire.heure_debut = heure })
 watch([ouvert, () => formulaire.date], async ([estOuvert, date]) => {
   if (!estOuvert || !date) {
@@ -159,9 +168,11 @@ async function enregistrer() {
         <ChampFormulaire libelle="Dont questions et réponses (minutes)" pour="seance-questions" :erreur="erreurs.duree_questions" :aide="formulaire.duree_questions && formulaire.duree_questions < formulaire.duree_passage ? `Soit ${formulaire.duree_passage - formulaire.duree_questions} min de présentation, puis ${formulaire.duree_questions} min de questions.` : 'Facultatif, imprimé sur le programme.'">
           <Input id="seance-questions" v-model.number="formulaire.duree_questions" type="number" min="1" :max="formulaire.duree_passage - 1" />
         </ChampFormulaire>
-        <ChampFormulaire libelle="Pause entre deux passages (minutes)" pour="seance-pause" :erreur="erreurs.pause">
+        <ChampFormulaire libelle="Écart entre deux passages (minutes)" pour="seance-pause" :erreur="erreurs.pause" :aide="finPrevue ? `Ajouté après chaque passage : avec ${nombrePassages} passages, la séance finirait à ${finPrevue}.` : (finLendemain ? 'Ajouté après chaque passage.' : 'Ajouté après chaque passage, souvent 0.')">
           <Input id="seance-pause" v-model.number="formulaire.pause" type="number" min="0" max="120" />
         </ChampFormulaire>
+        <p class="text-xs text-slate-500 sm:col-span-2 sm:-mt-2">Pour un déjeuner ou une pause café, laissez cet écart petit et utilisez « Ajouter une pause » sur la page de la séance : une seule pause, à l'heure choisie.</p>
+        <p v-if="finLendemain" class="rounded-md bg-red-50 px-4 py-3 text-sm text-destructive sm:col-span-2">Les passages finiraient après minuit : réduisez l'écart entre deux passages.</p>
         <p v-if="formulaire.type === 'presentation_projet'" class="rounded-md bg-sun-50 px-4 py-3 text-sm text-sun-700 sm:col-span-2">
           Séance de sélection : les candidats présentent leur projet de thèse ; le jury décide admis, ajourné ou non admis. Les admis sont ensuite inscrits en D1. Un doctorant déjà inscrit peut aussi y présenter son avancement, en cas spécial.
         </p>

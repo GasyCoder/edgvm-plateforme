@@ -177,3 +177,24 @@ it('forbids anyone but the school from chaining sessions or adding a break', fun
     $this->actingAs($utilisateur)->getJson(route('seances.meme-jour', ['date' => '2027-01-20']))->assertForbidden();
     expect(horairesDuJour($matin))->toBe(['07:30', '07:40']);
 })->with(['membreEad', 'doctorant']);
+
+it('refuses a gap between passages that would push the session to the next day, and says how to add a lunch break', function (): void {
+    $seance = seanceDuJour('20:00', ['20:00', '20:10', '20:20', '20:30', '20:40']);
+
+    $this->actingAs($this->admin)->putJson(route('seances.update', $seance), corpsSeance($seance, ['pause' => 60]))
+        ->assertUnprocessable()
+        ->assertJsonPath('conflits.0', 'Avec 60 min d\'écart après chaque passage, le dernier finirait le 21/01 à 00:50 : la séance doit finir le jour même. Pour un déjeuner, gardez un petit écart et ajoutez une pause après un passage.');
+
+    expect(horairesDuJour($seance))->toBe(['20:00', '20:10', '20:20', '20:30', '20:40'])->and($seance->fresh()->pause)->toBe(0);
+});
+
+it('refuses a break that would push the last passage to the next day', function (): void {
+    $seance = seanceDuJour('22:00', ['22:00', '22:10', '22:20']);
+    $premier = $seance->passages()->reorder('debut')->first();
+
+    $this->actingAs($this->admin)->putJson(route('passages.pause', $premier), ['duree' => 120, 'libelle' => 'Déjeuner'])
+        ->assertUnprocessable()
+        ->assertJsonPath('conflits.0', 'Le dernier passage finirait le 21/01 à 00:30 : la séance doit finir le jour même.');
+
+    expect(horairesDuJour($seance))->toBe(['22:00', '22:10', '22:20']);
+});

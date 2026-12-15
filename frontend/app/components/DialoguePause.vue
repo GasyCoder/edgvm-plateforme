@@ -4,11 +4,14 @@ import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { PassageSeance, Seance } from '~/types'
 
 /**
  * Pause après un passage (« Pause café », « Déjeuner ») : les passages suivants se décalent, et les séances qui suivent
  * celle-ci aussi. Rien ne change si quelqu'un se retrouve pris ailleurs.
+ * Sans passage donné (bouton « Ajouter une pause »), on choisit l'heure : déjeuner d'une heure proposé vers midi.
  */
 const props = defineProps<{ seance: Seance, passage: PassageSeance | null }>()
 const ouvert = defineModel<boolean>('open', { default: false })
@@ -29,28 +32,42 @@ const minutes = (heure: string) => {
   return h! * 60 + m!
 }
 const heure = (total: number) => `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
-const passages = computed(() => props.seance.passages ?? [])
-const suivants = computed(() => props.passage ? passages.value.filter(p => minutes(p.heure_debut) >= minutes(props.passage!.heure_fin) && p.id !== props.passage!.id) : [])
+const passages = computed(() => [...(props.seance.passages ?? [])].sort((a, b) => minutes(a.heure_debut) - minutes(b.heure_debut)))
+/* Passages après lesquels on peut faire une pause : tous sauf le dernier */
+const possibles = computed(() => passages.value.slice(0, -1))
+const choisiId = ref<number | null>(null)
+const passage = computed(() => passages.value.find(p => p.id === choisiId.value) ?? null)
+const libre = computed(() => props.passage === null)
+const suivants = computed(() => passage.value ? passages.value.filter(p => minutes(p.heure_debut) >= minutes(passage.value!.heure_fin) && p.id !== passage.value!.id) : [])
 const suivant = computed(() => suivants.value[0] ?? null)
 /* Pause déjà là après ce passage, en plus de l'écart habituel */
-const actuelle = computed(() => props.passage && suivant.value ? Math.max(0, minutes(suivant.value.heure_debut) - minutes(props.passage.heure_fin) - props.seance.pause) : 0)
+const actuelle = computed(() => passage.value && suivant.value ? Math.max(0, minutes(suivant.value.heure_debut) - minutes(passage.value.heure_fin) - props.seance.pause) : 0)
 const decalage = computed(() => (Number(duree.value) || 0) - actuelle.value)
 
-watch(ouvert, (estOuvert) => {
-  if (!estOuvert || !props.passage) return
-  duree.value = actuelle.value || 30
-  nom.value = props.seance.pauses?.[props.passage.heure_fin] ?? ''
+/* Vers midi : le passage qui finit le plus près de 12:00 */
+const versMidi = () => possibles.value.reduce<PassageSeance | null>((meilleur, p) => !meilleur || Math.abs(minutes(p.heure_fin) - 720) < Math.abs(minutes(meilleur.heure_fin) - 720) ? p : meilleur, null)
+
+function preparer() {
   conflits.value = []
   erreur.value = ''
+  if (!passage.value) return
+  duree.value = actuelle.value || (libre.value ? 60 : 30)
+  nom.value = props.seance.pauses?.[passage.value.heure_fin] ?? (libre.value && !actuelle.value ? 'Déjeuner' : '')
+}
+
+watch(ouvert, (estOuvert) => {
+  if (!estOuvert) return
+  choisiId.value = props.passage?.id ?? versMidi()?.id ?? null
+  preparer()
 })
 
 async function enregistrer(valeur: number) {
-  if (!props.passage) return
+  if (!passage.value) return
   envoi.value = true
   conflits.value = []
   erreur.value = ''
   try {
-    const reponse = await api<{ data: Seance, message: string }>(`/api/passages/${props.passage.id}/pause`, { method: 'PUT', body: { duree: valeur, libelle: nom.value || null } })
+    const reponse = await api<{ data: Seance, message: string }>(`/api/passages/${passage.value.id}/pause`, { method: 'PUT', body: { duree: valeur, libelle: nom.value || null } })
     toast.success(reponse.message)
     ouvert.value = false
     emit('enregistre', reponse.data)
@@ -71,10 +88,22 @@ async function enregistrer(valeur: number) {
     <DialogContent class="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
         <DialogTitle>{{ actuelle ? 'Modifier la pause' : 'Ajouter une pause' }}</DialogTitle>
-        <DialogDescription v-if="passage">Après le passage de {{ passage.doctorant.nom_complet }}, qui finit à {{ passage.heure_fin }}. Tout ce qui suit se décale.</DialogDescription>
+        <DialogDescription v-if="passage && !libre">Après le passage de {{ passage.doctorant.nom_complet }}, qui finit à {{ passage.heure_fin }}. Tout ce qui suit se décale.</DialogDescription>
+        <DialogDescription v-else>Une seule pause, à l'heure choisie (déjeuner, pause café). Tout ce qui suit se décale.</DialogDescription>
       </DialogHeader>
 
       <div class="grid gap-4">
+        <div v-if="libre" class="grid gap-2">
+          <Label for="pause-apres" class="text-sm font-semibold text-slate-800">Après le passage de</Label>
+          <Select :model-value="choisiId === null ? undefined : String(choisiId)" @update:model-value="v => { choisiId = v ? Number(v) : null; preparer() }">
+            <SelectTrigger id="pause-apres" class="w-full min-w-0 [&>span]:truncate"><SelectValue placeholder="Choisir un passage" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem v-for="p in possibles" :key="p.id" :value="String(p.id)">{{ p.heure_debut }} à {{ p.heure_fin }} : {{ p.doctorant.nom_complet }}</SelectItem>
+            </SelectContent>
+          </Select>
+          <p v-if="!possibles.length" class="text-sm text-slate-500">Il faut au moins deux passages pour placer une pause entre eux.</p>
+        </div>
+
         <fieldset class="grid gap-2">
           <legend class="mb-1 text-sm font-semibold text-slate-800">Durée</legend>
           <div class="flex flex-wrap gap-1.5">
@@ -134,7 +163,7 @@ async function enregistrer(valeur: number) {
         <span v-else />
         <div class="flex flex-col-reverse gap-2 sm:flex-row">
           <Button variant="outline" @click="ouvert = false">Annuler</Button>
-          <Button :disabled="envoi || !duree" @click="enregistrer(Number(duree))"><Loader2 v-if="envoi" class="animate-spin" /><Coffee v-else /> {{ actuelle ? 'Enregistrer' : 'Ajouter la pause' }}</Button>
+          <Button :disabled="envoi || !duree || !passage" @click="enregistrer(Number(duree))"><Loader2 v-if="envoi" class="animate-spin" /><Coffee v-else /> {{ actuelle ? 'Enregistrer' : 'Ajouter la pause' }}</Button>
         </div>
       </DialogFooter>
     </DialogContent>

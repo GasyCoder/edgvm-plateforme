@@ -89,9 +89,13 @@ class EnchainerSeances
      */
     public function verifier(): void
     {
-        $conflits = Passage::query()->with(['doctorant', 'intervenants'])->whereKey(array_unique($this->deplaces))->get()
-            ->flatMap(fn (Passage $passage): array => Disponibilites::conflits($passage))->unique()->values()->all();
+        $passages = Passage::query()->with(['doctorant', 'intervenants', 'seance'])->whereKey(array_unique($this->deplaces))->get();
+        $conflits = $passages->flatMap(fn (Passage $passage): array => Disponibilites::conflits($passage))->unique()->values()->all();
         $this->deplaces = [];
+
+        if ($debordement = Disponibilites::debordement($passages)) {
+            array_unshift($conflits, $debordement);
+        }
 
         if ($conflits !== []) {
             throw new RuntimeException(json_encode($conflits, JSON_UNESCAPED_UNICODE));

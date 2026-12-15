@@ -728,6 +728,12 @@ class SeanceController extends Controller
             $prochain = $fin->addMinutes($seance->pause);
         }
 
+        if (isset($fin) && $fin->toDateString() !== $seance->date->toDateString()) {
+            array_unshift($conflits, ($seance->pause > 0 ? "Avec {$seance->pause} min d'écart après chaque passage, le dernier" : 'Le dernier passage')
+                .' finirait le '.$fin->format('d/m \à H:i').' : la séance doit finir le jour même.'
+                .($seance->pause > 0 ? ' Pour un déjeuner, gardez un petit écart et ajoutez une pause après un passage.' : ''));
+        }
+
         if ($conflits !== []) {
             throw new RuntimeException(json_encode(array_values(array_unique($conflits)), JSON_UNESCAPED_UNICODE));
         }

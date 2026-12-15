@@ -96,7 +96,7 @@ function pauseAvant(index: number) {
 const nombreColonnes = computed(() => 3 + (gerer.value ? 2 : 0) + colonnes.value.length + (seance.value?.fiches_evaluation ? 1 : 0))
 const dialoguePause = ref(false)
 const passagePause = ref<PassageSeance | null>(null)
-function ouvrirPause(passage: PassageSeance) {
+function ouvrirPause(passage: PassageSeance | null) {
   passagePause.value = passage
   dialoguePause.value = true
 }
@@ -352,6 +352,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           </DropdownMenu>
           <template v-if="gerer">
             <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer candidats ou doctorants' : 'Programmer des doctorants' }}</Button>
+            <Button variant="outline" class="bg-white" :disabled="passages.length < 2 || occupe" @click="ouvrirPause(null)"><Coffee /> Ajouter une pause</Button>
             <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length" @click="ouvrirAvis()"><FileText /> Avis de soutenance</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">

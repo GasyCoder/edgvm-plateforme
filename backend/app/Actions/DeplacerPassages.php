@@ -200,7 +200,8 @@ class DeplacerPassages
      */
     private function verifier(array $changes): void
     {
-        $this->refuser(array_merge(...array_map(fn (Passage $passage): array => $this->conflits($passage->load('intervenants')), $changes)));
+        $debordement = Disponibilites::debordement(array_map(fn (Passage $passage): Passage => $passage->load('seance'), $changes));
+        $this->refuser([...($debordement ? [$debordement] : []), ...array_merge(...array_map(fn (Passage $passage): array => $this->conflits($passage->load('intervenants')), $changes))]);
     }
 
     private function estEvalue(Passage $passage): bool
