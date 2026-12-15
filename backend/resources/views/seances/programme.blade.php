@@ -24,6 +24,7 @@
     .intitule .cote img { width: 1.9cm; height: 1.9cm; }
     h1 { text-align: center; font-size: 13pt; margin: 0; line-height: 1.15; }
     .titre { text-align: center; font-size: 12pt; font-weight: bold; margin: 0 0 2pt; line-height: 1.2; }
+    .niveau { text-align: center; font-size: 10.5pt; font-weight: bold; margin: 0 0 2pt; }
     .avis { text-align: center; font-size: 9pt; font-weight: bold; color: #a33a00; margin: 0 0 2pt; }
     .avis.annulee { color: #b3261e; }
     .infos { width: 100%; margin: 3pt 0 5pt; }
@@ -92,6 +93,7 @@
         <td>
             <h1>{{ $personnel ? 'PROGRAMME INDIVIDUEL' : 'PROGRAMME' }}</h1>
             <p class="titre">{{ $titre }}</p>
+            @if ($niveau)<p class="niveau">{{ $niveau }}</p>@endif
             @if ($mention)<p class="avis{{ $seance->statut === \App\Enums\StatutSeance::Annulee ? ' annulee' : '' }}">{{ $mention }}</p>@endif
             @if ($extrait)<p class="avis">{{ $extrait }}</p>@endif
         </td>

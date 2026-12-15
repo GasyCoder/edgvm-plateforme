@@ -544,3 +544,17 @@ it('always lists the moderators in their column, on every line, even when they a
     expect($html)->toContain('<th class="comite">Modération</th>')->not->toContain('class="commun"')
         ->and(substr_count($html, '>Pr RAKOTO Jean</div>'))->toBe(2);
 });
+
+it('names the level under the title when every student of the programme is at the same level', function (): void {
+    programmer($this->seance, 'Rabe', '08:00', '08:30');
+    programmer($this->seance, 'Soa', '08:30', '09:00');
+
+    expect(ProgrammeSeance::complet($this->seance->fresh())->html())->toContain('Doctorants en deuxième année (D2)');
+    $excel = $this->actingAs($this->admin)->get(route('seances.programme', [$this->seance, 'xlsx']))->assertOk();
+    expect(feuilleExcel($excel->streamedContent()))->toContain('Doctorants en deuxième année (D2)');
+
+    $autre = programmer($this->seance, 'Vola', '09:00', '09:30');
+    $autre->doctorant->inscriptions()->first()->update(['niveau' => NiveauDoctorat::D1]);
+
+    expect(ProgrammeSeance::complet($this->seance->fresh())->html())->not->toContain('Doctorants en');
+});

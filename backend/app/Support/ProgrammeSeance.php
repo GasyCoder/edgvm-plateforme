@@ -235,6 +235,7 @@ class ProgrammeSeance
             'seance' => $this->seance,
             'titre' => $this->seance->titre,
             'mention' => $this->mention(),
+            'niveau' => $this->niveauCommun(),
             'extrait' => $this->extrait,
             'personnel' => $this->personnel !== null,
             'informations' => $this->informations(),
@@ -321,6 +322,27 @@ class ProgrammeSeance
     }
 
     /**
+     * « Doctorants en première année (D1) » quand tous les doctorants imprimés ont le même niveau, sinon rien
+     * (candidats et soutenances n'ont pas de niveau à annoncer).
+     */
+    private function niveauCommun(): ?string
+    {
+        if ($this->seance->pourCandidats() || $this->seance->estSoutenance()) {
+            return null;
+        }
+
+        $niveaux = $this->lignes()->reject(fn (array $ligne): bool => $ligne['pause'])->pluck('niveau')->unique();
+
+        return $niveaux->count() === 1 ? match ($niveaux->first()) {
+            'D1' => 'Doctorants en première année (D1)',
+            'D2' => 'Doctorants en deuxième année (D2)',
+            'D3' => 'Doctorants en troisième année (D3)',
+            'Dérogation' => 'Doctorants en dérogation',
+            default => null,
+        } : null;
+    }
+
+    /**
      * Écrit le classeur dans un fichier temporaire et renvoie son chemin.
      */
     public function excel(): string
@@ -334,6 +356,7 @@ class ProgrammeSeance
             ['style' => 'institution', 'texte' => ReglagesApplication::texte('ecole.nom')],
             ['style' => 'grand', 'texte' => 'PROGRAMME'],
             ['style' => 'institution', 'texte' => $this->seance->titre],
+            ...array_map(fn (string $niveau): array => ['style' => 'institution', 'texte' => $niveau], array_filter([$this->niveauCommun()])),
         ];
         foreach (array_filter([$this->mention(), $this->extrait]) as $avis) {
             $titres[] = ['style' => 'avis', 'texte' => $avis];
