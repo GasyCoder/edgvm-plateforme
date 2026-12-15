@@ -49,7 +49,7 @@ class ConvocationIntervenant extends Notification implements ShouldQueue
 
     public function titre(): string
     {
-        return 'Convocation : '.$this->seance->type->libelle();
+        return $this->seance->type->libelleEnvoi().' : '.$this->seance->type->libelle();
     }
 
     public function message(): string

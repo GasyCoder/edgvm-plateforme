@@ -15,6 +15,7 @@ use Illuminate\Support\HtmlString;
 
 /**
  * Au doctorant : son passage à une séance (date, heure, lieu, modérateurs et jury), avec deux PDF :
+ * convocation pour une présentation de projet ou une soutenance, programme détaillé pour une séance de communication ;
  * son programme personnel (son seul passage) et le programme complet de la séance.
  */
 class ConvocationPassage extends NotificationPlateforme
@@ -42,13 +43,18 @@ class ConvocationPassage extends NotificationPlateforme
     {
         $passage = $this->passage;
 
+        if (! $passage->seance->type->convoque()) {
+            return 'Programme : votre passage le '.$passage->debut->format('d/m/Y').' à '.$passage->debut->format('H:i')
+                .($passage->seance->lieu ? ', '.$passage->seance->lieu : '').' ('.mb_strtolower($passage->seance->type->libelle()).'). Détails dans votre e-mail.';
+        }
+
         return 'Convocation le '.$passage->debut->format('d/m/Y').' à '.$passage->debut->format('H:i')
             .($passage->seance->lieu ? ', '.$passage->seance->lieu : '').' ('.mb_strtolower($passage->seance->type->libelle()).'). Détails dans votre e-mail.';
     }
 
     protected function titre(): string
     {
-        return 'Convocation : '.$this->passage->seance->type->libelle();
+        return $this->passage->seance->type->libelleEnvoi().' : '.$this->passage->seance->type->libelle();
     }
 
     protected function message(): string
@@ -69,6 +75,14 @@ class ConvocationPassage extends NotificationPlateforme
 
     protected function introductionCourriel(): HtmlString
     {
+        if (! $this->passage->seance->type->convoque()) {
+            return TableauCourriel::phrase('Voici le programme détaillé de la séance :seance. Votre passage : :date à :heure, pour présenter vos travaux.', [
+                'seance' => $this->passage->seance->intitule(),
+                'date' => GabaritActe::dateLongue($this->passage->debut),
+                'heure' => $this->passage->debut->format('H:i'),
+            ]);
+        }
+
         $objet = match (true) {
             $this->passage->seance->estSoutenance() => 'pour soutenir votre thèse',
             $this->passage->estCandidature() => 'pour présenter votre projet de thèse',

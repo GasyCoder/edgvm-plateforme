@@ -10,7 +10,7 @@ use App\Models\Reglage;
 final class Sms
 {
     public const AUTOMATIQUES = [
-        'convocation' => ['libelle' => 'Convocation à une séance', 'aide' => 'Au doctorant ou au candidat : date, heure et lieu de son passage.'],
+        'convocation' => ['libelle' => 'Convocation ou programme d\'une séance', 'aide' => 'Au doctorant ou au candidat : date, heure et lieu de son passage.'],
         'rappel_paiement' => ['libelle' => 'Rappel de paiement', 'aide' => 'Au doctorant en retard, au plus une fois par semaine. Sans montant.'],
         'document_pret' => ['libelle' => 'Document prêt', 'aide' => 'Au doctorant qui a demandé un document : délivré, ou à retirer à la scolarité.'],
     ];

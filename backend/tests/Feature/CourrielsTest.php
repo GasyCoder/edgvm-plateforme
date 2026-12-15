@@ -87,11 +87,36 @@ it('gives every detail of the passage in a convocation', function (): void {
     $courriel = (new ConvocationPassage($passage->fresh()))->toMail($this->doctorant->user);
     $texte = versionTexte($courriel);
 
-    expect($courriel->subject)->toBe('Convocation : Séminaire doctoral, 16 décembre 2026 à 07:00, EDGVM')
+    expect($courriel->subject)->toBe('Programme détaillé : Séminaire doctoral, 16 décembre 2026 à 07:00, EDGVM')
         ->and($texte)->toContain('Date : Mercredi 16 décembre 2026')->toContain('Horaire : 07:00 à 07:30 (30 minutes)')->toContain('Lieu : Salle Kakal')
         ->toContain('Sujet présenté : PLANTES DU BOENY')->toContain('Jury : Pr ZAFY Hery')->toContain('Matricule : '.$this->doctorant->matricule)
         ->toContain('empêchement');
 });
+
+it('sends the detailed programme of a communication session, and keeps the word convocation for a candidate or a defence', function (TypeSeance $type, string $titre, bool $convocation): void {
+    $passage = passageLe($this->doctorant, $type)->fresh();
+    $notification = new ConvocationPassage($passage);
+    $courriel = $notification->toMail($this->doctorant->user);
+    $texte = versionTexte($courriel);
+    $membre = MembreEquipe::factory()->create();
+    $passage->intervenants()->attach($membre, ['role' => RoleIntervenant::pour($type)[0]->value]);
+    $intervenant = (new ConvocationIntervenant($passage->seance, $membre, collect([$passage->fresh()])))->toMail(new AnonymousNotifiable);
+
+    expect($courriel->subject)->toStartWith($titre.', 16 décembre 2026 à 07:00')
+        ->and($notification->toArray($this->doctorant->user)['titre'])->toBe($titre)
+        ->and($intervenant->subject)->toStartWith($titre.', ')
+        ->and(str_contains($texte, 'convoqué'))->toBe($convocation)
+        ->and(str_starts_with((string) $notification->toSms($this->doctorant->user), 'Convocation'))->toBe($convocation)
+        ->and($texte)->toContain('07:00')->toContain('Salle Kakal')->toContain('empêchement');
+    if (! $convocation) {
+        expect($texte)->toContain('Voici le programme détaillé de la séance')->toContain('Votre passage : 16 décembre 2026 à 07:00');
+    }
+})->with([
+    'état d\'avancement' => [TypeSeance::EtatAvancement, "Programme détaillé : État d'avancement", false],
+    'séminaire' => [TypeSeance::Seminaire, 'Programme détaillé : Séminaire doctoral', false],
+    'présentation de projet' => [TypeSeance::PresentationProjet, 'Convocation : Présentation de projet de thèse', true],
+    'soutenance' => [TypeSeance::Soutenance, 'Convocation : Soutenance de thèse', true],
+]);
 
 it('speaks of the thesis project to a candidate, and says candidate to the jury', function (): void {
     $this->doctorant->update(['statut' => StatutDoctorant::Candidat]);
