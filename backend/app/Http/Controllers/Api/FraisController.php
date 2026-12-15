@@ -17,6 +17,7 @@ use App\Models\Doctorant;
 use App\Models\FraisDoctorant;
 use App\Models\Paiement;
 use App\Models\TypeFrais;
+use App\Support\CompteVersement;
 use App\Support\SituationFinanciere;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -55,6 +56,7 @@ class FraisController extends Controller
             'paiements' => PaiementResource::collection($paiements),
             'declarations' => DeclarationVersementResource::collection($declarations),
             'tarifs' => $this->tarifs($doctorant, $admin),
+            'compte_versement' => CompteVersement::donnees(),
         ]]);
     }
 

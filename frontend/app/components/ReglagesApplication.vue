@@ -25,6 +25,9 @@ interface Reglages {
   ecole_contact_telephone: string
   ecole_adresse: string
   ecole_site: string
+  paiement_banque: string
+  paiement_titulaire: string
+  paiement_compte: string
   ministere_localisation: string
   ministere_domaine: string
   ministere_mention: string
@@ -45,6 +48,7 @@ const { application, charger } = useApplication()
 const formulaire = reactive<Omit<Reglages, 'logos'>>({
   app_nom: '', app_sous_titre: '', ecole_nom: '', ecole_universite: '', ecole_ministere: '', ecole_arrete: '', ecole_description: '',
   ecole_contact_email: '', ecole_contact_telephone: '', ecole_adresse: '', ecole_site: '',
+  paiement_banque: '', paiement_titulaire: '', paiement_compte: '',
   ministere_localisation: '', ministere_domaine: '', ministere_mention: '', ministere_type_formation: '',
   maintenance_message: '', signataire_nom: '', signataire_grade: '', signataire_titre: '', indexation: false, maintenance_active: false, theme: 'clair', couleur: 'vert',
 })
@@ -201,6 +205,25 @@ const enTete = 'border-b border-gray-200 px-5 py-4'
           <p class="rounded-md bg-gray-50 px-4 py-3 text-sm text-slate-600 sm:col-span-2">
             Sur la carte : <span class="font-semibold text-slate-800">Le Directeur, {{ [formulaire.signataire_grade, formulaire.signataire_nom].filter(Boolean).join(' ') }}</span>
           </p>
+        </div>
+      </section>
+
+      <!-- Compte pour les versements -->
+      <section :class="section" aria-labelledby="titre-compte">
+        <div :class="enTete">
+          <h2 id="titre-compte" class="font-bold text-slate-700">Compte pour les versements</h2>
+          <p class="text-sm text-slate-400">Montré aux doctorants dans « Mes paiements ». Sans numéro, rien ne s'affiche.</p>
+        </div>
+        <div class="grid gap-4 p-5">
+          <ChampFormulaire libelle="Banque et agence" pour="paiement-banque" :erreur="erreurs.paiement_banque">
+            <Input id="paiement-banque" v-model="formulaire.paiement_banque" maxlength="120" />
+          </ChampFormulaire>
+          <ChampFormulaire libelle="Titulaire du compte" pour="paiement-titulaire" :erreur="erreurs.paiement_titulaire">
+            <Input id="paiement-titulaire" v-model="formulaire.paiement_titulaire" maxlength="190" />
+          </ChampFormulaire>
+          <ChampFormulaire libelle="Numéro de compte" pour="paiement-compte" :erreur="erreurs.paiement_compte" aide="23 chiffres, clé comprise, comme sur le chèque. La clé est vérifiée à l'enregistrement.">
+            <Input id="paiement-compte" v-model="formulaire.paiement_compte" inputmode="numeric" autocomplete="off" maxlength="40" class="tabular-nums" />
+          </ChampFormulaire>
         </div>
       </section>
 

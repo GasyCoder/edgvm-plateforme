@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\AncienneAdresse;
 use App\Models\Reglage;
+use App\Support\CompteVersement;
+use App\Support\JournalSecurite;
 use App\Support\ReglagesActes;
 use App\Support\ReglagesApplication;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -54,6 +57,13 @@ class ReglagesApplicationController extends Controller
             'ecole_contact_telephone' => ['nullable', 'string', 'max:40'],
             'ecole_adresse' => ['nullable', 'string', 'max:190'],
             'ecole_site' => ['nullable', 'url:http,https', 'max:190'],
+            'paiement_banque' => ['nullable', 'required_with:paiement_compte', 'string', 'max:120'],
+            'paiement_titulaire' => ['nullable', 'required_with:paiement_compte', 'string', 'max:190'],
+            'paiement_compte' => ['nullable', 'string', 'max:40', function (string $champ, mixed $valeur, Closure $echec): void {
+                if (! CompteVersement::valide((string) $valeur)) {
+                    $echec('Numéro de compte incorrect : 23 chiffres attendus, clé comprise. Vérifiez chaque chiffre.');
+                }
+            }],
             'ministere_localisation' => ['nullable', 'string', 'max:120'],
             'ministere_domaine' => ['nullable', 'string', 'max:255'],
             'ministere_mention' => ['nullable', 'string', 'max:190'],
@@ -70,6 +80,7 @@ class ReglagesApplicationController extends Controller
             ...collect(self::LOGOS)->keys()->mapWithKeys(fn (string $champ) => ['retirer_'.$champ => ['boolean']])->all(),
         ], [
             '*.required' => 'Ce champ est obligatoire.',
+            '*.required_with' => 'À remplir avec le numéro de compte.',
             'maintenance_message.required_if_accepted' => 'Indiquez le message affiché pendant la maintenance.',
             '*.mimes' => 'Image PNG, JPG ou WebP attendue.',
             '*.max' => 'Trop long.',
@@ -79,11 +90,16 @@ class ReglagesApplicationController extends Controller
             'logo_universite.max' => "L'image ne doit pas dépasser 2 Mo.",
         ]);
 
+        $ancienCompte = CompteVersement::donnees();
         foreach (array_keys(ReglagesApplication::TEXTES) as $cle) {
             $champ = str_replace('.', '_', $cle);
             if ($request->has($champ)) {
                 Reglage::definir($cle, $request->filled($champ) ? trim((string) $request->input($champ)) : null);
             }
+        }
+
+        if ($ancienCompte !== CompteVersement::donnees()) {
+            JournalSecurite::noter('compte_versement_modifie', ['fin' => substr(CompteVersement::donnees()['numero'] ?? '', -6)]);
         }
 
         foreach (array_keys(ReglagesApplication::DIRECTEUR) as $cle) {

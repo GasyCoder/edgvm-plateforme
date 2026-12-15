@@ -522,7 +522,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                     <li
                       v-for="(intervenant, rangPastille) in parRoles(passage, colonne.roles)"
                       :key="intervenant.id"
-                      class="inline-flex max-w-[19rem] items-center gap-1 rounded-full border bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600 transition-colors"
+                      class="inline-flex max-w-[14rem] items-center gap-1 rounded-full min-[1500px]:max-w-[19rem] border bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600 transition-colors"
                       :class="[
                         survol?.passage === passage.id && survol.index === rangPastille && glisse?.index !== rangPastille ? 'border-brand-600 bg-brand-50' : 'border-gray-200',
                         glisse?.passage === passage.id && glisse.index === rangPastille ? 'opacity-50' : '',
@@ -536,8 +536,8 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                       @dragend="glisse = null; survol = null"
                     >
                       <span class="flex size-5 flex-none items-center justify-center rounded-full text-[9px] font-semibold text-white" :class="couleurAvatar(intervenant.nom_avec_titre)" aria-hidden="true">{{ initiales(intervenant.nom_avec_titre) }}</span>
-                      <button v-if="gerer" type="button" class="truncate text-start hover:text-brand-700 hover:underline" :title="`Remplacer ${intervenant.nom_avec_titre} par une autre personne`" @click="remplacerIntervenant(passage, intervenant)"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</button>
-                      <span v-else class="truncate" :title="intervenant.nom_avec_titre"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</span>
+                      <button v-if="gerer" type="button" class="truncate text-start hover:text-brand-700 hover:underline" :title="`Remplacer ${intervenant.nom_avec_titre} par une autre personne`" @click="remplacerIntervenant(passage, intervenant)"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ abregerGrade(intervenant.nom_avec_titre) }}</button>
+                      <span v-else class="truncate" :title="intervenant.nom_avec_titre"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ abregerGrade(intervenant.nom_avec_titre) }}</span>
                       <button v-if="gerer" type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-brand-50 hover:text-brand-700" :aria-label="`Remplacer ${intervenant.nom_avec_titre}`" title="Remplacer par une autre personne" @click="remplacerIntervenant(passage, intervenant)"><Repeat class="size-3" /></button>
                       <button v-if="gerer" type="button" class="rounded-full p-0.5 text-slate-400 hover:bg-red-50 hover:text-destructive" :aria-label="`Retirer ${intervenant.nom_avec_titre}`" title="Retirer de ce passage" @click="retirerIntervenant(passage, intervenant)"><X class="size-3" /></button>
                     </li>
@@ -558,7 +558,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                     <ClipboardCheck v-if="passage.proces_verbal?.a_fiche_signee" class="size-3.5" aria-label="Fiche signée jointe" />
                   </button>
                   <span v-else-if="passage.proces_verbal" class="inline-block rounded px-2 py-0.5 text-xs font-semibold" :class="classeAvis(passage.proces_verbal.avis_comite)">{{ passage.proces_verbal.avis_comite_libelle }}</span>
-                  <span v-else-if="gerer" class="inline-block rounded bg-gray-100 px-2 py-0.5 text-xs text-slate-500" :title="`La saisie du PV s'ouvre le jour de la séance`">Saisie dès le {{ formaterDate(seance.date) }}</span>
+                  <span v-else-if="gerer" class="inline-block whitespace-nowrap rounded bg-gray-100 px-2 py-0.5 text-xs text-slate-500" :title="`La saisie du PV s'ouvre le jour de la séance, le ${formaterDate(seance.date)}`">Dès le {{ new Date(`${seance.date}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) }}</span>
                   <span v-else class="inline-block rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-slate-500">À venir</span>
                 </td>
                 <td v-if="gerer" :class="td" class="text-end">

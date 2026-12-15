@@ -399,6 +399,8 @@ export interface Finances {
   declarations: DeclarationVersement[]
   /** Tarifs que l'École montre aux doctorants ; tous les tarifs actifs pour l'administration */
   tarifs: TarifFrais[]
+  /** Compte bancaire de l'École où verser les frais, s'il est renseigné dans les Paramètres */
+  compte_versement: { banque: string, titulaire: string, numero: string } | null
 }
 
 export interface NotificationPlateforme {

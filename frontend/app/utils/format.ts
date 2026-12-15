@@ -18,6 +18,14 @@ export function formaterDateHeure(valeur: string | null | undefined): string {
 
 const TITRES = ['pr', 'dr', 'm.', 'mme', 'mlle']
 
+/** « Professeur Titulaire RAKOTO Jean » devient « Pr Tit. RAKOTO Jean », comme sur le programme imprimé (`ProgrammeSeance::abregerGrades`). */
+export function abregerGrade(nom: string): string {
+  return nom
+    .replace(/^(Professeure?|Pr)\s+Tit(ulaire|\.)?(?=\s)\s*/i, 'Pr Tit. ')
+    .replace(/^Professeure?\s+/i, 'Pr ')
+    .replace(/^Docteure?\s+/i, 'Dr ')
+}
+
 /** Initiales pour les avatars : « RABE Fanja » donne « RF », « Pr RAKOTO Jean » donne « RJ ». */
 export function initiales(nom: string): string {
   return nom.split(/\s+/).filter(partie => partie && !TITRES.includes(partie.toLowerCase())).slice(0, 2).map(partie => partie[0]?.toUpperCase()).join('')

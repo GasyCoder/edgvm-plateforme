@@ -24,6 +24,10 @@ class ReglagesApplication
         'ecole.contact_telephone' => '+261 32 42 887 65',
         'ecole.adresse' => "Campus d'Ambondrona, Mahajanga, Madagascar",
         'ecole.site' => 'https://edgvm.mahajanga-univ.mg',
+        /* Compte où verser les frais, montré dans « Mes paiements » (`CompteVersement`) : le dépôt est public, aucun numéro ici */
+        'paiement.banque' => '',
+        'paiement.titulaire' => '',
+        'paiement.compte' => '',
         /* En-tête de la liste du Ministère (canevas annuel) */
         'ministere.localisation' => 'Mahajanga',
         'ministere.domaine' => "(STECH) Science et Technologie, Sciences Sociales et Sciences de l'Homme",

@@ -33,11 +33,11 @@ const onglets = computed(() => [
   ...(situation.value?.du ? [{ valeur: 'suivi' as const, libelle: 'Graphiques', icone: ChartPie }] : []),
 ])
 
-const ETAPES = [
-  ['Payez', 'À la banque, par Mobile Money ou par chèque. Gardez le reçu.'],
+const ETAPES = computed(() => [
+  ['Payez', finances.value?.compte_versement ? 'À la banque, sur le compte de l\'École écrit plus haut. Gardez le reçu.' : 'À la banque, par Mobile Money ou par chèque. Gardez le reçu.'],
   ['Envoyez le reçu', 'En photo ou en PDF, avec le bouton «\u00A0Envoyer un reçu\u00A0».'],
   ['La scolarité vérifie', 'Puis le paiement s\'ajoute à votre dossier.'],
-] as const
+] as const)
 
 /* Reçu de banque envoyé à la scolarité */
 const formulaire = ref<{ ouvrir: (declaration?: DeclarationVersement) => void } | null>(null)
@@ -90,6 +90,8 @@ async function envoye() {
           <p class="mt-1 text-[0.8rem] leading-snug text-slate-600">Compté après la réponse de la scolarité</p>
         </div>
       </section>
+
+      <DoctorantCompteVersement v-if="finances.compte_versement" :compte="finances.compte_versement" class="mb-6" />
 
       <div class="grid gap-8 @5xl/page:grid-cols-[minmax(0,1fr)_21rem] @5xl/page:gap-0">
         <div class="grid min-w-0 content-start gap-6 @5xl/page:pe-7">
