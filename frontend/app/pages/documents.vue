@@ -28,11 +28,8 @@ function format(d: DocumentEcole): string {
 <template>
   <div v-if="estDoctorant">
     <AppTitre icone="documents" titre="Documents" texte="Les programmes et la liste de votre niveau, et les documents de l'École." />
-    <div v-if="enChargement" class="grid gap-8" aria-busy="true">
-      <div v-for="n in 2" :key="n">
-        <Skeleton class="mb-2.5 h-6 w-52 rounded-md" />
-        <div class="grid gap-3.5 @3xl/page:grid-cols-2 @4xl/page:gap-5"><Skeleton v-for="c in 2" :key="c" class="h-28 rounded-xl" /></div>
-      </div>
+    <div v-if="enChargement" class="carte-app divide-y divide-gray-200 overflow-hidden" aria-busy="true">
+      <div v-for="n in 5" :key="n" class="flex items-center gap-4 px-4 py-3.5"><Skeleton class="size-11 flex-none rounded-lg" /><div class="grid flex-1 gap-2"><Skeleton class="h-4 w-3/5" /><Skeleton class="h-3.5 w-2/5" /></div></div>
     </div>
     <template v-else>
       <p v-if="error || erreurNiveau" class="mb-5 px-1 text-sm text-destructive">{{ messageErreur(error || erreurNiveau) }}</p>
