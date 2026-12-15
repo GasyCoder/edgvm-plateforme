@@ -88,9 +88,10 @@ class Passage extends Model
     public function intervenants(): BelongsToMany
     {
         return $this->belongsToMany(MembreEquipe::class, 'intervenants_passage')
-            ->withPivot('role')
+            ->withPivot('role', 'ordre')
             ->withTimestamps()
             ->orderByRaw("CASE intervenants_passage.role WHEN 'moderateur' THEN 0 WHEN 'president' THEN 1 WHEN 'rapporteur_interne' THEN 2 WHEN 'rapporteur_externe' THEN 3 WHEN 'rapporteur' THEN 4 WHEN 'examinateur' THEN 5 WHEN 'directeur' THEN 6 WHEN 'co_directeur' THEN 7 WHEN 'co_encadrant' THEN 8 ELSE 9 END")
+            ->orderBy('intervenants_passage.ordre')
             ->orderBy('membres_equipe.nom');
     }
 

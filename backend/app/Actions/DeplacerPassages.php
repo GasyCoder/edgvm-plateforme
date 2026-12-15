@@ -121,7 +121,7 @@ class DeplacerPassages
      */
     private function intervenants(Passage $passage): array
     {
-        return $passage->intervenants->mapWithKeys(fn ($membre): array => [$membre->id => ['role' => $membre->pivot->role]])->sortKeys()->all();
+        return $passage->intervenants->mapWithKeys(fn ($membre): array => [$membre->id => ['role' => $membre->pivot->role, 'ordre' => $membre->pivot->ordre]])->sortKeys()->all();
     }
 
     /**

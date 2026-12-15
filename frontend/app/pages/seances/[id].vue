@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowLeft, ArrowUp, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Coffee, Contact, Download, FileText, Loader2, Mail, MapPin, Link2, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Repeat, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
+import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpDown, Ban, CalendarClock, ChevronDown, ClipboardCheck, Clock, Coffee, Contact, Download, FileText, Loader2, Mail, MapPin, Link2, Megaphone, MoreHorizontal, Pencil, Plus, Presentation, Printer, RefreshCw, Repeat, Search, Send, Trash2, UserCheck, UserPlus, Users, UsersRound, Wallet, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -119,6 +119,28 @@ const intervenantsCoches = computed(() => {
   }))
   return [...liste.values()].sort((a, b) => b.nombre - a.nombre || a.intervenant.nom_avec_titre.localeCompare(b.intervenant.nom_avec_titre))
 })
+/* Ordre des modérateurs (ou du jury) : fenêtre, ou glisser une pastille sur une autre ; une ligne cochée entraîne toute la sélection */
+const dialogueOrdre = ref(false)
+const ordrePassages = ref<PassageSeance[]>([])
+function ouvrirOrdre(liste: PassageSeance[]) {
+  ordrePassages.value = liste
+  dialogueOrdre.value = true
+}
+const glisse = ref<{ passage: number, index: number } | null>(null)
+const survol = ref<{ passage: number, index: number } | null>(null)
+function deposerModerateur(passage: PassageSeance, index: number) {
+  const depart = glisse.value
+  glisse.value = null
+  survol.value = null
+  if (!depart || depart.passage !== passage.id || depart.index === index) return
+  const ordre = [...parRoles(passage, colonnes.value[0]!.roles)]
+  const [deplace] = ordre.splice(depart.index, 1)
+  ordre.splice(index, 0, deplace!)
+  const cibles = selection.value.includes(passage.id) && selection.value.length > 1 ? passagesCoches.value : [passage]
+  /* Tout de suite à l'écran, puis la réponse du serveur fait foi */
+  passage.intervenants = [...ordre, ...passage.intervenants.filter(i => !ordre.includes(i))]
+  appeler(`/api/seances/${seance.value!.id}/ordre-intervenants`, { method: 'POST', body: { passages: cibles.map(p => p.id), membres: ordre.map(i => i.id) } })
+}
 const retirerDesCoches = (intervenant: IntervenantPassage) => appeler(`/api/seances/${seance.value!.id}/retirer-intervenant`, {
   method: 'POST',
   body: { ancien: intervenant.id, passages: passagesCoches.value.filter(p => p.intervenants.some(i => i.id === intervenant.id)).map(p => p.id) },
@@ -220,6 +242,7 @@ const colonnes = computed<{ cle: string, titre: string, roles: RoleIntervenant[]
   ? [{ cle: 'jury', titre: 'Jury', roles: ['president', 'rapporteur_interne', 'rapporteur_externe', 'rapporteur', 'examinateur', 'directeur', 'co_directeur', 'co_encadrant'] }]
   : [{ cle: 'moderateur', titre: 'Modérateurs', roles: ['moderateur', 'jury'] }])
 const parRoles = (passage: PassageSeance, roles: RoleIntervenant[]) => passage.intervenants.filter(i => roles.includes(i.role))
+const ordonnable = (passage: PassageSeance, colonne: { roles: RoleIntervenant[] }) => gerer.value && colonne === colonnes.value[0] && parRoles(passage, colonne.roles).length > 1
 const ROLES_COURTS: Partial<Record<RoleIntervenant, string>> = { jury: 'Jury', president: 'Président', rapporteur_interne: 'Rapporteur interne', rapporteur_externe: 'Rapporteur externe', rapporteur: 'Rapporteur', examinateur: 'Examinateur', directeur: 'Directeur', co_directeur: 'Co-directeur', co_encadrant: 'Co-encadrant' }
 
 /* Avis de soutenance en PDF : toute la séance, les passages cochés ou un seul */
@@ -398,8 +421,9 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <DropdownMenu v-if="intervenantsCoches.length">
               <DropdownMenuTrigger as-child><Button size="sm" variant="outline" :disabled="occupe"><Repeat /> {{ seance.est_soutenance ? 'Modifier le jury' : 'Modifier les modérateurs' }} <ChevronDown /></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start" class="w-[min(26rem,calc(100vw-2rem))]">
+                <DropdownMenuItem v-if="intervenantsCoches.length > 1" @select="ouvrirOrdre(passagesCoches)"><ArrowUpDown /> Changer l'ordre sur ces passages</DropdownMenuItem>
                 <template v-for="({ intervenant, nombre }, rang) in intervenantsCoches" :key="intervenant.id">
-                  <DropdownMenuSeparator v-if="rang" />
+                  <DropdownMenuSeparator v-if="rang || intervenantsCoches.length > 1" />
                   <p class="truncate px-2 pt-1.5 text-xs font-semibold text-slate-700" :title="intervenant.nom_avec_titre">{{ intervenant.nom_avec_titre }} <span class="font-normal text-slate-400">({{ nombre }} sur {{ selection.length }})</span></p>
                   <DropdownMenuItem @select="remplacerIntervenant(passagesCoches, intervenant)"><Repeat /> Remplacer sur ces passages</DropdownMenuItem>
                   <DropdownMenuItem class="text-destructive" @select="retirerDesCoches(intervenant)"><X /> Retirer de ces passages</DropdownMenuItem>
@@ -415,7 +439,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           </template>
           <template v-else>
             <h2 id="titre-programme" class="font-bold text-slate-700">Programme <span class="font-normal text-slate-400">({{ passages.length }} passage{{ passages.length > 1 ? 's' : '' }}{{ casSpeciaux ? `, dont ${casSpeciaux} cas spécia${casSpeciaux > 1 ? 'ux' : 'l'}` : '' }})</span></h2>
-            <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner ou modifier les mêmes modérateurs.</p>
+            <p v-if="gerer && passages.length && !seance.est_soutenance" class="text-sm text-slate-400">Cochez plusieurs passages pour leur donner ou modifier les mêmes modérateurs ; glissez un nom pour changer l'ordre.</p>
             <p v-if="gerer && sansModerateur" class="ms-auto text-sm text-sun-700">{{ sansModerateur }} sans modérateur</p>
             <p v-if="gerer && sansPresident" class="ms-auto text-sm text-sun-700">{{ sansPresident }} sans président du jury</p>
             <p v-if="gerer && seance.saisie_pv_ouverte && aEvaluer.length" class="text-sm" :class="[pvSaisis < aEvaluer.length ? 'text-sun-700' : 'text-leaf-600', sansModerateur ? '' : 'ms-auto']">PV saisis : {{ pvSaisis }} sur {{ aEvaluer.length }}</p>
@@ -495,7 +519,22 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                 <td :class="td" class="hidden lg:table-cell"><p class="line-clamp-2 max-w-sm text-sm text-slate-500">{{ passage.sujet }}</p></td>
                 <td v-for="colonne in colonnes" :key="colonne.cle" :class="td" class="hidden md:table-cell">
                   <ul v-if="parRoles(passage, colonne.roles).length" class="flex flex-wrap gap-1.5">
-                    <li v-for="intervenant in parRoles(passage, colonne.roles)" :key="intervenant.id" class="inline-flex max-w-[19rem] items-center gap-1 rounded-full border border-gray-200 bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600">
+                    <li
+                      v-for="(intervenant, rangPastille) in parRoles(passage, colonne.roles)"
+                      :key="intervenant.id"
+                      class="inline-flex max-w-[19rem] items-center gap-1 rounded-full border bg-white py-0.5 pe-1 ps-0.5 text-xs text-slate-600 transition-colors"
+                      :class="[
+                        survol?.passage === passage.id && survol.index === rangPastille && glisse?.index !== rangPastille ? 'border-brand-600 bg-brand-50' : 'border-gray-200',
+                        glisse?.passage === passage.id && glisse.index === rangPastille ? 'opacity-50' : '',
+                        ordonnable(passage, colonne) ? 'cursor-grab' : '',
+                      ]"
+                      :draggable="ordonnable(passage, colonne)"
+                      :title="ordonnable(passage, colonne) ? 'Glisser pour changer l\'ordre' : undefined"
+                      @dragstart="glisse = { passage: passage.id, index: rangPastille }"
+                      @dragover="glisse?.passage === passage.id && ($event.preventDefault(), survol = { passage: passage.id, index: rangPastille })"
+                      @drop.prevent="deposerModerateur(passage, rangPastille)"
+                      @dragend="glisse = null; survol = null"
+                    >
                       <span class="flex size-5 flex-none items-center justify-center rounded-full text-[9px] font-semibold text-white" :class="couleurAvatar(intervenant.nom_avec_titre)" aria-hidden="true">{{ initiales(intervenant.nom_avec_titre) }}</span>
                       <button v-if="gerer" type="button" class="truncate text-start hover:text-brand-700 hover:underline" :title="`Remplacer ${intervenant.nom_avec_titre} par une autre personne`" @click="remplacerIntervenant(passage, intervenant)"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</button>
                       <span v-else class="truncate" :title="intervenant.nom_avec_titre"><span v-if="ROLES_COURTS[intervenant.role]" class="font-semibold text-slate-500">{{ ROLES_COURTS[intervenant.role] }} : </span>{{ intervenant.nom_avec_titre }}</span>
@@ -536,6 +575,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem v-if="passage.fiche_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.fiche_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</DropdownMenuItem>
+                        <DropdownMenuItem v-if="parRoles(passage, colonnes[0]!.roles).length > 1" @select="ouvrirOrdre([passage])"><ArrowUpDown /> {{ seance.est_soutenance ? 'Ordre du jury' : 'Ordre des modérateurs' }}</DropdownMenuItem>
                         <DropdownMenuSub v-if="parRoles(passage, colonnes[0]!.roles).length">
                           <DropdownMenuSubTrigger><Repeat class="size-4 text-slate-500" /> {{ seance.est_soutenance ? 'Remplacer un membre du jury' : 'Remplacer un modérateur' }}</DropdownMenuSubTrigger>
                           <DropdownMenuSubContent>
@@ -562,6 +602,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <DialogueSeance v-model:open="dialogueSeance" :seance="seance" @enregistre="mettreAJour" />
         <DialogueCandidatsSeance v-model:open="dialogueCandidats" :seance="seance" @ajoute="mettreAJour" />
         <DialogueIntervenants v-model:open="dialogueIntervenants" :seance="seance" :passages="passagesCibles" @affecte="s => { mettreAJour(s); selection = [] }" @perime="selection = []; refreshNuxtData(`seance-${route.params.id}`)" />
+        <DialogueOrdreModerateurs v-model:open="dialogueOrdre" :seance="seance" :passages="ordrePassages" :roles="colonnes[0]!.roles" @enregistre="mettreAJour" />
         <DialoguePause v-model:open="dialoguePause" :seance="seance" :passage="passagePause" @enregistre="mettreAJour" />
         <DialogueRemplacer v-model:open="dialogueRemplacer" :seance="seance" :passages="remplacement?.passages ?? []" :intervenant="remplacement?.intervenant ?? null" @remplace="mettreAJour" @perime="refreshNuxtData(`seance-${route.params.id}`)" />
         <DialogueProcesVerbal v-model:open="dialoguePv" :passage="passagePv" @enregistre="rechargerSeance" />

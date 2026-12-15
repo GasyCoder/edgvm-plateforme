@@ -169,6 +169,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/seances/{seance}/deplacer', [SeanceController::class, 'deplacerPassages'])->name('seances.deplacer');
     Route::get('/seances/{seance}/disponibilites', [SeanceController::class, 'disponibilites'])->name('seances.disponibilites');
     Route::post('/seances/{seance}/intervenants', [SeanceController::class, 'affecter'])->name('seances.affecter');
+    Route::post('/seances/{seance}/ordre-intervenants', [SeanceController::class, 'ordonnerIntervenants'])->name('seances.ordre-intervenants');
     Route::post('/seances/{seance}/remplacer', [SeanceController::class, 'remplacerIntervenant'])->name('seances.remplacer');
     Route::post('/seances/{seance}/retirer-intervenant', [SeanceController::class, 'retirerDePassages'])->name('seances.retirer-intervenant');
     Route::post('/seances/{seance}/convoquer', [SeanceController::class, 'convoquer'])->name('seances.convoquer');

@@ -12,6 +12,7 @@ use App\Enums\StatutSeance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
 use App\Http\Requests\DeplacerPassagesRequest;
+use App\Http\Requests\OrdreIntervenantsRequest;
 use App\Http\Requests\PauseSeanceRequest;
 use App\Http\Requests\RemplacerIntervenantRequest;
 use App\Http\Requests\RetirerIntervenantRequest;
@@ -533,8 +534,13 @@ class SeanceController extends Controller
             }
 
             foreach ($passages as $passage) {
-                $passage->intervenants()->syncWithoutDetaching($membres->mapWithKeys(fn (MembreEquipe $m) => [$m->id => ['role' => $donnees['role']]])->all());
-                $membres->each(fn (MembreEquipe $m) => $passage->intervenants()->updateExistingPivot($m->id, ['role' => $donnees['role']]));
+                $presents = $passage->intervenants()->get();
+                $rang = (int) $presents->max(fn (MembreEquipe $m): int => $m->pivot->ordre);
+                foreach ($membres as $membre) {
+                    $presents->contains('id', $membre->id)
+                        ? $passage->intervenants()->updateExistingPivot($membre->id, ['role' => $donnees['role']])
+                        : $passage->intervenants()->attach($membre->id, ['role' => $donnees['role'], 'ordre' => ++$rang]);
+                }
             }
         });
 
@@ -542,6 +548,33 @@ class SeanceController extends Controller
             'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
             'message' => $membres->count().' personne(s) affectée(s) à '.$passages->count().' passage(s).'
                 .($nouveau !== null ? ' '.$membres->last()->nomAvecTitre().' figure maintenant parmi les membres d\'équipe'.($membres->last()->equipeAccueil ? ' ('.$membres->last()->equipeAccueil->sigle.')' : '').'.' : ''),
+        ]);
+    }
+
+    /**
+     * Range les modérateurs (ou le jury) des passages choisis dans l'ordre donné ; ceux qui n'y figurent pas gardent
+     * leur ordre, après. L'impression suit cet ordre. Rien n'est envoyé.
+     */
+    public function ordonnerIntervenants(OrdreIntervenantsRequest $request, Seance $seance): JsonResponse
+    {
+        abort_unless($seance->estModifiable(), 409, 'Séance annulée.');
+        $voulu = array_flip(array_map('intval', $request->validated('membres')));
+        $passages = $seance->passages()->with('intervenants')->whereIn('id', $request->validated('passages'))->get();
+
+        DB::transaction(function () use ($passages, $voulu): void {
+            foreach ($passages as $passage) {
+                $passage->intervenants->values()
+                    ->sortBy(fn (MembreEquipe $membre, int $rang): int => $voulu[$membre->id] ?? count($voulu) + $rang)
+                    ->values()
+                    ->each(fn (MembreEquipe $membre, int $rang) => $membre->pivot->ordre === $rang + 1
+                        || $passage->intervenants()->updateExistingPivot($membre->id, ['ordre' => $rang + 1]));
+            }
+        });
+
+        return response()->json([
+            'data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)),
+            'message' => ($seance->estSoutenance() ? 'Ordre du jury enregistré' : 'Ordre des modérateurs enregistré')
+                .($passages->count() > 1 ? ' sur '.$passages->count().' passages.' : '.'),
         ]);
     }
 
@@ -566,11 +599,11 @@ class SeanceController extends Controller
 
         DB::transaction(function () use ($passages, $ancien, $membre): void {
             foreach ($passages as $passage) {
-                $role = $passage->intervenants->firstWhere('id', $ancien->id)->pivot->role;
+                $place = $passage->intervenants->firstWhere('id', $ancien->id)->pivot;
                 $passage->intervenants()->detach($ancien->id);
 
                 if (! $passage->intervenants->contains('id', $membre->id)) {
-                    $passage->intervenants()->attach($membre->id, ['role' => $role]);
+                    $passage->intervenants()->attach($membre->id, ['role' => $place->role, 'ordre' => $place->ordre]);
                 }
             }
         });
