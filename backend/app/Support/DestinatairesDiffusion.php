@@ -12,6 +12,7 @@ use App\Models\MembreEquipe;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Personnes à qui un e-mail de l'École s'adresse : doctorants actifs (compte actif) et membres d'équipe, avec ou sans compte ;
@@ -172,6 +173,70 @@ final readonly class DestinatairesDiffusion
 
             return null;
         })->filter()->values();
+    }
+
+    /**
+     * Liste collée (depuis Excel, un e-mail, un carnet d'adresses) : chaque adresse valable, et chaque mobile malgache si
+     * un SMS part, devient une personne choisie. Une adresse connue redevient le doctorant ou le membre d'équipe, avec son
+     * nom ; les autres restent des adresses saisies. Les doublons sont retirés et les adresses fausses renvoyées à part.
+     *
+     * @return array{personnes: Collection<int, array<string, mixed>>, refusees: array<int, string>, doublons: int}
+     */
+    public static function coller(string $texte, bool $emails, bool $numeros): array
+    {
+        $adresses = [];
+        $refusees = [];
+        $doublons = 0;
+
+        foreach ($emails ? preg_split('/[\s,;<>"\'()\[\]]+/u', $texte) ?: [] : [] as $morceau) {
+            if (! str_contains($morceau, '@')) {
+                continue;
+            }
+            $adresse = mb_strtolower(trim(preg_replace('/^mailto:/i', '', $morceau), '.:'));
+            $valable = filter_var($adresse, FILTER_VALIDATE_EMAIL) !== false && str_contains(substr($adresse, strpos($adresse, '@')), '.');
+
+            if (! $valable) {
+                $refusees[] = $morceau;
+            } elseif (in_array($adresse, $adresses, true)) {
+                $doublons++;
+            } else {
+                $adresses[] = $adresse;
+            }
+        }
+
+        $mobiles = [];
+        preg_match_all('/(?:(?:\+|00)261|0)[\s.-]?3\d(?:[\s.-]?\d){7}/', $numeros ? $texte : '', $trouves);
+        foreach ($trouves[0] as $numero) {
+            $mobile = Telephone::mobile(preg_replace('/[\s.-]/', '', $numero));
+            if ($mobile !== null) {
+                in_array($mobile, $mobiles, true) ? $doublons++ : $mobiles[] = $mobile;
+            }
+        }
+
+        $doctorantsParEmail = $adresses === [] ? collect() : Doctorant::query()->join('users', 'users.id', '=', 'doctorants.user_id')
+            ->whereIn(DB::raw('lower(users.email)'), $adresses)->selectRaw('doctorants.id as id, lower(users.email) as adresse')->pluck('id', 'adresse');
+        $membresParEmail = $adresses === [] ? collect() : MembreEquipe::query()->whereIn(DB::raw('lower(email)'), $adresses)->orderByDesc('id')->get()
+            ->mapWithKeys(fn (MembreEquipe $membre): array => [mb_strtolower($membre->email) => $membre->id]);
+        $doctorantsParNumero = $mobiles === [] ? collect() : Doctorant::query()->join('users', 'users.id', '=', 'doctorants.user_id')
+            ->whereIn('users.telephone', $mobiles)->select(['doctorants.id as id', 'users.telephone as numero'])->pluck('id', 'numero');
+        $membresParNumero = $mobiles === [] ? collect() : MembreEquipe::query()->whereIn('telephone', $mobiles)->pluck('id', 'telephone');
+
+        $cles = collect($adresses)->map(fn (string $adresse): string => match (true) {
+            $doctorantsParEmail->has($adresse) => 'doctorant:'.$doctorantsParEmail->get($adresse),
+            $membresParEmail->has($adresse) => 'membre:'.$membresParEmail->get($adresse),
+            default => "adresse:{$adresse}",
+        })->concat(collect($mobiles)->map(fn (string $mobile): string => match (true) {
+            $doctorantsParNumero->has($mobile) => 'doctorant:'.$doctorantsParNumero->get($mobile),
+            $membresParNumero->has($mobile) => 'membre:'.$membresParNumero->get($mobile),
+            default => "numero:{$mobile}",
+        }));
+        $doublons += $cles->count() - $cles->unique()->count();
+
+        return [
+            'personnes' => self::choisies($cles->unique()->take(self::CHOISIES_MAX)->values()->all())->filter(self::joignable(...))->values(),
+            'refusees' => array_values(array_unique($refusees)),
+            'doublons' => $doublons,
+        ];
     }
 
     /**

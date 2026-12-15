@@ -394,3 +394,28 @@ it('prepares an e-mail to the people of a session', function (): void {
     $this->actingAs($admin)->getJson(route('diffusions.personnes', ['seance' => $seance->id, 'passages' => (string) $autre->id]))->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.cle', "doctorant:{$autre->doctorant_id}");
 });
+
+it('turns a pasted list of addresses into chosen people, recognising those already known', function (): void {
+    $doctorant = Doctorant::factory()->create(['nom' => 'RABE', 'user_id' => User::factory()->doctorant()->state(['email' => 'rabe@exemple.mg'])]);
+    $membre = MembreEquipe::factory()->create(['nom' => 'RAKOTO Jean', 'email' => 'Rakoto@Univ.mg']);
+    $texte = "Rabe <RABE@exemple.mg>; rakoto@univ.mg\n\"Soa\" soa@gmail.com, soa@gmail.com\tlova@exemple\n inconnu@yahoo.fr.";
+
+    $reponse = $this->actingAs(superAdmin())->postJson(route('diffusions.personnes.coller'), ['texte' => $texte, 'canal' => 'email'])->assertOk();
+
+    expect($reponse->json('data.*.cle'))->toBe(["doctorant:{$doctorant->id}", "membre:{$membre->id}", 'adresse:soa@gmail.com', 'adresse:inconnu@yahoo.fr'])
+        ->and($reponse->json('refusees'))->toBe(['lova@exemple'])
+        ->and($reponse->json('doublons'))->toBe(1);
+});
+
+it('also takes mobile numbers from a pasted list when an SMS is sent', function (): void {
+    $reponse = $this->actingAs(superAdmin())->postJson(route('diffusions.personnes.coller'), ['texte' => "034 12 345 67\n+261 32 11 222 33, soa@gmail.com", 'canal' => 'les_deux'])->assertOk();
+
+    expect($reponse->json('data.*.cle'))->toBe(['adresse:soa@gmail.com', 'numero:+261341234567', 'numero:+261321122233']);
+
+    $this->postJson(route('diffusions.personnes.coller'), ['texte' => '034 12 345 67', 'canal' => 'email'])->assertOk()->assertJsonCount(0, 'data');
+});
+
+it('refuses an empty paste and keeps the pasting to the school', function (): void {
+    $this->actingAs(superAdmin())->postJson(route('diffusions.personnes.coller'), ['texte' => '', 'canal' => 'email'])->assertUnprocessable();
+    $this->actingAs(User::factory()->doctorant()->create())->postJson(route('diffusions.personnes.coller'), ['texte' => 'a@b.mg', 'canal' => 'email'])->assertForbidden();
+});

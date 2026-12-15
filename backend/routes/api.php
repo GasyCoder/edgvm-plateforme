@@ -261,6 +261,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     // E-mails de l'École aux doctorants et aux membres d'équipe (modification en POST : elle peut porter des fichiers)
     Route::get('/diffusions', [DiffusionController::class, 'index'])->name('diffusions.index');
     Route::get('/diffusions/personnes', [DiffusionController::class, 'personnes'])->name('diffusions.personnes');
+    Route::post('/diffusions/personnes/coller', [DiffusionController::class, 'coller'])->name('diffusions.personnes.coller');
     Route::get('/diffusions/destinataires', [DiffusionController::class, 'destinataires'])->name('diffusions.destinataires');
     Route::post('/diffusions', [DiffusionController::class, 'store'])->name('diffusions.store');
     Route::post('/diffusions/supprimer', [DiffusionController::class, 'supprimer'])->name('diffusions.supprimer');

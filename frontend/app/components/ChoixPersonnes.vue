@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { AtSign, Loader2, Phone, Search, X } from '@lucide/vue'
+import { AtSign, ClipboardPaste, Loader2, Phone, Search, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
+import { toast } from 'vue-sonner'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import type { CanalDiffusion, PersonneChoisie } from '~/types'
 
 /**
@@ -74,6 +77,45 @@ function valider() {
   else if (numero.value) ajouterNumero()
   else if (resultats.value[0]) ajouter(resultats.value[0])
 }
+/* Liste collée d'un coup (Excel, carnet d'adresses, e-mail reçu) : le serveur reconnaît les personnes connues,
+   retire les doublons et met à part les adresses fausses */
+const zoneListe = ref(false)
+const listeCollee = ref('')
+const importation = ref(false)
+const bilan = ref<{ ajoutees: number, deja: number, doublons: number, refusees: string[], restees: number } | null>(null)
+const estUneListe = (t: string) => /[\n;,\t]/.test(t.trim()) || (t.match(/@/g)?.length ?? 0) > 1
+async function importer(brut: string) {
+  if (!brut.trim()) return
+  importation.value = true
+  bilan.value = null
+  try {
+    const reponse = await api<{ data: PersonneChoisie[], refusees: string[], doublons: number }>('/api/diffusions/personnes/coller', { method: 'POST', body: { texte: brut, canal: props.canal } })
+    const nouvelles = reponse.data.filter(p => !choisie(p.cle))
+    const place = Math.max(0, MAX - modele.value.length)
+    modele.value = [...modele.value, ...nouvelles.slice(0, place)]
+    bilan.value = { ajoutees: Math.min(place, nouvelles.length), deja: reponse.data.length - nouvelles.length, doublons: reponse.doublons, refusees: reponse.refusees, restees: Math.max(0, nouvelles.length - place) }
+    listeCollee.value = ''
+    zoneListe.value = false
+    texte.value = ''
+    ouvert.value = false
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    importation.value = false
+  }
+}
+function coller(evenement: ClipboardEvent) {
+  const brut = evenement.clipboardData?.getData('text') ?? ''
+  if (!estUneListe(brut)) return
+  evenement.preventDefault()
+  importer(brut)
+}
+function toutRetirer() {
+  modele.value = []
+  bilan.value = null
+}
 function retirer(cle: string) {
   modele.value = modele.value.filter(p => p.cle !== cle)
 }
@@ -99,6 +141,7 @@ function quitter(evenement: FocusEvent) {
         aria-controls="choix-personne-liste"
         :aria-expanded="ouvert"
         @keydown.enter.prevent="valider"
+        @paste="coller"
         @keydown.esc="ouvert = false"
         @focus="ouvert = texte.trim().length >= 2"
       />
@@ -132,7 +175,30 @@ function quitter(evenement: FocusEvent) {
       </ul>
     </div>
 
-    <ul v-if="modele.length" class="grid gap-1.5">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Button type="button" variant="outline" size="sm" :disabled="modele.length >= MAX || importation" @click="zoneListe = !zoneListe">
+        <Loader2 v-if="importation" class="animate-spin" /><ClipboardPaste v-else /> Coller une liste
+      </Button>
+      <p class="text-xs text-slate-500">Copiez des adresses{{ parSms ? ' ou des numéros' : '' }} (Excel, carnet d'adresses, e-mail) et collez-les ici ou dans la recherche : 200 au plus.</p>
+    </div>
+    <div v-if="zoneListe" class="grid gap-2">
+      <Textarea v-model="listeCollee" rows="5" class="resize-y font-mono text-xs" :placeholder="parSms ? 'rakoto@exemple.mg; 034 12 345 67\nrabe@exemple.mg' : 'rakoto@exemple.mg; rabe@exemple.mg\nRasoa <rasoa@exemple.mg>'" aria-label="Liste d'adresses à ajouter" />
+      <div class="flex gap-2">
+        <Button type="button" size="sm" :disabled="!listeCollee.trim() || importation" @click="importer(listeCollee)"><Loader2 v-if="importation" class="animate-spin" /> Ajouter ces personnes</Button>
+        <Button type="button" variant="ghost" size="sm" @click="zoneListe = false; listeCollee = ''">Annuler</Button>
+      </div>
+    </div>
+    <div v-if="bilan" role="status" class="grid gap-0.5 rounded-md border px-3 py-2 text-sm" :class="bilan.refusees.length || bilan.restees ? 'border-sun-300 bg-sun-50 text-sun-800' : 'border-brand-200 bg-brand-50 text-brand-800'">
+      <p class="font-medium">{{ bilan.ajoutees }} personne{{ bilan.ajoutees > 1 ? 's' : '' }} ajoutée{{ bilan.ajoutees > 1 ? 's' : '' }}<template v-if="bilan.deja">, {{ bilan.deja }} déjà dans la liste</template><template v-if="bilan.doublons">, {{ bilan.doublons }} doublon{{ bilan.doublons > 1 ? 's' : '' }} retiré{{ bilan.doublons > 1 ? 's' : '' }}</template>.</p>
+      <p v-if="bilan.restees">{{ bilan.restees }} non ajoutée{{ bilan.restees > 1 ? 's' : '' }} : {{ MAX }} personnes au plus par message.</p>
+      <p v-if="bilan.refusees.length" class="break-words">Adresse{{ bilan.refusees.length > 1 ? 's' : '' }} non valable{{ bilan.refusees.length > 1 ? 's' : '' }}, à corriger : {{ bilan.refusees.join(', ') }}</p>
+    </div>
+
+    <div v-if="modele.length > 3" class="flex items-center justify-between text-sm">
+      <span class="font-medium text-slate-700">{{ modele.length }} personne{{ modele.length > 1 ? 's' : '' }} choisie{{ modele.length > 1 ? 's' : '' }}</span>
+      <button type="button" class="text-slate-500 hover:text-destructive hover:underline" @click="toutRetirer">Tout retirer</button>
+    </div>
+    <ul v-if="modele.length" class="grid max-h-96 gap-1.5 overflow-y-auto">
       <li v-for="p in modele" :key="p.cle" class="flex items-center gap-2 rounded-md border border-gray-200 px-3 py-1.5">
         <span class="min-w-0 flex-1">
           <span class="block break-words text-sm font-medium leading-snug text-slate-800">{{ p.nom }}</span>

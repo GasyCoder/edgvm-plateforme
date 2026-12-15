@@ -113,6 +113,26 @@ class DiffusionController extends Controller
     }
 
     /**
+     * Liste d'adresses (et de numéros, si un SMS part) collée d'un coup : personnes reconnues, adresses fausses et doublons.
+     */
+    public function coller(Request $request): JsonResponse
+    {
+        $this->authorize('create', Diffusion::class);
+        $donnees = $request->validate(
+            ['texte' => ['required', 'string', 'max:60000'], 'canal' => ['required', Rule::enum(CanalDiffusion::class)]],
+            ['texte.required' => 'Collez au moins une adresse.', 'texte.max' => 'Liste trop longue : 200 personnes au plus.'],
+        );
+        $canal = CanalDiffusion::from($donnees['canal']);
+        $resultat = DestinatairesDiffusion::coller($donnees['texte'], $canal !== CanalDiffusion::Sms, $canal !== CanalDiffusion::Email);
+
+        return response()->json([
+            'data' => $resultat['personnes']->map(fn (array $personne): array => array_intersect_key($personne, array_flip(['cle', 'type', 'nom', 'email', 'telephone', 'detail'])))->values(),
+            'refusees' => $resultat['refusees'],
+            'doublons' => $resultat['doublons'],
+        ]);
+    }
+
+    /**
      * Personnes d'une séance : doctorants programmés et intervenants (modérateurs, jury), ou une partie (« qui », « passages »).
      *
      * @return Collection<int, array<string, mixed>>
