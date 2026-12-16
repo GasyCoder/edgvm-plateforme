@@ -153,7 +153,7 @@ class CandidatController extends Controller
 
     /**
      * Fiches d'évaluation des candidats cochés dans la liste, ou de tous ceux de la liste filtrée (`tous`, mêmes filtres
-     * que la liste, au plus MAX_FICHES), par ordre alphabétique.
+     * que la liste, au plus MAX_FICHES) : dans l'ordre du programme, puis par ordre alphabétique sans présentation programmée.
      */
     public function fichesEvaluation(Request $request): Response
     {

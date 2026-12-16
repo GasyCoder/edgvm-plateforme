@@ -16,6 +16,7 @@ use Illuminate\Support\Collection;
  * vierges (seuls le doctorant, son niveau, son équipe, le titre de la thèse, le directeur et le co-directeur sont imprimés) pour que le comité
  * les remplisse et les signe à la main ; ou remplies d'après un PV saisi, pour imprimer le PV.
  * Chaque fiche porte en bas un QR code vers la plateforme, pour l'authenticité.
+ * La fiche d'un passage porte son N° au programme de la séance (demandé par l'utilisateur).
  * Un candidat (présentation de projet de thèse) a la même fiche, avec la décision du jury (admis, ajourné, non admis).
  */
 class GenerateurFichesEvaluation
@@ -64,7 +65,7 @@ class GenerateurFichesEvaluation
      * Directeur et co-directeur sont écrits comme dans le répertoire des membres d'équipe (`DirecteurThese::nomOfficiel`).
      *
      * @param  Collection<int, MembreEquipe>|null  $membres  répertoire déjà lu, pour plusieurs fiches
-     * @return array{candidature: bool, doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
+     * @return array{numero_programme: ?int, candidature: bool, doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
      */
     public static function fiche(Passage|Doctorant|ProcesVerbal $source, bool $remarquesEcole = true, ?Collection $membres = null): array
     {
@@ -78,6 +79,7 @@ class GenerateurFichesEvaluation
         $membres ??= MembreEquipe::query()->orderBy('id')->get();
 
         return [
+            'numero_programme' => $passage?->seance->numeroDe($passage),
             'candidature' => $candidature,
             'doctorant' => $doctorant->nomComplet(),
             'niveau' => $candidature ? 'Candidature en première année (D1)' : ($pv

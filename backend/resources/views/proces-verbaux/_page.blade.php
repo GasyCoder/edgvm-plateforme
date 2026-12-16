@@ -3,7 +3,13 @@
 @php($candidature = $fiche['candidature'] ?? false)
     @include('pdf.entete', ['logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite])
 
-    <h1>FICHE D'ÉVALUATION</h1>
+    <table class="titre">
+        <tr>
+            <td class="cote"></td>
+            <td><h1>FICHE D'ÉVALUATION</h1></td>
+            <td class="cote">@if ($fiche['numero_programme'] ?? null)<span class="numero">N° {{ $fiche['numero_programme'] }}</span>@endif</td>
+        </tr>
+    </table>
 
     <div class="infos">
         <p>Nom du {{ $candidature ? 'candidat' : 'doctorant' }} : <strong>{{ $fiche['doctorant'] }}</strong></p>

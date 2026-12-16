@@ -336,6 +336,38 @@ it('prints the evaluation sheets of the chosen candidates, from their presentati
     $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('candidats.fiches-evaluation', ['ids' => [$libre->uuid]]))->assertForbidden();
 });
 
+it('numbers the evaluation sheets as in the programme, in the same order', function (): void {
+    $premier = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+    $inscrit = Doctorant::factory()->create();
+    $dernier = nouveauCandidat($this->equipe, 'Abel', 'abel@exemple.mg');
+    $libre = nouveauCandidat($this->equipe, 'Aina', 'aina@exemple.mg');
+    $seance = presentation();
+    $p1 = Passage::factory()->for($seance)->for($premier)->entre($seance->date->format('Y-m-d').' 08:00', $seance->date->format('Y-m-d').' 08:10')->create();
+    Passage::factory()->for($seance)->for($inscrit)->entre($seance->date->format('Y-m-d').' 08:10', $seance->date->format('Y-m-d').' 08:20')->create(['cas_special' => true]);
+    $p3 = Passage::factory()->for($seance)->for($dernier)->entre($seance->date->format('Y-m-d').' 08:20', $seance->date->format('Y-m-d').' 08:30')->create();
+    $membre = MembreEquipe::factory()->create();
+    $p3->intervenants()->attach($membre->id, ['role' => 'moderateur']);
+    $numeros = function (string $html): array {
+        preg_match_all('/<span class="numero">N° (\d+)<\/span>/', $html, $trouves);
+
+        return array_map(intval(...), $trouves[1]);
+    };
+
+    $html = FichesCandidature::html(FichesCandidature::sources(Doctorant::query()->whereIn('id', [$premier->id, $dernier->id, $libre->id])->orderBy('prenoms')->get()));
+    preg_match_all('/Nom du candidat : <strong>([^<]+)/', $html, $noms);
+    expect($numeros($html))->toBe([1, 3])
+        ->and($noms[1])->toBe([e($premier->nomComplet()), e($dernier->nomComplet()), e($libre->nomComplet())]);
+
+    $lignes = fn (ProgrammeSeance $programme): array => $programme->lignes()->pluck('numero', 'nom')->all();
+    expect($lignes(ProgrammeSeance::complet($seance->fresh())))->toBe([$premier->nomComplet() => 1, $inscrit->nomComplet() => 2, $dernier->nomComplet() => 3])
+        ->and($lignes(ProgrammeSeance::individuel($p3->fresh())))->toBe([$dernier->nomComplet() => 3])
+        ->and($lignes(ProgrammeSeance::deIntervenant($seance->fresh(), $membre)))->toBe([$dernier->nomComplet() => 3]);
+
+    /* Le programme change : la fiche imprimée ensuite suit */
+    $p1->delete();
+    expect($numeros(FichesCandidature::html(collect([$p3->fresh()]))))->toBe([2]);
+});
+
 it('prints the evaluation sheets of every candidate of the filtered list, not only the page shown', function (): void {
     $autre = EquipeAccueil::factory()->create();
     nouveauCandidat($this->equipe);

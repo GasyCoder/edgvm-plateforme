@@ -39,6 +39,12 @@ class Seance extends Model
         return $this->hasMany(Passage::class)->orderBy('debut')->orderBy('ordre');
     }
 
+    /** N° d'un passage au programme complet (dès 1), le même sur toutes les versions du programme et sur sa fiche d'évaluation. */
+    public function numeroDe(Passage $passage): int
+    {
+        return (int) $this->loadMissing('passages')->passages->search(fn (Passage $autre): bool => $autre->id === $passage->id) + 1;
+    }
+
     /**
      * Séance du même jour à la fin de laquelle celle-ci commence.
      *

@@ -167,13 +167,13 @@ class ProgrammeSeance
         $lignes = collect();
         $precedent = null;
 
-        foreach ($this->passages->values() as $index => $passage) {
+        foreach ($this->passages as $passage) {
             $attente = $precedent ? (int) $precedent->fin->diffInMinutes($passage->debut) : 0;
             $nommee = $precedent ? ($this->seance->pauses[$precedent->fin->format('H:i')] ?? null) : null;
             if (! $this->estExtrait() && $attente > 0 && ($nommee !== null || ($attente >= self::PAUSE_AFFICHEE && $attente > (int) $this->seance->pause))) {
                 $lignes->push($this->ligne(null, $precedent->fin->format('H:i'), $passage->debut->format('H:i'), ['nom' => $nommee ?? 'Pause']));
             }
-            $lignes->push($this->ligne($this->rang($index), $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
+            $lignes->push($this->ligne($this->seance->numeroDe($passage), $passage->debut->format('H:i'), $passage->fin->format('H:i'), [
                 'nom' => $passage->doctorant->nomComplet(),
                 'niveau' => $passage->doctorant->niveauConnu(),
                 'equipe' => (string) $passage->doctorant->equipeAccueil?->sigle,
@@ -185,12 +185,6 @@ class ProgrammeSeance
         }
 
         return $lignes;
-    }
-
-    /** Numéro d'ordre ; sur une fiche personnelle, celui du passage dans la séance. */
-    private function rang(int $index): int
-    {
-        return $this->personnel ? $this->seance->passages()->where('debut', '<', $this->personnel->debut)->count() + 1 : $index + 1;
     }
 
     /**

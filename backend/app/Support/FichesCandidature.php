@@ -38,7 +38,7 @@ class FichesCandidature
 
     /**
      * Une fiche par candidat choisi dans la liste : d'après sa présentation programmée sans décision (jury imprimé),
-     * sinon vierge.
+     * sinon vierge. Dans l'ordre du programme, comme leurs numéros, puis les candidats sans présentation.
      *
      * @param  Collection<int, Doctorant>  $candidats
      * @return Collection<int, Passage|Doctorant>
@@ -51,7 +51,8 @@ class FichesCandidature
             ->with(['seance', 'intervenants'])
             ->orderByDesc('debut')]);
 
-        return $candidats->map(fn (Doctorant $candidat): Passage|Doctorant => $candidat->passages->first()?->setRelation('doctorant', $candidat) ?? $candidat)->values();
+        return $candidats->map(fn (Doctorant $candidat): Passage|Doctorant => $candidat->passages->first()?->setRelation('doctorant', $candidat) ?? $candidat)
+            ->sortBy(fn (Passage|Doctorant $source): string => $source instanceof Passage ? $source->debut->toDateTimeString() : '9999')->values();
     }
 
     /**
