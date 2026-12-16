@@ -18,13 +18,15 @@
     .devise { font-style: italic; font-size: 7.5pt; margin-top: 1pt; }
     .etoiles { font-size: 6pt; letter-spacing: 0.5pt; line-height: 1; margin: 1pt 0; }
     .ecole { font-weight: bold; font-size: 8.6pt; }
-    h1 { text-align: center; font-size: 17pt; text-decoration: underline; margin: 26pt 20pt 24pt; line-height: 1.3; }
+    h1 { text-align: center; font-size: 17pt; text-decoration: underline; margin: 22pt 20pt 8pt; line-height: 1.3; }
     p { margin: 0 0 9pt; line-height: 1.35; }
+    .mention { text-align: center; margin-bottom: 12pt; }
+    .serree .mention { margin-bottom: 8pt; }
     sub { font-size: 8.5pt; }
     .signature { width: 60%; margin: 22pt 0 0 40%; text-align: center; page-break-inside: avoid; }
     .signature p { margin-bottom: 6pt; }
     .place { height: 3.2cm; }
-    .serree h1 { font-size: 15.5pt; margin: 14pt 10pt 14pt; }
+    .serree h1 { font-size: 15.5pt; margin: 12pt 10pt 5pt; }
     .serree p { font-size: 11.5pt; margin-bottom: 5.5pt; line-height: 1.25; }
     .serree .signature { margin-top: 10pt; }
     .serree .place { height: 2.6cm; }
@@ -36,6 +38,7 @@
         @include('pdf.entete')
 
         <h1>{{ $fiche['titre'] }}</h1>
+        <p class="mention">{{ $mention }}</p>
 
         @foreach ($fiche['lignes'] as $ligne)
             <p>

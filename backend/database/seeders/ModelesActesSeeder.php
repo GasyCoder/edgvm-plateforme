@@ -76,6 +76,7 @@ HTML,
                     ['cle' => 'modalite_audition', 'libelle' => "Modalité de l'audition", 'type' => 'choix', 'options' => ['PRESENTIEL', 'EN LIGNE'], 'obligatoire' => true],
                 ],
                 'corps' => <<<'HTML'
+<p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>
 <p>Candidat : <strong>{{nom_complet}}</strong></p>
 <p>Titre de la thèse : {{sujet_these}}</p>
 <p>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></p>
@@ -141,6 +142,7 @@ HTML,
                     ['cle' => 'decision_comite', 'libelle' => 'Décision', 'type' => 'texte', 'obligatoire' => true],
                 ],
                 'corps' => <<<'HTML'
+<p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>
 <p>Doctorant : <strong>{{nom_complet}}</strong></p>
 <p>Niveau : {{niveau_evalue}}</p>
 <p>Titre de la thèse : {{sujet_these}}</p>

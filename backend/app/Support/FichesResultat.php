@@ -27,14 +27,17 @@ class FichesResultat
 
     public const TITRE_CANDIDAT = "FICHE D'EVALUATION POUR CANDIDATURE EN\u{00A0}DOCTORAT";
 
+    /** Toujours sous le titre, pour un doctorant comme pour un candidat (demandé par l'utilisateur) */
+    public const MENTION = '(Cette fiche sera jointe au dossier du Doctorant)';
+
     /** Valeur à compléter à la main */
     private const A_COMPLETER = '........................................';
 
     /** Au-delà de ce nombre de lignes estimé, la fiche est resserrée pour tenir sur une page avec sa signature */
-    private const LIGNES_AEREES = 17;
+    private const LIGNES_AEREES = 16;
 
     /** Caractères par ligne, pour estimer la place d'un texte long */
-    private const PAR_LIGNE = 80;
+    private const PAR_LIGNE = 72;
 
     /**
      * @param  Collection<int, ProcesVerbal|Passage>  $sources  PV de doctorants ou passages de candidats
@@ -56,6 +59,7 @@ class FichesResultat
 
         return view('evaluations.fiches-resultat', [
             'fiches' => self::fiches($sources),
+            'mention' => self::MENTION,
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             ...self::signature(),
@@ -75,8 +79,8 @@ class FichesResultat
         foreach (self::fiches($sources) as $index => $fiche) {
             $apres = $fiche['serree'] ? 4 : 8;
             $corps .= FichierWord::paragraphe(FichierWord::morceau($fiche['titre'], ['gras' => true, 'souligne' => true, 'taille' => 16]), [
-                'alignement' => 'center', 'avant' => $fiche['serree'] ? 8 : 16, 'apres' => $fiche['serree'] ? 10 : 18, 'interligne' => 1.1, 'nouvelle_page' => $index > 0,
-            ]);
+                'alignement' => 'center', 'avant' => $fiche['serree'] ? 8 : 16, 'apres' => $fiche['serree'] ? 4 : 8, 'interligne' => 1.1, 'nouvelle_page' => $index > 0,
+            ]).FichierWord::paragraphe(FichierWord::morceau(self::MENTION), ['alignement' => 'center', 'apres' => $fiche['serree'] ? 8 : 12]);
             foreach ($fiche['lignes'] as $ligne) {
                 $corps .= FichierWord::paragraphe(
                     FichierWord::morceau($ligne['libelle'].($ligne['valeur'] === null ? '' : ' '), ['gras' => $ligne['section']])

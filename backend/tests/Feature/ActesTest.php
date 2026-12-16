@@ -9,6 +9,7 @@ use App\Models\Inscription;
 use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\User;
+use App\Support\GabaritActe;
 use App\Support\GenerateurPdfActes;
 use Database\Seeders\ModelesActesSeeder;
 
@@ -365,10 +366,31 @@ it('prints the signer title in bold above the signature', function (): void {
         ->toMatch('/\.fonction-signataire \{[^}]*font-weight: bold/');
 });
 
-it('no longer says the evaluation sheets are joined to the file, and lays out the candidate sheet like the doctoral one', function (): void {
+it('always says the evaluation sheets are joined to the file, and puts it back once without touching an edited text', function (): void {
+    $mention = '<p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>';
     $this->seed(ModelesActesSeeder::class);
+    $corps = fn (string $code): string => ModeleActe::query()->where('code', $code)->value('corps');
 
-    expect(ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->value('corps'))->not->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
-        ->and(ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->value('corps'))->not->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
+    expect($corps('fiche-evaluation-doctorant'))->toStartWith($mention)
+        ->and($corps('fiche-evaluation-candidature'))->toStartWith($mention)
         ->toContain("<p>Modalité de l'audition : {{modalite_audition}}</p>")->not->toContain('<strong>Examinateurs :</strong>');
+
+    ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->update(['corps' => '<p>Texte revu par l\'École</p>']);
+    $migration = require collect(glob(database_path('migrations/*remettre_mention_dossier_fiches_evaluation.php')))->sole();
+    $migration->up();
+    $migration->up();
+
+    expect($corps('fiche-evaluation-doctorant'))->toBe($mention."\n<p>Texte revu par l'École</p>")
+        ->and(substr_count($corps('fiche-evaluation-candidature'), 'jointe au dossier'))->toBe(1)
+        ->and($corps('attestation-inscription'))->not->toContain('jointe au dossier');
 });
+
+it('keeps a loaded evaluation sheet on one page with its signature', function (string $code): void {
+    $modele = ModelesActesSeeder::modeles()[$code];
+    $valeurs = array_fill_keys([...array_keys(GabaritActe::VARIABLES), ...array_column($modele['champs'], 'cle')], 'Pr RAKOTO Jean Baptiste');
+    $valeurs['sujet_these'] = mb_strtoupper(str_repeat('Valorisation des plantes médicinales ', 8));
+    $valeurs['remarques_comite'] = $valeurs['decision_examinateurs'] = str_repeat('Chapitre trois à reprendre avec la bibliographie. ', 8);
+    $acte = new Acte(['numero' => 'EDGVM/2026/000001', 'code_verification' => 'abc', 'titre' => $modele['titre'], 'contenu' => GabaritActe::remplir($modele['corps'], $valeurs), 'signataire' => [], 'delivre_le' => now()]);
+
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', GenerateurPdfActes::generer(collect([$acte]))))->toBe(1);
+})->with(['fiche-evaluation-doctorant', 'fiche-evaluation-candidature']);

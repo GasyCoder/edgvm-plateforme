@@ -472,7 +472,8 @@ it('exports the filled sheet of a student to Word, with the title of the school 
         ->toContain('Examinateur 1 : Pr TSIMANGA Paul')->toContain('Examinateur 2 : Dr ANDRIA Hery')
         ->toContain("Observation des examinateurs : Pas d'article, 2 formations, validé. Bon travail")
         ->toContain("Décision du Conseil de l'École Doctorale : Admis en D2")->toContain("L'audition s'est déroulée en PRESENTIEL")
-        ->not->toContain('Bon travail. Bon travail')->not->toContain('co-directeur')->not->toContain('Note interne')->not->toContain('jointe au dossier');
+        ->not->toContain('Bon travail. Bon travail')->not->toContain('co-directeur')->not->toContain('Note interne')
+        ->and(texteWord($word))->toContain("D'AVANCEMENT(Cette fiche sera jointe au dossier du Doctorant)Doctorant : ");
 });
 
 it('leaves the decision to fill in when the committee did not answer, and says when a student is not admitted', function (): void {
@@ -513,7 +514,7 @@ it('exports the sheets of the decided candidates only, with the title and the de
     $ids = [$admis->id, $ajourne->id, $refuse->id, $aSaisir->id];
     $word = texteWord($this->actingAs($this->admin)->get(route('evaluations.export-candidats', ['format' => 'docx', 'ids' => $ids]))->assertOk()->streamedContent());
 
-    expect($word)->toContain("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT")->toContain('Candidat : BAKO')->toContain('PLANTES DU BOENY')
+    expect($word)->toContain("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT")->toContain('DOCTORAT(Cette fiche sera jointe au dossier du Doctorant)Candidat : BAKO')->toContain('PLANTES DU BOENY')
         ->toContain('Décision des examinateurs : Projet de recherche validé, Bon projet de thèse, ambitieux')->toContain('École Doctorale : Admission')
         ->toContain('Décision des examinateurs : Méthode à préciser')->toContain('École Doctorale : Ajournement')->toContain('École Doctorale : Refus')
         ->not->toContain('ANDRY');

@@ -50,6 +50,25 @@
     .compact .bloc-signature { margin-top: 12pt; }
     .compact .image-signature { height: 5.4cm; }
     .compact .espace-signature { height: 5.4cm; }
+    /* Fiche : titre coupé comme sur le modèle de l'École ; chargée, elle se resserre pour garder la signature sur la page */
+    .fiche h1.titre { padding: 0 2.25cm; }
+    .dense h1.titre { margin: 12pt 0 8pt; font-size: 15.5pt; }
+    .dense .corps { font-size: 11pt; }
+    .dense .corps p { margin-bottom: 7pt; }
+    .dense .corps table.champs { line-height: 1.15; }
+    .dense .corps table.champs th { font-size: 8.8pt; padding-top: 2.8pt; padding-bottom: 1.8pt; }
+    .dense .corps table.champs td { padding-top: 2pt; padding-bottom: 2pt; }
+    .dense .bloc-signature { margin-top: 6pt; }
+    .dense .fait { margin-bottom: 3pt; }
+    .tres-dense h1.titre { margin: 8pt 0 5pt; font-size: 14.5pt; }
+    .tres-dense .corps { font-size: 10pt; }
+    .tres-dense .corps p { margin-bottom: 5pt; }
+    .tres-dense .corps table.champs { line-height: 1.1; }
+    .tres-dense .corps table.champs th { font-size: 8.3pt; padding-top: 1.8pt; padding-bottom: 1.2pt; }
+    .tres-dense .corps table.champs td { padding-top: 1.2pt; padding-bottom: 1.2pt; }
+    .tres-dense .bloc-signature { margin-top: 5pt; }
+    .tres-dense .fait { margin-bottom: 2pt; }
+    .tres-dense .image-signature, .tres-dense .espace-signature { height: 5cm; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
 </style>
@@ -57,7 +76,7 @@
 <body>
 @foreach ($pages as $page)
     @php($acte = $page['acte'])
-    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}">
+    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}{{ $page['fiche'] ? ' fiche' : '' }}{{ $page['densite'] ? ' '.$page['densite'] : '' }}">
         @include('pdf.entete', ['logo_gauche' => $page['logo_gauche'], 'logo_droite' => $page['logo_droite']])
 
         <h1 class="titre">{{ $acte->titre }}</h1>
