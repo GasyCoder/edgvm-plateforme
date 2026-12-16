@@ -17,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -28,6 +29,9 @@ use function Illuminate\Support\defer;
 class AuthentificationController extends Controller
 {
     public const DEUX_FACTEURS = 'connexion.deux_facteurs';
+
+    /** Posé après un lien de mot de passe refusé par la messagerie */
+    private const MESSAGERIE_EN_PANNE = 'mot-de-passe.messagerie-en-panne';
 
     /**
      * Si la double authentification est active, le mot de passe ne suffit pas : la réponse demande le code
@@ -115,10 +119,15 @@ class AuthentificationController extends Controller
 
     /**
      * Toujours la même réponse, que l'adresse existe ou non (pas de fuite de comptes). L'e-mail part après la réponse :
-     * le temps de réponse ne dit pas non plus si le compte existe.
+     * le temps de réponse ne dit pas non plus si le compte existe. Après un envoi refusé par la messagerie, tout le monde est
+     * prévenu quelques minutes, compte connu ou non, au lieu d'attendre un lien qui ne viendra pas.
      */
     public function motDePasseOublie(MotDePasseOublieRequest $request): JsonResponse
     {
+        if (Cache::has(self::MESSAGERIE_EN_PANNE)) {
+            return response()->json(['message' => 'La messagerie de l\'École ne répond pas pour le moment : aucun lien ne peut être envoyé. Réessayez dans quelques minutes.'], 503);
+        }
+
         $user = User::query()->where('email', mb_strtolower(trim($request->string('email'))))->where('actif', true)->first();
 
         if ($user) {
@@ -126,7 +135,8 @@ class AuthentificationController extends Controller
                 try {
                     Password::broker('users')->sendResetLink(['email' => $user->email]);
                 } catch (Throwable $exception) {
-                    Log::warning('Envoi du lien de mot de passe oublié impossible', ['message' => $exception->getMessage()]);
+                    Cache::put(self::MESSAGERIE_EN_PANNE, true, now()->addMinutes(3));
+                    Log::error('Envoi du lien de mot de passe oublié impossible', ['message' => $exception->getMessage()]);
                 }
             });
         }

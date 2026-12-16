@@ -9,6 +9,8 @@ import { RotateCw } from '@lucide/vue'
 const props = defineProps<{ formulaire: FormulaireProtege, erreur?: string }>()
 
 const DELAI_JETON = 25_000
+/** Cloudflare refuse un jeton de plus de 5 minutes. Sur un téléphone mis en veille, il n'est pas toujours remplacé à temps. */
+const AGE_MAX = 240_000
 const { application, estSombre } = useApplication()
 const cle = computed(() => application.value.turnstile || null)
 
@@ -18,11 +20,13 @@ const panne = ref('')
 let api: ApiTurnstile | null = null
 let widget: string | undefined
 let courant = ''
+let recuLe = 0
 let demontee = false
 let attente: { resoudre: (jeton: string) => void, rejeter: (erreur: Error) => void, delai?: ReturnType<typeof setTimeout> } | null = null
 
 function recevoir(jeton: string) {
   courant = jeton
+  recuLe = Date.now()
   panne.value = ''
   clearTimeout(attente?.delai)
   attente?.resoudre(jeton)
@@ -87,11 +91,13 @@ function retirer() {
 /** Jeton à joindre à l'envoi (undefined si la protection est inactive). Attend la fin de la vérification si besoin. */
 async function jeton(): Promise<string | undefined> {
   if (!cle.value) return undefined
-  if (courant) return courant
+  if (courant && Date.now() - recuLe < AGE_MAX) return courant
+  const perime = !!courant
 
   const attendu = new Promise<string>((resoudre, rejeter) => { attente = { resoudre, rejeter } })
   minuter()
   if (panne.value || !widget) afficher()
+  else if (perime) renouveler()
   return attendu
 }
 

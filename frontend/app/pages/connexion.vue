@@ -18,6 +18,9 @@ const formulaire = reactive({ email: '', password: '', remember: appMobile })
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
 const voirMotDePasse = ref(false)
+/* Connexion refusée : souvent une personne qui n'a pas encore créé son accès, donc sans mot de passe */
+const refusee = ref(false)
+const identifiantSaisi = useState('identifiant-acces', () => '')
 const sessionExpiree = computed(() => route.query.session === 'expiree')
 
 /* L'accueil et sa mise en page se téléchargent pendant la saisie du mot de passe */
@@ -38,6 +41,7 @@ const champCode = ref<{ focus: () => void, vider: () => void } | null>(null)
 async function seConnecter() {
   envoi.value = true
   erreurs.value = {}
+  refusee.value = false
   try {
     const turnstile = await protection.value?.jeton()
     if (await connecter({ ...formulaire, turnstile }) === 'deux_facteurs') {
@@ -47,10 +51,13 @@ async function seConnecter() {
       champCode.value?.focus()
       return
     }
+    identifiantSaisi.value = ''
     await allerAuRetour()
   }
   catch (erreur) {
     erreurs.value = erreursDeValidation(erreur)
+    refusee.value = (erreur as FetchError).statusCode === 422 && !!erreurs.value.email && !!formulaire.email.trim()
+    if (refusee.value) identifiantSaisi.value = formulaire.email.trim()
     if (!Object.keys(erreurs.value).length) {
       erreurs.value = { email: messageErreur(erreur) }
     }
@@ -171,7 +178,12 @@ function revenir() {
       </Button>
     </form>
 
-    <div v-if="!deuxFacteurs" class="rounded-md border border-sun-200 bg-sun-50 px-4 py-3 text-center text-sm text-slate-500">
+    <div v-if="!deuxFacteurs && refusee" class="grid gap-3 rounded-md border border-sun-300 bg-sun-50 px-4 py-3 text-sm text-slate-600" role="status">
+      <p><span class="font-semibold">Jamais connecté à la plateforme ?</span> Vous n'avez pas encore de mot de passe : créez d'abord votre accès, un code vous sera envoyé par e-mail.</p>
+      <Button as-child variant="outline" class="w-full"><NuxtLink to="/creer-mon-acces">Créer mon accès</NuxtLink></Button>
+      <p>Déjà connecté une fois ? <NuxtLink to="/mot-de-passe-oublie" class="font-semibold text-brand-700 hover:underline">Choisir un nouveau mot de passe</NuxtLink></p>
+    </div>
+    <div v-else-if="!deuxFacteurs" class="rounded-md border border-sun-200 bg-sun-50 px-4 py-3 text-center text-sm text-slate-500">
       Première connexion ?
       <NuxtLink to="/creer-mon-acces" class="font-semibold text-brand-700 hover:underline">Créer mon accès</NuxtLink>
       <span class="block text-xs text-slate-400">Avec votre e-mail ou votre numéro, si la scolarité vous a enregistré.</span>

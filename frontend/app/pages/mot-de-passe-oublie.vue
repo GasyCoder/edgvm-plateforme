@@ -7,7 +7,9 @@ definePageMeta({ layout: 'connexion' })
 useHead({ title: 'Mot de passe oublié' })
 
 const api = useApi()
-const email = ref('')
+/* Déjà saisie sur la page de connexion */
+const saisi = useState('identifiant-acces', () => '')
+const email = ref(saisi.value.includes('@') ? saisi.value : '')
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
 const message = ref('')

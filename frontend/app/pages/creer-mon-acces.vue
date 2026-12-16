@@ -17,7 +17,8 @@ useHead({ title: 'Créer mon accès' })
 interface Demande { demande: string, canal: 'email', destination: string, renvoyer_dans: number, expire_dans: number }
 
 const etape = ref<1 | 2 | 3>(1)
-const identifiant = ref('')
+/* Déjà saisi sur la page de connexion */
+const identifiant = useState('identifiant-acces', () => '')
 const demande = ref<Demande | null>(null)
 const code = ref('')
 const jeton = ref('')
@@ -54,7 +55,9 @@ async function appel<T>(chemin: string, corps: Record<string, unknown>, protege 
     if (reponse.statusCode === 409 && reponse.data?.code === 'deja_active') dejaActive.value = reponse.data.message ?? ''
     else if (reponse.statusCode === 429 && reponse.data?.renvoyer_dans) demarrerAttente(reponse.data.renvoyer_dans)
     erreurs.value = erreursDeValidation(e)
-    if (!Object.keys(erreurs.value).length && reponse.statusCode !== 409) toast.error(messageErreur(e))
+    /* Code non envoyé : le message reste sous le champ, une notification disparaît trop vite */
+    if (reponse.statusCode === 503 && etape.value < 3) erreurs.value = { [etape.value === 1 ? 'identifiant' : 'code']: messageErreur(e) }
+    else if (!Object.keys(erreurs.value).length && reponse.statusCode !== 409) toast.error(messageErreur(e))
     if (protege) protection.value?.renouveler()
     return null
   }
@@ -101,6 +104,7 @@ async function terminer() {
   const reponse = await appel<{ data: Utilisateur }>('/api/activation/terminer', { demande: demande.value?.demande, jeton: jeton.value, ...motDePasse })
   if (!reponse) return
   useState<Utilisateur | null>('utilisateur').value = reponse.data
+  identifiant.value = ''
   toast.success('Votre accès est créé. Bienvenue sur la plateforme.')
   await navigateTo('/')
 }
@@ -153,6 +157,7 @@ const pretMotDePasse = computed(() => motDePasse.password.length >= 10 && /\p{L}
 
     <!-- 2. Code -->
     <form v-else-if="etape === 2" class="grid gap-5" novalidate @submit.prevent="verifier()">
+      <p class="text-sm text-slate-500">L'e-mail peut mettre une à deux minutes à arriver. Regardez aussi dans les courriers indésirables (spam).</p>
       <ChampCode ref="champCode" v-model="code" :invalide="!!erreurs.code" :desactive="envoi" @complet="verifier" />
       <p v-if="erreurs.code" class="text-center text-sm text-destructive" role="alert">{{ erreurs.code }}</p>
       <Button type="submit" size="lg" class="w-full" :disabled="envoi || code.length !== 4">
@@ -161,7 +166,7 @@ const pretMotDePasse = computed(() => motDePasse.password.length >= 10 && /\p{L}
       <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
         <button type="button" class="inline-flex items-center gap-1.5 text-slate-500 hover:text-brand-700" @click="etape = 1; erreurs = {}"><ArrowLeft class="size-4" /> Modifier</button>
         <button type="button" class="inline-flex items-center gap-1.5 font-medium text-brand-700 hover:underline disabled:text-slate-400 disabled:no-underline" :disabled="attente > 0 || envoi" @click="renvoyer">
-          <RotateCw class="size-4" /> {{ attente > 0 ? `Nouveau code dans ${attente} s` : 'Renvoyer un code' }}
+          <RotateCw class="size-4" /> {{ attente > 0 ? `Renvoyer le code dans ${attente} s` : 'Renvoyer le code' }}
         </button>
       </div>
     </form>

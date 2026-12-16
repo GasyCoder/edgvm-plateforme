@@ -13,13 +13,13 @@ use App\Support\Telephone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Throwable;
-
-use function Illuminate\Support\defer;
 
 /**
  * « Créer mon accès » : un doctorant ou un membre d'équipe, déjà enregistré par la scolarité, active son compte
@@ -68,9 +68,13 @@ class ActivationCompteController extends Controller
             return self::compteBloque($user);
         }
 
+        $code = self::codeEnCours($user);
+        if (! $this->envoyer($user, $code)) {
+            return self::messagerieEnPanne();
+        }
+
         RateLimiter::hit(self::cleDemandes($user), 3600);
         CodeVerification::query()->where('user_id', $user->id)->whereNull('utilise_le')->delete();
-        $code = self::nouveauCode();
         $demande = CodeVerification::query()->create([
             'user_id' => $user->id,
             /* Toujours par e-mail, même si la personne s'est identifiée par son numéro de téléphone. */
@@ -80,13 +84,7 @@ class ActivationCompteController extends Controller
             'dernier_envoi_le' => now(),
         ]);
 
-        if ($erreur = $this->envoyer($user, $demande, $code)) {
-            $demande->delete();
-
-            return $erreur;
-        }
-
-        return self::reponseImmediate(response()->json(['data' => $this->etat($demande, $user)], 201));
+        return response()->json(['data' => $this->etat($demande, $user)], 201);
     }
 
     public function renvoyer(Request $request): JsonResponse
@@ -109,7 +107,11 @@ class ActivationCompteController extends Controller
             return self::compteBloque($demande->user);
         }
 
-        $code = self::nouveauCode();
+        $code = self::codeEnCours($demande->user);
+        if (! $this->envoyer($demande->user, $code)) {
+            return self::messagerieEnPanne();
+        }
+
         $demande->update([
             'code_hash' => self::empreinte($code),
             'expire_le' => now()->addMinutes(CodeVerification::DUREE_MINUTES),
@@ -118,11 +120,7 @@ class ActivationCompteController extends Controller
             'dernier_envoi_le' => now(),
         ]);
 
-        if ($erreur = $this->envoyer($demande->user, $demande, $code)) {
-            return $erreur;
-        }
-
-        return self::reponseImmediate(response()->json(['data' => $this->etat($demande, $demande->user), 'message' => 'Nouveau code envoyé.']));
+        return response()->json(['data' => $this->etat($demande, $demande->user), 'message' => 'Code renvoyé.']);
     }
 
     public function verifier(Request $request): JsonResponse
@@ -151,10 +149,14 @@ class ActivationCompteController extends Controller
             RateLimiter::hit(self::cleEchecs($demande->user), 86400);
             JournalSecurite::noter('activation_code_refuse', ['compte' => $demande->user_id], 'warning');
             $reste = CodeVerification::ESSAIS_MAX - $demande->essais;
+            if ($reste <= 0) {
+                Cache::forget(self::cleCode($demande->user));
+            }
 
             return $this->refus('code', $reste > 0 ? "Code incorrect. Il reste {$reste} essai".($reste > 1 ? 's' : '').'.' : 'Trop d\'essais : demandez un nouveau code.');
         }
 
+        Cache::forget(self::cleCode($demande->user));
         $jeton = Str::random(48);
         $demande->update(['verifie_le' => now(), 'jeton_hash' => hash('sha256', $jeton)]);
 
@@ -226,21 +228,44 @@ class ActivationCompteController extends Controller
         return Str::isUuid($id) ? CodeVerification::query()->with('user')->find($id) : null;
     }
 
-    /**
-     * L'e-mail part juste après la réponse (le serveur SMTP peut prendre plusieurs secondes) : la page passe
-     * aussitôt à la saisie du code.
-     */
-    private function envoyer(User $user, CodeVerification $demande, string $code): ?JsonResponse
+    private static function cleCode(User $user): string
     {
-        defer(function () use ($user, $code): void {
-            try {
-                $user->notifyNow(new CodeActivation($code, 'email'));
-            } catch (Throwable $exception) {
-                Log::warning('Envoi du code d\'activation par e-mail impossible', ['message' => $exception->getMessage()]);
-            }
-        });
+        return 'activation-code:'.$user->id;
+    }
 
-        return null;
+    /**
+     * Le code déjà envoyé tant qu'il est valable, sinon un nouveau. Un e-mail met parfois une minute à arriver : la personne en
+     * redemande un, puis saisit le premier reçu. Tous ses e-mails portent donc le même code (gardé chiffré, le temps de sa validité).
+     */
+    private static function codeEnCours(User $user): string
+    {
+        $garde = Cache::get(self::cleCode($user));
+        $code = is_string($garde) ? (string) rescue(fn () => Crypt::decryptString($garde), '', report: false) : '';
+        $code = $code !== '' ? $code : self::nouveauCode();
+        Cache::put(self::cleCode($user), Crypt::encryptString($code), now()->addMinutes(CodeVerification::DUREE_MINUTES));
+
+        return $code;
+    }
+
+    /**
+     * Envoyé avant de répondre : la page n'annonce un code que si la messagerie l'a accepté.
+     */
+    private function envoyer(User $user, string $code): bool
+    {
+        try {
+            $user->notifyNow(new CodeActivation($code, 'email'));
+
+            return true;
+        } catch (Throwable $exception) {
+            Log::error('Envoi du code d\'activation par e-mail impossible', ['compte' => $user->id, 'message' => $exception->getMessage()]);
+
+            return false;
+        }
+    }
+
+    private static function messagerieEnPanne(): JsonResponse
+    {
+        return response()->json(['message' => 'Le code n\'a pas pu être envoyé : la messagerie de l\'École ne répond pas pour le moment. Réessayez dans quelques minutes.'], 503);
     }
 
     /**
@@ -255,18 +280,6 @@ class ActivationCompteController extends Controller
             'renvoyer_dans' => $demande->attenteRenvoi(),
             'expire_dans' => (int) max(0, now()->diffInSeconds($demande->expire_le, false)),
         ];
-    }
-
-    /**
-     * Longueur exacte et fermeture de la connexion : le navigateur a sa réponse sans attendre l'envoi de l'e-mail,
-     * même avec le serveur de développement de PHP (en production, PHP-FPM ou LiteSpeed ferment déjà la connexion).
-     */
-    private static function reponseImmediate(JsonResponse $reponse): JsonResponse
-    {
-        $reponse->headers->set('Content-Length', (string) strlen((string) $reponse->getContent()));
-        $reponse->headers->set('Connection', 'close');
-
-        return $reponse;
     }
 
     private function refus(string $champ, string $message, int $statut = 422): JsonResponse

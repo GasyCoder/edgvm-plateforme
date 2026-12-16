@@ -168,6 +168,8 @@ E-mails : toute notification part de `App\Support\Courriel::message()` (objet su
 
 - Page publique `/creer-mon-acces` (lien depuis la connexion). Un doctorant ou membre d'équipe déjà enregistré, actif et jamais connecté saisit son e-mail ou son numéro : code à 4 chiffres par e-mail ou par WhatsApp (`CodeActivation`, envoyé sans file d'attente), puis mot de passe, puis connexion (`ActivationCompteController`).
 - `codes_verification` : code haché, 10 minutes, 5 essais, 5 envois, 60 s entre deux envois ; après vérification, jeton à usage unique de 15 minutes pour choisir le mot de passe. Routes `api/activation/*` limitées en débit.
+- Code envoyé avant de répondre : la page n'annonce un code que si la messagerie l'a accepté, sinon 503 avec la raison (rien n'est compté). Un code redemandé pendant sa validité est le même (`activation-code:{id}` en cache, chiffré ; oublié après vérification ou cinq essais faux) : les e-mails arrivent parfois après une minute, et la personne saisit souvent le premier reçu. « Mot de passe oublié » répond toujours pareil, sauf 503 pour tout le monde pendant 3 minutes après un envoi refusé.
+- Connexion refusée : la page propose « Créer mon accès » (cause la plus fréquente : un compte jamais activé, sans mot de passe), sans dire si l'adresse est connue.
 - Refusés : compte inconnu, désactivé, administration, candidat (compte inactif), numéro partagé par plusieurs comptes. Déjà connecté une fois : réponse 409 `deja_active` (« Mot de passe oublié »).
 - WhatsApp : canal `App\Notifications\Canaux\CanalWhatsApp`, interface `EnvoiWhatsApp`, pilotes `WhatsAppJournal` (`log`, défaut) et `WhatsAppMeta` (API Cloud, modèle validé `WHATSAPP_MODELE_CODE`).
 
