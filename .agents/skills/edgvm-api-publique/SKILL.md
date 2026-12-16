@@ -97,6 +97,8 @@ La plateforme fait référence pour l'équipe : le site affiche son nom, son dom
 
 `effectifs` compte les doctorants actifs (`total` inclut ceux sans inscription cette année ou en dérogation) ; `doctorants_annuaire` ceux qui figurent dans l'annuaire.
 
+`directeur` et `co_directeur` (annuaire et thèses) : nom et grade de la fiche « Membres d'équipe » (`DirecteurThese::publier`), à jour dès qu'elle change ; sans fiche reconnue, le texte du dossier dans `nom` et `titre` à `null`.
+
 ## Règles de confidentialité
 
 - Identifiants publics : des **UUID**, jamais l'`id` auto-incrémenté ni le matricule.

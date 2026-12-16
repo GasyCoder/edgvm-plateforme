@@ -58,9 +58,9 @@ class DirecteurThese
 
         $proches = $membres->filter(function (MembreEquipe $membre) use ($mots): bool {
             $siens = self::mots($membre->nom);
-            $famille = self::mot(Str::before(Str::squish($membre->nom), ' '));
+            $famille = self::mots(Str::before(Str::squish($membre->nom), ' '));
 
-            return $siens !== [] && in_array($famille, $mots, true)
+            return $siens !== [] && $famille !== [] && array_diff($famille, $mots) === []
                 && (array_diff($siens, $mots) === [] || array_diff($mots, $siens) === []);
         });
 
@@ -83,6 +83,23 @@ class DirecteurThese
         return self::trouver($saisi, $membres)?->nomAvecTitre() ?? $saisi;
     }
 
+    /**
+     * Personne publiée sur le site vitrine : nom et grade du répertoire des membres d'équipe, sinon le nom tel qu'écrit dans le dossier.
+     *
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return array{nom: string, titre: ?string}|null
+     */
+    public static function publier(?string $directeur, Collection $membres): ?array
+    {
+        $saisi = Str::squish((string) $directeur);
+        if ($saisi === '') {
+            return null;
+        }
+        $membre = self::trouver($saisi, $membres);
+
+        return $membre ? ['nom' => $membre->nom, 'titre' => $membre->titre ?: null] : ['nom' => $saisi, 'titre' => null];
+    }
+
     /** Nom sans titre, en majuscules sans accents, mots triés : « RASOANANDRASANA Émilienne » = « Emilienne RASOANANDRASANA » */
     public static function cle(string $texte): string
     {
@@ -90,13 +107,13 @@ class DirecteurThese
     }
 
     /**
-     * Mots du nom, sans titre, en minuscules sans accents, triés.
+     * Mots du nom, sans titre, en minuscules sans accents, triés (« Jean-Baptiste » = « Jean Baptiste »).
      *
      * @return array<int, string>
      */
     private static function mots(string $texte): array
     {
-        return collect(preg_split('/[\s.,;:()]+/u', Str::squish($texte)) ?: [])
+        return collect(preg_split('/[\s.,;:()-]+/u', Str::squish($texte)) ?: [])
             ->map(fn (string $mot) => self::mot($mot))
             ->reject(fn (string $mot) => $mot === '' || in_array($mot, self::TITRES, true))
             ->sort()

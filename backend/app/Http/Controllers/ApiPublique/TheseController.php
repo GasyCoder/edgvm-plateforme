@@ -6,10 +6,13 @@ use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
 use App\Models\Doctorant;
 use App\Models\Inscription;
+use App\Models\MembreEquipe;
+use App\Support\DirecteurThese;
 use App\Support\ReglagesApplication;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Banque de thèses du site vitrine, tirée des dossiers des doctorants :
@@ -29,7 +32,9 @@ class TheseController extends Controller
                 ->where('sujet_these', 'like', "%{$terme}%")
                 ->orWhere('nom', 'like', "%{$terme}%")
                 ->orWhere('prenoms', 'like', "%{$terme}%")
-                ->orWhere('directeur_these', 'like', "%{$terme}%")))
+                /* Le nom publié est celui du répertoire : l'ordre des mots peut différer du dossier */
+                ->orWhere(fn (Builder $d) => collect(preg_split('/[\s-]+/u', $terme, -1, PREG_SPLIT_NO_EMPTY) ?: [$terme])
+                    ->each(fn (string $mot) => $d->where('directeur_these', 'like', "%{$mot}%")))))
             ->when($statut === 'en_cours', fn (Builder $q) => $q->where('statut', StatutDoctorant::Actif->value))
             ->when($statut === 'soutenue', fn (Builder $q) => $q->where('statut', StatutDoctorant::Diplome->value))
             ->when($request->filled('equipe'), fn (Builder $q) => $q->whereHas('equipeAccueil', fn (Builder $e) => $e->where('sigle', $request->string('equipe')->trim()->toString())))
@@ -38,8 +43,10 @@ class TheseController extends Controller
             ->orderBy('prenoms')
             ->paginate(min(max($request->integer('par_page', 20), 1), 50));
 
+        $membres = MembreEquipe::query()->orderBy('id')->get();
+
         return response()->json([
-            'data' => collect($page->items())->map(fn (Doctorant $doctorant) => $this->format($doctorant))->values(),
+            'data' => collect($page->items())->map(fn (Doctorant $doctorant) => $this->format($doctorant, $membres))->values(),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
@@ -53,7 +60,7 @@ class TheseController extends Controller
     {
         $doctorant = $this->requete()->where('uuid', $id)->firstOrFail();
 
-        return response()->json(['data' => $this->format($doctorant)]);
+        return response()->json(['data' => $this->format($doctorant, MembreEquipe::query()->orderBy('id')->get())]);
     }
 
     /**
@@ -70,9 +77,10 @@ class TheseController extends Controller
     }
 
     /**
+     * @param  Collection<int, MembreEquipe>  $membres  répertoire, pour écrire les directeurs sous leur nom et leur grade officiels
      * @return array<string, mixed>
      */
-    private function format(Doctorant $doctorant): array
+    private function format(Doctorant $doctorant, Collection $membres): array
     {
         $annees = $doctorant->inscriptions
             ->filter(fn (Inscription $inscription) => $inscription->anneeUniversitaire !== null)
@@ -88,8 +96,8 @@ class TheseController extends Controller
             'date_soutenance' => null,
             'mots_cles' => [],
             'doctorant' => ['nom' => $doctorant->nomComplet()],
-            'directeur' => filled($doctorant->directeur_these) ? ['nom' => $doctorant->directeur_these, 'titre' => null] : null,
-            'co_directeur' => filled($doctorant->co_directeur) ? ['nom' => $doctorant->co_directeur, 'titre' => null] : null,
+            'directeur' => DirecteurThese::publier($doctorant->directeur_these, $membres),
+            'co_directeur' => DirecteurThese::publier($doctorant->co_directeur, $membres),
             'equipe' => $doctorant->equipeAccueil ? ['sigle' => $doctorant->equipeAccueil->sigle, 'nom' => $doctorant->equipeAccueil->nom] : null,
             'specialite' => null,
             'universite' => ReglagesApplication::texte('ecole.universite'),

@@ -5,9 +5,12 @@ namespace App\Http\Controllers\ApiPublique;
 use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
 use App\Models\Doctorant;
+use App\Models\MembreEquipe;
+use App\Support\DirecteurThese;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 
 /**
  * Annuaire des doctorants pour le site vitrine : doctorants actifs qui ont accepté d'y figurer.
@@ -36,8 +39,10 @@ class DoctorantController extends Controller
             ->orderBy('prenoms')
             ->paginate(min(max($request->integer('par_page', 20), 1), 50));
 
+        $membres = MembreEquipe::query()->orderBy('id')->get();
+
         return response()->json([
-            'data' => collect($page->items())->map(fn (Doctorant $doctorant) => $this->format($doctorant))->values(),
+            'data' => collect($page->items())->map(fn (Doctorant $doctorant) => $this->format($doctorant, $membres))->values(),
             'meta' => [
                 'current_page' => $page->currentPage(),
                 'last_page' => $page->lastPage(),
@@ -48,9 +53,10 @@ class DoctorantController extends Controller
     }
 
     /**
+     * @param  Collection<int, MembreEquipe>  $membres  répertoire, pour écrire les directeurs sous leur nom et leur grade officiels
      * @return array<string, mixed>
      */
-    private function format(Doctorant $doctorant): array
+    private function format(Doctorant $doctorant, Collection $membres): array
     {
         return [
             'id' => $doctorant->uuid,
@@ -59,8 +65,8 @@ class DoctorantController extends Controller
             'annee_inscription' => $doctorant->premiereRentree(),
             'sujet' => $doctorant->sujet_these,
             'equipe' => $doctorant->equipeAccueil ? ['sigle' => $doctorant->equipeAccueil->sigle, 'nom' => $doctorant->equipeAccueil->nom] : null,
-            'directeur' => filled($doctorant->directeur_these) ? ['nom' => $doctorant->directeur_these, 'titre' => null] : null,
-            'co_directeur' => filled($doctorant->co_directeur) ? ['nom' => $doctorant->co_directeur, 'titre' => null] : null,
+            'directeur' => DirecteurThese::publier($doctorant->directeur_these, $membres),
+            'co_directeur' => DirecteurThese::publier($doctorant->co_directeur, $membres),
             'these_id' => filled($doctorant->sujet_these) ? $doctorant->uuid : null,
             'photo_url' => null,
         ];

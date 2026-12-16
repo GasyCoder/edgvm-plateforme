@@ -213,3 +213,26 @@ it('gives the year of first enrolment from the card number when older years were
     $this->withToken($jeton)->getJson(route('public.theses.show', $ancien->uuid))->assertJsonPath('data.annee', 2022);
     $this->withToken($jeton)->getJson(route('public.theses.show', $recent->uuid))->assertJsonPath('data.annee', $this->annee->debut->year);
 });
+
+it('publishes supervisors under their name and grade in the team directory, whatever the file says', function (): void {
+    $jeton = JetonApiPublique::generer();
+    $fiche = MembreEquipe::factory()->create(['equipe_accueil_id' => $this->equipe->id, 'titre' => 'Dr', 'nom' => 'RAKOTOARIVELO Jean-Baptiste']);
+    MembreEquipe::factory()->create(['equipe_accueil_id' => $this->equipe->id, 'titre' => 'Professeur Titulaire', 'nom' => 'PAMPHILE Mananjara']);
+    $doctorant = doctorantPublic($this->equipe, 'Rabe', attributs: ['directeur_these' => 'Docteur HDR RAKOTOARIVELO Jean Baptiste', 'co_directeur' => 'Professeur Mananjara PAMPHILE']);
+    $fiche->update(['titre' => 'Pr']);
+
+    foreach ([route('public.doctorants.index') => 'data.0', route('public.theses.index') => 'data.0', route('public.theses.show', $doctorant->uuid) => 'data'] as $adresse => $chemin) {
+        $this->withToken($jeton)->getJson($adresse)->assertOk()
+            ->assertJsonPath("{$chemin}.directeur", ['nom' => 'RAKOTOARIVELO Jean-Baptiste', 'titre' => 'Pr'])
+            ->assertJsonPath("{$chemin}.co_directeur", ['nom' => 'PAMPHILE Mananjara', 'titre' => 'Professeur Titulaire']);
+    }
+});
+
+it('finds a thesis by its supervisor, in any order of the words', function (): void {
+    $jeton = JetonApiPublique::generer();
+    doctorantPublic($this->equipe, 'Rabe', attributs: ['directeur_these' => 'Professeur Mananjara PAMPHILE']);
+    doctorantPublic($this->equipe, 'Zafy');
+
+    $this->withToken($jeton)->getJson(route('public.theses.index', ['recherche' => 'Pamphile Mananjara']))->assertOk()->assertJsonCount(1, 'data');
+    $this->withToken($jeton)->getJson(route('public.theses.index', ['recherche' => 'Pamphile Hery']))->assertOk()->assertJsonCount(0, 'data');
+});
