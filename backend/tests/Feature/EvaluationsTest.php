@@ -550,6 +550,28 @@ it('prints on every exported sheet a verification code, the accreditation order 
         ->and(adresseFiche($premier))->not->toBe(adresseFiche($second));
 });
 
+it('keeps a sheet with four examiners on one page, signature included', function (int $titre, int $remarques, ?string $coDirecteur): void {
+    $this->equipe->update(['nom' => "Sciences des Sociétés et Sciences de l'Homme"]);
+    $pv = pvEvalue($this->equipe, 'RABE', 'D2', [
+        'admis' => false, 'articles_publies' => 0, 'formations_suivies' => 2, 'credits_accordes' => null, 'observation_comite' => null, 'remarques_rapport' => null,
+        'remarques_generales' => $remarques > 0 ? mb_substr(str_repeat('Les objectifs doivent être mieux précisés. ', 12), 0, $remarques) : null,
+    ]);
+    $pv->doctorant->update(['prenoms' => 'Jean', 'co_directeur' => $coDirecteur, 'co_encadrant' => null, 'sujet_these' => mb_substr(str_repeat('Étude des propriétés pharmacologiques de plantes médicinales de la région Boeny. ', 5), 0, $titre)]);
+    $passage = Passage::factory()->for(Seance::factory())->create(['doctorant_id' => $pv->doctorant_id, 'sujet' => null]);
+    foreach (['ANDRY', 'BAKO', 'HERY', 'SOLO'] as $nom) {
+        $passage->intervenants()->attach(MembreEquipe::factory()->create(['nom' => "{$nom} Jean", 'titre' => 'Professeur Titulaire', 'equipe_accueil_id' => $this->equipe->id]), ['role' => 'moderateur']);
+    }
+    $pv->update(['passage_id' => $passage->id]);
+
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', FichesResultat::pdf(collect([$pv->fresh()]))))->toBe(1);
+})->with([
+    'short title' => [50, 0, 'Pr MANASINA Ruffin'],
+    'medium title' => [100, 0, 'Pr MANASINA Ruffin'],
+    'medium title and remarks' => [105, 60, null],
+    'long title' => [151, 0, null],
+    'very long title and remarks' => [300, 250, 'Pr MANASINA Ruffin'],
+]);
+
 /** Adresse du QR code d'une fiche exportée aujourd'hui. */
 function adresseFiche(ProcesVerbal|Passage $source): string
 {

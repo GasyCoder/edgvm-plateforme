@@ -37,7 +37,7 @@ class FichesResultat
     private const A_COMPLETER = '........................................';
 
     /** Au-delà de ce nombre de lignes estimé, la fiche est resserrée pour tenir sur une page avec sa signature */
-    private const LIGNES_AEREES = 16;
+    private const LIGNES_AEREES = 14;
 
     /** Caractères par ligne, pour estimer la place d'un texte long */
     private const PAR_LIGNE = 72;
