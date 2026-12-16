@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, Check, Loader2, Pencil } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, Check, CloudCheck, Loader2, Pencil, TriangleAlert, Undo2 } from '@lucide/vue'
 import { useSessionStorage } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,8 @@ import type { Doctorant, Ressource } from '~/types'
 /**
  * Dossier doctorant en cinq étapes, à la création comme à la modification. Chaque étape est vérifiée par l'API
  * (mêmes règles que l'enregistrement) avant de passer à la suivante. À la création, le brouillon est gardé
- * pendant la session du navigateur ; à la modification, toutes les étapes sont accessibles d'emblée.
+ * pendant la session du navigateur ; à la modification, toutes les étapes sont accessibles d'emblée et chaque champ
+ * changé s'enregistre tout seul (useEnregistrementAuto).
  */
 const props = defineProps<{ doctorant?: Doctorant, candidat?: boolean }>()
 const modification = computed(() => !!props.doctorant)
@@ -29,7 +30,7 @@ const ETAPES = computed(() => [
     : modification.value
       ? { cle: 'inscription', titre: 'Suivi', aide: 'Statut, bourse, annuaire' }
       : { cle: 'inscription', titre: 'Inscription', aide: 'Année, niveau, droits' },
-  { cle: 'recapitulatif', titre: 'Récapitulatif', aide: modification.value ? 'Vérifier et enregistrer' : 'Vérifier et créer' },
+  { cle: 'recapitulatif', titre: 'Récapitulatif', aide: modification.value ? 'Vue d\'ensemble' : 'Vérifier et créer' },
 ] as const)
 
 const api = useApi()
@@ -88,7 +89,7 @@ watch(anneeCourante, (annee) => {
 
 const courante = ref(0)
 const atteinte = ref(props.doctorant ? 4 : 0)
-const erreurs = ref<Record<string, string>>({})
+const erreursCreation = ref<Record<string, string>>({})
 const envoi = ref(false)
 
 const sansVide = (valeurs: Record<string, unknown>) => Object.fromEntries(Object.entries(valeurs).map(([cle, valeur]) => [cle, valeur === '' ? null : valeur]))
@@ -99,8 +100,46 @@ const corps = () => {
     ? { ...sansVide(reste), matricule: null, statut: 'candidat', envoyer_invitation: false, inscription: null }
     : { ...sansVide(reste), envoyer_invitation, inscription: inscrire ? inscription : null }
 }
-const adresse = () => props.doctorant ? `/api/doctorants/${props.doctorant.id}` : '/api/doctorants'
-const methode = () => props.doctorant ? 'PUT' as const : 'POST' as const
+
+/* Modification : dossier tel qu'à l'ouverture, pour pouvoir y revenir */
+const dossierOuvert = props.doctorant ? depuisDossier(props.doctorant) : null
+const auto = useEnregistrementAuto({
+  actif: () => modification.value,
+  valeurs: corps,
+  envoyer: champs => api(`/api/doctorants/${props.doctorant!.id}`, { method: 'PATCH', body: champs, keepalive: true }),
+  delicats: ['email', 'telephone', 'matricule'],
+})
+const erreurs = computed(() => modification.value ? auto.erreurs.value : erreursCreation.value)
+const aCorriger = computed(() => Object.keys(auto.erreurs.value))
+/* Une liste ou un interrupteur s'enregistre au clic ; un texte, quand on quitte le champ */
+watch(() => [formulaire.genre, formulaire.equipe_accueil_id, formulaire.statut, formulaire.est_boursier, formulaire.est_retardataire, formulaire.visible_annuaire], () => { auto.enregistrer() })
+/* Les autres écrans relisent le dossier ; le formulaire garde le sien jusqu'à sa fermeture */
+onBeforeRouteLeave(() => { if (auto.dejaEnregistre.value) clearNuxtData(cle => (cle.startsWith('doctorant') && !cle.startsWith('doctorant-modifier-')) || cle === 'tableau-de-bord') })
+onUnmounted(() => { if (props.doctorant) clearNuxtData(`doctorant-modifier-${props.doctorant.id}`) })
+
+function corriger() {
+  if (aCorriger.value.length) courante.value = Math.min(...aCorriger.value.map(etapeDuChamp))
+}
+async function terminer() {
+  envoi.value = true
+  await auto.enregistrer()
+  envoi.value = false
+  if (aCorriger.value.length) {
+    corriger()
+    toast.error('Une information est à corriger.')
+    return
+  }
+  if (auto.echec.value) {
+    toast.error(auto.echec.value)
+    return
+  }
+  await navigateTo(cheminDossier(props.doctorant!))
+}
+function retablir() {
+  if (!dossierOuvert || !window.confirm("Remettre le dossier comme il était à l'ouverture de cette page ?")) return
+  Object.assign(formulaire, dossierOuvert)
+  auto.enregistrer()
+}
 
 /** Étape de chaque champ, pour revenir à la bonne étape si l'enregistrement final signale une erreur. */
 const etapeDuChamp = (champ: string) => {
@@ -113,16 +152,24 @@ const etapeDuChamp = (champ: string) => {
 
 async function suivant() {
   envoi.value = true
-  erreurs.value = {}
+  if (modification.value) {
+    await auto.enregistrer()
+    envoi.value = false
+    if (aCorriger.value.some(champ => etapeDuChamp(champ) === courante.value)) return
+    courante.value++
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+  erreursCreation.value = {}
   try {
-    await api(adresse(), { method: methode(), body: { ...corps(), etape: ETAPES.value[courante.value]!.cle } })
+    await api('/api/doctorants', { method: 'POST', body: { ...corps(), etape: ETAPES.value[courante.value]!.cle } })
     courante.value++
     atteinte.value = Math.max(atteinte.value, courante.value)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   catch (e) {
-    erreurs.value = erreursDeValidation(e)
-    if (!Object.keys(erreurs.value).length) toast.error(messageErreur(e))
+    erreursCreation.value = erreursDeValidation(e)
+    if (!Object.keys(erreursCreation.value).length) toast.error(messageErreur(e))
   }
   finally {
     envoi.value = false
@@ -131,22 +178,16 @@ async function suivant() {
 
 function allerA(index: number) {
   if (index <= atteinte.value) {
-    erreurs.value = {}
+    erreursCreation.value = {}
     courante.value = index
   }
 }
 
-async function enregistrer() {
+async function creer() {
   envoi.value = true
-  erreurs.value = {}
+  erreursCreation.value = {}
   try {
-    const reponse = await api<Ressource<Doctorant>>(adresse(), { method: methode(), body: corps() })
-    if (props.doctorant) {
-      toast.success('Dossier enregistré.')
-      clearNuxtData(cle => cle.startsWith('doctorant') || cle === 'tableau-de-bord')
-      await navigateTo(cheminDossier(reponse.data))
-      return
-    }
+    const reponse = await api<Ressource<Doctorant>>('/api/doctorants', { method: 'POST', body: corps() })
     if (photo.value) {
       const donnees = new FormData()
       donnees.append('photo', photo.value)
@@ -162,8 +203,8 @@ async function enregistrer() {
     await navigateTo(cheminDossier(reponse.data, '?pieces=1'))
   }
   catch (e) {
-    erreurs.value = erreursDeValidation(e)
-    const champs = Object.keys(erreurs.value)
+    erreursCreation.value = erreursDeValidation(e)
+    const champs = Object.keys(erreursCreation.value)
     if (champs.length) {
       courante.value = Math.min(...champs.map(etapeDuChamp))
       toast.error('Une information est à corriger.')
@@ -183,7 +224,7 @@ function recommencer() {
   formulaire.inscription.annee_universitaire_id = anneeCourante.value?.id ?? null
   courante.value = 0
   atteinte.value = 0
-  erreurs.value = {}
+  erreursCreation.value = {}
 }
 
 const STATUTS = [['actif', 'Actif'], ['suspendu', 'Suspendu'], ['abandon', 'Abandon'], ['diplome', 'Diplômé']] as const
@@ -267,20 +308,36 @@ const recapitulatif = computed(() => [
         </div>
       </div>
 
-      <form class="rounded-md border border-gray-300 bg-white" novalidate @submit.prevent="courante < ETAPES.length - 1 ? suivant() : enregistrer()">
-        <div class="border-b border-gray-200 px-5 py-4 sm:px-7">
-          <h2 class="text-lg font-bold text-slate-700">{{ ETAPES[courante]!.titre }}</h2>
+      <form class="rounded-md border border-gray-300 bg-white" novalidate @submit.prevent="courante < ETAPES.length - 1 ? suivant() : modification ? terminer() : creer()" @focusout="auto.enregistrer()">
+        <!-- À la modification, le titre et l'état de l'enregistrement restent visibles pendant le défilement -->
+        <div class="rounded-t-md bg-white px-5 pt-4 sm:px-7" :class="modification ? 'sticky top-16 z-10 border-b border-gray-200 pb-3' : ''">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2 class="text-lg font-bold text-slate-700">{{ ETAPES[courante]!.titre }}</h2>
+            <div v-if="modification" class="flex items-center gap-1.5 text-sm" role="status">
+              <template v-if="auto.enCours.value"><Loader2 class="size-4 animate-spin text-slate-400" /><span class="text-slate-500">Enregistrement...</span></template>
+              <button v-else-if="aCorriger.length" type="button" class="flex items-center gap-1.5 font-semibold text-destructive" @click="corriger">
+                <TriangleAlert class="size-4" />{{ aCorriger.length > 1 ? `${aCorriger.length} informations à corriger` : 'Une information à corriger' }}
+              </button>
+              <button v-else-if="auto.echec.value && auto.nonEnregistre.value" type="button" class="flex items-center gap-1.5 font-semibold text-destructive" :title="auto.echec.value" @click="auto.enregistrer()">
+                <TriangleAlert class="size-4" />Pas enregistré, réessayer
+              </button>
+              <span v-else-if="auto.nonEnregistre.value" class="text-slate-500">Saisie en cours</span>
+              <template v-else><CloudCheck class="size-4 text-brand-600" /><span class="text-slate-500">{{ auto.dejaEnregistre.value ? 'Modifications enregistrées' : 'Enregistrement automatique' }}</span></template>
+            </div>
+          </div>
+        </div>
+        <div class="px-5 sm:px-7" :class="modification ? 'pt-4' : 'border-b border-gray-200 pb-4'">
           <p class="text-sm text-slate-400">
             <template v-if="courante === 0">Comme sur la pièce d'identité. Seul le nom est obligatoire.</template>
             <template v-else-if="courante === 1">L'adresse e-mail sert d'identifiant pour se connecter à la plateforme.</template>
             <template v-else-if="courante === 2">L'équipe d'accueil détermine qui peut suivre ce doctorant.</template>
             <template v-else-if="courante === 3 && candidat">Situation de la candidature. L'inscription viendra à l'admission.</template>
             <template v-else-if="courante === 3">{{ modification ? 'Statut du dossier, bourse et informations de suivi. Les inscriptions se gèrent depuis la fiche.' : 'Inscription pour une année universitaire et informations de suivi.' }}</template>
-            <template v-else>{{ modification ? 'Vérifiez les modifications avant de les enregistrer.' : 'Vérifiez les informations avant de créer le dossier.' }}</template>
+            <template v-else>{{ modification ? 'Le dossier tel qu\'il est enregistré.' : 'Vérifiez les informations avant de créer le dossier.' }}</template>
           </p>
         </div>
 
-        <div class="px-5 py-6 sm:px-7">
+        <div class="px-5 pb-6 sm:px-7" :class="modification ? 'pt-4' : 'pt-6'">
           <!-- 1. Identité -->
           <div v-if="courante === 0" class="grid gap-4 sm:grid-cols-2">
             <ChampPhoto v-model:fichier="photo" :doctorant-id="doctorant?.id" :photo-url="doctorant?.photo_url" class="sm:col-span-2" />
@@ -492,11 +549,11 @@ const recapitulatif = computed(() => [
 
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-5 py-4 sm:px-7">
           <Button v-if="courante > 0" type="button" variant="outline" @click="allerA(courante - 1)"><ArrowLeft /> Précédent</Button>
-          <Button v-else-if="modification" type="button" variant="ghost" class="text-slate-500" as-child><NuxtLink :to="cheminDossier(doctorant!)">Annuler</NuxtLink></Button>
-          <Button v-else type="button" variant="ghost" class="text-slate-500" @click="recommencer">Vider le formulaire</Button>
-          <div class="flex flex-wrap gap-2">
-            <Button v-if="modification && courante < ETAPES.length - 1" type="button" variant="outline" :disabled="envoi" @click="enregistrer()">
-              <Check /> Enregistrer maintenant
+          <Button v-else-if="!modification" type="button" variant="ghost" class="text-slate-500" @click="recommencer">Vider le formulaire</Button>
+          <Button v-if="modification && auto.different.value" type="button" variant="ghost" class="text-slate-500" :disabled="envoi" @click="retablir"><Undo2 /> Annuler mes modifications</Button>
+          <div class="ml-auto flex flex-wrap gap-2">
+            <Button v-if="modification && courante < ETAPES.length - 1" type="button" variant="outline" :disabled="envoi" @click="terminer()">
+              <Check /> Terminer
             </Button>
             <Button v-if="courante < ETAPES.length - 1" type="submit" :disabled="envoi">
               <Loader2 v-if="envoi" class="animate-spin" />
@@ -504,7 +561,7 @@ const recapitulatif = computed(() => [
             </Button>
             <Button v-else type="submit" :disabled="envoi">
               <Loader2 v-if="envoi" class="animate-spin" /><Check v-else />
-              {{ modification ? 'Enregistrer les modifications' : candidat ? 'Enregistrer la candidature' : 'Créer le dossier' }}
+              {{ modification ? 'Terminer' : candidat ? 'Enregistrer la candidature' : 'Créer le dossier' }}
             </Button>
           </div>
         </div>

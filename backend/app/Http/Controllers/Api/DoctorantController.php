@@ -141,6 +141,9 @@ class DoctorantController extends Controller
         return $this->show($doctorant)->response()->setStatusCode(201);
     }
 
+    /**
+     * Modifie tout le dossier (PUT) ou seulement les champs envoyés (PATCH, enregistrement automatique du formulaire).
+     */
     public function update(DoctorantRequest $request, Doctorant $doctorant): DoctorantResource|Response
     {
         if ($request->estVerificationEtape()) {
@@ -151,8 +154,9 @@ class DoctorantController extends Controller
             $doctorant->update($request->safe()->except(['email', 'telephone', 'envoyer_invitation']));
             $doctorant->user->update([
                 'name' => $doctorant->nomComplet(),
-                'email' => $request->string('email')->toString(),
-                'telephone' => $request->input('telephone'),
+                ...($request->estPartielle()
+                    ? $request->safe()->only(['email', 'telephone'])
+                    : ['email' => $request->string('email')->toString(), 'telephone' => $request->input('telephone')]),
             ]);
         });
 

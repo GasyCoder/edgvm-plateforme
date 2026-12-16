@@ -25,11 +25,13 @@ class DoctorantRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
+        $valeurs = [
             'telephone' => Telephone::normaliser($this->input('telephone')),
             'email' => is_string($this->input('email')) ? mb_strtolower(trim($this->input('email'))) : $this->input('email'),
             'nom' => is_string($this->input('nom')) ? trim($this->input('nom')) : $this->input('nom'),
-        ]);
+        ];
+
+        $this->merge($this->estPartielle() ? array_filter($valeurs, fn (string $champ): bool => $this->exists($champ), ARRAY_FILTER_USE_KEY) : $valeurs);
     }
 
     /**
@@ -40,6 +42,10 @@ class DoctorantRequest extends FormRequest
         $doctorant = $this->route('doctorant');
         $regles = self::regles($doctorant instanceof Doctorant ? $doctorant : null);
         $etape = $this->input('etape');
+
+        if ($this->estPartielle()) {
+            return collect($regles)->filter(fn (array $regle, string $champ) => $this->exists(strtok($champ, '.')))->all();
+        }
 
         if (is_string($etape) && isset(self::ETAPES[$etape])) {
             return collect($regles)
@@ -60,9 +66,17 @@ class DoctorantRequest extends FormRequest
         'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
     ];
 
+    /**
+     * Enregistrement automatique d'un dossier (PATCH) : seuls les champs envoyés sont vérifiés et modifiés, les autres ne bougent pas.
+     */
+    public function estPartielle(): bool
+    {
+        return $this->isMethod('PATCH');
+    }
+
     public function estVerificationEtape(): bool
     {
-        return is_string($this->input('etape')) && isset(self::ETAPES[$this->input('etape')]);
+        return ! $this->estPartielle() && is_string($this->input('etape')) && isset(self::ETAPES[$this->input('etape')]);
     }
 
     /**
@@ -92,7 +106,7 @@ class DoctorantRequest extends FormRequest
             'adresse' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($doctorant?->user_id)],
             'telephone' => ['nullable', 'string', 'regex:'.Telephone::FORMAT],
-            'matricule' => ['nullable', 'string', 'max:30', Rule::unique('doctorants', 'matricule')->ignore($doctorant?->id)],
+            'matricule' => [$creation ? 'nullable' : 'filled', 'string', 'max:30', Rule::unique('doctorants', 'matricule')->ignore($doctorant?->id)],
             'equipe_accueil_id' => ['required', 'integer', Rule::exists('equipes_accueil', 'id')],
             'sujet_these' => ['nullable', 'string', 'max:500'],
             'directeur_these' => ['nullable', 'string', 'max:190'],
