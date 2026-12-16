@@ -296,6 +296,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
                     <span v-if="e.credits_accordes !== null" class="text-slate-500">{{ e.credits_accordes }} crédits</span>
                   </p>
                   <p v-if="e.inscription_suivante" class="mt-1 text-xs text-slate-600">{{ e.inscription_suivante.niveau }} en {{ e.inscription_suivante.annee }}, {{ e.inscription_suivante.statut_libelle.toLowerCase() }}</p>
+                  <p v-else-if="e.admis && !e.est_derogation && (e.niveau === 'D1' || e.niveau === 'D2')" class="mt-1 text-xs font-medium text-sun-700">Pas encore inscrit en {{ e.niveau === 'D1' ? 'D2' : 'D3' }}</p>
                 </div>
                 <p class="col-start-2 flex items-start gap-1.5 text-xs @4xl/liste:col-start-auto" :class="e.a_renvoyer ? 'font-medium text-sun-800' : e.notifie_le ? 'text-slate-600' : 'text-slate-500'">
                   <component :is="e.a_renvoyer ? TriangleAlert : e.notifie_le ? MailCheck : Clock" class="mt-px size-3.5 flex-none" aria-hidden="true" />

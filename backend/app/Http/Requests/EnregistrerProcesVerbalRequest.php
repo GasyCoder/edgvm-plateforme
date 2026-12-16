@@ -9,7 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Saisie du PV d'un passage, d'après la fiche d'évaluation signée.
+ * Saisie du PV d'un passage, d'après la fiche d'évaluation signée. En PATCH (enregistrement automatique), seuls les champs envoyés sont vérifiés.
  */
 class EnregistrerProcesVerbalRequest extends FormRequest
 {
@@ -25,8 +25,9 @@ class EnregistrerProcesVerbalRequest extends FormRequest
     {
         $avis = Rule::enum(AvisEvaluation::class);
 
-        return [
+        $regles = [
             'passage_id' => ['nullable', 'integer'],
+            'cle' => ['nullable', 'uuid'],
             'version' => ['required', Rule::enum(VersionFicheEvaluation::class)],
             'avis_rapport' => ['nullable', $avis],
             'remarques_rapport' => ['nullable', 'string', 'max:3000'],
@@ -42,6 +43,18 @@ class EnregistrerProcesVerbalRequest extends FormRequest
             'admis' => ['nullable', 'boolean'],
             'evalue_le' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
+
+        return $this->isMethod('PATCH') ? array_map(fn (array $regle): array => ['sometimes', ...$regle], $regles) : $regles;
+    }
+
+    /**
+     * Champs du PV vérifiés, sans ce qui ne sert qu'à le rattacher ou à reconnaître un envoi refait.
+     *
+     * @return array<string, mixed>
+     */
+    public function champs(): array
+    {
+        return $this->safe()->except(['passage_id', 'cle']);
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Http\Requests\EnregistrerProcesVerbalRequest;
 use App\Http\Requests\FicheSigneeRequest;
 use App\Http\Resources\ProcesVerbalResource;
 use App\Models\Doctorant;
+use App\Models\Inscription;
 use App\Models\Passage;
 use App\Models\ProcesVerbal;
 use App\Models\Seance;
@@ -18,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -170,8 +172,30 @@ class ProcesVerbalController extends Controller
 
     /**
      * Saisie depuis le dossier du doctorant : rattachée à l'une de ses séances, ou hors séance.
+     * Un envoi refait avec la même « clé » (réponse perdue, liaison coupée) retrouve le PV déjà créé, jamais un second.
      */
     public function creer(EnregistrerProcesVerbalRequest $request, Doctorant $doctorant): JsonResponse
+    {
+        if (! $request->filled('cle')) {
+            return $this->creerDepuisDossier($request, $doctorant);
+        }
+
+        $cle = "pv-saisie:{$request->user()->id}:{$doctorant->id}:{$request->string('cle')}";
+
+        return Cache::lock("{$cle}:verrou", 20)->block(10, function () use ($request, $doctorant, $cle): JsonResponse {
+            $deja = $doctorant->procesVerbaux()->find(Cache::get($cle));
+            if ($deja !== null) {
+                return $this->mettreAJour($request, $deja);
+            }
+
+            $reponse = $this->creerDepuisDossier($request, $doctorant);
+            Cache::put($cle, $reponse->getData()->data->id, now()->addDay());
+
+            return $reponse;
+        });
+    }
+
+    private function creerDepuisDossier(EnregistrerProcesVerbalRequest $request, Doctorant $doctorant): JsonResponse
     {
         $passage = null;
         if ($request->filled('passage_id')) {
@@ -197,14 +221,51 @@ class ProcesVerbalController extends Controller
     }
 
     /**
-     * « Admis : Oui » corrigé : l'inscription de l'année suivante, créée avec ses frais, n'est jamais retirée d'office ;
-     * la scolarité est avertie qu'elle reste au dossier.
+     * Enregistrement automatique pendant la saisie : seuls les champs envoyés changent. « Admis : Oui » est noté, mais n'inscrit
+     * le doctorant qu'à la fin de la saisie (`modifier`) : un clic par erreur ne crée ni inscription ni frais.
      */
+    public function enregistrerChamps(EnregistrerProcesVerbalRequest $request, ProcesVerbal $procesVerbal): JsonResponse
+    {
+        $this->authorize('update', $procesVerbal);
+
+        $etaitAdmis = $procesVerbal->admis === true;
+        $champs = $request->champs();
+        if (array_key_exists('derogation_a_deposer', $champs)) {
+            $champs['derogation_a_deposer'] = $request->boolean('derogation_a_deposer') && $procesVerbal->niveau === NiveauDoctorat::D3->value;
+        }
+        $procesVerbal->update([...$champs, 'saisi_par' => $request->user()->id]);
+
+        return $this->avertir($this->reponse($procesVerbal, 'Enregistré.'), $procesVerbal, $etaitAdmis);
+    }
+
+    /**
+     * Annule une saisie commencée par erreur : le jour même seulement, tant que rien n'en est sorti (résultat envoyé, inscription).
+     */
+    public function annulerSaisie(ProcesVerbal $procesVerbal): JsonResponse
+    {
+        $this->authorize('delete', $procesVerbal);
+        abort_if($procesVerbal->created_at->isBefore(now()->subDay()), 422, 'Cette évaluation est enregistrée depuis plus d\'un jour : modifiez-la.');
+        abort_if($procesVerbal->resultat_notifie_le !== null, 422, 'Le résultat a déjà été envoyé au doctorant : modifiez l\'évaluation.');
+        abort_if(Inscription::query()->where('proces_verbal_id', $procesVerbal->id)->exists(), 422, 'Le doctorant est déjà inscrit au niveau supérieur : modifiez l\'évaluation.');
+        $procesVerbal->delete();
+
+        return response()->json(['message' => 'Saisie annulée.']);
+    }
+
     private function mettreAJour(EnregistrerProcesVerbalRequest $request, ProcesVerbal $pv): JsonResponse
     {
         $etaitAdmis = $pv->admis === true;
         $reponse = $this->apresAdmission($request, fn () => tap($pv)->update($this->donnees($request, $pv->niveau)), 'PV mis à jour.');
 
+        return $this->avertir($reponse, $pv, $etaitAdmis);
+    }
+
+    /**
+     * « Admis : Oui » corrigé : l'inscription de l'année suivante, créée avec ses frais, n'est jamais retirée d'office ;
+     * la scolarité est avertie qu'elle reste au dossier.
+     */
+    private function avertir(JsonResponse $reponse, ProcesVerbal $pv, bool $etaitAdmis): JsonResponse
+    {
         $inscription = $etaitAdmis && $pv->admis !== true ? $pv->inscriptionSuivante() : null;
         if ($inscription === null) {
             return $reponse;
@@ -257,7 +318,7 @@ class ProcesVerbalController extends Controller
     private function donnees(EnregistrerProcesVerbalRequest $request, ?string $niveau): array
     {
         return [
-            ...$request->safe()->except('passage_id'),
+            ...$request->champs(),
             'derogation_a_deposer' => $request->boolean('derogation_a_deposer') && $niveau === NiveauDoctorat::D3->value,
             'saisi_par' => $request->user()->id,
         ];

@@ -200,6 +200,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/doctorants/{doctorant}/proces-verbaux/nouveau', [ProcesVerbalController::class, 'nouveau'])->name('doctorants.proces-verbaux.nouveau');
     Route::post('/doctorants/{doctorant}/proces-verbaux', [ProcesVerbalController::class, 'creer'])->name('doctorants.proces-verbaux.creer');
     Route::put('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'modifier'])->name('proces-verbaux.modifier');
+    Route::patch('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'enregistrerChamps'])->name('proces-verbaux.champs');
+    Route::delete('/proces-verbaux/{procesVerbal}', [ProcesVerbalController::class, 'annulerSaisie'])->name('proces-verbaux.annuler-saisie');
     Route::get('/demandes-documents/catalogue', [DemandeDocumentController::class, 'catalogue'])->name('demandes-documents.catalogue');
     Route::get('/demandes-documents/compte', [DemandeDocumentController::class, 'compte'])->name('demandes-documents.compte');
     Route::get('/demandes-documents', [DemandeDocumentController::class, 'index'])->name('demandes-documents.index');

@@ -563,6 +563,8 @@ export interface ProcesVerbal {
   fiche_signee: { nom: string, taille: number, url: string } | null
   rappels: RappelProcesVerbal[]
   saisi_par?: string | null
+  /** Envoi du résultat au doctorant (administration) */
+  notifie_le?: string | null
   modifie_le: string | null
 }
 

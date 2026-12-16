@@ -64,6 +64,7 @@ class ProcesVerbalResource extends JsonResource
             ] : null,
             'rappels' => $this->rappels(),
             'saisi_par' => $this->when($user->estSuperAdmin(), fn () => $this->saisiPar?->name),
+            'notifie_le' => $this->when($user->estSuperAdmin(), fn () => $this->resultat_notifie_le?->toIso8601String()),
             'modifie_le' => $this->updated_at?->toIso8601String(),
         ];
     }
