@@ -94,6 +94,8 @@ function choisirPublic(valeur: 'doctorants' | 'candidats' | 'soutenances') {
   choisirOnglet(valeur === 'candidats' ? 'candidatures' : valeur === 'soutenances' ? 'soutenances' : 'a_notifier')
 }
 
+/* Export de tout l'onglet : mêmes filtres que la liste affichée */
+const filtresExport = computed(() => Object.fromEntries(['onglet', 'recherche', 'equipe', 'niveau', 'avis', 'admis'].map(cle => [cle, route.query[cle] as string | undefined])))
 const filtresActifs = computed(() => ['recherche', 'equipe', 'niveau', 'avis', 'admis'].some(cle => route.query[cle]))
 function effacer() {
   recherche.value = ''
@@ -182,6 +184,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
         <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
           <span class="me-1 text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
           <Button size="sm" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} ({{ selection.length }})</Button>
+          <MenuExportFiches public="doctorants" :ids="selection" :nombre="selection.length" />
           <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
         </div>
         <div v-else class="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 sm:px-5 xl:flex-row xl:items-center">
@@ -221,6 +224,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
               </SelectContent>
             </Select>
             <Button v-if="filtresActifs" variant="ghost" class="text-slate-500" @click="effacer"><X /> Effacer</Button>
+            <MenuExportFiches v-if="lignes.length" public="doctorants" :filtres="filtresExport" :nombre="data?.meta.total" />
           </div>
         </div>
 
@@ -271,6 +275,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                     <a :href="`/telechargements/proces-verbaux/${e.id}.pdf`" target="_blank" rel="noopener" :aria-label="`PV de ${e.doctorant.nom_complet}`" title="Voir le PV"><FileText /></a>
                   </Button>
+                  <MenuExportFiches public="doctorants" :ids="[e.id]" :personne="e.doctorant.nom_complet" />
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                     <NuxtLink :to="`/doctorants/${e.doctorant.id}`" :aria-label="`Dossier de ${e.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                   </Button>

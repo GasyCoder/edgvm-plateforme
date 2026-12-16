@@ -432,3 +432,105 @@ it('replaces a sheet whose template changed since it was delivered', function ()
         ->and($actes[0]->annule_le)->not->toBeNull()
         ->and($actes[1]->contenu)->toContain('Fiche revue');
 });
+
+/** Texte d'une partie d'un document Word téléchargé, sans les balises (le XML doit être valide). */
+function texteWord(string $contenu, string $partie = 'word/document.xml'): string
+{
+    $chemin = tempnam(sys_get_temp_dir(), 'essai');
+    file_put_contents($chemin, $contenu);
+    $archive = new ZipArchive;
+    $archive->open($chemin);
+    $xml = (string) $archive->getFromName($partie);
+    $archive->close();
+    unlink($chemin);
+    expect(simplexml_load_string($xml))->not->toBeFalse();
+
+    return str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1));
+}
+
+it('exports the filled sheet of a student to Word, with the title of the school and the result of the report', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE & FILS', 'D1', [
+        'admis' => true, 'articles_publies' => 0, 'formations_suivies' => 2, 'credits_accordes' => null,
+        'remarques_generales' => 'Bon travail.', 'observation_comite' => 'Bon travail', 'remarques_ecole' => 'Note interne', 'evalue_le' => '2026-12-14',
+    ]);
+    $passage = Passage::factory()->for(Seance::factory()->create(['type' => 'etat_avancement', 'date' => '2026-12-14', 'lieu' => 'Salle 3']))
+        ->for($pv->doctorant)->entre('2026-12-14 17:10', '2026-12-14 17:20')->create();
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Dr', 'nom' => 'ANDRIA Hery']), ['role' => 'moderateur', 'ordre' => 2]);
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'TSIMANGA Paul']), ['role' => 'moderateur', 'ordre' => 1]);
+    $pv->update(['passage_id' => $passage->id]);
+    Inscription::factory()->for($pv->doctorant)->for(AnneeUniversitaire::factory()->rentree(2027)->create(), 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
+
+    $reponse = $this->actingAs($this->admin)->get(route('evaluations.export-doctorants', ['format' => 'docx', 'ids' => [$pv->id]]))->assertOk()
+        ->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    expect($reponse->headers->get('Content-Disposition'))->toContain('fiche-evaluation-rabe')->toContain('.docx')
+        ->and($reponse->headers->get('Cache-Control'))->toContain('no-store');
+
+    $word = $reponse->streamedContent();
+    expect(texteWord($word, 'word/header1.xml'))->toContain("REPOBLIKAN'I MADAGASIKARA")
+        ->and(texteWord($word))->toContain("FICHE D'ÉVALUATION DU RAPPORT DE L'ÉTAT D'AVANCEMENT")->toContain('RABE & FILS')
+        ->toContain("Date d'audition : 14 décembre 2026")->toContain("Heure d'audition : 17h10")
+        ->toContain('Examinateur 1 : Pr TSIMANGA Paul')->toContain('Examinateur 2 : Dr ANDRIA Hery')
+        ->toContain("Observation des examinateurs : Pas d'article, 2 formations, validé. Bon travail")
+        ->toContain("Décision du Conseil de l'École Doctorale : Admis en D2")->toContain("L'audition s'est déroulée en PRESENTIEL")
+        ->not->toContain('Bon travail. Bon travail')->not->toContain('co-directeur')->not->toContain('Note interne')->not->toContain('jointe au dossier');
+});
+
+it('leaves the decision to fill in when the committee did not answer, and says when a student is not admitted', function (): void {
+    $sansReponse = pvEvalue($this->equipe, 'ANDRY', 'D3', ['admis' => null, 'avis_comite' => AvisEvaluation::Valide]);
+    $refuse = pvEvalue($this->equipe, 'BAKO', 'D2', ['admis' => false, 'avis_comite' => AvisEvaluation::NonValide]);
+
+    $word = texteWord($this->actingAs($this->admin)->get(route('evaluations.export-doctorants', ['format' => 'docx', 'ids' => [$sansReponse->id, $refuse->id]]))->assertOk()->streamedContent());
+
+    expect($word)->toContain('École Doctorale : ....')->toContain('École Doctorale : Non admis')
+        ->and(substr_count($word, "FICHE D'ÉVALUATION DU RAPPORT"))->toBe(2)
+        ->and($word)->not->toContain("Heure d'audition")->not->toContain('Examinateur 1');
+});
+
+it('exports the whole filtered tab of students, to PDF or Word', function (): void {
+    pvEvalue($this->equipe, 'ANDRY', 'D1');
+    pvEvalue($this->equipe, 'BAKO', 'D2');
+    pvEvalue($this->equipe, 'CELA', 'D1', ['resultat_notifie_le' => now()]);
+    $url = fn (string $format, array $filtres = []): string => route('evaluations.export-doctorants', ['format' => $format, 'tous' => 1, ...$filtres]);
+
+    $tous = texteWord($this->actingAs($this->admin)->get($url('docx'))->assertOk()->streamedContent());
+    expect($tous)->toContain('ANDRY')->toContain('BAKO')->not->toContain('CELA');
+
+    expect(texteWord($this->get($url('docx', ['niveau' => 'D1']))->streamedContent()))->toContain('ANDRY')->not->toContain('BAKO')
+        ->and(texteWord($this->get($url('docx', ['onglet' => 'notifies']))->streamedContent()))->toContain('CELA')->not->toContain('ANDRY');
+
+    $pdf = $this->get($url('pdf'))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    expect($pdf->getContent())->toStartWith('%PDF')->and($pdf->headers->get('Content-Disposition'))->toContain('fiches-evaluation-doctorants-2026-12-15.pdf');
+
+    $this->getJson($url('pdf', ['recherche' => 'personne']))->assertNotFound();
+});
+
+it('exports the sheets of the decided candidates only, with the title and the decision of their application', function (): void {
+    $admis = candidature($this->equipe, 'BAKO', 'admis', ['avis_projet' => 'valide', 'decision_observation' => 'Bon projet de thèse, ambitieux.']);
+    $ajourne = candidature($this->equipe, 'CELA', 'ajourne', ['decision_observation' => 'Méthode à préciser.']);
+    $refuse = candidature($this->equipe, 'DERA', 'non_admis');
+    $aSaisir = candidature($this->equipe, 'ANDRY', null);
+
+    $ids = [$admis->id, $ajourne->id, $refuse->id, $aSaisir->id];
+    $word = texteWord($this->actingAs($this->admin)->get(route('evaluations.export-candidats', ['format' => 'docx', 'ids' => $ids]))->assertOk()->streamedContent());
+
+    expect($word)->toContain("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT")->toContain('Candidat : BAKO')->toContain('PLANTES DU BOENY')
+        ->toContain('Décision des examinateurs : Projet de recherche validé, Bon projet de thèse, ambitieux')->toContain('École Doctorale : Admission')
+        ->toContain('Décision des examinateurs : Méthode à préciser')->toContain('École Doctorale : Ajournement')->toContain('École Doctorale : Refus')
+        ->not->toContain('ANDRY');
+
+    $this->get(route('evaluations.export-candidats', ['format' => 'pdf', 'tous' => 1, 'suivi' => 'a_traiter']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->getJson(route('evaluations.export-candidats', ['format' => 'pdf', 'tous' => 1]))->assertNotFound();
+});
+
+it('keeps the export of the sheets for the school, and refuses an empty choice or another format', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $candidat = candidature($this->equipe, 'BAKO', 'admis');
+
+    foreach ([$pv->doctorant->user, User::factory()->membreEad($this->equipe)->create()] as $compte) {
+        $this->actingAs($compte)->get(route('evaluations.export-doctorants', ['format' => 'docx', 'ids' => [$pv->id]]))->assertForbidden();
+        $this->actingAs($compte)->get(route('evaluations.export-candidats', ['format' => 'pdf', 'ids' => [$candidat->id]]))->assertForbidden();
+    }
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.export-doctorants', ['format' => 'docx']))->assertUnprocessable()->assertJsonValidationErrors('ids');
+    $this->get('/telechargements/evaluations/doctorants.csv?tous=1')->assertNotFound();
+});

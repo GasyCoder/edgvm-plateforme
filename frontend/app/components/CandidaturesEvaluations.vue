@@ -65,6 +65,7 @@ async function agir(c: Candidature, chemin: string) {
     const reponse = await api<{ message: string }>(chemin, { method: 'POST' })
     toast.success(reponse.message)
     confirmation.value = false
+    information.value = false
     apresChangement()
   }
   catch (e) {
@@ -75,7 +76,6 @@ async function agir(c: Candidature, chemin: string) {
   }
 }
 const admettre = () => aAdmettre.value && agir(aAdmettre.value, `/api/doctorants/${aAdmettre.value.doctorant.id}/admettre`)
-const informer = (c: Candidature) => agir(c, `/api/passages/${c.id}/informer`)
 
 /* Sélection multiple : admettre les admis, informer les ajournés et non admis, imprimer les fiches */
 const selection = ref<number[]>([])
@@ -88,7 +88,18 @@ const lotAdmettre = computed(() => choisies.value.filter(c => c.etat === 'a_adme
 const lotInformer = computed(() => choisies.value.filter(c => c.etat === 'a_informer'))
 const lotFiches = computed(() => [...new Set(choisies.value.filter(c => c.etat !== 'admis').map(c => c.doctorant.id))])
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${lotFiches.value.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`)
+/* Fiche remplie avec la décision : seulement pour une évaluation déjà saisie */
+const lotExport = computed(() => choisies.value.filter(c => c.decision).map(c => c.id))
 const confirmationLot = ref(false)
+/* Annoncer la décision par e-mail : toujours confirmé, un e-mail parti ne se reprend pas */
+const aInformer = ref<Candidature[]>([])
+const information = ref(false)
+/* Une seule ligne : cette présentation ; plusieurs : toutes celles des candidats choisis */
+const confirmerInformation = () => aInformer.value.length === 1 ? agir(aInformer.value[0]!, `/api/passages/${aInformer.value[0]!.id}/informer`) : agirLot('informer')
+function demanderInformation(cibles: Candidature[]) {
+  aInformer.value = cibles
+  information.value = true
+}
 /* Dossiers de candidats jamais admis, supprimables */
 const lotSupprimable = computed(() => [...new Map(choisies.value.filter(c => c.etat !== 'admis').map(c => [c.doctorant.id, { id: c.doctorant.id, nom_complet: c.doctorant.nom_complet }])).values()])
 const suppression = ref(false)
@@ -96,11 +107,12 @@ const envoiLot = ref<'admettre' | 'informer' | 'renvoyer' | null>(null)
 async function agirLot(action: 'admettre' | 'informer') {
   envoiLot.value = action
   try {
-    const cibles = action === 'admettre' ? lotAdmettre.value : lotInformer.value
+    const cibles = action === 'admettre' ? lotAdmettre.value : aInformer.value
     const reponse = await api<{ message: string, refus?: { raison: string }[] }>(`/api/candidats/${action}`, { method: 'POST', body: { ids: [...new Set(cibles.map(c => c.doctorant.id))] } })
     toast.success(reponse.message)
     if (reponse.refus?.length) toast.warning(reponse.refus.map(r => r.raison).join(' '))
     confirmationLot.value = false
+    information.value = false
     selection.value = []
     apresChangement()
   }
@@ -187,19 +199,21 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         <Button v-if="lotFiches.length" size="sm" variant="outline" as-child>
           <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
         </Button>
+        <MenuExportFiches v-if="lotExport.length" public="candidats" :ids="lotExport" :nombre="lotExport.length" />
         <Button v-if="lotAdmettre.length" size="sm" @click="confirmationLot = true"><UserCheck /> Admettre ({{ lotAdmettre.length }})</Button>
-        <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="agirLot('informer')">
-          <Loader2 v-if="envoiLot === 'informer'" class="animate-spin" /><Mail v-else /> Informer ({{ lotInformer.length }})
+        <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderInformation(lotInformer)">
+          <Mail /> Informer ({{ lotInformer.length }})
         </Button>
         <Button v-if="lotRenvoyer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderRenvoi(lotRenvoyer)"><Send /> Renvoyer l'e-mail ({{ lotRenvoyer.length }})</Button>
         <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer les dossiers ({{ lotSupprimable.length }})</Button>
         <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
-      <div v-else class="border-b border-gray-200 px-4 py-3 sm:px-5">
-        <div class="relative xl:max-w-xs">
+      <div v-else class="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-3 sm:px-5">
+        <div class="relative min-w-48 flex-1 xl:max-w-xs">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input v-model="recherche" type="search" placeholder="Nom ou numéro" class="pl-9" aria-label="Rechercher un candidat" />
         </div>
+        <MenuExportFiches v-if="suivi !== 'a_evaluer' && lignes.length" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="data?.meta.total" />
       </div>
 
       <!-- Tableau : une ligne par présentation, en fiche quand la place manque -->
@@ -252,15 +266,14 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
                 <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                   <NuxtLink :to="`/candidats/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                 </Button>
+                <MenuExportFiches v-if="c.decision" public="candidats" :ids="[c.id]" :personne="c.doctorant.nom_complet" />
                 <template v-if="c.etat !== 'admis' && c.decision">
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Modifier la décision de ${c.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(c)"><Pencil /></Button>
                   <Button variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer la décision de ${c.doctorant.nom_complet}`" title="Supprimer l'évaluation" @click="aEffacer = c"><Trash2 /></Button>
                 </template>
                 <Button v-if="c.etat === 'decision_a_saisir'" size="sm" :aria-label="`Saisir l'évaluation de ${c.doctorant.nom_complet}`" @click="modifier(c)"><Plus /> Saisir l'évaluation</Button>
                 <Button v-else-if="c.etat === 'a_admettre'" size="sm" :disabled="enCours !== null" @click="demanderAdmission(c)"><UserCheck /> Admettre</Button>
-                <Button v-else-if="c.etat === 'a_informer'" size="sm" :disabled="enCours !== null" @click="informer(c)">
-                  <Loader2 v-if="enCours === c.id" class="animate-spin" /><Mail v-else /> Informer
-                </Button>
+                <Button v-else-if="c.etat === 'a_informer'" size="sm" :disabled="enCours !== null" @click="demanderInformation([c])"><Mail /> Informer</Button>
                 <Button v-else-if="c.renvoi" size="sm" variant="outline" :aria-label="`Renvoyer l'e-mail à ${c.doctorant.nom_complet}`" @click="demanderRenvoi([c])"><Send /> Renvoyer</Button>
               </div>
             </li>
@@ -300,6 +313,22 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
     </AlertDialog>
 
     <DialogueSuppressionCandidats v-model:open="suppression" :candidats="lotSupprimable" @supprime="selection = []; apresChangement()" />
+
+    <AlertDialog v-model:open="information">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Informer {{ aInformer.length > 1 ? `${aInformer.length} candidats` : aInformer[0]?.doctorant.nom_complet }} ?</AlertDialogTitle>
+          <AlertDialogDescription>Un e-mail part aussitôt avec la décision du jury, l'évaluation du projet et les remarques.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <ul class="max-h-48 overflow-y-auto text-sm text-slate-600">
+          <li v-for="c in aInformer" :key="c.id">{{ c.doctorant.nom_complet }} : <span class="font-medium">{{ c.decision_libelle?.toLowerCase() }}</span></li>
+        </ul>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="envoiLot !== null || enCours !== null">Annuler</AlertDialogCancel>
+          <Button :disabled="envoiLot !== null || enCours !== null" @click="confirmerInformation"><Loader2 v-if="envoiLot === 'informer' || enCours !== null" class="animate-spin" /><Mail v-else /> Informer</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog v-model:open="renvoi">
       <AlertDialogContent>

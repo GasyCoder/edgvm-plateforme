@@ -18,10 +18,16 @@ use App\Models\User;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
+use App\Support\FichesResultat;
+use App\Support\FichierWord;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Évaluations saisies (PV) : suivi par la scolarité et envoi du résultat aux doctorants.
@@ -29,20 +35,13 @@ use Illuminate\Support\Facades\Notification;
  */
 class EvaluationController extends Controller
 {
-    public const ONGLETS = ['a_notifier', 'notifies', 'suites'];
-
     public function index(Request $request): JsonResponse
     {
         $this->authorize('create', ProcesVerbal::class);
-        $onglet = in_array($request->string('onglet')->toString(), self::ONGLETS, true) ? $request->string('onglet')->toString() : 'a_notifier';
+        $onglet = $request->string('onglet')->toString();
 
         $filtree = $this->requeteFiltree($request);
-        $page = (clone $filtree)
-            ->tap(fn (Builder $q) => match ($onglet) {
-                'notifies' => $q->notifies(),
-                'suites' => $q->avecSuites(),
-                default => $q->aNotifier(),
-            })
+        $page = $this->dansOnglet(clone $filtree, $onglet)
             ->with(['doctorant.equipeAccueil', 'doctorant.inscriptions.anneeUniversitaire', 'passage.seance'])
             ->orderByDesc('evalue_le')
             ->orderByDesc('id')
@@ -79,18 +78,9 @@ class EvaluationController extends Controller
     public function candidatures(Request $request): JsonResponse
     {
         $this->authorize('create', ProcesVerbal::class);
-        $suivi = in_array($suivi = $request->string('suivi')->toString(), ['a_traiter', 'envoyees'], true) ? $suivi : 'a_evaluer';
-        $terme = trim($request->string('recherche')->toString());
-        $recherche = fn (Builder $q) => $q->when($terme !== '', fn (Builder $q) => $q->whereHas('doctorant', fn (Builder $d) => $d->where(fn (Builder $w) => $w
-            ->where('nom', 'like', "%{$terme}%")->orWhere('prenoms', 'like', "%{$terme}%")->orWhere('matricule', 'like', "%{$terme}%"))));
+        $recherche = $this->rechercheCandidat($request);
 
-        $page = Passage::query()
-            ->tap($recherche)
-            ->tap(fn (Builder $q) => match ($suivi) {
-                'a_traiter' => $q->candidaturesATraiter(),
-                'envoyees' => $q->candidaturesSuivies(),
-                default => $q->candidaturesAEvaluer(),
-            })
+        $page = $this->candidaturesSuivies($request)
             ->with(['seance', 'doctorant.equipeAccueil', 'intervenants'])
             ->orderByDesc(Seance::query()->select('date')->whereColumn('seances.id', 'passages.seance_id'))
             ->orderBy('debut')
@@ -103,6 +93,42 @@ class EvaluationController extends Controller
             'a_traiter' => Passage::query()->tap($recherche)->candidaturesATraiter()->count(),
             'envoyees' => Passage::query()->tap($recherche)->candidaturesSuivies()->count(),
         ]])->response();
+    }
+
+    /**
+     * Fiches d'évaluation remplies avec le résultat des doctorants, une par page, en PDF ou en Word : PV choisis (`ids`),
+     * ou tous ceux de l'onglet avec ses filtres (`tous`). Par date puis dans l'ordre du programme.
+     */
+    public function exporterDoctorants(Request $request, string $format): Response|StreamedResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $this->verifierChoix($request);
+
+        $requete = $request->boolean('tous')
+            ? $this->dansOnglet($this->requeteFiltree($request), $request->string('onglet')->toString())
+            : ProcesVerbal::query()->whereKey($request->input('ids'));
+        $this->verifierNombre($requete);
+
+        $pvs = $requete->with(['doctorant.equipeAccueil', 'passage.seance', 'passage.intervenants'])->get()
+            ->sortBy(fn (ProcesVerbal $pv): array => [$pv->evalue_le->toDateString(), $pv->passage?->debut->toDateTimeString() ?? '9999', mb_strtolower($pv->doctorant->nomComplet())])
+            ->values();
+
+        return $this->fichesResultat($pvs, 'doctorants', $format);
+    }
+
+    /**
+     * Les mêmes fiches pour les candidats dont le jury a rendu sa décision : présentations choisies (`ids`) ou tout l'onglet (`tous`).
+     */
+    public function exporterCandidats(Request $request, string $format): Response|StreamedResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $this->verifierChoix($request);
+
+        $requete = ($request->boolean('tous') ? $this->candidaturesSuivies($request) : Passage::query()->candidatures()->whereKey($request->input('ids')))
+            ->whereNotNull('decision');
+        $this->verifierNombre($requete);
+
+        return $this->fichesResultat($requete->with(['doctorant.equipeAccueil', 'seance', 'intervenants'])->orderBy('debut')->orderBy('id')->get(), 'candidats', $format);
     }
 
     /**
@@ -243,6 +269,79 @@ class EvaluationController extends Controller
         }
 
         MembreEquipe::reprendreOuCreer([...DirecteurThese::decouper($directeur), 'email' => $email, 'equipe_accueil_id' => $equipe]);
+    }
+
+    private function verifierChoix(Request $request): void
+    {
+        if (! $request->boolean('tous')) {
+            $request->validate(['ids' => ['required', 'array', 'min:1', 'max:'.FichesResultat::MAX], 'ids.*' => ['integer']]);
+        }
+    }
+
+    /**
+     * @param  Builder<ProcesVerbal>|Builder<Passage>  $requete
+     */
+    private function verifierNombre(Builder $requete): void
+    {
+        $nombre = (clone $requete)->count();
+        abort_if($nombre === 0, 404, 'Aucune évaluation à exporter.');
+        abort_if($nombre > FichesResultat::MAX, 422, 'Plus de '.FichesResultat::MAX.' fiches : filtrez la liste avant d\'exporter.');
+    }
+
+    /**
+     * @param  Collection<int, ProcesVerbal>|Collection<int, Passage>  $sources
+     */
+    private function fichesResultat(Collection $sources, string $groupe, string $format): Response|StreamedResponse
+    {
+        $nom = FichesResultat::nomFichier($sources, $groupe, $format);
+
+        return $format === 'docx'
+            ? FichierWord::envoyer(FichesResultat::word($sources), $nom)
+            : response(FichesResultat::pdf($sources), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$nom.'"',
+                'Cache-Control' => 'private, no-store',
+            ]);
+    }
+
+    /**
+     * @param  Builder<ProcesVerbal>  $requete
+     * @return Builder<ProcesVerbal>
+     */
+    private function dansOnglet(Builder $requete, string $onglet): Builder
+    {
+        return $requete->tap(fn (Builder $q) => match ($onglet) {
+            'notifies' => $q->notifies(),
+            'suites' => $q->avecSuites(),
+            default => $q->aNotifier(),
+        });
+    }
+
+    /**
+     * Candidatures de l'onglet demandé (à évaluer, à traiter ou envoyées), avec la recherche.
+     *
+     * @return Builder<Passage>
+     */
+    private function candidaturesSuivies(Request $request): Builder
+    {
+        return Passage::query()
+            ->tap($this->rechercheCandidat($request))
+            ->tap(fn (Builder $q) => match ($request->string('suivi')->toString()) {
+                'a_traiter' => $q->candidaturesATraiter(),
+                'envoyees' => $q->candidaturesSuivies(),
+                default => $q->candidaturesAEvaluer(),
+            });
+    }
+
+    /**
+     * @return Closure(Builder<Passage>): Builder<Passage>
+     */
+    private function rechercheCandidat(Request $request): Closure
+    {
+        $terme = trim($request->string('recherche')->toString());
+
+        return fn (Builder $q) => $q->when($terme !== '', fn (Builder $q) => $q->whereHas('doctorant', fn (Builder $d) => $d->where(fn (Builder $w) => $w
+            ->where('nom', 'like', "%{$terme}%")->orWhere('prenoms', 'like', "%{$terme}%")->orWhere('matricule', 'like', "%{$terme}%"))));
     }
 
     /**

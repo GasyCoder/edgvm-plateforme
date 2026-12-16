@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\DocumentsNiveauController;
 use App\Http\Controllers\Api\EncadrementController;
+use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\FichePresenceController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
@@ -59,6 +60,8 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/documents-ecole/{document}', [DocumentEcoleController::class, 'telecharger'])->name('documents-ecole.telecharger');
     Route::get('/diffusions/pieces/{piece}', [DiffusionController::class, 'telechargerPiece'])->name('diffusions.piece');
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
+    Route::get('/evaluations/doctorants.{format}', [EvaluationController::class, 'exporterDoctorants'])->whereIn('format', ['pdf', 'docx'])->name('evaluations.export-doctorants');
+    Route::get('/evaluations/candidats.{format}', [EvaluationController::class, 'exporterCandidats'])->whereIn('format', ['pdf', 'docx'])->name('evaluations.export-candidats');
     Route::get('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'telechargerPv'])->name('passages.pv-soutenance');
     Route::get('/soutenances/{passage}/avis.pdf', [AvisSoutenanceController::class, 'public'])->name('soutenances.avis-public');
     Route::get('/avis-soutenance.pdf', [AvisSoutenanceController::class, 'pdf'])->name('soutenances.avis-pdf');

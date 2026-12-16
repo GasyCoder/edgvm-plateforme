@@ -125,7 +125,7 @@ HTML,
             [
                 'code' => 'fiche-evaluation-doctorant',
                 'nom' => "Fiche d'évaluation du doctorant",
-                'titre' => "FICHE D'EVALUATION DU DOCTORANT",
+                'titre' => "FICHE D'ÉVALUATION DU RAPPORT DE L'ÉTAT D'AVANCEMENT",
                 'exige_inscription' => false,
                 /* Délivrée automatiquement à l'envoi du résultat d'une évaluation (Évaluations > Doctorants), d'après le PV. */
                 'ordre' => 6,

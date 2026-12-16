@@ -80,9 +80,9 @@ async function envoyer() {
   <Dialog v-model:open="ouvert">
     <DialogContent class="max-h-[96dvh] gap-4 overflow-y-auto sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>Envoyer le résultat</DialogTitle>
+        <DialogTitle>Envoyer le résultat {{ ids.length > 1 ? `à ${ids.length} doctorants` : destinataires[0] && !chargement ? `à ${destinataires[0].doctorant}` : '' }} ?</DialogTitle>
         <DialogDescription>
-          {{ ids.length > 1 ? `${ids.length} doctorants` : destinataires[0]?.doctorant }} : dans la cloche et par e-mail, avec la fiche d'évaluation signée et, si admis au niveau suivant, la lettre d'admission (sans les remarques réservées à l'École).
+          Rien ne part avant « Envoyer ». Le résultat arrive dans la cloche et par e-mail, avec la fiche d'évaluation signée et, si admis au niveau suivant, la lettre d'admission (sans les remarques réservées à l'École).
         </DialogDescription>
       </DialogHeader>
 

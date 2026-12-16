@@ -34,6 +34,7 @@ const envoi = ref(false)
 /* Informer l'ajourné ou le non admis, puis renvoyer l'e-mail (décision ou admission) à tout moment */
 const enCours = ref<number | null>(null)
 const aRenvoyer = ref<PresentationCandidat | null>(null)
+const confirmerInformation = ref(false)
 async function envoyer(p: PresentationCandidat, renvoi: boolean) {
   enCours.value = p.passage_id
   try {
@@ -42,6 +43,7 @@ async function envoyer(p: PresentationCandidat, renvoi: boolean) {
       : await api<{ message: string }>(`/api/passages/${p.passage_id}/informer`, { method: 'POST' })
     toast.success(reponse.message)
     aRenvoyer.value = null
+    confirmerInformation.value = false
     clearNuxtData(cle => cle.startsWith('evaluations'))
     apresDecision()
   }
@@ -128,7 +130,7 @@ async function admettre() {
       <Button v-if="prochaine.action === 'programmer'" size="sm" as-child><NuxtLink :to="PROGRAMMER"><CalendarPlus /> Choisir une séance</NuxtLink></Button>
       <Button v-else-if="prochaine.action === 'fiche'" size="sm" @click="imprimerFiche(derniere!)"><Printer /> Fiche d'évaluation</Button>
       <Button v-else-if="prochaine.action === 'decider'" size="sm" @click="evaluer(derniere!)"><Plus /> Saisir la décision</Button>
-      <Button v-else-if="prochaine.action === 'informer'" size="sm" :disabled="enCours !== null" @click="envoyer(derniere!, false)"><Loader2 v-if="enCours !== null" class="animate-spin" /><Mail v-else /> Informer</Button>
+      <Button v-else-if="prochaine.action === 'informer'" size="sm" :disabled="enCours !== null" @click="confirmerInformation = true"><Mail /> Informer</Button>
       <Button v-else-if="prochaine.action === 'admettre'" size="sm" @click="confirmation = true"><UserCheck /> Admettre en doctorat</Button>
     </div>
 
@@ -160,6 +162,19 @@ async function admettre() {
     </ul>
     <p v-else class="px-5 py-6 text-center text-sm text-slate-400">Aucune présentation pour l'instant.</p>
     <DialogueDecisionCandidat v-if="estSuperAdmin" v-model:open="decision" :passage="aDecider" @enregistre="apresDecision" />
+
+    <AlertDialog v-model:open="confirmerInformation">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Informer {{ doctorant.nom_complet }} ?</AlertDialogTitle>
+          <AlertDialogDescription>Un e-mail part aussitôt avec la décision du jury « {{ derniere?.decision_libelle }} », l'évaluation du projet et les remarques.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel :disabled="enCours !== null">Annuler</AlertDialogCancel>
+          <Button :disabled="enCours !== null" @click="derniere && envoyer(derniere, false)"><Loader2 v-if="enCours !== null" class="animate-spin" /><Mail v-else /> Informer</Button>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
 
     <AlertDialog :open="aRenvoyer !== null" @update:open="o => { if (!o) aRenvoyer = null }">
       <AlertDialogContent>

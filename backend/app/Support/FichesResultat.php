@@ -1,0 +1,332 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\DecisionCandidature;
+use App\Enums\RoleIntervenant;
+use App\Models\Doctorant;
+use App\Models\MembreEquipe;
+use App\Models\Passage;
+use App\Models\ProcesVerbal;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/**
+ * Fiches d'évaluation remplies avec le résultat, une par page, en PDF ou en Word (Évaluations > Exporter), d'après les modèles de l'École :
+ * « rapport de l'état d'avancement » pour un doctorant (tirée du PV), « candidature en doctorat » pour un candidat (tirée de la décision du jury).
+ * Document de travail à signer à la main : ni numéro, ni signature, ni QR code. La fiche officielle est l'acte délivré à l'envoi du résultat.
+ */
+class FichesResultat
+{
+    /** Fiches exportées d'un coup, au plus */
+    public const MAX = 300;
+
+    /** Titres des modèles de l'École, coupés comme eux (espace insécable) */
+    public const TITRE_DOCTORANT = "FICHE D'ÉVALUATION DU RAPPORT DE L'ÉTAT\u{00A0}D'AVANCEMENT";
+
+    public const TITRE_CANDIDAT = "FICHE D'EVALUATION POUR CANDIDATURE EN\u{00A0}DOCTORAT";
+
+    /** Valeur à compléter à la main */
+    private const A_COMPLETER = '........................................';
+
+    /** Au-delà de ce nombre de lignes estimé, la fiche est resserrée pour tenir sur une page avec sa signature */
+    private const LIGNES_AEREES = 17;
+
+    /** Caractères par ligne, pour estimer la place d'un texte long */
+    private const PAR_LIGNE = 80;
+
+    /**
+     * @param  Collection<int, ProcesVerbal|Passage>  $sources  PV de doctorants ou passages de candidats
+     */
+    public static function pdf(Collection $sources): string
+    {
+        return Pdf::loadHTML(self::html($sources))
+            ->setPaper('a4')
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Times-Roman'])
+            ->output();
+    }
+
+    /**
+     * @param  Collection<int, ProcesVerbal|Passage>  $sources
+     */
+    public static function html(Collection $sources): string
+    {
+        @set_time_limit(300);
+
+        return view('evaluations.fiches-resultat', [
+            'fiches' => self::fiches($sources),
+            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+            ...self::signature(),
+        ])->render();
+    }
+
+    /**
+     * Document Word modifiable, dans un fichier temporaire dont le chemin est renvoyé.
+     *
+     * @param  Collection<int, ProcesVerbal|Passage>  $sources
+     */
+    public static function word(Collection $sources): string
+    {
+        $signature = self::signature();
+        $corps = '';
+
+        foreach (self::fiches($sources) as $index => $fiche) {
+            $apres = $fiche['serree'] ? 4 : 8;
+            $corps .= FichierWord::paragraphe(FichierWord::morceau($fiche['titre'], ['gras' => true, 'souligne' => true, 'taille' => 16]), [
+                'alignement' => 'center', 'avant' => $fiche['serree'] ? 8 : 16, 'apres' => $fiche['serree'] ? 10 : 18, 'interligne' => 1.1, 'nouvelle_page' => $index > 0,
+            ]);
+            foreach ($fiche['lignes'] as $ligne) {
+                $corps .= FichierWord::paragraphe(
+                    FichierWord::morceau($ligne['libelle'].($ligne['valeur'] === null ? '' : ' '), ['gras' => $ligne['section']])
+                    .($ligne['valeur'] === null ? '' : FichierWord::morceau($ligne['valeur'], ['gras' => $ligne['gras']]))
+                    .($ligne['indice'] === null ? '' : FichierWord::morceau($ligne['indice'], ['gras' => true, 'indice' => true])),
+                    ['apres' => $apres, 'interligne' => $fiche['serree'] ? 1 : 1.15, 'solidaire' => $ligne['section']],
+                );
+            }
+            $corps .= FichierWord::paragraphe(FichierWord::morceau($signature['fait']), ['alignement' => 'center', 'avant' => 12, 'apres' => 6, 'retrait' => 7.5, 'solidaire' => true])
+                .FichierWord::paragraphe(FichierWord::morceau($signature['fonction'], ['gras' => true]), ['alignement' => 'center', 'retrait' => 7.5]);
+        }
+
+        [$entete, $images] = self::enteteWord();
+
+        return FichierWord::ecrire($corps, $entete, $images, $sources->count() > 1 ? "Fiches d'évaluation" : "Fiche d'évaluation");
+    }
+
+    /**
+     * Nom du fichier : celui de la personne pour une seule fiche, sinon le groupe et la date du jour.
+     *
+     * @param  Collection<int, ProcesVerbal|Passage>  $sources
+     */
+    public static function nomFichier(Collection $sources, string $groupe, string $format): string
+    {
+        return ($sources->count() === 1
+            ? 'fiche-evaluation-'.Str::slug($sources->first()->doctorant->nomComplet())
+            : "fiches-evaluation-{$groupe}-".now()->toDateString()).'.'.$format;
+    }
+
+    /**
+     * @param  Collection<int, ProcesVerbal|Passage>  $sources
+     * @return array<int, array{titre: string, lignes: array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>, serree: bool}>
+     */
+    private static function fiches(Collection $sources): array
+    {
+        $membres = MembreEquipe::query()->orderBy('id')->get();
+
+        return $sources->map(function (ProcesVerbal|Passage $source) use ($membres): array {
+            $lignes = $source instanceof ProcesVerbal ? self::lignesDoctorant($source, $membres) : self::lignesCandidat($source, $membres);
+
+            return [
+                'titre' => $source instanceof ProcesVerbal ? self::TITRE_DOCTORANT : self::TITRE_CANDIDAT,
+                'lignes' => $lignes,
+                'serree' => array_sum(array_map(fn (array $ligne): int => (int) ceil(mb_strlen($ligne['libelle'].$ligne['valeur']) / self::PAR_LIGNE), $lignes)) > self::LIGNES_AEREES,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * Les remarques réservées à l'École n'y figurent jamais.
+     *
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
+     */
+    private static function lignesDoctorant(ProcesVerbal $pv, Collection $membres): array
+    {
+        [$decision, $indice] = self::decisionDoctorant($pv);
+
+        return [
+            ...self::identite('Doctorant', $pv->doctorant, $pv->passage?->sujet, $membres),
+            self::ligne("Date d'audition :", GabaritActe::dateLongue($pv->evalue_le)),
+            ...($pv->passage ? [self::ligne("Heure d'audition :", $pv->passage->debut->format('H\hi'))] : []),
+            ...self::examinateurs($pv->passage),
+            self::ligne('Observation des examinateurs :', self::observation($pv), gras: true),
+            self::ligne("Décision du Conseil de l'École Doctorale :", $decision, gras: true, indice: $indice),
+            ...self::modalite($pv->passage),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
+     */
+    private static function lignesCandidat(Passage $passage, Collection $membres): array
+    {
+        /* Projet non évalué à part : « validé » ne se déduit que d'une admission */
+        $avis = $passage->avis_projet !== null || $passage->decision === DecisionCandidature::Admis
+            ? FichesCandidature::decisionExaminateurs($passage)
+            : self::enchainer([$passage->remarques_projet, $passage->decision_observation]);
+
+        return [
+            ...self::identite('Candidat', $passage->doctorant, $passage->sujet, $membres),
+            self::ligne("Date d'audition :", GabaritActe::dateLongue($passage->debut)),
+            self::ligne("Heure d'audition :", $passage->debut->format('H\hi')),
+            ...self::examinateurs($passage),
+            self::ligne('Décision des examinateurs :', $avis ?: self::A_COMPLETER, gras: true),
+            self::ligne("Décision du Conseil de l'École Doctorale :", match ($passage->decision) {
+                DecisionCandidature::Admis => 'Admission',
+                DecisionCandidature::Ajourne => 'Ajournement',
+                DecisionCandidature::NonAdmis => 'Refus',
+                default => self::A_COMPLETER,
+            }, gras: true),
+            ...self::modalite($passage),
+        ];
+    }
+
+    /**
+     * Personne, thèse, encadrement et équipe. Sans co-directeur ni co-encadrant, leur ligne n'est pas imprimée.
+     *
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
+     */
+    private static function identite(string $qualite, Doctorant $doctorant, ?string $sujetAnnonce, Collection $membres): array
+    {
+        $sujet = $sujetAnnonce ?: $doctorant->sujet_these;
+        $coDirecteur = DirecteurThese::nomOfficiel($doctorant->co_directeur, $membres);
+        $coEncadrant = DirecteurThese::nomOfficiel($doctorant->co_encadrant, $membres);
+
+        return [
+            self::ligne("{$qualite} :", $doctorant->nomComplet(), gras: true),
+            self::ligne('Titre de la thèse :', filled($sujet) ? "«\u{00A0}{$sujet}\u{00A0}»" : self::A_COMPLETER),
+            self::ligne('Nom du directeur de thèse :', DirecteurThese::nomOfficiel($doctorant->directeur_these, $membres) ?? self::A_COMPLETER, gras: true),
+            ...($coDirecteur ? [self::ligne('Nom du co-directeur :', $coDirecteur, gras: true)] : []),
+            ...($coEncadrant ? [self::ligne('Nom du co-encadrant :', $coEncadrant, gras: true)] : []),
+            self::ligne("Équipe d'Accueil Doctorale :", $doctorant->equipeAccueil->nom ?? self::A_COMPLETER),
+        ];
+    }
+
+    /**
+     * Le jury des anciennes affectations, sinon les modérateurs du passage, dans l'ordre du programme.
+     *
+     * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
+     */
+    private static function examinateurs(?Passage $passage): array
+    {
+        $noms = $passage?->listeIntervenants([RoleIntervenant::Jury]) ?: $passage?->listeIntervenants([RoleIntervenant::Moderateur]) ?: [];
+
+        return $noms === [] ? [] : [
+            ['libelle' => 'Examinateurs :', 'valeur' => null, 'gras' => false, 'indice' => null, 'section' => true],
+            ...array_map(fn (int $rang, string $nom): array => self::ligne('Examinateur '.($rang + 1).' :', $nom), array_keys($noms), $noms),
+        ];
+    }
+
+    /**
+     * Ce que les examinateurs ont noté sur le PV, puis leurs remarques : « Pas d'article, 2 formations, validé. Chapitre 3 à revoir ».
+     */
+    private static function observation(ProcesVerbal $pv): string
+    {
+        $releve = self::enchainer([
+            match (true) {
+                $pv->articles_publies === null => null,
+                $pv->articles_publies === 0 => "pas d'article",
+                default => $pv->articles_publies.' article'.($pv->articles_publies > 1 ? 's' : ''),
+            },
+            match (true) {
+                $pv->formations_suivies === null => null,
+                $pv->formations_suivies === 0 => 'pas de formation',
+                default => $pv->formations_suivies.' formation'.($pv->formations_suivies > 1 ? 's' : ''),
+            },
+            $pv->credits_accordes !== null ? $pv->credits_accordes.' crédits sur '.ProcesVerbal::CREDITS_MAX : null,
+            Str::lcfirst($pv->avis_comite->libelle()),
+        ]);
+
+        return self::enchainer([
+            Str::ucfirst($releve), $pv->remarques_rapport, $pv->remarques_generales, $pv->observation_comite,
+            $pv->derogation_a_deposer ? 'Demande de dérogation à déposer' : null,
+        ], '. ');
+    }
+
+    /**
+     * « Admis en D » et le chiffre du niveau en indice ; à compléter si le comité n'a pas répondu à « Admis ».
+     *
+     * @return array{0: string, 1: ?string}
+     */
+    private static function decisionDoctorant(ProcesVerbal $pv): array
+    {
+        $suivante = $pv->admis ? $pv->inscriptionSuivante() : null;
+
+        return match (true) {
+            $pv->admis === null => [self::A_COMPLETER, null],
+            $pv->admis === false => ['Non admis', null],
+            $suivante === null => ['Admis', null],
+            $suivante->est_derogation => ['Admis en année de dérogation', null],
+            default => ['Admis en D', Str::after($suivante->niveau->value, 'D')],
+        };
+    }
+
+    /**
+     * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
+     */
+    private static function modalite(?Passage $passage): array
+    {
+        if ($passage === null) {
+            return [];
+        }
+        $modalite = FichesCandidature::modalite($passage->seance);
+
+        return [self::ligne("L'audition s'est déroulée ".($modalite === 'PRESENTIEL' ? 'en PRESENTIEL' : $modalite), null)];
+    }
+
+    /**
+     * @return array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}
+     */
+    private static function ligne(string $libelle, ?string $valeur, bool $gras = false, ?string $indice = null): array
+    {
+        return ['libelle' => $libelle, 'valeur' => $valeur, 'gras' => $gras, 'indice' => $indice, 'section' => false];
+    }
+
+    /**
+     * Textes non vides, sans répétition ni ponctuation finale en double.
+     *
+     * @param  array<int, ?string>  $textes
+     */
+    private static function enchainer(array $textes, string $separateur = ', '): string
+    {
+        return collect($textes)->map(fn (?string $texte): string => rtrim(trim((string) $texte), ' .,;'))->filter()->unique()->implode($separateur);
+    }
+
+    /**
+     * @return array{fait: string, fonction: string}
+     */
+    private static function signature(): array
+    {
+        return ['fait' => 'Fait à '.ReglagesActes::texte('ville').', le '.GabaritActe::dateLongue(now()), 'fonction' => ReglagesActes::texte('signataire_fonction')];
+    }
+
+    /**
+     * En-tête officiel, le même que celui des PDF (vue pdf.entete), répété par Word sur chaque page.
+     *
+     * @return array{0: string, 1: array<int, array{extension: string, contenu: string}>}
+     */
+    private static function enteteWord(): array
+    {
+        $images = [];
+        $logo = function (string $cle, float $hauteur) use (&$images): string {
+            $image = FichierWord::image(ReglagesActes::dataUri(ReglagesActes::image($cle), $cle));
+            if ($image === null) {
+                return '';
+            }
+            $images[] = $image;
+
+            return FichierWord::dessin($image, count($images), $hauteur);
+        };
+        $ligne = fn (string $texte, float $taille, bool $gras = true, bool $italique = false): string => FichierWord::paragraphe(
+            FichierWord::morceau($texte, ['gras' => $gras, 'italique' => $italique, 'taille' => $taille, 'police' => 'Arial']), ['alignement' => 'center'],
+        );
+        $universite = ReglagesApplication::texte('ecole.universite');
+
+        $entete = FichierWord::bandeau([
+            ['largeur' => 3.6, 'contenu' => FichierWord::paragraphe($logo('logo_gauche', 1.45), ['alignement' => 'center']).$ligne($universite, 7)],
+            ['largeur' => 10, 'contenu' => $ligne("REPOBLIKAN'I MADAGASIKARA", 11)
+                .$ligne('Fitiavana - Tanindrazana - Fandrosoana', 7.5, gras: false, italique: true)
+                .$ligne(str_repeat('*', 36), 6, gras: false)
+                .$ligne(mb_strtoupper(Str::ascii($universite)), 11)
+                .$ligne(str_repeat('*', 36), 6, gras: false)
+                .$ligne(mb_strtoupper(Str::ascii(ReglagesApplication::texte('ecole.nom'))), 8.5)
+                .$ligne(str_repeat('*', 40), 6, gras: false)],
+            ['largeur' => 3, 'contenu' => FichierWord::paragraphe($logo('logo_droite', 2), ['alignement' => 'center'])],
+        ]).FichierWord::paragraphe('');
+
+        return [$entete, $images];
+    }
+}
