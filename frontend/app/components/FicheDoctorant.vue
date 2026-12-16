@@ -76,6 +76,8 @@ const identite = computed(() => {
     ['Mère', d.nom_mere],
     ["Pièce d'identité", [d.numero_piece, [d.piece_delivree_le && `délivrée le ${formaterDate(d.piece_delivree_le)}`, d.piece_delivree_a && `à ${d.piece_delivree_a}`].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
     ['Baccalauréat', [d.bac_serie && `Série ${d.bac_serie}`, d.bac_annee && String(d.bac_annee)].filter(Boolean).join(', ')],
+    ['Diplôme', d.diplome],
+    ['Université de délivrance', d.universite_diplome],
     ['Bourse', d.est_boursier ? [d.taux_bourse !== null && d.taux_bourse !== undefined && `${d.taux_bourse} %`, d.bourse_demandee_le && `demandée le ${formaterDate(d.bourse_demandee_le)}`, d.bourse_reference && `réf. ${d.bourse_reference}`].filter(Boolean).join(', ') : ''],
     ['Adresse', d.adresse],
   ].filter(([, valeur]) => valeur) as [string, string][]

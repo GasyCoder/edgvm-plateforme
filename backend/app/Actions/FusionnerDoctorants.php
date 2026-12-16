@@ -27,6 +27,7 @@ class FusionnerDoctorants
     public const CHAMPS = [
         'nom' => 'Nom', 'prenoms' => 'Prénoms', 'genre' => 'Genre', 'date_naissance' => 'Date de naissance',
         'lieu_naissance' => 'Lieu de naissance', 'nationalite' => 'Nationalité', 'numero_piece' => 'CIN ou passeport',
+        'diplome' => 'Diplôme', 'universite_diplome' => 'Université de délivrance',
         'adresse' => 'Adresse', 'matricule' => 'Matricule', 'sujet_these' => 'Sujet de thèse',
         'directeur_these' => 'Directeur de thèse', 'co_directeur' => 'Co-directeur', 'co_encadrant' => 'Co-encadrant',
         'email' => 'E-mail', 'telephone' => 'Téléphone',

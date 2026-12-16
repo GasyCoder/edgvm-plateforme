@@ -16,7 +16,7 @@ export const TYPES_ANOMALIES: { valeur: TypeAnomalie, libelle: string }[] = [
 const CHAMPS: Record<string, string> = {
   nom: 'Nom', prenoms: 'Prénoms', lieu_naissance: 'Lieu de naissance', nationalite: 'Nationalité', numero_piece: 'CIN ou passeport',
   adresse: 'Adresse', sujet_these: 'Sujet de thèse', directeur_these: 'Directeur de thèse', co_directeur: 'Co-directeur', co_encadrant: 'Co-encadrant',
-  nom_mere: 'Nom de la mère', piece_delivree_a: 'Lieu de délivrance', bac_serie: 'Série du bac', bourse_reference: 'Référence de la demande de bourse',
+  nom_mere: 'Nom de la mère', piece_delivree_a: 'Lieu de délivrance', bac_serie: 'Série du bac', diplome: 'Diplôme', universite_diplome: 'Université de délivrance', bourse_reference: 'Référence de la demande de bourse',
 }
 export const libelleChamp = (champ: string) => CHAMPS[champ] ?? champ
 

@@ -12,7 +12,7 @@ use App\Models\Doctorant;
  */
 class MiseEnForme implements Controle
 {
-    public const CHAMPS = ['nom', 'prenoms', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'nom_mere', 'piece_delivree_a', 'bac_serie'];
+    public const CHAMPS = ['nom', 'prenoms', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'nom_mere', 'piece_delivree_a', 'bac_serie', 'diplome', 'universite_diplome'];
 
     public function detecter(Doctorant $doctorant): array
     {

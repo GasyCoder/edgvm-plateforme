@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
 
 #[Fillable([
     'user_id', 'matricule', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
-    'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
+    'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
 ])]
 class Doctorant extends Model
 {

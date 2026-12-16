@@ -38,7 +38,7 @@ const { equipes, annees, anneeCourante } = useReferentiels()
 const vide = () => ({
   nom: '', prenoms: '', genre: null as string | null, date_naissance: '', lieu_naissance: '', nationalite: 'Malagasy',
   numero_piece: '', adresse: '', email: '', telephone: '', envoyer_invitation: true,
-  nom_mere: '', piece_delivree_le: '', piece_delivree_a: '', bac_annee: '' as string | number, bac_serie: '',
+  nom_mere: '', piece_delivree_le: '', piece_delivree_a: '', bac_annee: '' as string | number, bac_serie: '', diplome: '', universite_diplome: '',
   taux_bourse: '' as string | number, bourse_demandee_le: '', bourse_reference: '',
   equipe_accueil_id: null as number | null, sujet_these: '', directeur_these: '', co_directeur: '', co_encadrant: '',
   inscrire: true, inscription: { annee_universitaire_id: null as number | null, niveau: 'D1' },
@@ -49,7 +49,7 @@ const depuisDossier = (d: Doctorant) => ({
   nom: d.nom, prenoms: d.prenoms ?? '', genre: d.genre ?? null, date_naissance: d.date_naissance ?? '', lieu_naissance: d.lieu_naissance ?? '',
   nationalite: d.nationalite ?? '', numero_piece: d.numero_piece ?? '', adresse: d.adresse ?? '', email: d.email ?? '', telephone: d.telephone ?? '',
   nom_mere: d.nom_mere ?? '', piece_delivree_le: d.piece_delivree_le ?? '', piece_delivree_a: d.piece_delivree_a ?? '',
-  bac_annee: d.bac_annee ?? '', bac_serie: d.bac_serie ?? '',
+  bac_annee: d.bac_annee ?? '', bac_serie: d.bac_serie ?? '', diplome: d.diplome ?? '', universite_diplome: d.universite_diplome ?? '',
   taux_bourse: d.taux_bourse ?? '', bourse_demandee_le: d.bourse_demandee_le ?? '', bourse_reference: d.bourse_reference ?? '',
   equipe_accueil_id: d.equipe?.id ?? null, sujet_these: d.sujet_these ?? '', directeur_these: d.directeur_these ?? '', co_directeur: d.co_directeur ?? '', co_encadrant: d.co_encadrant ?? '',
   inscrire: false, matricule: d.matricule, statut: d.statut, est_boursier: d.est_boursier, est_retardataire: d.est_retardataire ?? false, visible_annuaire: d.visible_annuaire, observation: d.observation ?? '',
@@ -69,6 +69,17 @@ onMounted(async () => {
   }
   catch {
     /* Simple indication : rien à signaler si elle manque. */
+  }
+})
+
+/* Diplômes et universités déjà saisis dans un dossier : proposés pendant la saisie, une valeur nouvelle l'est dès l'enregistrement */
+const suggestions = ref<{ diplome: string[], universite_diplome: string[] }>({ diplome: [], universite_diplome: [] })
+onMounted(async () => {
+  try {
+    suggestions.value = (await api<{ data: typeof suggestions.value }>('/api/doctorants/suggestions-diplome')).data
+  }
+  catch {
+    /* Simple aide à la saisie : les champs restent libres. */
   }
 })
 watch(anneeCourante, (annee) => {
@@ -188,6 +199,8 @@ const recapitulatif = computed(() => [
     ['CIN ou passeport', formulaire.numero_piece],
     ['Délivrance', [formaterDate(formulaire.piece_delivree_le), formulaire.piece_delivree_a].filter(Boolean).join(' à ')],
     ['Baccalauréat', [formulaire.bac_serie && `Série ${formulaire.bac_serie}`, formulaire.bac_annee && String(formulaire.bac_annee)].filter(Boolean).join(', ')],
+    ['Diplôme', formulaire.diplome],
+    ['Université de délivrance', formulaire.universite_diplome],
     ['Adresse', formulaire.adresse],
   ] },
   { etape: 1, titre: 'Contact et accès', lignes: [
@@ -314,6 +327,18 @@ const recapitulatif = computed(() => [
               <Input id="bac-serie" v-model="formulaire.bac_serie" list="series-bac" />
               <datalist id="series-bac">
                 <option v-for="serie in ['A1', 'A2', 'C', 'D', 'L', 'S', 'OSE', 'Tech. Génie civil', 'Tech. Industriel', 'Tech. Tertiaire']" :key="serie" :value="serie" />
+              </datalist>
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Diplôme" pour="diplome" :erreur="erreurs.diplome" aide="Dernier diplôme obtenu : Master 2, DEA...">
+              <Input id="diplome" v-model="formulaire.diplome" list="diplomes" maxlength="190" />
+              <datalist id="diplomes">
+                <option v-for="diplome in suggestions.diplome" :key="diplome" :value="diplome" />
+              </datalist>
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Université de délivrance" pour="universite-diplome" :erreur="erreurs.universite_diplome" aide="Université qui a délivré ce diplôme.">
+              <Input id="universite-diplome" v-model="formulaire.universite_diplome" list="universites-diplome" maxlength="190" />
+              <datalist id="universites-diplome">
+                <option v-for="universite in suggestions.universite_diplome" :key="universite" :value="universite" />
               </datalist>
             </ChampFormulaire>
             <ChampFormulaire libelle="Adresse" pour="adresse" :erreur="erreurs.adresse">

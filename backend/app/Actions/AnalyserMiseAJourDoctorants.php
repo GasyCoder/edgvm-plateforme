@@ -28,7 +28,7 @@ class AnalyserMiseAJourDoctorants
     public const CHAMPS = [
         'matricule', 'lieu_naissance', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant',
         'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference',
-        'code_redoublement',
+        'diplome', 'universite_diplome', 'code_redoublement',
     ];
 
     /** Colonnes d'identité comparées au dossier, sans le modifier */
@@ -52,7 +52,7 @@ class AnalyserMiseAJourDoctorants
         }
 
         if (array_intersect(self::CHAMPS, $champs) === []) {
-            return self::sansLignes('Aucune colonne à mettre à jour : Matricule, Lieu de naissance, Sujet de thèse, Directeur de thèse, Co-directeur, Co-encadrant ou une colonne du canevas (mère, délivrance, bac, redoublement, bourse).');
+            return self::sansLignes('Aucune colonne à mettre à jour : Matricule, Lieu de naissance, Sujet de thèse, Directeur de thèse, Co-directeur, Co-encadrant, Diplôme, Université de délivrance ou une colonne du canevas (mère, délivrance, bac, redoublement, bourse).');
         }
 
         if (count($lignes) > AnalyserImportDoctorants::MAX_LIGNES) {

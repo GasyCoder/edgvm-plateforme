@@ -53,6 +53,8 @@ const identite = computed(() => {
     ['Nationalité', d.nationalite],
     ["Pièce d'identité", d.numero_piece],
     ['Baccalauréat', [d.bac_serie && `Série ${d.bac_serie}`, d.bac_annee && String(d.bac_annee)].filter(Boolean).join(', ')],
+    ['Diplôme', d.diplome],
+    ['Université de délivrance', d.universite_diplome],
     ['Adresse', d.adresse],
   ].filter(([, valeur]) => valeur) as [string, string][]
 })

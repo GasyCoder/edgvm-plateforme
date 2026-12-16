@@ -45,6 +45,9 @@ class AnalyserImportDoctorants
         'annee_d_obtention_du_bacc' => 'bac_annee', 'annee_d_obtention_du_bac' => 'bac_annee', 'annee_du_bac' => 'bac_annee',
         'serie_du_bacc' => 'bac_serie', 'serie_du_bac' => 'bac_serie',
         'code_de_redoublement' => 'code_redoublement',
+        /* Dernier diplôme. « Université » seul n'est pas reconnu : ce peut être celle où l'on s'inscrit. */
+        'diplome' => 'diplome', 'dernier_diplome' => 'diplome', 'dernier_diplome_obtenu' => 'diplome',
+        'universite_de_delivrance' => 'universite_diplome', 'universite_delivre' => 'universite_diplome', 'universite_du_diplome' => 'universite_diplome',
         'taux_de_bourse' => 'taux_bourse',
         'date_de_depot_du_demande_de_bourse' => 'bourse_demandee_le', 'date_de_depot_de_la_demande_de_bourse' => 'bourse_demandee_le',
         'reference_demande_de_bourse' => 'bourse_reference', 'reference_de_la_demande_de_bourse' => 'bourse_reference',

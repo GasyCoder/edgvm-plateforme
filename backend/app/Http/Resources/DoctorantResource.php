@@ -49,6 +49,8 @@ class DoctorantResource extends JsonResource
             'piece_delivree_a' => $this->when($personnel, $this->piece_delivree_a),
             'bac_annee' => $this->when($personnel, $this->bac_annee),
             'bac_serie' => $this->when($personnel, $this->bac_serie),
+            'diplome' => $this->when($personnel, $this->diplome),
+            'universite_diplome' => $this->when($personnel, $this->universite_diplome),
             'taux_bourse' => $this->when($personnel, $this->taux_bourse),
             'bourse_demandee_le' => $this->when($personnel, fn () => $this->bourse_demandee_le?->toDateString()),
             'bourse_reference' => $this->when($personnel, $this->bourse_reference),

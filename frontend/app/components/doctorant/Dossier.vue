@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { BookOpenText, Cake, CalendarCheck, Flag, GraduationCap, HandCoins, Hash, IdCard, Mail, MapPin, Network, Paperclip, Phone, TriangleAlert, UserRound, UsersRound, VenusAndMars } from '@lucide/vue'
+import { Award, BookOpenText, Cake, CalendarCheck, Flag, GraduationCap, HandCoins, Hash, IdCard, Landmark, Mail, MapPin, Network, Paperclip, Phone, TriangleAlert, UserRound, UsersRound, VenusAndMars } from '@lucide/vue'
 import type { Component } from 'vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { Repere } from '../app/Reperes.vue'
@@ -83,6 +83,8 @@ const etudes = computed(() => {
   return remplies([
     [Hash, 'Matricule', d.matricule],
     [GraduationCap, 'Baccalauréat', [d.bac_serie && `Série ${d.bac_serie}`, d.bac_annee && String(d.bac_annee)].filter(Boolean).join(', ')],
+    [Award, 'Diplôme', d.diplome],
+    [Landmark, 'Université de délivrance', d.universite_diplome],
     [HandCoins, 'Bourse', d.est_boursier ? ['Boursier', d.taux_bourse !== null && d.taux_bourse !== undefined && `${d.taux_bourse} %`, d.bourse_demandee_le && `demandée le ${formaterDate(d.bourse_demandee_le)}`, d.bourse_reference && `réf. ${d.bourse_reference}`].filter(Boolean).join(', ') : ''],
   ])
 })

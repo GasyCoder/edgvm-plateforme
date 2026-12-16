@@ -114,6 +114,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/doctorants/import', [ImportExportDoctorantsController::class, 'importer'])->name('doctorants.import');
     Route::post('/doctorants/retardataires', [DoctorantController::class, 'retardataires'])->name('doctorants.retardataires');
     Route::get('/doctorants/compteurs', [DoctorantController::class, 'compteurs'])->name('doctorants.compteurs');
+    Route::get('/doctorants/suggestions-diplome', [DoctorantController::class, 'suggestionsDiplome'])->name('doctorants.suggestions-diplome');
     Route::post('/doctorants/supprimer', [DoctorantController::class, 'supprimerLot'])->name('doctorants.supprimer-lot');
     Route::apiResource('doctorants', DoctorantController::class);
     Route::post('/doctorants/{doctorant}/inscriptions', [InscriptionController::class, 'store'])->name('inscriptions.store');

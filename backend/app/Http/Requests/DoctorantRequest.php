@@ -54,7 +54,7 @@ class DoctorantRequest extends FormRequest
      * Étapes de l'assistant (création et modification) : « etape » ne vérifie que les champs de l'étape, sans rien enregistrer.
      */
     public const ETAPES = [
-        'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'adresse'],
+        'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse'],
         'contact' => ['email', 'telephone', 'envoyer_invitation'],
         'these' => ['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'],
         'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
@@ -87,6 +87,8 @@ class DoctorantRequest extends FormRequest
             'piece_delivree_a' => ['nullable', 'string', 'max:120'],
             'bac_annee' => ['nullable', 'integer', 'between:1950,'.now()->year],
             'bac_serie' => ['nullable', 'string', 'max:40'],
+            'diplome' => ['nullable', 'string', 'max:190'],
+            'universite_diplome' => ['nullable', 'string', 'max:190'],
             'adresse' => ['nullable', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($doctorant?->user_id)],
             'telephone' => ['nullable', 'string', 'regex:'.Telephone::FORMAT],
@@ -169,6 +171,8 @@ class DoctorantRequest extends FormRequest
             'piece_delivree_a' => 'lieu de délivrance',
             'bac_annee' => "année d'obtention du bac",
             'bac_serie' => 'série du bac',
+            'diplome' => 'diplôme',
+            'universite_diplome' => 'université de délivrance',
             'taux_bourse' => 'taux de bourse',
             'bourse_demandee_le' => 'date de la demande de bourse',
             'bourse_reference' => 'référence de la demande de bourse',

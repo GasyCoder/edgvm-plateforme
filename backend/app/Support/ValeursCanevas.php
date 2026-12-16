@@ -21,8 +21,8 @@ class ValeursCanevas
         'aou' => 8, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12,
     ];
 
-    /** Champs du canevas importés tels quels (texte) */
-    public const TEXTES = ['nom_mere', 'piece_delivree_a', 'bac_serie', 'bourse_reference'];
+    /** Champs du canevas et dernier diplôme, importés tels quels (texte) */
+    public const TEXTES = ['nom_mere', 'piece_delivree_a', 'bac_serie', 'diplome', 'universite_diplome', 'bourse_reference'];
 
     /** Champs date du canevas et leur nom dans les messages */
     public const DATES = ['piece_delivree_le' => 'Date de délivrance', 'bourse_demandee_le' => 'Date de demande de bourse'];

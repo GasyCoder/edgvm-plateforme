@@ -275,7 +275,7 @@ it('rejects an update file without e-mail or without any column to update', func
         ->assertJsonPath('errors.fichier.0', $message);
 })->with([
     'sans e-mail' => ["Nom;Sujet de thèse\nRasoa;Sujet\n", 'Colonne obligatoire absente : « email ». Les dossiers sont retrouvés par leur e-mail.'],
-    'rien à mettre à jour' => ["Nom;E-mail\nRasoa;mialy@exemple.mg\n", 'Aucune colonne à mettre à jour : Matricule, Lieu de naissance, Sujet de thèse, Directeur de thèse, Co-directeur, Co-encadrant ou une colonne du canevas (mère, délivrance, bac, redoublement, bourse).'],
+    'rien à mettre à jour' => ["Nom;E-mail\nRasoa;mialy@exemple.mg\n", 'Aucune colonne à mettre à jour : Matricule, Lieu de naissance, Sujet de thèse, Directeur de thèse, Co-directeur, Co-encadrant, Diplôme, Université de délivrance ou une colonne du canevas (mère, délivrance, bac, redoublement, bourse).'],
 ]);
 
 it('reserves the update import to the school', function (): void {

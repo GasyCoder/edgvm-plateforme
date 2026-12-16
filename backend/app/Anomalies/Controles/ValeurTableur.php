@@ -17,7 +17,7 @@ class ValeurTableur implements Controle
     public const CHAMPS = [
         'nom', 'prenoms', 'lieu_naissance', 'nationalite', 'numero_piece', 'adresse',
         'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant',
-        'nom_mere', 'piece_delivree_a', 'bac_serie', 'bourse_reference',
+        'nom_mere', 'piece_delivree_a', 'bac_serie', 'diplome', 'universite_diplome', 'bourse_reference',
     ];
 
     public function detecter(Doctorant $doctorant): array

@@ -71,7 +71,7 @@ class ImportExportDoctorantsController extends Controller
 
         $entetes = ['Matricule', 'Nom', 'Prénoms', 'Genre', 'E-mail', 'Téléphone', 'Équipe', 'Sujet de thèse', 'Boursier', 'Statut', 'Niveau '.($annee?->libelle ?? ''), 'Inscription'];
         if ($complet) {
-            array_splice($entetes, 4, 0, ['Date de naissance', 'Lieu de naissance', 'Nationalité', 'CIN ou passeport', 'Adresse']);
+            array_splice($entetes, 4, 0, ['Date de naissance', 'Lieu de naissance', 'Nationalité', 'CIN ou passeport', 'Adresse', 'Diplôme', 'Université de délivrance']);
             array_push($entetes, 'Dû (Ar)', 'Payé (Ar)', 'Reste (Ar)', 'Paiement');
         }
 
@@ -99,6 +99,8 @@ class ImportExportDoctorantsController extends Controller
                     $doctorant->nationalite,
                     $doctorant->numero_piece,
                     $doctorant->adresse,
+                    $doctorant->diplome,
+                    $doctorant->universite_diplome,
                 ]);
                 $situation = SituationFinanciere::pour($doctorant);
                 array_push($ligne, $situation['du'], $situation['paye'], $situation['reste'], $situation['statut_libelle']);
@@ -115,10 +117,10 @@ class ImportExportDoctorantsController extends Controller
         $this->authorize('create', Doctorant::class);
 
         return FichierCsv::telecharger('modele-import-doctorants.csv', [
-            'Nom', 'Prénoms', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Nationalité', 'CIN ou passeport', 'Adresse',
+            'Nom', 'Prénoms', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Nationalité', 'CIN ou passeport', 'Adresse', 'Diplôme', 'Université de délivrance',
             'E-mail', 'Téléphone', 'Équipe', 'Sujet de thèse', 'Directeur de thèse', 'Co-directeur', 'Boursier', 'Matricule', 'Niveau',
         ], [[
-            'RAKOTO', 'Jean Marie', 'M', '25/03/1990', 'Mahajanga', 'Malagasy', '401011012345', 'Lot II A 12 Mahajanga',
+            'RAKOTO', 'Jean Marie', 'M', '25/03/1990', 'Mahajanga', 'Malagasy', '401011012345', 'Lot II A 12 Mahajanga', 'Master 2', 'Université de Mahajanga',
             'jean.rakoto@exemple.mg', '034 12 345 67', 'EAD 1', 'Sujet de la thèse', 'Pr RABE Hery', '', 'Non', '', 'D1',
         ]]);
     }
@@ -131,10 +133,10 @@ class ImportExportDoctorantsController extends Controller
         $this->authorize('create', Doctorant::class);
 
         return FichierCsv::telecharger('modele-import-candidats.csv', [
-            'Nom', 'Prénoms', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Nationalité', 'CIN ou passeport', 'Adresse',
+            'Nom', 'Prénoms', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Nationalité', 'CIN ou passeport', 'Adresse', 'Diplôme', 'Université de délivrance',
             'E-mail', 'Téléphone', 'Équipe', 'Sujet de thèse', 'Directeur de thèse', 'Co-directeur', 'Boursier',
         ], [[
-            'RAKOTO', 'Jean Marie', 'M', '25/03/1990', 'Mahajanga', 'Malagasy', '401011012345', 'Lot II A 12 Mahajanga',
+            'RAKOTO', 'Jean Marie', 'M', '25/03/1990', 'Mahajanga', 'Malagasy', '401011012345', 'Lot II A 12 Mahajanga', 'Master 2', 'Université de Mahajanga',
             'jean.rakoto@exemple.mg', '034 12 345 67', 'EAD 1', 'Projet de thèse', 'Pr RABE Hery', '', 'Non',
         ]]);
     }

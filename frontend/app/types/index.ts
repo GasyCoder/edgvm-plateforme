@@ -143,6 +143,9 @@ export interface Doctorant {
   piece_delivree_a?: string | null
   bac_annee?: number | null
   bac_serie?: string | null
+  /** Dernier diplôme obtenu et université qui l'a délivré */
+  diplome?: string | null
+  universite_diplome?: string | null
   taux_bourse?: number | null
   bourse_demandee_le?: string | null
   bourse_reference?: string | null

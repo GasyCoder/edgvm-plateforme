@@ -14,6 +14,7 @@ use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
 use App\Models\ProcesVerbal;
 use App\Support\SituationFinanciere;
+use App\Support\SuggestionsDiplome;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -87,6 +88,16 @@ class DoctorantController extends Controller
             'boursiers' => $compter(fn (Builder $q) => $q->where('est_boursier', true)),
             ...($request->user()->estSuperAdmin() ? ['retardataires' => $compter(fn (Builder $q) => $q->where('est_retardataire', true))] : []),
         ];
+    }
+
+    /**
+     * Diplômes et universités proposés pendant la saisie d'un dossier (doctorant ou candidat).
+     */
+    public function suggestionsDiplome(): JsonResponse
+    {
+        $this->authorize('create', Doctorant::class);
+
+        return response()->json(['data' => SuggestionsDiplome::toutes()]);
     }
 
     /**
