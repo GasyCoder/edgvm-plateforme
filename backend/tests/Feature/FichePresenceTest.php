@@ -34,8 +34,20 @@ it('prints the numbered rows from one, the columns asked for and no name', funct
     expect(array_map(intval(...), $numeros[1]))->toBe(range(1, 20))
         ->and(array_values(array_unique($colonnes[1])))->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Émargement'])
         ->and(strip_tags($html))->toContain(str_replace('2ᵉ', '2e', TITRE_PRESENCE))
-        ->and($html)->toContain('Vendredi 15 janvier 2027, Campus Ambondrona')->not->toContain($doctorant->nom)
+        ->and(substr_count(strip_tags($html), 'Date : Vendredi 15 janvier 2027'))->toBe(2)
+        ->and(substr_count(strip_tags($html), 'Lieu : Campus Ambondrona'))->toBe(2)
+        ->and($html)->not->toContain($doctorant->nom)
         ->and(substr_count($html, 'alt="QR code"'))->toBe(2);
+});
+
+it('always prints the date, or the room to write it by hand, on every sheet', function (): void {
+    $vierge = strip_tags((new FichePresence('Réunion', 20))->html());
+    $datee = strip_tags((new FichePresence('Réunion', 20, date: Carbon::parse('2026-12-17'), moment: 'matin'))->html());
+
+    expect(preg_match_all('#Date : \.+ / \.+ / \.+#', $vierge))->toBe(2)
+        ->and($vierge)->not->toContain('Lieu :')
+        ->and(substr_count($datee, 'Date : Jeudi 17 décembre 2026'))->toBe(2)
+        ->and($datee)->not->toContain('.....');
 });
 
 it('prints small ordinal letters as real superscripts and keeps the text safe', function (): void {
@@ -75,17 +87,18 @@ it('keeps the QR code of the sheets already printed', function (): void {
 });
 
 it('keeps full sheets on their own page, even with the longest texts', function (string $orientation, ?string $moment): void {
-    $fiche = new FichePresence(
+    $fiche = fn (?Carbon $date): FichePresence => new FichePresence(
         str_pad('Fiche de présence ', FichePresence::TITRE_MAX, 'MAHAJANGA universite '),
         FichePresence::PAR_FEUILLE[$orientation] * 2,
         $orientation,
-        Carbon::parse('2027-09-22'),
+        $date,
         str_pad('Salle ', FichePresence::LIEU_MAX, 'de conférence '),
         str_pad('Établissement ', FichePresence::COLONNE_MAX, 'ou service '),
         $moment,
     );
 
-    expect(feuillesPdf($fiche->pdf()))->toBe(2);
+    expect(feuillesPdf($fiche(Carbon::parse('2027-09-22'))->pdf()))->toBe(2)
+        ->and(feuillesPdf($fiche(null)->pdf()))->toBe(2);
 })->with(['paysage', 'portrait'])->with(['journée' => null, 'après-midi' => 'apres_midi']);
 
 it('leads the QR code to a public page that confirms the sheet', function (): void {

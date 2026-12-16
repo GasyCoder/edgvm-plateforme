@@ -58,7 +58,12 @@ function adresse(moment: string) {
 const colonnes = computed(() => ['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', ...(fiche.value.colonne.trim() ? [fiche.value.colonne.trim()] : []), 'Émargement'])
 /* Largeurs proches de celles du PDF (égales sur téléphone) ; le nom prend le reste */
 const largeur = (colonne: string, index: number) => index === 0 ? 'w-7 text-center sm:w-11' : index === 1 ? '' : colonne === 'E-mail' ? 'sm:w-[20%]' : 'sm:w-[17%]'
-const precisions = computed(() => [fiche.value.date && formaterDate(fiche.value.date), fiche.value.lieu.trim()].filter(Boolean).join(', '))
+/* Sans date choisie, la feuille garde la place de l'écrire */
+const dateImprimee = computed(() => {
+  if (!fiche.value.date) return '........ / ........ / ............'
+  const date = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${fiche.value.date}T00:00:00`))
+  return date.charAt(0).toUpperCase() + date.slice(1)
+})
 const apercues = computed(() => lignesValides.value ? Math.min(lignes.value, fiche.value.moments === 'separes' ? 4 : fiche.value.orientation === 'portrait' ? 10 : 6) : 0)
 </script>
 
@@ -73,7 +78,7 @@ const apercues = computed(() => lignesValides.value ? Math.min(lignes.value, fic
             <Textarea id="presence-titre" v-model="fiche.titre" rows="3" :maxlength="TITRE_MAX" :aria-invalid="!titre" />
           </ChampFormulaire>
           <div class="grid gap-5 sm:grid-cols-2">
-            <ChampFormulaire libelle="Date (facultatif)" pour="presence-date">
+            <ChampFormulaire libelle="Date" pour="presence-date" aide="Vide : à écrire à la main sur la feuille.">
               <Input id="presence-date" v-model="fiche.date" type="date" />
             </ChampFormulaire>
             <ChampFormulaire libelle="Lieu (facultatif)" pour="presence-lieu">
@@ -121,7 +126,7 @@ const apercues = computed(() => lignesValides.value ? Math.min(lignes.value, fic
               <div class="text-center">
                 <p class="break-words text-sm font-bold text-slate-800 sm:text-base">{{ titre || 'Titre de la fiche' }}</p>
                 <p v-if="f.libelle" class="mt-0.5 text-sm font-bold text-brand-800 sm:text-base">{{ f.libelle }}</p>
-                <p v-if="precisions" class="mt-0.5 break-words text-xs text-slate-600 sm:text-sm">{{ precisions }}</p>
+                <p class="mt-1 flex flex-wrap justify-center gap-x-4 break-words text-xs text-slate-700 sm:text-sm"><span><strong>Date :</strong> {{ dateImprimee }}</span><span v-if="fiche.lieu.trim()"><strong>Lieu :</strong> {{ fiche.lieu.trim() }}</span></p>
               </div>
               <QrCode class="size-10 justify-self-end text-slate-700 sm:size-12" :stroke-width="1.4" aria-label="QR code de vérification" />
             </div>

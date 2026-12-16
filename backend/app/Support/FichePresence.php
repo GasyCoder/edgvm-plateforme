@@ -90,7 +90,9 @@ class FichePresence
     {
         return view('presence.fiche', [
             'titre' => self::imprimer($this->titre),
-            'precisions' => self::imprimer(implode(', ', array_filter([$this->date ? Str::ucfirst($this->date->locale('fr')->translatedFormat('l j F Y')) : null, $this->lieu]))),
+            /* Sans date choisie, la feuille garde la place de l'écrire à la main */
+            'date' => $this->date ? Str::ucfirst($this->date->locale('fr')->translatedFormat('l j F Y')) : null,
+            'lieu' => $this->lieu === null ? null : self::imprimer($this->lieu),
             'feuilles' => array_chunk(range(1, $this->lignes), self::PAR_FEUILLE[$this->orientation]),
             'portrait' => $this->orientation === 'portrait',
             'colonne' => $this->colonne === null ? null : self::imprimer($this->colonne),

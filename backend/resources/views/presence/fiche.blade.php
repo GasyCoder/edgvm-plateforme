@@ -27,7 +27,8 @@
     h1 { text-align: center; font-size: {{ $portrait ? 12 : 14 }}pt; margin: 0{{ $portrait ? '' : ' 1.5cm' }}; line-height: 1.2; }
     sup { font-size: 65%; vertical-align: super; line-height: 0; }
     .uni { white-space: nowrap; }
-    .precisions { text-align: center; font-size: 10pt; margin: 3pt 0 0; color: #333; }
+    .precisions { text-align: center; font-size: 10.5pt; margin: 4pt 0 0; line-height: 1.15; }
+    .precisions.a-remplir { margin-top: 8pt; }
     .moment { text-align: center; font-size: 13pt; font-weight: bold; color: #14563f; line-height: 1.1; margin: 3pt 0 0; }
     .presence { width: 100%; table-layout: fixed; }
     .presence th { background: #14563f; color: #fff; text-align: left; font-size: 9.5pt; padding: 0 6pt; height: 0.7cm; border: 0.7pt solid #14563f; vertical-align: middle; }
@@ -48,7 +49,7 @@
             <td>
                 <h1>{{ $titre }}</h1>
                 @if ($moment)<p class="moment">{{ $moment }}</p>@endif
-                @if ((string) $precisions !== '')<p class="precisions">{{ $precisions }}</p>@endif
+                <p class="precisions{{ $date ? '' : ' a-remplir' }}"><span class="uni"><strong>Date :</strong> {{ $date ?? '........... / ........... / ..................' }}</span>@if ($lieu)&nbsp;&nbsp;&nbsp;&nbsp; <strong>Lieu :</strong> {{ $lieu }}@endif</p>
             </td>
             <td class="cote"><img src="{{ $qr }}" alt="QR code"></td>
         </tr>
