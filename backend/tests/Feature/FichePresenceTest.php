@@ -6,7 +6,7 @@ use App\Support\CodeQr;
 use App\Support\FichePresence;
 use Illuminate\Support\Carbon;
 
-const TITRE_PRESENCE = "Fiche de présence pour la journée portes ouvertes des doctorants de l'année universitaire 2026-2027";
+const TITRE_PRESENCE = "Fiche de présence pour la 2e édition de la journée portes ouvertes des doctorants de l'année universitaire 2026-2027";
 
 /** Nombre de feuilles d'un PDF. */
 function feuillesPdf(string $pdf): int
@@ -20,7 +20,7 @@ it('gives the school a blank attendance sheet in PDF', function (): void {
     $reponse = $this->actingAs(superAdmin())->get(route('presence.pdf', ['titre' => TITRE_PRESENCE, 'lignes' => 30, 'date' => '2027-01-15', 'lieu' => 'Campus Ambondrona']))
         ->assertOk()->assertHeader('content-type', 'application/pdf');
 
-    expect($reponse->headers->get('content-disposition'))->toContain('fiche-de-presence-pour-la-journee-portes-ouvertes')
+    expect($reponse->headers->get('content-disposition'))->toContain('fiche-de-presence-pour-la-2e-edition-de-la-journee-portes-ouvertes')
         ->and(feuillesPdf($reponse->getContent()))->toBe(2);
 });
 
