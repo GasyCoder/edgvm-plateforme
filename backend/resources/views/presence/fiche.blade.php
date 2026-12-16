@@ -25,6 +25,7 @@
     .intitule .cote { width: 2.1cm; text-align: right; }
     .intitule .cote img { width: 1.8cm; height: 1.8cm; }
     h1 { text-align: center; font-size: {{ $portrait ? 12 : 14 }}pt; margin: 0{{ $portrait ? '' : ' 1.5cm' }}; line-height: 1.2; }
+    sup { font-size: 65%; vertical-align: super; line-height: 0; }
     .uni { white-space: nowrap; }
     .precisions { text-align: center; font-size: 10pt; margin: 3pt 0 0; color: #333; }
     .presence { width: 100%; table-layout: fixed; }
@@ -43,7 +44,7 @@
     <table class="intitule">
         <tr>
             <td class="cote"></td>
-            <td><h1>{{ $titre }}</h1>@if ($precisions !== '')<p class="precisions">{{ $precisions }}</p>@endif</td>
+            <td><h1>{{ $titre }}</h1>@if ((string) $precisions !== '')<p class="precisions">{{ $precisions }}</p>@endif</td>
             <td class="cote"><img src="{{ $qr }}" alt="QR code"></td>
         </tr>
     </table>

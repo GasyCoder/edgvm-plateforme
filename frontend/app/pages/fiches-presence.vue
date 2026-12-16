@@ -20,11 +20,11 @@ const LIGNES_MAX = 300
 const PAR_FEUILLE = { paysage: 15, portrait: 24 }
 
 const vide = () => ({ titre: '', date: '', lieu: '', lignes: 30 as number | string, orientation: 'paysage' as 'paysage' | 'portrait', colonne: '' })
-const fiche = useSessionStorage('edgvm-fiche-presence-2', vide(), { mergeDefaults: true })
+const fiche = useSessionStorage('edgvm-fiche-presence-3', vide(), { mergeDefaults: true })
 
 /* Édition à changer ici chaque année */
-const EDITION = '2e édition'
-const titrePropose = (annee?: string) => `Fiche de présence pour la ${EDITION} de la journée portes ouvertes des doctorants${annee ? ` de l'année universitaire ${annee}` : ''}`
+const EDITION = '2ᵉ édition'
+const titrePropose = (annee?: string) => `Fiche de présence pour la ${EDITION} de la Journée portes ouvertes des doctorants${annee ? ` de l’année universitaire ${annee}` : ''}`
 watch(anneeCourante, (annee) => {
   if (annee && !fiche.value.titre) fiche.value.titre = titrePropose(annee.libelle)
 }, { immediate: true })

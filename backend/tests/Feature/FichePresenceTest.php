@@ -6,7 +6,7 @@ use App\Support\CodeQr;
 use App\Support\FichePresence;
 use Illuminate\Support\Carbon;
 
-const TITRE_PRESENCE = "Fiche de présence pour la 2e édition de la journée portes ouvertes des doctorants de l'année universitaire 2026-2027";
+const TITRE_PRESENCE = 'Fiche de présence pour la 2ᵉ édition de la Journée portes ouvertes des doctorants de l’année universitaire 2026-2027';
 
 /** Nombre de feuilles d'un PDF. */
 function feuillesPdf(string $pdf): int
@@ -33,9 +33,16 @@ it('prints the numbered rows from one, the columns asked for and no name', funct
 
     expect(array_map(intval(...), $numeros[1]))->toBe(range(1, 20))
         ->and(array_values(array_unique($colonnes[1])))->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Émargement'])
-        ->and(strip_tags($html))->toContain(e(TITRE_PRESENCE))
+        ->and(strip_tags($html))->toContain(str_replace('2ᵉ', '2e', TITRE_PRESENCE))
         ->and($html)->toContain('Vendredi 15 janvier 2027, Campus Ambondrona')->not->toContain($doctorant->nom)
         ->and(substr_count($html, 'alt="QR code"'))->toBe(2);
+});
+
+it('prints small ordinal letters as real superscripts and keeps the text safe', function (): void {
+    $html = (new FichePresence('1ʳᵉ et 2ᵉ <b>journées</b>', 5, lieu: '3ᵉ étage', colonne: '1ᵉʳ choix'))->html();
+
+    expect($html)->toContain('1<sup>re</sup> et 2<sup>e</sup> &lt;b&gt;journées&lt;/b&gt;')->toContain('3<sup>e</sup> étage')->toContain('1<sup>er</sup> choix')
+        ->not->toContain('ᵉ');
 });
 
 it('adds one more column before the signature when asked', function (): void {

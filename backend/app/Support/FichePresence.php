@@ -21,6 +21,9 @@ class FichePresence
 
     public const LIGNES_MAX = 300;
 
+    /** Petites lettres des ordinaux, que la police du PDF ne sait pas écrire */
+    private const EXPOSANTS = ['ᵉ' => 'e', 'ʳ' => 'r', 'ᵈ' => 'd', 'ⁿ' => 'n', 'ᵐ' => 'm', 'ˢ' => 's'];
+
     /** Lignes par feuille, assez hautes pour écrire à la main (recopié dans pages/fiches-presence.vue) */
     public const PAR_FEUILLE = ['paysage' => 15, 'portrait' => 24];
 
@@ -38,7 +41,7 @@ class FichePresence
 
     public function nomFichier(): string
     {
-        return (Str::limit(Str::slug($this->titre), 80, '') ?: 'fiche-de-presence').'.pdf';
+        return (Str::limit(Str::slug(strtr($this->titre, self::EXPOSANTS)), 80, '') ?: 'fiche-de-presence').'.pdf';
     }
 
     /**
@@ -80,12 +83,11 @@ class FichePresence
     public function html(): string
     {
         return view('presence.fiche', [
-            /* « 2026-2027 » ne se coupe pas en fin de ligne */
-            'titre' => new HtmlString((string) preg_replace('/\d{4}-\d{4}/', '<span class="uni">$0</span>', e($this->titre))),
-            'precisions' => implode(', ', array_filter([$this->date ? Str::ucfirst($this->date->locale('fr')->translatedFormat('l j F Y')) : null, $this->lieu])),
+            'titre' => self::imprimer($this->titre),
+            'precisions' => self::imprimer(implode(', ', array_filter([$this->date ? Str::ucfirst($this->date->locale('fr')->translatedFormat('l j F Y')) : null, $this->lieu]))),
             'feuilles' => array_chunk(range(1, $this->lignes), self::PAR_FEUILLE[$this->orientation]),
             'portrait' => $this->orientation === 'portrait',
-            'colonne' => $this->colonne,
+            'colonne' => $this->colonne === null ? null : self::imprimer($this->colonne),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'qr' => CodeQr::image($this->adresseVerification()),
@@ -105,6 +107,21 @@ class FichePresence
         $dompdf->getCanvas()->page_text($x, $y, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
 
         return $pdf->output();
+    }
+
+    /**
+     * Texte saisi, prêt pour le PDF : « 2026-2027 » ne se coupe pas en fin de ligne, et les petites lettres (« 2ᵉ », « 1ʳᵉ »),
+     * absentes de la police, deviennent de vrais exposants.
+     */
+    private static function imprimer(string $texte): HtmlString
+    {
+        $html = (string) preg_replace('/\d{4}-\d{4}/', '<span class="uni">$0</span>', e($texte));
+
+        return new HtmlString((string) preg_replace_callback(
+            '/['.implode('', array_keys(self::EXPOSANTS)).']+/u',
+            fn (array $lettres): string => '<sup>'.strtr($lettres[0], self::EXPOSANTS).'</sup>',
+            $html,
+        ));
     }
 
     private static function signature(string $contenu, string $titre, string $date, string $lieu): string
