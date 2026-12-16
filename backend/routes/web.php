@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\DocumentsNiveauController;
 use App\Http\Controllers\Api\EncadrementController;
+use App\Http\Controllers\Api\FichePresenceController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
 use App\Http\Controllers\Api\ListeDoctorantsController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\VerificationActeController;
 use App\Http\Controllers\VerificationAvisController;
 use App\Http\Controllers\VerificationCarteController;
 use App\Http\Controllers\VerificationListeController;
+use App\Http\Controllers\VerificationPresenceController;
 use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
@@ -41,6 +43,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/liste-ministere.xlsx', [ImportExportDoctorantsController::class, 'exporterMinistere'])->name('doctorants.export-ministere');
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');
     Route::get('/liste-imprimable.{format}', ListeDoctorantsController::class)->whereIn('format', ['pdf', 'xlsx'])->name('listes.telecharger');
+    Route::get('/fiche-de-presence.pdf', FichePresenceController::class)->name('presence.pdf');
     Route::get('/liste-de-mon-niveau.pdf', [DocumentsNiveauController::class, 'liste'])->name('documents-niveau.liste');
     Route::get('/directeurs-de-these.{format}', [EncadrementController::class, 'exporter'])->whereIn('format', ['pdf', 'xlsx'])->name('encadrements.export');
     Route::get('/candidats.{format}', [CandidatController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('candidats.export');
@@ -83,6 +86,7 @@ Route::get('/robots.txt', [ReglagesApplicationController::class, 'robots'])->nam
 Route::get('/verifier/soutenance/{code}/{passage}', VerificationAvisController::class)->whereNumber('passage')->middleware('throttle:30,1')->name('soutenances.verifier');
 Route::get('/verifier/programme/{code}', VerificationProgrammeController::class)->middleware('throttle:30,1')->name('programmes.verifier');
 Route::get('/verifier/liste/{code}', VerificationListeController::class)->middleware('throttle:30,1')->name('listes.verifier');
+Route::get('/verifier/presence/{code}', VerificationPresenceController::class)->middleware('throttle:30,1')->name('presence.verifier');
 Route::get('/verifier/carte/{code}', VerificationCarteController::class)->middleware('throttle:30,1')->name('cartes.verifier');
 Route::get('/verifier/{code}', VerificationActeController::class)->middleware('throttle:30,1')->name('actes.verifier');
 
