@@ -41,7 +41,7 @@
     .fonction-signataire { font-weight: bold; }
     .nom-signataire { font-weight: bold; }
     .titre-signataire { font-style: italic; font-size: 11pt; }
-    .pied { position: absolute; bottom: 0; left: 0; width: 100%; border-top: 0.6pt solid #999; padding-top: 5pt; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; }
+    .pied { position: absolute; bottom: 0.7cm; left: 0; width: 100%; border-top: 0.6pt solid #999; padding-top: 5pt; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; }
     .pied td { vertical-align: middle; }
     .pied .qr img { width: 1.9cm; height: 1.9cm; }
     .compact h1.titre { margin: 18pt 0 14pt; }
@@ -60,7 +60,7 @@
     .dense .corps table.champs td { padding-top: 2pt; padding-bottom: 2pt; }
     .dense .bloc-signature { margin-top: 6pt; }
     .dense .fait { margin-bottom: 3pt; }
-    .tres-dense h1.titre { margin: 8pt 0 5pt; font-size: 14.5pt; }
+    .tres-dense h1.titre { margin: 8pt 0 5pt; font-size: 14.5pt; padding: 0 2.8cm; }
     .tres-dense .corps { font-size: 10pt; }
     .tres-dense .corps p { margin-bottom: 5pt; }
     .tres-dense .corps table.champs { line-height: 1.1; }
@@ -114,6 +114,7 @@
                     @else
                         Authenticité vérifiable en scannant le code ou sur {{ $acte->urlVerification() }}
                     @endif
+                    <br>@include('pdf.pied-ecole')
                 </td>
             </tr>
         </table>

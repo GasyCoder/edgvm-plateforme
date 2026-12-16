@@ -18,6 +18,7 @@ use App\Notifications\DecisionCandidature;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
+use App\Support\FichesResultat;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -534,4 +535,47 @@ it('keeps the export of the sheets for the school, and refuses an empty choice o
 
     $this->actingAs($this->admin)->getJson(route('evaluations.export-doctorants', ['format' => 'docx']))->assertUnprocessable()->assertJsonValidationErrors('ids');
     $this->get('/telechargements/evaluations/doctorants.csv?tous=1')->assertNotFound();
+});
+
+it('prints on every exported sheet a verification code, the accreditation order and the website', function (): void {
+    $premier = pvEvalue($this->equipe, 'ANDRY');
+    $second = pvEvalue($this->equipe, 'BAKO');
+    $word = $this->actingAs($this->admin)->get(route('evaluations.export-doctorants', ['format' => 'docx', 'ids' => [$premier->id, $second->id]]))->assertOk()->streamedContent();
+
+    foreach (['word/footer1.xml', 'word/footer2.xml'] as $pied) {
+        expect(texteWord($word, $pied))->toContain("Arrêté d'habilitation N° 12259-2022")->toContain('edgvm.mahajanga-univ.mg');
+    }
+    expect(FichesResultat::html(collect([$premier, $second])))->toContain(e("Arrêté d'habilitation N° 12259-2022"))->toContain('href="https://edgvm.mahajanga-univ.mg"')
+        ->and(substr_count(FichesResultat::html(collect([$premier, $second])), 'alt="QR code"'))->toBe(2)
+        ->and(adresseFiche($premier))->not->toBe(adresseFiche($second));
+});
+
+/** Adresse du QR code d'une fiche exportée aujourd'hui. */
+function adresseFiche(ProcesVerbal|Passage $source): string
+{
+    return FichesResultat::adresses(collect([$source]))[0];
+}
+
+it('verifies an exported sheet without a login, says when the evaluation changed, and never shows the result', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE', 'D2', ['admis' => false, 'avis_comite' => AvisEvaluation::NonValide, 'remarques_generales' => 'Chapitre 3 à reprendre', 'evalue_le' => '2026-12-14']);
+    $adresse = adresseFiche($pv->fresh());
+
+    $this->get($adresse)->assertOk()->assertSee('à jour')->assertSee('RABE')->assertSee('14 décembre 2026')->assertSee('15 décembre 2026')
+        ->assertDontSee('Non admis')->assertDontSee('Non validé')->assertDontSee('Chapitre 3')->assertDontSee($pv->doctorant->matricule);
+
+    $pv->update(['admis' => true]);
+    $this->get($adresse)->assertOk()->assertSee('modifiée depuis')->assertDontSee('Fiche établie');
+
+    $this->get(adresseFiche(candidature($this->equipe, 'BAKO', 'ajourne')->fresh()))->assertOk()->assertSee('BAKO')->assertSee('candidature')->assertDontSee('Ajourn');
+});
+
+it('rejects a forged code and a sheet whose evaluation was deleted', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $adresse = adresseFiche($pv->fresh());
+
+    $this->get(preg_replace('#/d\d+-#', '/d'.($pv->id + 1).'-', $adresse))->assertNotFound()->assertDontSee('RABE');
+    $this->get(route('evaluations.verifier', 'n-importe-quoi'))->assertNotFound();
+
+    $pv->delete();
+    $this->get($adresse)->assertNotFound()->assertDontSee('RABE');
 });

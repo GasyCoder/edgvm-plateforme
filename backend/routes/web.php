@@ -27,6 +27,7 @@ use App\Http\Controllers\InterfaceController;
 use App\Http\Controllers\VerificationActeController;
 use App\Http\Controllers\VerificationAvisController;
 use App\Http\Controllers\VerificationCarteController;
+use App\Http\Controllers\VerificationFicheResultatController;
 use App\Http\Controllers\VerificationListeController;
 use App\Http\Controllers\VerificationPresenceController;
 use App\Http\Controllers\VerificationProgrammeController;
@@ -88,6 +89,7 @@ Route::get('/robots.txt', [ReglagesApplicationController::class, 'robots'])->nam
 // Vérification publique d'un document (QR code imprimé)
 Route::get('/verifier/soutenance/{code}/{passage}', VerificationAvisController::class)->whereNumber('passage')->middleware('throttle:30,1')->name('soutenances.verifier');
 Route::get('/verifier/programme/{code}', VerificationProgrammeController::class)->middleware('throttle:30,1')->name('programmes.verifier');
+Route::get('/verifier/evaluation/{code}', VerificationFicheResultatController::class)->middleware('throttle:30,1')->name('evaluations.verifier');
 Route::get('/verifier/liste/{code}', VerificationListeController::class)->middleware('throttle:30,1')->name('listes.verifier');
 Route::get('/verifier/presence/{code}', VerificationPresenceController::class)->middleware('throttle:30,1')->name('presence.verifier');
 Route::get('/verifier/carte/{code}', VerificationCarteController::class)->middleware('throttle:30,1')->name('cartes.verifier');

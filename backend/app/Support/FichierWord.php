@@ -7,7 +7,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
 
 /**
- * Document Word (.docx) A4 écrit sans dépendance : un en-tête répété sur chaque page et un texte en Times New Roman,
+ * Document Word (.docx) A4 écrit sans dépendance : des sections (une par page) de texte en Times New Roman, un en-tête commun
+ * et un pied de page propre à chacune (QR code),
  * que la scolarité peut reprendre dans Word ou LibreOffice.
  */
 class FichierWord
@@ -26,11 +27,11 @@ class FichierWord
     /**
      * Écrit le document dans un fichier temporaire et renvoie son chemin.
      *
-     * @param  string  $corps  paragraphes (voir paragraphe())
+     * @param  array<int, array{corps: string, pied: string, images: array<int, array{extension: string, contenu: string}>}>  $sections  corps et pied : paragraphes (voir paragraphe()) ; images du pied
      * @param  string  $entete  contenu de l'en-tête ; ses images sont citées par leur rang : rId1, rId2...
      * @param  array<int, array{extension: string, contenu: string}>  $images
      */
-    public static function ecrire(string $corps, string $entete, array $images, string $titre): string
+    public static function ecrire(array $sections, string $entete, array $images, string $titre): string
     {
         $chemin = tempnam(sys_get_temp_dir(), 'docx');
         $archive = new ZipArchive;
@@ -48,6 +49,7 @@ class FichierWord
             .'<Override PartName="/word/document.xml" ContentType="'.$types.'.document.main+xml"/>'
             .'<Override PartName="/word/styles.xml" ContentType="'.$types.'.styles+xml"/>'
             .'<Override PartName="/word/header1.xml" ContentType="'.$types.'.header+xml"/>'
+            .implode('', array_map(fn (int $rang): string => '<Override PartName="/word/footer'.($rang + 1).'.xml" ContentType="'.$types.'.footer+xml"/>', array_keys($sections)))
             .'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
         $archive->addFromString('_rels/.rels', self::relations([
             [$relations.'/officeDocument', 'word/document.xml'],
@@ -55,26 +57,55 @@ class FichierWord
         ]));
         $archive->addFromString('docProps/core.xml', self::DECLARATION.'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/">'
             .'<dc:title>'.self::texte($titre).'</dc:title><dc:creator>'.self::texte(ReglagesApplication::texte('ecole.nom')).'</dc:creator></cp:coreProperties>');
-        $archive->addFromString('word/_rels/document.xml.rels', self::relations([[$relations.'/styles', 'styles.xml'], [$relations.'/header', 'header1.xml']]));
+        $archive->addFromString('word/_rels/document.xml.rels', self::relations([
+            [$relations.'/styles', 'styles.xml'], [$relations.'/header', 'header1.xml'],
+            ...array_map(fn (int $rang): array => [$relations.'/footer', 'footer'.($rang + 1).'.xml'], array_keys($sections)),
+        ]));
         $archive->addFromString('word/styles.xml', self::DECLARATION.'<w:styles '.self::ESPACES.'><w:docDefaults>'
             .'<w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault>'
             .'<w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults>'
             .'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
-        $archive->addFromString('word/document.xml', self::DECLARATION.'<w:document '.self::ESPACES.'><w:body>'.$corps
-            .'<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:pgSz w:w="11906" w:h="16838"/>'
-            .'<w:pgMar w:top="1134" w:right="1247" w:bottom="851" w:left="1247" w:header="567" w:footer="454" w:gutter="0"/></w:sectPr></w:body></w:document>');
+        $archive->addFromString('word/document.xml', self::DECLARATION.'<w:document '.self::ESPACES.'><w:body>'.self::sections($sections).'</w:body></w:document>');
         $archive->addFromString('word/header1.xml', self::DECLARATION.'<w:hdr '.self::ESPACES.'>'.$entete.'</w:hdr>');
 
-        $liens = [];
-        foreach (array_values($images) as $index => $image) {
-            $nom = 'media/image'.($index + 1).'.'.$image['extension'];
-            $archive->addFromString('word/'.$nom, $image['contenu']);
-            $liens[] = [$relations.'/image', $nom];
+        $joindre = function (string $partie, array $images) use ($archive, $relations): void {
+            $liens = [];
+            foreach (array_values($images) as $index => $image) {
+                $nom = "media/{$partie}-".($index + 1).'.'.$image['extension'];
+                $archive->addFromString('word/'.$nom, $image['contenu']);
+                $liens[] = [$relations.'/image', $nom];
+            }
+            $archive->addFromString("word/_rels/{$partie}.xml.rels", self::relations($liens));
+        };
+        $joindre('header1', $images);
+        foreach ($sections as $rang => $section) {
+            $partie = 'footer'.($rang + 1);
+            $archive->addFromString("word/{$partie}.xml", self::DECLARATION.'<w:ftr '.self::ESPACES.'>'.$section['pied'].'</w:ftr>');
+            $joindre($partie, $section['images']);
         }
-        $archive->addFromString('word/_rels/header1.xml.rels', self::relations($liens));
         $archive->close();
 
         return $chemin;
+    }
+
+    /**
+     * Corps du document : chaque section porte ses réglages de page, sauf la dernière, dont les réglages ferment le document.
+     *
+     * @param  array<int, array{corps: string, pied: string, images: array<int, array{extension: string, contenu: string}>}>  $sections
+     */
+    private static function sections(array $sections): string
+    {
+        $corps = '';
+        foreach ($sections as $rang => $section) {
+            /* rId1 : styles ; rId2 : en-tête ; puis un pied par section */
+            $reglages = '<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId'.($rang + 3).'"/>'
+                .'<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1247" w:bottom="1871" w:left="1247" w:header="567" w:footer="454" w:gutter="0"/></w:sectPr>';
+            $corps .= $section['corps'].($rang === array_key_last($sections)
+                ? $reglages
+                : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'.$reglages.'</w:pPr></w:p>');
+        }
+
+        return $corps;
     }
 
     /**
@@ -89,18 +120,18 @@ class FichierWord
     }
 
     /**
-     * Un paragraphe. Espaces en points, retrait à gauche en centimètres.
+     * Un paragraphe. Espaces en points, retrait à gauche, ou marges des deux côtés, en centimètres.
      *
      * @param  string  $contenu  morceaux de texte (voir morceau()) ou image
-     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, solidaire?: bool, nouvelle_page?: bool}  $options
+     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, marges?: float, solidaire?: bool}  $options
      */
     public static function paragraphe(string $contenu, array $options = []): string
     {
         return '<w:p><w:pPr>'
             .(($options['solidaire'] ?? false) ? '<w:keepNext/>' : '')
-            .(($options['nouvelle_page'] ?? false) ? '<w:pageBreakBefore/>' : '')
             .'<w:spacing w:before="'.(int) round(($options['avant'] ?? 0) * 20).'" w:after="'.(int) round(($options['apres'] ?? 0) * 20).'" w:line="'.(int) round(($options['interligne'] ?? 1) * 240).'" w:lineRule="auto"/>'
             .(isset($options['retrait']) ? '<w:ind w:left="'.(int) round($options['retrait'] * 567).'"/>' : '')
+            .(isset($options['marges']) ? '<w:ind w:left="'.(int) round($options['marges'] * 567).'" w:right="'.(int) round($options['marges'] * 567).'"/>' : '')
             .'<w:jc w:val="'.($options['alignement'] ?? 'left').'"/></w:pPr>'.$contenu.'</w:p>';
     }
 
@@ -124,16 +155,24 @@ class FichierWord
     }
 
     /**
-     * Une ligne de tableau sans bordure, sauf un filet dessous ; largeurs des colonnes en centimètres.
+     * Lien ouvert d'un clic.
+     */
+    public static function lien(string $adresse, string $contenu): string
+    {
+        return '<w:fldSimple w:instr="'.self::texte(' HYPERLINK "'.str_replace('"', '%22', $adresse).'" ').'">'.$contenu.'</w:fldSimple>';
+    }
+
+    /**
+     * Une ligne de tableau sans bordure, sauf un filet dessous (en-tête) ou dessus (pied) ; largeurs des colonnes en centimètres.
      *
      * @param  array<int, array{largeur: float, contenu: string}>  $cellules
      */
-    public static function bandeau(array $cellules): string
+    public static function bandeau(array $cellules, bool $pied = false): string
     {
         $largeur = fn (float $cm): int => (int) round($cm * 567);
         $total = $largeur(array_sum(array_column($cellules, 'largeur')));
 
-        return '<w:tbl><w:tblPr><w:tblW w:w="'.$total.'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders><w:bottom w:val="single" w:sz="18" w:space="0" w:color="1B1B1B"/></w:tblBorders><w:tblLayout w:type="fixed"/>'
+        return '<w:tbl><w:tblPr><w:tblW w:w="'.$total.'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>'.($pied ? '<w:top w:val="single" w:sz="4" w:space="0" w:color="999999"/>' : '<w:bottom w:val="single" w:sz="18" w:space="0" w:color="1B1B1B"/>').'</w:tblBorders><w:tblLayout w:type="fixed"/>'
             .'<w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr>'
             .'<w:tblGrid>'.implode('', array_map(fn (array $c): string => '<w:gridCol w:w="'.$largeur($c['largeur']).'"/>', $cellules)).'</w:tblGrid><w:tr>'
             .implode('', array_map(fn (array $c): string => '<w:tc><w:tcPr><w:tcW w:w="'.$largeur($c['largeur']).'" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr>'.$c['contenu'].'</w:tc>', $cellules))

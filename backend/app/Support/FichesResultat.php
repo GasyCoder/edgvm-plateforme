@@ -9,13 +9,16 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\ProcesVerbal;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
  * Fiches d'évaluation remplies avec le résultat, une par page, en PDF ou en Word (Évaluations > Exporter), d'après les modèles de l'École :
  * « rapport de l'état d'avancement » pour un doctorant (tirée du PV), « candidature en doctorat » pour un candidat (tirée de la décision du jury).
- * Document de travail à signer à la main : ni numéro, ni signature, ni QR code. La fiche officielle est l'acte délivré à l'envoi du résultat.
+ * Document de travail à signer à la main : ni numéro ni signature. Son QR code dit à qui et de quand est la fiche, et si l'évaluation a changé depuis.
+ * La fiche officielle est l'acte délivré à l'envoi du résultat.
  */
 class FichesResultat
 {
@@ -58,7 +61,7 @@ class FichesResultat
         @set_time_limit(300);
 
         return view('evaluations.fiches-resultat', [
-            'fiches' => self::fiches($sources),
+            'fiches' => array_map(fn (array $fiche): array => [...$fiche, 'qr' => CodeQr::image($fiche['adresse'])], self::fiches($sources)),
             'mention' => self::MENTION,
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
@@ -74,12 +77,12 @@ class FichesResultat
     public static function word(Collection $sources): string
     {
         $signature = self::signature();
-        $corps = '';
+        $sections = [];
 
-        foreach (self::fiches($sources) as $index => $fiche) {
-            $apres = $fiche['serree'] ? 4 : 8;
-            $corps .= FichierWord::paragraphe(FichierWord::morceau($fiche['titre'], ['gras' => true, 'souligne' => true, 'taille' => 16]), [
-                'alignement' => 'center', 'avant' => $fiche['serree'] ? 8 : 16, 'apres' => $fiche['serree'] ? 4 : 8, 'interligne' => 1.1, 'nouvelle_page' => $index > 0,
+        foreach (self::fiches($sources) as $fiche) {
+            $apres = $fiche['serree'] ? 5 : 8;
+            $corps = FichierWord::paragraphe(FichierWord::morceau($fiche['titre'], ['gras' => true, 'souligne' => true, 'taille' => 15]), [
+                'alignement' => 'center', 'avant' => $fiche['serree'] ? 12 : 22, 'apres' => $fiche['serree'] ? 4 : 8, 'interligne' => 1.1, 'marges' => 1.5,
             ]).FichierWord::paragraphe(FichierWord::morceau(self::MENTION), ['alignement' => 'center', 'apres' => $fiche['serree'] ? 8 : 12]);
             foreach ($fiche['lignes'] as $ligne) {
                 $corps .= FichierWord::paragraphe(
@@ -91,11 +94,12 @@ class FichesResultat
             }
             $corps .= FichierWord::paragraphe(FichierWord::morceau($signature['fait']), ['alignement' => 'center', 'avant' => 12, 'apres' => 6, 'retrait' => 7.5, 'solidaire' => true])
                 .FichierWord::paragraphe(FichierWord::morceau($signature['fonction'], ['gras' => true]), ['alignement' => 'center', 'retrait' => 7.5]);
+            $sections[] = ['corps' => $corps, ...self::piedWord($fiche['adresse'])];
         }
 
         [$entete, $images] = self::enteteWord();
 
-        return FichierWord::ecrire($corps, $entete, $images, $sources->count() > 1 ? "Fiches d'évaluation" : "Fiche d'évaluation");
+        return FichierWord::ecrire($sections, $entete, $images, $sources->count() > 1 ? "Fiches d'évaluation" : "Fiche d'évaluation");
     }
 
     /**
@@ -111,19 +115,94 @@ class FichesResultat
     }
 
     /**
+     * Adresse de vérification de chaque fiche, dans le même ordre.
+     *
      * @param  Collection<int, ProcesVerbal|Passage>  $sources
-     * @return array<int, array{titre: string, lignes: array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>, serree: bool}>
+     * @return array<int, string>
+     */
+    public static function adresses(Collection $sources): array
+    {
+        return array_column(self::fiches($sources), 'adresse');
+    }
+
+    /**
+     * Ce que dit le QR code d'une fiche, ou null si elle ne vient pas de la plateforme ou si son évaluation n'existe plus.
+     *
+     * @return ?array{titre: string, qualite: string, nom: string, date: CarbonInterface, etablie_le: Carbon, a_jour: bool}
+     */
+    public static function verifier(string $code): ?array
+    {
+        if (! preg_match('/^(([dc])(\d{1,18})-(\d{8})-([0-9a-f]{12}))-([0-9a-f]{16})$/D', $code, $m) || ! hash_equals(self::signer($m[1], 16), $m[6])) {
+            return null;
+        }
+
+        $doctorant = $m[2] === 'd';
+        $source = $doctorant
+            ? ProcesVerbal::query()->with(['doctorant.equipeAccueil', 'passage.seance', 'passage.intervenants'])->find((int) $m[3])
+            : Passage::query()->with(['doctorant.equipeAccueil', 'seance', 'intervenants'])->find((int) $m[3]);
+        if ($source === null) {
+            return null;
+        }
+
+        return [
+            'titre' => "Fiche d'évaluation ".($doctorant ? "du rapport de l'état d'avancement" : 'pour candidature en doctorat'),
+            'qualite' => $doctorant ? 'Doctorant' : 'Candidat',
+            'nom' => $source->doctorant->nomComplet(),
+            'date' => $source instanceof ProcesVerbal ? $source->evalue_le : $source->debut,
+            'etablie_le' => Carbon::createFromFormat('!Ymd', $m[4]),
+            'a_jour' => hash_equals(self::empreinte(self::lignes($source, MembreEquipe::query()->orderBy('id')->get())), $m[5]),
+        ];
+    }
+
+    /**
+     * Page publique de la fiche (QR code) : évaluation, jour de l'export et empreinte du contenu, signés. Rien n'est enregistré.
+     *
+     * @param  array<int, array<string, mixed>>  $lignes
+     */
+    private static function adresseVerification(ProcesVerbal|Passage $source, array $lignes): string
+    {
+        $contenu = ($source instanceof ProcesVerbal ? 'd' : 'c').$source->id.'-'.now()->format('Ymd').'-'.self::empreinte($lignes);
+
+        return rtrim((string) config('app.url'), '/').'/verifier/evaluation/'.$contenu.'-'.self::signer($contenu, 16);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $lignes
+     */
+    private static function empreinte(array $lignes): string
+    {
+        return self::signer((string) json_encode($lignes), 12);
+    }
+
+    private static function signer(string $contenu, int $longueur): string
+    {
+        return substr(hash_hmac('sha256', 'fiche-resultat|'.$contenu, (string) config('app.key')), 0, $longueur);
+    }
+
+    /**
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
+     */
+    private static function lignes(ProcesVerbal|Passage $source, Collection $membres): array
+    {
+        return $source instanceof ProcesVerbal ? self::lignesDoctorant($source, $membres) : self::lignesCandidat($source, $membres);
+    }
+
+    /**
+     * @param  Collection<int, ProcesVerbal|Passage>  $sources
+     * @return array<int, array{titre: string, lignes: array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>, adresse: string, serree: bool}>
      */
     private static function fiches(Collection $sources): array
     {
         $membres = MembreEquipe::query()->orderBy('id')->get();
 
         return $sources->map(function (ProcesVerbal|Passage $source) use ($membres): array {
-            $lignes = $source instanceof ProcesVerbal ? self::lignesDoctorant($source, $membres) : self::lignesCandidat($source, $membres);
+            $lignes = self::lignes($source, $membres);
 
             return [
                 'titre' => $source instanceof ProcesVerbal ? self::TITRE_DOCTORANT : self::TITRE_CANDIDAT,
                 'lignes' => $lignes,
+                'adresse' => self::adresseVerification($source, $lignes),
                 'serree' => array_sum(array_map(fn (array $ligne): int => (int) ceil(mb_strlen($ligne['libelle'].$ligne['valeur']) / self::PAR_LIGNE), $lignes)) > self::LIGNES_AEREES,
             ];
         })->values()->all();
@@ -295,6 +374,30 @@ class FichesResultat
     private static function signature(): array
     {
         return ['fait' => 'Fait à '.ReglagesActes::texte('ville').', le '.GabaritActe::dateLongue(now()), 'fonction' => ReglagesActes::texte('signataire_fonction')];
+    }
+
+    /**
+     * Pied de page d'une fiche : QR code, École, arrêté d'habilitation et site web (comme la vue pdf.pied-ecole).
+     *
+     * @return array{pied: string, images: array<int, array{extension: string, contenu: string}>}
+     */
+    private static function piedWord(string $adresse): array
+    {
+        $qr = FichierWord::image(CodeQr::image($adresse));
+        $style = ['taille' => 7.5, 'police' => 'Arial'];
+        $ligne = fn (string $contenu): string => FichierWord::paragraphe($contenu);
+        $site = ReglagesApplication::texte('ecole.site');
+
+        return [
+            'pied' => FichierWord::bandeau([
+                ['largeur' => 2.2, 'contenu' => FichierWord::paragraphe($qr ? FichierWord::dessin($qr, 1, 1.9) : '', ['avant' => 3])],
+                ['largeur' => 14.4, 'contenu' => $ligne(FichierWord::morceau(ReglagesApplication::texte('ecole.nom').', '.ReglagesApplication::texte('ecole.universite'), [...$style, 'gras' => true]))
+                    .$ligne(FichierWord::morceau(ReglagesApplication::texte('ecole.arrete'), $style))
+                    .$ligne($site === '' ? '' : FichierWord::lien($site, FichierWord::morceau(preg_replace('#^https?://|/$#', '', $site), [...$style, 'souligne' => true])))
+                    .$ligne(FichierWord::morceau('Fiche vérifiable en scannant le code.', $style))],
+            ], pied: true).FichierWord::paragraphe(''),
+            'images' => $qr ? [$qr] : [],
+        ];
     }
 
     /**

@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <style>
-    @page { margin: 1.2cm 2.2cm 1.3cm 2.2cm; }
+    @page { margin: 1.2cm 2.2cm 3.2cm 2.2cm; }
     body { font-family: 'Times-Roman', 'Times New Roman', serif; font-size: 12.5pt; color: #111; margin: 0; }
-    .page { page-break-after: always; }
+    /* Le pied est posé dans la marge du bas : un texte trop long passe à la page suivante au lieu de le recouvrir */
+    .page { position: relative; height: 25.1cm; page-break-after: always; }
     .page.derniere { page-break-after: auto; }
     table { border-collapse: collapse; }
     .entete { width: 100%; border-bottom: 2.4pt solid #1b1b1b; }
@@ -18,7 +19,7 @@
     .devise { font-style: italic; font-size: 7.5pt; margin-top: 1pt; }
     .etoiles { font-size: 6pt; letter-spacing: 0.5pt; line-height: 1; margin: 1pt 0; }
     .ecole { font-weight: bold; font-size: 8.6pt; }
-    h1 { text-align: center; font-size: 17pt; text-decoration: underline; margin: 22pt 20pt 8pt; line-height: 1.3; }
+    h1 { text-align: center; font-size: 15pt; text-decoration: underline; margin: 30pt 30pt 8pt; line-height: 1.3; }
     p { margin: 0 0 9pt; line-height: 1.35; }
     .mention { text-align: center; margin-bottom: 12pt; }
     .serree .mention { margin-bottom: 8pt; }
@@ -26,10 +27,13 @@
     .signature { width: 60%; margin: 22pt 0 0 40%; text-align: center; page-break-inside: avoid; }
     .signature p { margin-bottom: 6pt; }
     .place { height: 3.2cm; }
-    .serree h1 { font-size: 15.5pt; margin: 12pt 10pt 5pt; }
+    .serree h1 { font-size: 14pt; margin: 20pt 30pt 5pt; }
     .serree p { font-size: 11.5pt; margin-bottom: 5.5pt; line-height: 1.25; }
-    .serree .signature { margin-top: 10pt; }
-    .serree .place { height: 2.6cm; }
+    .serree .signature { margin-top: 5pt; }
+    .serree .place { height: 2.2cm; }
+    .pied { position: absolute; bottom: -0.75cm; left: 0; width: 100%; border-top: 0.6pt solid #999; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; line-height: 1.35; color: #444; }
+    .pied td { vertical-align: middle; padding-top: 5pt; }
+    .pied img { width: 1.9cm; height: 1.9cm; }
 </style>
 </head>
 <body>
@@ -60,6 +64,13 @@
             <p><strong>{{ $fonction }}</strong></p>
             <div class="place"></div>
         </div>
+
+        <table class="pied">
+            <tr>
+                <td style="width: 2.2cm"><img src="{{ $fiche['qr'] }}" alt="QR code"></td>
+                <td>@include('pdf.pied-ecole')<br>Fiche vérifiable en scannant le code.</td>
+            </tr>
+        </table>
     </div>
 @endforeach
 </body>
