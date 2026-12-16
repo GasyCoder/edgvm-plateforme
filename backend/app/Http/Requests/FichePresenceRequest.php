@@ -31,7 +31,7 @@ class FichePresenceRequest extends FormRequest
             'date' => ['nullable', 'date_format:Y-m-d'],
             'lieu' => ['nullable', 'string', 'max:'.FichePresence::LIEU_MAX],
             'colonne' => ['nullable', 'string', 'max:'.FichePresence::COLONNE_MAX],
-            'demi_journees' => ['nullable', 'boolean'],
+            'moment' => ['nullable', Rule::in(array_keys(FichePresence::MOMENTS))],
         ];
     }
 
@@ -48,7 +48,7 @@ class FichePresenceRequest extends FormRequest
             'date.*' => 'Cette date n\'est pas reconnue.',
             'lieu.*' => 'Le lieu ne doit pas dépasser '.FichePresence::LIEU_MAX.' caractères.',
             'colonne.*' => 'Le nom de la colonne ne doit pas dépasser '.FichePresence::COLONNE_MAX.' caractères.',
-            'demi_journees.*' => 'Choisissez une signature, ou une le matin et une l\'après-midi.',
+            'moment.*' => 'Choisissez le matin ou l\'après-midi.',
         ];
     }
 
@@ -61,7 +61,7 @@ class FichePresenceRequest extends FormRequest
             date: $this->filled('date') ? Carbon::createFromFormat('!Y-m-d', $this->input('date')) : null,
             lieu: $this->string('lieu')->squish()->toString() ?: null,
             colonne: $this->string('colonne')->squish()->toString() ?: null,
-            demiJournees: $this->boolean('demi_journees'),
+            moment: $this->input('moment'),
         );
     }
 }

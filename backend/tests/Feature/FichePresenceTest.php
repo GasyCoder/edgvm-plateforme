@@ -51,18 +51,30 @@ it('adds one more column before the signature when asked', function (): void {
     expect($colonnes[1])->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Établissement', 'Émargement']);
 });
 
-it('has one signature for the morning and one for the afternoon when asked', function (): void {
-    $html = (new FichePresence('Réunion', 5, colonne: 'Établissement', demiJournees: true))->html();
-    preg_match_all('/<th[^>]*>([^<]+)<\/th>/', $html, $colonnes);
-    preg_match('/<tr><td class="centre">1<\/td>.*<\/tr>/', $html, $ligne);
+it('makes one sheet for the morning and another for the afternoon, never mixed', function (string $moment, string $libelle, string $autre, string $fichier): void {
+    $fiche = new FichePresence('Réunion', 20, moment: $moment);
+    preg_match_all('/<th[^>]*>([^<]+)<\/th>/', $fiche->html(), $colonnes);
 
-    expect($colonnes[1])->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Établissement', 'Émargement', 'Matin', 'Après-midi'])
-        ->and(substr_count($ligne[0], '<td'))->toBe(7);
+    expect(substr_count($fiche->html(), '<p class="moment">'.$libelle.'</p>'))->toBe(2)
+        ->and($fiche->html())->not->toContain($autre)
+        ->and(array_values(array_unique($colonnes[1])))->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Émargement']);
 
-    $this->actingAs(superAdmin())->get(route('presence.pdf', ['titre' => 'Réunion', 'lignes' => 20, 'demi_journees' => 1]))->assertOk()->assertHeader('content-type', 'application/pdf');
+    $this->actingAs(superAdmin())->get(route('presence.pdf', ['titre' => 'Réunion', 'lignes' => 20, 'moment' => $moment]))
+        ->assertOk()->assertHeader('content-disposition', 'inline; filename="'.$fichier.'"');
+    $this->get($fiche->adresseVerification())->assertOk()->assertSee($libelle)->assertDontSee($autre);
+    $this->get(str_replace('m='.$moment, 'm='.($moment === 'matin' ? 'apres_midi' : 'matin'), $fiche->adresseVerification()))->assertNotFound();
+})->with([
+    ['matin', 'Matin', 'Après-midi', 'reunion-matin.pdf'],
+    ['apres_midi', 'Après-midi', 'Matin', 'reunion-apres-midi.pdf'],
+]);
+
+it('keeps the QR code of the sheets already printed', function (): void {
+    $signature = substr(hash_hmac('sha256', (string) json_encode(['presence', '20261216-30', 'Reunion', '', '']), (string) config('app.key')), 0, 16);
+
+    $this->get('/verifier/presence/20261216-30-'.$signature.'?t=Reunion')->assertOk()->assertSee('Fiche de présence authentique')->assertDontSee('Moment');
 });
 
-it('keeps full sheets on their own page, even with the longest texts', function (string $orientation, bool $demiJournees): void {
+it('keeps full sheets on their own page, even with the longest texts', function (string $orientation, ?string $moment): void {
     $fiche = new FichePresence(
         str_pad('Fiche de présence ', FichePresence::TITRE_MAX, 'MAHAJANGA universite '),
         FichePresence::PAR_FEUILLE[$orientation] * 2,
@@ -70,11 +82,11 @@ it('keeps full sheets on their own page, even with the longest texts', function 
         Carbon::parse('2027-09-22'),
         str_pad('Salle ', FichePresence::LIEU_MAX, 'de conférence '),
         str_pad('Établissement ', FichePresence::COLONNE_MAX, 'ou service '),
-        $demiJournees,
+        $moment,
     );
 
     expect(feuillesPdf($fiche->pdf()))->toBe(2);
-})->with(['paysage', 'portrait'])->with(['une signature' => false, 'matin et après-midi' => true]);
+})->with(['paysage', 'portrait'])->with(['journée' => null, 'après-midi' => 'apres_midi']);
 
 it('leads the QR code to a public page that confirms the sheet', function (): void {
     $fiche = new FichePresence(TITRE_PRESENCE, 30, date: Carbon::parse('2027-01-15'), lieu: 'Campus Ambondrona');
@@ -112,7 +124,7 @@ it('refuses wrong settings', function (array $valeurs, string $champ): void {
     'trop de lignes' => [['lignes' => 301], 'lignes'],
     'date' => [['date' => '15/01/2027'], 'date'],
     'orientation' => [['orientation' => 'carré'], 'orientation'],
-    'demi-journées' => [['demi_journees' => 'matin'], 'demi_journees'],
+    'moment' => [['moment' => 'soir'], 'moment'],
     'colonne trop longue' => [['colonne' => str_repeat('a', 31)], 'colonne'],
 ]);
 

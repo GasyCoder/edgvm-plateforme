@@ -11,6 +11,7 @@
         <dl>
             <dt>Titre</dt><dd>{{ $fiche['titre'] }}</dd>
             @if ($fiche['date'])<dt>Date</dt><dd>{{ \App\Support\GabaritActe::dateLongue($fiche['date']) }}</dd>@endif
+            @if ($fiche['moment'])<dt>Moment</dt><dd>{{ $fiche['moment'] }}</dd>@endif
             @if ($fiche['lieu'] !== '')<dt>Lieu</dt><dd>{{ $fiche['lieu'] }}</dd>@endif
             <dt>Établie le</dt><dd>{{ \App\Support\GabaritActe::dateLongue($fiche['etablie_le']) }}</dd>
             <dt>Lignes</dt><dd>{{ $fiche['lignes'] }}</dd>

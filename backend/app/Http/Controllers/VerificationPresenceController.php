@@ -13,7 +13,7 @@ class VerificationPresenceController extends Controller
 {
     public function __invoke(Request $request, string $code): Response
     {
-        $fiche = FichePresence::verifier($code, $request->query('t'), $request->query('d'), $request->query('l'));
+        $fiche = FichePresence::verifier($code, $request->query('t'), $request->query('d'), $request->query('l'), $request->query('m'));
 
         return response()->view('verification.presence', ['fiche' => $fiche], $fiche ? 200 : 404);
     }
