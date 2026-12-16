@@ -526,6 +526,23 @@ it('enrols an admitted student only once when the report is saved again', functi
     expect($passage->doctorant->inscriptions()->where('annee_universitaire_id', $suivante->id)->count())->toBe(1);
 });
 
+it('warns the school that the next enrolment stays when an admission is corrected, and removes nothing', function (): void {
+    tarifsInscription();
+    $suivante = AnneeUniversitaire::factory()->rentree(2027)->create();
+    $passage = passagePv($this->equipe, 'D1');
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true]))->assertCreated()->assertJsonMissingPath('avertissement');
+    $pv = $passage->procesVerbal()->sole();
+
+    $this->putJson(route('proces-verbaux.modifier', $pv), saisiePv(['admis' => false]))
+        ->assertOk()
+        ->assertJsonPath('data.admis', false)
+        ->assertJsonPath('message', 'PV mis à jour.')
+        ->assertJsonPath('avertissement', "L'inscription en D2 pour 2027-2028 (En attente) et ses frais restent au dossier : annulez-la depuis la fiche du doctorant si elle n'a plus lieu d'être.");
+    expect($passage->doctorant->inscriptions()->where('annee_universitaire_id', $suivante->id)->count())->toBe(1);
+
+    $this->putJson(route('proces-verbaux.modifier', $pv), saisiePv(['admis' => false]))->assertOk()->assertJsonMissingPath('avertissement');
+});
+
 it('enrols an admitted student from a report entered in the student file', function (): void {
     AnneeUniversitaire::factory()->rentree(2027)->create();
     $doctorant = passagePv($this->equipe, 'D2')->doctorant;

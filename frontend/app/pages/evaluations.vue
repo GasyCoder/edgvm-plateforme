@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Award, BellRing, Clock, ClipboardList, FileText, FolderOpen, GraduationCap, MailCheck, Search, Send, TriangleAlert, UserRound, X } from '@lucide/vue'
+import { Award, BellRing, Clock, ClipboardList, FileText, FolderOpen, GraduationCap, Loader2, MailCheck, Pencil, Search, Send, TriangleAlert, UserRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
+import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import type { Evaluation, Pagine } from '~/types'
+import type { Evaluation, Pagine, ProcesVerbal } from '~/types'
 
 /*
  * Trois publics bien séparés :
@@ -127,6 +128,39 @@ function apresEnvoi() {
   selection.value = []
   refresh()
   rafraichirPastille()
+}
+
+/* Corriger un PV déjà saisi : la liste n'a que son résumé, il est relu en entier avant d'ouvrir la fenêtre */
+const correction = ref(false)
+const pvCorrige = ref<ProcesVerbal | null>(null)
+const doctorantCorrige = ref<{ id: string, nom_complet: string } | null>(null)
+const ouverture = ref<number | null>(null)
+async function modifier(e: Evaluation) {
+  if (ouverture.value !== null) return
+  ouverture.value = e.id
+  try {
+    const { data: proces } = await api<{ data: ProcesVerbal[] }>(`/api/doctorants/${e.doctorant.id}/proces-verbaux`)
+    const pv = proces.find(p => p.id === e.id)
+    if (!pv) {
+      toast.error('Cette évaluation n\'existe plus : la liste est actualisée.')
+      refresh()
+      return
+    }
+    pvCorrige.value = pv
+    doctorantCorrige.value = e.doctorant
+    correction.value = true
+  }
+  catch (erreur) {
+    toast.error(messageErreur(erreur))
+  }
+  finally {
+    ouverture.value = null
+  }
+}
+/* La fiche du doctorant montre le même PV, et l'inscription créée par « Admis » */
+function apresCorrection() {
+  clearNuxtData(cle => cle.startsWith('doctorant') || cle.startsWith('proces-verbaux'))
+  apresEnvoi()
 }
 
 /* Colonnes du tableau quand la carte est assez large (sinon chaque ligne devient une fiche) */
@@ -279,6 +313,9 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                     <NuxtLink :to="`/doctorants/${e.doctorant.id}`" :aria-label="`Dossier de ${e.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                   </Button>
+                  <Button size="sm" variant="outline" :disabled="ouverture !== null" :aria-label="`Modifier l'évaluation de ${e.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(e)">
+                    <Loader2 v-if="ouverture === e.id" class="animate-spin" /><Pencil v-else /> Modifier
+                  </Button>
                   <Button size="sm" :variant="e.notifie_le && !e.a_renvoyer ? 'outline' : 'default'" @click="notifier([e.id])">
                     <Send /> {{ e.notifie_le && !e.a_renvoyer ? 'Renvoyer' : 'Notifier' }}
                   </Button>
@@ -314,6 +351,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
       <PaginationSimple v-if="data" :meta="data.meta" @page="p => filtrer({ page: p })" />
     </template>
 
+    <DialogueProcesVerbal v-model:open="correction" :doctorant="doctorantCorrige" :proces-verbal="pvCorrige" @enregistre="apresCorrection" />
     <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" @envoye="apresEnvoi" />
   </div>
 </template>

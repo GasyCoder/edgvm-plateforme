@@ -570,6 +570,7 @@ it('keeps a sheet with four examiners on one page, signature included', function
     'medium title and remarks' => [105, 60, null],
     'long title' => [151, 0, null],
     'very long title and remarks' => [300, 250, 'Pr MANASINA Ruffin'],
+    'longest title and remarks' => [400, 500, 'Pr MANASINA Ruffin'],
 ]);
 
 /** Adresse du QR code d'une fiche exportée aujourd'hui. */

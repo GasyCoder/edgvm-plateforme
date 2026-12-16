@@ -171,7 +171,7 @@ async function enregistrer() {
   try {
     const f = formulaire
     const { chemin, methode } = adresse()
-    const reponse = await api<{ data: ProcesVerbal, message: string }>(chemin, {
+    const reponse = await api<{ data: ProcesVerbal, message: string, avertissement?: string }>(chemin, {
       method: methode,
       body: {
         ...f,
@@ -186,6 +186,7 @@ async function enregistrer() {
       },
     })
     pv.value = reponse.data
+    if (reponse.avertissement) toast.warning(reponse.avertissement, { duration: 15000 })
     if (fichier.value && !(await envoyerFichier())) {
       emit('enregistre')
       rafraichirEvaluations()

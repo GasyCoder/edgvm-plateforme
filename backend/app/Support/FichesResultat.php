@@ -39,6 +39,9 @@ class FichesResultat
     /** Au-delà de ce nombre de lignes estimé, la fiche est resserrée pour tenir sur une page avec sa signature */
     private const LIGNES_AEREES = 14;
 
+    /** Au-delà, elle l'est encore plus : cinq examinateurs, co-directeur et co-encadrant, long titre et longues remarques */
+    private const LIGNES_SERREES = 23;
+
     /** Caractères par ligne, pour estimer la place d'un texte long */
     private const PAR_LIGNE = 72;
 
@@ -82,7 +85,9 @@ class FichesResultat
         foreach (self::fiches($sources) as $fiche) {
             $apres = $fiche['serree'] ? 5 : 8;
             $corps = FichierWord::paragraphe(FichierWord::morceau($fiche['titre'], ['gras' => true, 'souligne' => true, 'taille' => 15]), [
-                'alignement' => 'center', 'avant' => $fiche['serree'] ? 12 : 22, 'apres' => $fiche['serree'] ? 4 : 8, 'interligne' => 1.1, 'marges' => 1.5,
+                'alignement' => 'center', 'avant' => match (true) {
+                    $fiche['tres_serree'] => 14, $fiche['serree'] => 28, default => 36
+                }, 'apres' => $fiche['serree'] ? 4 : 8, 'interligne' => 1.1, 'marges' => 1.5,
             ]).FichierWord::paragraphe(FichierWord::morceau(self::MENTION), ['alignement' => 'center', 'apres' => $fiche['serree'] ? 8 : 12]);
             foreach ($fiche['lignes'] as $ligne) {
                 $corps .= FichierWord::paragraphe(
@@ -190,7 +195,7 @@ class FichesResultat
 
     /**
      * @param  Collection<int, ProcesVerbal|Passage>  $sources
-     * @return array<int, array{titre: string, lignes: array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>, adresse: string, serree: bool}>
+     * @return array<int, array{titre: string, lignes: array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>, adresse: string, serree: bool, tres_serree: bool}>
      */
     private static function fiches(Collection $sources): array
     {
@@ -198,12 +203,14 @@ class FichesResultat
 
         return $sources->map(function (ProcesVerbal|Passage $source) use ($membres): array {
             $lignes = self::lignes($source, $membres);
+            $place = array_sum(array_map(fn (array $ligne): int => (int) ceil(mb_strlen($ligne['libelle'].$ligne['valeur']) / self::PAR_LIGNE), $lignes));
 
             return [
                 'titre' => $source instanceof ProcesVerbal ? self::TITRE_DOCTORANT : self::TITRE_CANDIDAT,
                 'lignes' => $lignes,
                 'adresse' => self::adresseVerification($source, $lignes),
-                'serree' => array_sum(array_map(fn (array $ligne): int => (int) ceil(mb_strlen($ligne['libelle'].$ligne['valeur']) / self::PAR_LIGNE), $lignes)) > self::LIGNES_AEREES,
+                'serree' => $place > self::LIGNES_AEREES,
+                'tres_serree' => $place > self::LIGNES_SERREES,
             ];
         })->values()->all();
     }

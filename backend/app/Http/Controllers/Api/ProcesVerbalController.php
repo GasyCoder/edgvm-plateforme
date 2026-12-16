@@ -130,7 +130,7 @@ class ProcesVerbalController extends Controller
 
         $pv = $passage->procesVerbal;
         if ($pv !== null) {
-            return $this->apresAdmission($request, fn () => tap($pv)->update($this->donnees($request, $pv->niveau)), 'PV mis à jour.');
+            return $this->mettreAJour($request, $pv);
         }
 
         return $this->apresAdmission($request, fn () => $this->creerPour($passage->doctorant, $passage, $request), 'PV enregistré.', 201);
@@ -193,7 +193,27 @@ class ProcesVerbalController extends Controller
     {
         $this->authorize('update', $procesVerbal);
 
-        return $this->apresAdmission($request, fn () => tap($procesVerbal)->update($this->donnees($request, $procesVerbal->niveau)), 'PV mis à jour.');
+        return $this->mettreAJour($request, $procesVerbal);
+    }
+
+    /**
+     * « Admis : Oui » corrigé : l'inscription de l'année suivante, créée avec ses frais, n'est jamais retirée d'office ;
+     * la scolarité est avertie qu'elle reste au dossier.
+     */
+    private function mettreAJour(EnregistrerProcesVerbalRequest $request, ProcesVerbal $pv): JsonResponse
+    {
+        $etaitAdmis = $pv->admis === true;
+        $reponse = $this->apresAdmission($request, fn () => tap($pv)->update($this->donnees($request, $pv->niveau)), 'PV mis à jour.');
+
+        $inscription = $etaitAdmis && $pv->admis !== true ? $pv->inscriptionSuivante() : null;
+        if ($inscription === null) {
+            return $reponse;
+        }
+
+        return $reponse->setData([
+            ...$reponse->getData(true),
+            'avertissement' => "L'inscription en {$inscription->niveau->value} pour {$inscription->anneeUniversitaire->libelle} ({$inscription->statut->libelle()}) et ses frais restent au dossier : annulez-la depuis la fiche du doctorant si elle n'a plus lieu d'être.",
+        ]);
     }
 
     /**

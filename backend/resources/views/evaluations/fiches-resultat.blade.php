@@ -19,7 +19,7 @@
     .devise { font-style: italic; font-size: 7.5pt; margin-top: 1pt; }
     .etoiles { font-size: 6pt; letter-spacing: 0.5pt; line-height: 1; margin: 1pt 0; }
     .ecole { font-weight: bold; font-size: 8.6pt; }
-    h1 { text-align: center; font-size: 15pt; text-decoration: underline; margin: 30pt 30pt 8pt; line-height: 1.3; }
+    h1 { text-align: center; font-size: 15pt; text-decoration: underline; margin: 46pt 30pt 8pt; line-height: 1.3; }
     p { margin: 0 0 9pt; line-height: 1.35; }
     .mention { text-align: center; margin-bottom: 12pt; }
     .serree .mention { margin-bottom: 8pt; }
@@ -27,10 +27,14 @@
     .signature { width: 60%; margin: 22pt 0 0 40%; text-align: center; page-break-inside: avoid; }
     .signature p { margin-bottom: 6pt; }
     .place { height: 3.2cm; }
-    .serree h1 { font-size: 14pt; margin: 20pt 30pt 5pt; }
+    .serree h1 { font-size: 14pt; margin: 40pt 30pt 5pt; }
     .serree p { font-size: 11.5pt; margin-bottom: 5.5pt; line-height: 1.25; }
-    .serree .signature { margin-top: 5pt; }
+    .serree .signature { margin-top: 16pt; }
     .serree .place { height: 2.2cm; }
+    .tres-serree h1 { margin-top: 24pt; }
+    .tres-serree p { font-size: 11pt; margin-bottom: 4pt; line-height: 1.2; }
+    .tres-serree .mention { margin-bottom: 6pt; }
+    .tres-serree .signature { margin-top: 5pt; }
     .pied { position: absolute; bottom: -0.75cm; left: 0; width: 100%; border-top: 0.6pt solid #999; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; line-height: 1.35; color: #444; }
     .pied td { vertical-align: middle; padding-top: 5pt; }
     .pied img { width: 1.9cm; height: 1.9cm; }
@@ -38,7 +42,7 @@
 </head>
 <body>
 @foreach ($fiches as $fiche)
-    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $fiche['serree'] ? ' serree' : '' }}">
+    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $fiche['serree'] ? ' serree' : '' }}{{ $fiche['tres_serree'] ? ' tres-serree' : '' }}">
         @include('pdf.entete')
 
         <h1>{{ $fiche['titre'] }}</h1>
