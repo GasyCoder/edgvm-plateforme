@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\SituationPaiement;
+use App\Support\ResultatsEnAttente;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,19 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class FraisDoctorant extends Model
 {
     use HasFactory;
+
+    /**
+     * Les frais d'une inscription qui révélerait un résultat pas encore notifié sont cachés avec elle.
+     */
+    protected static function booted(): void
+    {
+        static::addGlobalScope('resultats_annonces', function (Builder $frais): void {
+            if (ResultatsEnAttente::masques()) {
+                $frais->where(fn (Builder $q) => $q->whereNull('frais_doctorants.inscription_id')
+                    ->orWhereNotIn('frais_doctorants.inscription_id', Inscription::idsEnAttenteDeResultat()));
+            }
+        });
+    }
 
     /**
      * @return array<string, string>

@@ -35,8 +35,8 @@ const volet = computed<Volet>({
 })
 
 const reperes = computed(() => {
-  const d = doctorant.value
-  return d ? [['Niveau', d.inscription_courante?.niveau_aff ?? 'Non inscrit'], ['Année', d.inscription_courante?.annee?.libelle ?? 'Aucune']] as [string, string][] : []
+  const inscription = doctorant.value?.inscription_courante ?? doctorant.value?.derniere_inscription
+  return doctorant.value ? [['Niveau', inscription?.niveau_aff ?? 'Non inscrit'], ['Année', inscription?.annee?.libelle ?? 'Aucune']] as [string, string][] : []
 })
 /* Sous le sujet : l'équipe, puis les encadrants, côte à côte */
 const encadrement = computed<Repere[]>(() => [

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarDays, Check, CheckCheck, ChevronRight, CircleHelp, GraduationCap, Inbox, ReceiptText, TriangleAlert } from '@lucide/vue'
+import { CalendarDays, Check, CheckCheck, ChevronRight, CircleHelp, Clock, GraduationCap, Inbox, ReceiptText, TriangleAlert } from '@lucide/vue'
 import { Skeleton } from '@/components/ui/skeleton'
 import type { MonEspace } from '~/types'
 import type { NomIcone } from '~/components/app/Icone.vue'
@@ -93,7 +93,7 @@ const reperes = computed(() => {
 })
 const rienASuivre = computed(() => {
   const e = espace.value
-  return !!e && !e.paiements.en_retard && !e.seances.prochaine && !e.demandes_en_cours && !e.versements_en_cours
+  return !!e && !e.paiements.en_retard && !e.seances.prochaine && !e.demandes_en_cours && !e.versements_en_cours && !e.evaluation_en_attente
 })
 
 /* Parcours du doctorat : D1, D2, D3 puis soutenance ; une dérogation reste sur l'étape D3, un docteur a tout franchi. */
@@ -144,6 +144,7 @@ watch(espace, async (valeur) => {
             <span class="block truncate text-[0.95rem] font-medium leading-snug text-slate-800">{{ espace.seances.prochaine.intitule }}</span>
             <span class="mt-0.5 block truncate text-[0.8rem] text-slate-500">{{ formaterDelai(espace.seances.prochaine.date) }}, {{ espace.seances.prochaine.heure }}{{ espace.seances.prochaine.lieu ? `, ${espace.seances.prochaine.lieu}` : '' }}</span>
           </AppLigne>
+          <AppLigne v-if="espace.evaluation_en_attente" vers="/mon-dossier" :icone="Clock" teinte="attention" titre="Évaluation : résultat en attente" detail="L'École vous préviendra" />
           <AppLigne v-if="espace.demandes_en_cours" vers="/actes?onglet=demandes" :icone="Inbox" teinte="attention" :titre="`${pluriel(espace.demandes_en_cours, 'demande')} en cours`" detail="Vous serez prévenu quand c'est prêt" />
           <AppLigne v-if="espace.versements_en_cours" vers="/paiements" :icone="ReceiptText" teinte="attention" :titre="`${pluriel(espace.versements_en_cours, 'reçu')} en vérification`" detail="La scolarité vérifie votre versement" />
           <AppLigne v-if="rienASuivre" :icone="CheckCheck" teinte="positif" titre="Tout est en ordre" detail="Aucun retard, aucune séance prévue" />

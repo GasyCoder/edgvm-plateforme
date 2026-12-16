@@ -33,6 +33,7 @@ use App\Http\Controllers\VerificationPresenceController;
 use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
+use App\Http\Middleware\MasquerResultatsEnAttente;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,7 +41,7 @@ use Illuminate\Support\Facades\Route;
  * sans dépendre de l'en-tête Referer qu'utilise Sanctum pour l'API.
  * L'application mobile les ouvre dans le navigateur du téléphone avec un lien signé de quelques minutes.
  */
-Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::class, 'throttle:documents'])->prefix('telechargements')->group(function (): void {
+Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::class, 'throttle:documents', MasquerResultatsEnAttente::class])->prefix('telechargements')->group(function (): void {
     Route::get('/doctorants.xlsx', [ImportExportDoctorantsController::class, 'exporterExcel'])->name('doctorants.export-excel');
     Route::get('/liste-ministere.xlsx', [ImportExportDoctorantsController::class, 'exporterMinistere'])->name('doctorants.export-ministere');
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');

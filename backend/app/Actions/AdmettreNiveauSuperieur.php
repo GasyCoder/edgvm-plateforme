@@ -13,6 +13,7 @@ use App\Models\User;
 /**
  * « ADMIS : Oui » sur le PV d'un D1 ou d'un D2 : le doctorant est inscrit l'année suivante au niveau supérieur
  * (réinscription en attente, avec les frais obligatoires). Un D3 ou une dérogation n'est pas inscrit automatiquement.
+ * Elle garde le PV d'origine : le doctorant ne la voit qu'une fois son résultat notifié (`ResultatsEnAttente`).
  * Rien n'est créé deux fois : une inscription déjà présente l'année suivante est laissée telle quelle.
  */
 class AdmettreNiveauSuperieur
@@ -60,6 +61,7 @@ class AdmettreNiveauSuperieur
             'code_redoublement' => CodeRedoublement::Nouveau,
             'est_derogation' => false,
             'statut' => StatutInscription::EnAttente,
+            'proces_verbal_id' => $pv->id,
             'date_inscription' => now()->toDateString(),
         ]);
         ($this->appliquerFrais)($inscription, $par);

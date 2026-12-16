@@ -33,8 +33,9 @@ const passages = computed(() => [...(props.seance.passages ?? [])].sort((a, b) =
         <div v-if="passage.mention_libelle || passage.proces_verbal" class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 @3xl/page:px-6">
           <span class="text-[0.85rem] text-slate-600">Résultat</span>
           <span v-if="passage.mention_libelle" class="rounded-full bg-leaf-50 px-2.5 py-1 text-[0.8rem] font-semibold leading-tight text-leaf-600">Mention {{ passage.mention_libelle }}</span>
-          <span v-if="passage.proces_verbal" class="rounded-full px-2.5 py-1 text-[0.8rem] font-semibold leading-tight" :class="classeAvis(passage.proces_verbal.avis_comite)">{{ passage.proces_verbal.avis_comite_libelle }}</span>
-          <NuxtLink v-if="passage.proces_verbal && estLeMien(passage)" to="/mon-dossier" class="text-[0.85rem] font-medium text-brand-700 underline-offset-2 hover:underline">Voir l'évaluation</NuxtLink>
+          <span v-if="passage.proces_verbal?.en_attente" class="rounded-full bg-sun-100 px-2.5 py-1 text-[0.8rem] font-semibold leading-tight text-sun-700">En attente</span>
+          <span v-else-if="passage.proces_verbal" class="rounded-full px-2.5 py-1 text-[0.8rem] font-semibold leading-tight" :class="classeAvis(passage.proces_verbal.avis_comite)">{{ passage.proces_verbal.avis_comite_libelle }}</span>
+          <NuxtLink v-if="passage.proces_verbal && !passage.proces_verbal.en_attente && estLeMien(passage)" to="/mon-dossier" class="text-[0.85rem] font-medium text-brand-700 underline-offset-2 hover:underline">Voir l'évaluation</NuxtLink>
         </div>
         <div v-if="passage.sujet" class="px-4 py-4 @3xl/page:px-6">
           <p class="text-[0.85rem] text-slate-600">Sujet</p>

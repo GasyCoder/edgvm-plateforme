@@ -25,7 +25,7 @@ class MonEspaceController extends Controller
         $user = $request->user();
         abort_unless($user->estDoctorant(), 403);
 
-        $doctorant = $user->doctorant()->with(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire'])->first();
+        $doctorant = $user->doctorant()->with(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire'])->first();
         abort_if($doctorant === null, 404, 'Votre dossier n\'est pas encore relié à votre compte.');
 
         $seances = Seance::query()
@@ -40,7 +40,8 @@ class MonEspaceController extends Controller
 
         $actes = Acte::query()->visiblesPour($user)->where('doctorant_id', $doctorant->id);
         $dernierActe = (clone $actes)->latest('delivre_le')->first(['titre', 'delivre_le']);
-        $inscription = $doctorant->inscriptionCourante;
+        $inscription = $doctorant->inscriptionConnue();
+        $evaluation = $doctorant->procesVerbaux()->with('passage.seance')->first();
 
         return response()->json(['data' => [
             'doctorant' => [
@@ -70,6 +71,11 @@ class MonEspaceController extends Controller
                 'valides' => $actes->count(),
                 'dernier' => $dernierActe ? ['titre' => $dernierActe->titre, 'delivre_le' => $dernierActe->delivre_le->toDateString()] : null,
             ],
+            /* Dernière évaluation dont le résultat n'est pas encore notifié (ou en cours de correction) */
+            'evaluation_en_attente' => $evaluation && ! $evaluation->resultatAnnonce() ? [
+                'intitule' => $evaluation->passage?->seance->intitule(),
+                'date' => $evaluation->evalue_le->toDateString(),
+            ] : null,
             'demandes_en_cours' => DemandeDocument::query()->ouvertes()->where('doctorant_id', $doctorant->id)->count(),
             'versements_en_cours' => $doctorant->declarationsVersements()->enAttente()->count(),
             'documents' => DocumentEcole::query()->where('visible_doctorants', true)->count(),

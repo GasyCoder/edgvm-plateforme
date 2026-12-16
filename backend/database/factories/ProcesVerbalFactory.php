@@ -41,6 +41,12 @@ class ProcesVerbalFactory extends Factory
         return $this->state(['avis_comite' => $avis]);
     }
 
+    /** Résultat envoyé au doctorant : il le voit. */
+    public function notifie(): static
+    {
+        return $this->state(['resultat_notifie_le' => now()]);
+    }
+
     public function pour(Passage $passage): static
     {
         return $this->state(['passage_id' => $passage->id, 'doctorant_id' => $passage->doctorant_id]);

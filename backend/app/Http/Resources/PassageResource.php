@@ -53,7 +53,8 @@ class PassageResource extends JsonResource
             'mention_libelle' => $this->mention?->libelle(),
             'proces_verbal' => $this->when(
                 $this->relationLoaded('procesVerbal') && $this->procesVerbal !== null && ($admin || $sien || $request->user()->can('view', $this->doctorant)),
-                fn () => [
+                fn () => $request->user()->estDoctorant() && ! $this->procesVerbal->resultatAnnonce() ? ['en_attente' => true] : [
+                    'en_attente' => false,
                     'id' => $this->procesVerbal->id,
                     'avis_comite' => $this->procesVerbal->avis_comite->value,
                     'avis_comite_libelle' => $this->procesVerbal->avis_comite->libelle(),

@@ -11,7 +11,8 @@ const etat = computed(() => {
   if (s.date >= new Date().toLocaleDateString('sv-SE')) return { texte: formaterDelai(s.date), classe: 'bg-brand-100 text-brand-800' }
   const passage = s.passages?.find(p => p.doctorant.id === utilisateur.value?.doctorant_id) ?? (s.passages?.length === 1 ? s.passages[0] : undefined)
   if (passage?.mention_libelle) return { texte: `Mention ${passage.mention_libelle}`, classe: 'bg-leaf-50 text-leaf-600' }
-  if (passage?.proces_verbal) return { texte: passage.proces_verbal.avis_comite_libelle, classe: classeAvis(passage.proces_verbal.avis_comite) }
+  if (passage?.proces_verbal?.en_attente) return { texte: 'Résultat en attente', classe: 'bg-sun-100 text-sun-700' }
+  if (passage?.proces_verbal?.avis_comite_libelle) return { texte: passage.proces_verbal.avis_comite_libelle, classe: classeAvis(passage.proces_verbal.avis_comite) }
   return { texte: 'Terminée', classe: 'bg-gray-100 text-slate-600' }
 })
 </script>

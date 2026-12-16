@@ -17,8 +17,7 @@ class ProcesVerbalResource extends JsonResource
     public function toArray(Request $request): array
     {
         $user = $request->user();
-
-        return [
+        $entete = [
             'id' => $this->id,
             'passage_id' => $this->passage_id,
             'seance' => $this->whenLoaded('passage', fn () => $this->passage ? [
@@ -27,11 +26,22 @@ class ProcesVerbalResource extends JsonResource
                 'type_libelle' => $this->passage->seance->type->libelle(),
                 'date' => $this->passage->seance->date->toDateString(),
             ] : null),
+            'niveau' => $this->niveau,
+            'est_derogation' => $this->est_derogation,
+            'evalue_le' => $this->evalue_le->toDateString(),
+        ];
+
+        /* Pas encore notifié : le doctorant sait seulement que son résultat est en attente */
+        if ($user->estDoctorant() && ! $this->resource->resultatAnnonce()) {
+            return [...$entete, 'en_attente' => true, 'rappels' => []];
+        }
+
+        return [
+            ...$entete,
+            'en_attente' => false,
             'version' => $this->version->value,
             'version_libelle' => $this->version->libelle(),
             'libelles' => $this->version->libelles(),
-            'niveau' => $this->niveau,
-            'est_derogation' => $this->est_derogation,
             'avis_rapport' => $this->avis_rapport?->value,
             'avis_rapport_libelle' => $this->avis_rapport?->libelle(),
             'remarques_rapport' => $this->remarques_rapport,
@@ -47,7 +57,6 @@ class ProcesVerbalResource extends JsonResource
             'observation_comite' => $this->observation_comite,
             'derogation_a_deposer' => $this->derogation_a_deposer,
             'admis' => $this->admis,
-            'evalue_le' => $this->evalue_le->toDateString(),
             'fiche_signee' => $this->aFicheSignee() ? [
                 'nom' => $this->fiche_signee_nom,
                 'taille' => $this->fiche_signee_taille,

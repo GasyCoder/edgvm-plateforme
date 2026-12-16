@@ -67,6 +67,8 @@ export interface MonEspace {
   paiements: { du: number, paye: number, reste: number, en_retard: number, statut: 'rien_a_payer' | 'solde' | 'en_retard' | 'partiel' | 'a_venir', statut_libelle: string }
   seances: { a_venir: number, prochaine: { id: number, intitule: string, date: string, heure: string, lieu: string | null, mon_passage: boolean } | null }
   actes: { valides: number, dernier: { titre: string, delivre_le: string } | null }
+  /** Dernière évaluation dont l'École n'a pas encore publié le résultat */
+  evaluation_en_attente: { intitule: string | null, date: string } | null
   demandes_en_cours: number
   versements_en_cours: number
   documents: number
@@ -473,8 +475,8 @@ export interface PassageSeance {
   mention_libelle: string | null
   doctorant: { id: string, nom_complet: string, /** Administration seulement ; null si le compte est désactivé */ email: string | null, matricule: string | null, livre_final_depose_le: string | null, photo_url: string | null, niveau: string | null, est_derogation: boolean, equipe: string | null, statut: Doctorant['statut'], admis_le: string | null }
   intervenants: IntervenantPassage[]
-  /** Séminaire, état d'avancement : résumé du PV d'évaluation saisi */
-  proces_verbal?: { id: number, avis_comite: AvisEvaluation, avis_comite_libelle: string, a_fiche_signee: boolean }
+  /** Séminaire, état d'avancement : résumé du PV d'évaluation saisi ; « en_attente » seul pour un doctorant pas encore notifié */
+  proces_verbal?: { en_attente: boolean, id?: number, avis_comite?: AvisEvaluation, avis_comite_libelle?: string, a_fiche_signee?: boolean }
 }
 
 export interface Seance {
@@ -531,6 +533,8 @@ export interface RappelProcesVerbal {
 /** PV d'évaluation d'un passage (recopie de la fiche signée par le comité de suivi) */
 export interface ProcesVerbal {
   id: number
+  /** Résultat pas encore notifié au doctorant : ni avis, ni remarques, ni admission dans la réponse */
+  en_attente: boolean
   passage_id: number
   seance?: { id: number, intitule: string, type_libelle: string, date: string }
   version: VersionFicheEvaluation

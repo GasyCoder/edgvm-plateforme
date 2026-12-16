@@ -1,0 +1,167 @@
+<?php
+
+use App\Actions\AdmettreNiveauSuperieur;
+use App\Actions\EnregistrerPaiement;
+use App\Enums\NiveauDoctorat;
+use App\Enums\StatutInscription;
+use App\Models\AnneeUniversitaire;
+use App\Models\Doctorant;
+use App\Models\EquipeAccueil;
+use App\Models\FraisDoctorant;
+use App\Models\Inscription;
+use App\Models\Passage;
+use App\Models\ProcesVerbal;
+use App\Models\Seance;
+use App\Models\User;
+use App\Notifications\RappelPaiement;
+use App\Support\JetonApiPublique;
+use App\Support\ResultatsEnAttente;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+
+/**
+ * Un doctorant en D1 l'année passée, évalué le 10/12/2026 et admis : son inscription en D2 (année en cours) et ses droits
+ * sont créés, mais son résultat n'est pas encore notifié.
+ */
+beforeEach(function (): void {
+    $this->travelTo('2026-12-16 10:00');
+    Storage::fake(ProcesVerbal::DISQUE);
+    tarifsInscription();
+    $this->passee = AnneeUniversitaire::factory()->rentree(2025)->create();
+    $this->annee = anneeCourante();
+    $this->equipe = EquipeAccueil::factory()->create(['sigle' => 'EAD 1']);
+    $this->admin = superAdmin();
+    $this->doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create(['sujet_these' => 'Résistance du riz', 'visible_annuaire' => true]);
+    Inscription::factory()->for($this->doctorant)->for($this->passee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+    $this->seance = Seance::factory()->create(['date' => '2026-12-10', 'annee_universitaire_id' => $this->passee->id, 'statut' => 'publiee']);
+    $passage = Passage::factory()->for($this->seance)->for($this->doctorant)->entre('2026-12-10 08:00', '2026-12-10 08:30')->create();
+    $this->pv = ProcesVerbal::factory()->pour($passage)->create(['niveau' => 'D1', 'est_derogation' => false, 'admis' => true, 'evalue_le' => '2026-12-10', 'remarques_generales' => 'Très bon travail.']);
+    app(AdmettreNiveauSuperieur::class)($this->pv->fresh(), $this->admin);
+    $this->suivante = Inscription::query()->where('doctorant_id', $this->doctorant->id)->where('niveau', 'D2')->sole();
+});
+
+it('keeps the new level and its fees out of the student home until the result is sent', function (): void {
+    $this->actingAs($this->doctorant->user)->getJson(route('mon-espace'))->assertOk()
+        ->assertJsonPath('data.doctorant.niveau', 'D1')
+        ->assertJsonPath('data.doctorant.annee', $this->passee->libelle)
+        ->assertJsonPath('data.paiements.reste', 0)
+        ->assertJsonPath('data.evaluation_en_attente.date', '2026-12-10')
+        ->assertJsonPath('data.evaluation_en_attente.intitule', $this->seance->intitule());
+});
+
+it('shows everything once the school has notified the result', function (): void {
+    Notification::fake();
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$this->pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    $this->actingAs($this->doctorant->user)->getJson(route('mon-espace'))->assertOk()
+        ->assertJsonPath('data.doctorant.niveau', 'D2')
+        ->assertJsonPath('data.paiements.reste', 1_200_000)
+        ->assertJsonPath('data.evaluation_en_attente', null);
+    $this->getJson(route('doctorants.proces-verbaux', $this->doctorant))->assertOk()
+        ->assertJsonPath('data.0.en_attente', false)
+        ->assertJsonPath('data.0.admis', true);
+    $this->get(route('proces-verbaux.pdf', $this->pv))->assertOk();
+});
+
+it('gives the student a pending report without any clue of the result', function (): void {
+    $this->actingAs($this->doctorant->user);
+
+    $pv = $this->getJson(route('doctorants.proces-verbaux', $this->doctorant))->assertOk()->json('data.0');
+    expect($pv)->toHaveKeys(['id', 'evalue_le', 'en_attente'])
+        ->en_attente->toBeTrue()
+        ->rappels->toBe([])
+        ->not->toHaveKeys(['admis', 'avis_comite', 'avis_rapport', 'remarques_generales', 'fiche_signee', 'libelles']);
+
+    expect($this->getJson(route('seances.show', $this->seance))->assertOk()->json('data.passages.0.proces_verbal'))->toBe(['en_attente' => true]);
+    $this->get(route('proces-verbaux.pdf', $this->pv))->assertForbidden();
+});
+
+it('hides the new registration from the file, the payments and the grouped call', function (): void {
+    $this->actingAs($this->doctorant->user);
+    $dossier = $this->getJson(route('doctorants.show', $this->doctorant))->assertOk();
+    expect(collect($dossier->json('data.inscriptions'))->pluck('niveau')->all())->toBe(['D1'])
+        ->and($dossier->json('data.inscription_courante'))->toBeNull();
+
+    /* Les tarifs de l'École sont alors ceux de tous les niveaux, comme pour tout doctorant pas encore réinscrit */
+    $this->getJson(route('doctorants.finances', $this->doctorant))->assertOk()
+        ->assertJsonPath('data.situation.reste', 0)->assertJsonCount(0, 'data.frais');
+
+    expect($this->getJson('/api/lot?'.http_build_query(['u' => ['/api/mon-espace']]))->assertOk()->getContent())
+        ->toContain('"niveau":"D1"')->not->toContain('1200000');
+});
+
+it('still shows everything to the school and to the team members', function (): void {
+    $membre = User::factory()->membreEad()->create();
+    $membre->equipesAccueil()->attach($this->equipe);
+
+    foreach ([$this->admin, $membre] as $utilisateur) {
+        $this->actingAs($utilisateur)->getJson(route('doctorants.show', $this->doctorant))->assertOk()->assertJsonPath('data.inscription_courante.niveau', 'D2');
+        $this->getJson(route('doctorants.proces-verbaux', $this->doctorant))->assertOk()->assertJsonPath('data.0.admis', true)->assertJsonPath('data.0.en_attente', false);
+    }
+});
+
+it('puts a result corrected after its sending back on hold', function (): void {
+    $this->pv->update(['resultat_notifie_le' => now()]);
+    $this->pv->refresh()->update(['admis' => false]);
+
+    expect($this->pv->fresh()->resultatAnnonce())->toBeFalse();
+    $this->actingAs($this->doctorant->user)->getJson(route('doctorants.proces-verbaux', $this->doctorant))->assertOk()
+        ->assertJsonPath('data.0.en_attente', true)->assertJsonMissingPath('data.0.admis');
+    $this->get(route('proces-verbaux.pdf', $this->pv))->assertForbidden();
+});
+
+it('shows a registration the school has validated or the student has started to pay', function (string $cas): void {
+    if ($cas === 'validée') {
+        $this->suivante->update(['statut' => StatutInscription::Validee]);
+    } else {
+        FraisDoctorant::query()->where('inscription_id', $this->suivante->id)->firstOrFail()->update(['montant_paye' => 100_000]);
+    }
+
+    $this->actingAs($this->doctorant->user)->getJson(route('mon-espace'))->assertOk()->assertJsonPath('data.doctorant.niveau', 'D2');
+})->with(['validée', 'payée en partie']);
+
+it('tells the public site the previous level only', function (): void {
+    $jeton = JetonApiPublique::generer();
+    $this->withToken($jeton)->getJson(route('public.doctorants.index'))->assertOk()->assertJsonPath('data.0.niveau', 'D1');
+    $this->withToken($jeton)->getJson(route('public.doctorants.index', ['niveau' => 'D2']))->assertOk()->assertJsonCount(0, 'data');
+    $this->withToken($jeton)->getJson(route('public.equipes.index'))->assertOk()->assertJsonPath('data.0.effectifs.D2', 0);
+
+    $this->pv->update(['resultat_notifie_le' => now()]);
+    $this->withToken($jeton)->getJson(route('public.doctorants.index'))->assertOk()->assertJsonPath('data.0.niveau', 'D2');
+});
+
+it('never reminds the student of fees that would reveal the result', function (): void {
+    FraisDoctorant::query()->where('inscription_id', $this->suivante->id)->update(['echeance' => '2026-12-01']);
+
+    $this->artisan('paiements:rappels')->assertSuccessful();
+    $this->actingAs($this->admin)->postJson(route('paiements.rappels'), ['doctorants' => [$this->doctorant->uuid]]);
+    expect($this->doctorant->user->notifications()->where('type', RappelPaiement::class)->count())->toBe(0);
+
+    $this->pv->update(['resultat_notifie_le' => now()]);
+    $this->artisan('paiements:rappels')->assertSuccessful();
+    expect($this->doctorant->user->notifications()->where('type', RappelPaiement::class)->count())->toBe(1);
+});
+
+it('leaves the hidden fees out of the remaining amount printed on a receipt', function (): void {
+    $ancien = FraisDoctorant::factory()->for($this->doctorant)->create(['montant' => 300_000, 'inscription_id' => null]);
+
+    $paiement = app(EnregistrerPaiement::class)($this->doctorant, ['montant' => 100_000, 'date_paiement' => '2026-12-16', 'mode' => 'especes', 'repartition' => [['frais_id' => $ancien->id, 'montant' => 100_000]]], $this->admin);
+
+    expect($paiement->fresh()->reste_apres)->toBe(200_000);
+});
+
+it('restores the previous state after a hidden reading, even when it fails', function (): void {
+    expect(fn () => ResultatsEnAttente::masquer(fn () => throw new RuntimeException('panne')))->toThrow(RuntimeException::class)
+        ->and(ResultatsEnAttente::masques())->toBeFalse()
+        ->and(ResultatsEnAttente::masquer(fn () => ResultatsEnAttente::masquer(fn () => ResultatsEnAttente::masques(), false)))->toBeFalse();
+});
+
+it('attaches the registrations already created before this rule to their report', function (): void {
+    $this->suivante->update(['proces_verbal_id' => null]);
+    $migration = require glob(database_path('migrations/*_ajouter_proces_verbal_aux_inscriptions.php'))[0];
+    $migration->down();
+    $migration->up();
+
+    expect($this->suivante->fresh()->proces_verbal_id)->toBe($this->pv->id)
+        ->and(Inscription::query()->whereNotNull('proces_verbal_id')->count())->toBe(1);
+});

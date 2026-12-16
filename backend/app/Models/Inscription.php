@@ -7,8 +7,10 @@ use App\Enums\CodeRedoublement;
 use App\Enums\NiveauDoctorat;
 use App\Enums\StatutInscription;
 use App\Enums\TypeInscription;
+use App\Support\ResultatsEnAttente;
 use Database\Factories\InscriptionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 #[Fillable([
     'doctorant_id', 'annee_universitaire_id', 'niveau', 'type', 'code_redoublement', 'est_derogation', 'motif_derogation',
-    'duree_derogation_mois', 'demande_derogation_id', 'decision_derogation', 'date_decision_derogation', 'statut', 'date_inscription',
+    'duree_derogation_mois', 'demande_derogation_id', 'decision_derogation', 'date_decision_derogation', 'statut', 'proces_verbal_id', 'date_inscription',
 ])]
 class Inscription extends Model
 {
@@ -34,6 +36,30 @@ class Inscription extends Model
         $recontroler = fn (Inscription $inscription) => ControleAnomalies::apresEnregistrement(Doctorant::query()->find($inscription->doctorant_id));
         static::saved($recontroler);
         static::deleted($recontroler);
+
+        static::addGlobalScope('resultats_annonces', function (Builder $inscriptions): void {
+            if (ResultatsEnAttente::masques()) {
+                /* La table peut porter un alias (« inscriptions as recente ») */
+                $table = last(preg_split('/\s+as\s+/i', (string) $inscriptions->getQuery()->from));
+                $inscriptions->whereNotIn("{$table}.id", self::idsEnAttenteDeResultat());
+            }
+        });
+    }
+
+    /**
+     * Inscriptions créées par l'admission d'un PV pas encore notifié : elles révéleraient le résultat au doctorant.
+     * Une inscription validée par la scolarité, ou déjà en partie payée, n'est plus un secret.
+     *
+     * @return Builder<Inscription>
+     */
+    public static function idsEnAttenteDeResultat(): Builder
+    {
+        return self::query()->withoutGlobalScope('resultats_annonces')
+            ->from('inscriptions as secretes')->select('secretes.id')
+            ->where('secretes.statut', StatutInscription::EnAttente->value)
+            ->whereIn('secretes.proces_verbal_id', ProcesVerbal::query()->select('id')->whereNull('resultat_notifie_le'))
+            ->whereNotIn('secretes.id', FraisDoctorant::query()->withoutGlobalScope('resultats_annonces')
+                ->select('inscription_id')->whereNotNull('inscription_id')->where('montant_paye', '>', 0));
     }
 
     /**

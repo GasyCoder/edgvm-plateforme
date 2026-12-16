@@ -50,6 +50,7 @@ use App\Http\Controllers\ApiPublique\DoctorantController as DoctorantPublicContr
 use App\Http\Controllers\ApiPublique\EquipeController as EquipePublicController;
 use App\Http\Controllers\ApiPublique\TheseController as ThesePublicController;
 use App\Http\Middleware\CompteActif;
+use App\Http\Middleware\MasquerResultatsEnAttente;
 use App\Http\Middleware\ModeMaintenance;
 use App\Http\Middleware\VerifierJetonApiPublique;
 use App\Http\Middleware\VerifierTurnstile;
@@ -82,7 +83,7 @@ Route::prefix('activation')->name('activation.')->group(function (): void {
 /* Nom, logos, maintenance et apparence : lus par l'interface avant la connexion */
 Route::get('/application', [ReglagesApplicationController::class, 'public'])->name('application');
 
-Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaintenance::class])->group(function (): void {
+Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaintenance::class, MasquerResultatsEnAttente::class])->group(function (): void {
     Route::post('/deconnexion', [AuthentificationController::class, 'deconnexion'])->name('deconnexion');
     Route::get('/moi', [AuthentificationController::class, 'moi'])->name('moi');
     Route::post('/moi/guide', [MonEspaceController::class, 'guideVu'])->name('moi.guide');
@@ -295,7 +296,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
  * API publique en lecture pour le site vitrine (jeton « Bearer » créé dans les paramètres).
  * Contrat : .agents/skills/edgvm-api-publique/SKILL.md
  */
-Route::prefix('public/v1')->name('public.')->middleware([VerifierJetonApiPublique::class, 'throttle:120,1'])->group(function (): void {
+Route::prefix('public/v1')->name('public.')->middleware([VerifierJetonApiPublique::class, 'throttle:120,1', MasquerResultatsEnAttente::class])->group(function (): void {
     Route::get('/equipes', [EquipePublicController::class, 'index'])->name('equipes.index');
     Route::get('/equipes/{sigle}', [EquipePublicController::class, 'show'])->name('equipes.show');
     Route::get('/doctorants', [DoctorantPublicController::class, 'index'])->name('doctorants.index');

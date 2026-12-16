@@ -12,6 +12,7 @@ use App\Anomalies\Controles\ValeurTableur;
 use App\Enums\StatutAnomalie;
 use App\Models\Anomalie;
 use App\Models\Doctorant;
+use App\Support\ResultatsEnAttente;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -48,7 +49,8 @@ class ControleAnomalies
             unset(self::$prevus[$id]);
             $doctorant = Doctorant::query()->find($id);
             if ($doctorant) {
-                app(self::class)->controler($doctorant);
+                /* Toujours d'après le dossier réel, même si le doctorant modifie lui-même le sien */
+                ResultatsEnAttente::masquer(fn () => app(self::class)->controler($doctorant), false);
             }
         });
     }

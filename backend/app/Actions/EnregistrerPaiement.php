@@ -9,6 +9,7 @@ use App\Models\Paiement;
 use App\Models\User;
 use App\Notifications\PaiementEnregistre;
 use App\Notifications\PaiementRecu;
+use App\Support\ResultatsEnAttente;
 use App\Support\SituationFinanciere;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
@@ -50,7 +51,8 @@ class EnregistrerPaiement
                 $impayes[$fraisId]->recalculerPaye();
             }
 
-            $paiement->update(['reste_apres' => SituationFinanciere::pour($doctorant)['reste']]);
+            /* Écrit sur le reçu du doctorant : jamais les frais d'une admission pas encore notifiée */
+            $paiement->update(['reste_apres' => ResultatsEnAttente::masquer(fn () => SituationFinanciere::pour($doctorant))['reste']]);
 
             if ($justificatif) {
                 $paiement->joindreJustificatif($justificatif);

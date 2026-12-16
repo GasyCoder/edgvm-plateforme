@@ -7,13 +7,13 @@ use App\Models\User;
 
 /**
  * La scolarité saisit les PV ; un membre d'équipe lit ceux des doctorants de ses équipes,
- * un doctorant les siens (sans les remarques réservées à l'École doctorale).
+ * un doctorant les siens, une fois le résultat notifié (sans les remarques réservées à l'École doctorale).
  */
 class ProcesVerbalPolicy
 {
     public function view(User $user, ProcesVerbal $procesVerbal): bool
     {
-        return $user->can('view', $procesVerbal->doctorant);
+        return $user->can('view', $procesVerbal->doctorant) && (! $user->estDoctorant() || $procesVerbal->resultatAnnonce());
     }
 
     /**

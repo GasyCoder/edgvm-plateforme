@@ -300,9 +300,9 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
                 <p class="col-start-2 flex items-start gap-1.5 text-xs @4xl/liste:col-start-auto" :class="e.a_renvoyer ? 'font-medium text-sun-800' : e.notifie_le ? 'text-slate-600' : 'text-slate-500'">
                   <component :is="e.a_renvoyer ? TriangleAlert : e.notifie_le ? MailCheck : Clock" class="mt-px size-3.5 flex-none" aria-hidden="true" />
                   <span>
-                    <template v-if="e.a_renvoyer">Modifié depuis l'envoi du {{ formaterDate(e.notifie_le) }}</template>
+                    <template v-if="e.a_renvoyer">Modifié depuis l'envoi du {{ formaterDate(e.notifie_le) }}<span class="block font-normal text-slate-500">En attente pour le doctorant</span></template>
                     <template v-else-if="e.notifie_le">Notifié le {{ formaterDate(e.notifie_le) }}<span v-if="e.directeur_en_copie" class="block text-slate-500">Directeur en copie</span></template>
-                    <template v-else>Pas encore notifié</template>
+                    <template v-else>Pas encore notifié<span class="block">En attente pour le doctorant</span></template>
                   </span>
                 </p>
                 <div class="col-start-2 flex items-center gap-1 @4xl/liste:col-start-auto @4xl/liste:justify-end">

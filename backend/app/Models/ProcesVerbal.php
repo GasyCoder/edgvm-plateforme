@@ -313,6 +313,12 @@ class ProcesVerbal extends Model
         ])->filter()->implode(' ');
     }
 
+    /** Résultat visible par le doctorant : notifié par l'École, et pas modifié depuis (il attend alors le nouvel envoi). */
+    public function resultatAnnonce(): bool
+    {
+        return $this->resultat_notifie_le !== null && ! $this->resultat_a_renvoyer;
+    }
+
     public function aFicheSignee(): bool
     {
         return $this->fiche_signee_chemin !== null;

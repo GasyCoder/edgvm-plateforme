@@ -7,6 +7,7 @@ use App\Models\Doctorant;
 use App\Models\User;
 use App\Notifications\RappelPaiement;
 use App\Notifications\RecapitulatifRetards;
+use App\Support\ResultatsEnAttente;
 use App\Support\RythmeEnvoi;
 use App\Support\SituationFinanciere;
 use Illuminate\Console\Attributes\Description;
@@ -24,13 +25,14 @@ class RappelsPaiements extends Command
 {
     public function handle(): int
     {
-        $enRetard = SituationFinanciere::avecTotaux(Doctorant::query()->enRetardDePaiement()->with('user'))->get();
+        $lire = fn () => SituationFinanciere::avecTotaux(Doctorant::query()->enRetardDePaiement()->with('user'))->get();
+        $enRetard = $lire();
+        $totalRetard = $enRetard->sum(fn (Doctorant $doctorant) => SituationFinanciere::pour($doctorant)['en_retard']);
         $rappels = 0;
-        $totalRetard = 0;
 
-        foreach ($enRetard as $doctorant) {
+        /* Un rappel ne parle jamais des frais d'une admission pas encore notifiée */
+        foreach (ResultatsEnAttente::masquer($lire) as $doctorant) {
             $situation = SituationFinanciere::pour($doctorant);
-            $totalRetard += $situation['en_retard'];
             $user = $doctorant->user;
 
             if (! $user?->actif || $user->notifications()->where('type', RappelPaiement::class)->where('created_at', '>=', now()->subDays(7))->exists()) {

@@ -325,6 +325,8 @@ it('attaches the signed form, replaces it and serves it according to rights', fu
     Storage::disk(ProcesVerbal::DISQUE)->assertMissing($premier);
     Storage::disk(ProcesVerbal::DISQUE)->assertExists($pv->fresh()->fiche_signee_chemin);
 
+    $this->actingAs($passage->doctorant->user)->get(route('proces-verbaux.fiche-signee', $pv))->assertForbidden();
+    $pv->refresh()->update(['resultat_notifie_le' => now()]);
     $this->actingAs($passage->doctorant->user)->get(route('proces-verbaux.fiche-signee', $pv))->assertOk();
     $this->actingAs(Doctorant::factory()->create()->user)->get(route('proces-verbaux.fiche-signee', $pv))->assertForbidden();
     $this->actingAs($passage->doctorant->user)->post(route('proces-verbaux.fiche-signee.deposer', $pv), ['fichier' => UploadedFile::fake()->image('x.jpg')], ['Accept' => 'application/json'])->assertForbidden();
@@ -436,6 +438,8 @@ it('prints a recorded report on the evaluation form, without the school remarks 
     ]);
 
     $this->actingAs($this->admin)->get(route('proces-verbaux.pdf', $pv))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->actingAs($passage->doctorant->user)->get(route('proces-verbaux.pdf', $pv))->assertForbidden();
+    $pv->refresh()->update(['resultat_notifie_le' => now()]);
     $this->actingAs($passage->doctorant->user)->get(route('proces-verbaux.pdf', $pv))->assertOk();
     $this->actingAs(Doctorant::factory()->create()->user)->get(route('proces-verbaux.pdf', $pv))->assertForbidden();
 

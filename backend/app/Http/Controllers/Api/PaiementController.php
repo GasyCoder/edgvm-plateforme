@@ -16,6 +16,7 @@ use App\Models\Paiement;
 use App\Notifications\RappelPaiement;
 use App\Support\FichierCsv;
 use App\Support\ReglagesActes;
+use App\Support\ResultatsEnAttente;
 use App\Support\RythmeEnvoi;
 use App\Support\SituationFinanciere;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -152,8 +153,9 @@ class PaiementController extends Controller
 
         $envoyes = 0;
         $ignores = 0;
-        $doctorants = SituationFinanciere::avecTotaux(Doctorant::query()->whereIn('uuid', $request->input('doctorants'))->with('user'))
-            ->withMin(['frais as prochaine_echeance' => fn (Builder $f) => $f->impayes()], 'echeance')->get();
+        /* Un rappel ne parle jamais des frais d'une admission pas encore notifiée */
+        $doctorants = ResultatsEnAttente::masquer(fn () => SituationFinanciere::avecTotaux(Doctorant::query()->whereIn('uuid', $request->input('doctorants'))->with('user'))
+            ->withMin(['frais as prochaine_echeance' => fn (Builder $f) => $f->impayes()], 'echeance')->get());
 
         foreach ($doctorants as $doctorant) {
             $situation = SituationFinanciere::pour($doctorant);

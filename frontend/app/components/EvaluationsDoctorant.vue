@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { AlertTriangle, ChevronDown, ClipboardCheck, ExternalLink, Pencil } from '@lucide/vue'
+import { AlertTriangle, ChevronDown, ClipboardCheck, Clock, ExternalLink, Pencil } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Doctorant, ProcesVerbal } from '~/types'
@@ -58,7 +58,14 @@ function saisir(pv: ProcesVerbal | null = null) {
         <p v-else-if="!proces.length" class="text-sm text-slate-400">Aucune évaluation enregistrée pour le moment.</p>
         <ul v-else class="divide-y divide-gray-200">
           <li v-for="pv in proces" :key="pv.id" class="py-3">
-            <button type="button" class="flex w-full items-center gap-3 text-start" :aria-expanded="deplie === pv.id" @click="basculer(pv.id)">
+            <div v-if="pv.en_attente" class="flex items-center gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="line-clamp-2 text-sm font-semibold text-slate-700">{{ pv.seance?.intitule ?? 'Évaluation hors séance' }}</p>
+                <p class="text-xs text-slate-500">{{ formaterDate(pv.evalue_le) }}. Vous serez prévenu dès que l'École publie le résultat.</p>
+              </div>
+              <span class="inline-flex flex-none items-center gap-1 rounded bg-sun-100 px-2 py-0.5 text-xs font-semibold text-sun-700"><Clock class="size-3.5" aria-hidden="true" /> En attente</span>
+            </div>
+            <button v-else type="button" class="flex w-full items-center gap-3 text-start" :aria-expanded="deplie === pv.id" @click="basculer(pv.id)">
               <div class="min-w-0 flex-1">
                 <p class="line-clamp-2 text-sm font-semibold text-slate-700">{{ pv.seance?.intitule ?? 'Évaluation hors séance' }}</p>
                 <p class="text-xs text-slate-400">{{ formaterDate(pv.evalue_le) }}<template v-if="pv.niveau"> · {{ pv.est_derogation ? 'Dérogation' : pv.niveau }}</template></p>
@@ -67,7 +74,7 @@ function saisir(pv: ProcesVerbal | null = null) {
               <ChevronDown class="size-4 flex-none text-slate-400 transition-transform" :class="deplie === pv.id ? 'rotate-180' : ''" aria-hidden="true" />
             </button>
 
-            <dl v-if="deplie === pv.id" class="mt-3 grid gap-3 rounded-md bg-gray-50 p-3 text-sm">
+            <dl v-if="deplie === pv.id && !pv.en_attente" class="mt-3 grid gap-3 rounded-md bg-gray-50 p-3 text-sm">
               <div>
                 <dt class="text-xs text-slate-400">{{ pv.libelles.critere_rapport }}</dt>
                 <dd class="text-slate-700">
