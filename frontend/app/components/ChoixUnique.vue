@@ -32,12 +32,12 @@ const COCHES: Record<Teinte, string> = {
 
 <template>
   <fieldset class="min-w-0">
-    <legend class="mb-2 text-sm font-medium text-slate-700">{{ libelle }}<span v-if="requis" class="ms-1 text-destructive" aria-hidden="true">*</span></legend>
+    <legend class="mb-2 lg:mb-1.5 text-sm font-medium text-slate-700">{{ libelle }}<span v-if="requis" class="ms-1 text-destructive" aria-hidden="true">*</span></legend>
     <div class="grid gap-2" :class="options.length > 2 ? 'sm:grid-cols-[repeat(3,auto)]' : 'grid-cols-2'">
       <label
         v-for="option in options"
         :key="String(option.valeur)"
-        class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-medium leading-tight transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-offset-1"
+        class="flex min-h-11 cursor-pointer lg:min-h-10 items-center gap-2.5 rounded-lg border px-3 py-2 text-sm font-medium leading-tight transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500 has-[:focus-visible]:ring-offset-1"
         :class="choix === option.valeur ? `text-slate-900 ${CASES[option.teinte ?? 'neutre']}` : erreur ? 'border-destructive text-slate-700 hover:bg-gray-50' : 'border-gray-300 text-slate-700 hover:border-gray-400 hover:bg-gray-50'"
       >
         <input type="radio" :name="nom" :value="String(option.valeur)" :checked="choix === option.valeur" :required="requis" class="sr-only" @click="basculer(option.valeur)">
