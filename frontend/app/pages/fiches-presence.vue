@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileText, QrCode, RectangleHorizontal, RectangleVertical } from '@lucide/vue'
+import { FileText, PenLine, QrCode, RectangleHorizontal, RectangleVertical, SunMedium } from '@lucide/vue'
 import { useSessionStorage } from '@vueuse/core'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,7 +19,7 @@ const TITRE_MAX = 140
 const LIGNES_MAX = 300
 const PAR_FEUILLE = { paysage: 15, portrait: 24 }
 
-const vide = () => ({ titre: '', date: '', lieu: '', lignes: 30 as number | string, orientation: 'paysage' as 'paysage' | 'portrait', colonne: '' })
+const vide = () => ({ titre: '', date: '', lieu: '', lignes: 30 as number | string, orientation: 'paysage' as 'paysage' | 'portrait', colonne: '', signatures: 'demi_journees' as 'demi_journees' | 'une' })
 const fiche = useSessionStorage('edgvm-fiche-presence-3', vide(), { mergeDefaults: true })
 
 /* Édition à changer ici chaque année */
@@ -45,15 +45,17 @@ const complet = computed(() => Math.min(LIGNES_MAX, feuilles.value * PAR_FEUILLE
 
 const prete = computed(() => !!titre.value && lignesValides.value)
 const adresse = computed(() => {
-  const { date, lieu, orientation, colonne } = fiche.value
-  const valeurs = { titre: titre.value, lignes: String(lignes.value), orientation, date, lieu: lieu.trim(), colonne: colonne.trim() }
+  const { date, lieu, orientation, colonne, signatures } = fiche.value
+  const valeurs = { titre: titre.value, lignes: String(lignes.value), orientation, date, lieu: lieu.trim(), colonne: colonne.trim(), demi_journees: signatures === 'demi_journees' ? '1' : '' }
   return `/telechargements/fiche-de-presence.pdf?${new URLSearchParams(Object.entries(valeurs).filter(([, valeur]) => valeur))}`
 })
 
 /* Aperçu : le haut de la première feuille */
-const colonnes = computed(() => ['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', ...(fiche.value.colonne.trim() ? [fiche.value.colonne.trim()] : []), 'Émargement'])
+const demiJournees = computed(() => fiche.value.signatures === 'demi_journees')
+const avantSignature = computed(() => ['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', ...(fiche.value.colonne.trim() ? [fiche.value.colonne.trim()] : [])])
+const colonnes = computed(() => [...avantSignature.value, ...(demiJournees.value ? ['Matin', 'Après-midi'] : ['Émargement'])])
 /* Largeurs proches de celles du PDF (égales sur téléphone) ; le nom prend le reste */
-const largeur = (colonne: string, index: number) => index === 0 ? 'w-7 text-center sm:w-11' : index === 1 ? '' : colonne === 'E-mail' ? 'sm:w-[20%]' : 'sm:w-[17%]'
+const largeur = (colonne: string, index: number) => index === 0 ? 'w-7 text-center sm:w-11' : index === 1 ? '' : colonne === 'E-mail' ? 'sm:w-[20%]' : demiJournees.value ? 'sm:w-[14%]' : 'sm:w-[17%]'
 const precisions = computed(() => [fiche.value.date && formaterDate(fiche.value.date), fiche.value.lieu.trim()].filter(Boolean).join(', '))
 const apercues = computed(() => lignesValides.value ? Math.min(lignes.value, fiche.value.orientation === 'portrait' ? 10 : 6) : 0)
 </script>
@@ -86,6 +88,10 @@ const apercues = computed(() => lignesValides.value ? Math.min(lignes.value, fic
             <span class="text-sm font-medium">Sens de la feuille</span>
             <AppSegments v-model="fiche.orientation" boutons libelle="Sens de la feuille" :options="[{ valeur: 'paysage', libelle: 'Paysage', icone: RectangleHorizontal }, { valeur: 'portrait', libelle: 'Portrait', icone: RectangleVertical }]" />
           </div>
+          <div class="grid gap-2">
+            <span class="text-sm font-medium">Émargement</span>
+            <AppSegments v-model="fiche.signatures" boutons libelle="Émargement" :options="[{ valeur: 'demi_journees', libelle: 'Matin et après-midi', icone: SunMedium }, { valeur: 'une', libelle: 'Une seule signature', icone: PenLine }]" />
+          </div>
           <ChampFormulaire libelle="Colonne en plus (facultatif)" pour="presence-colonne" aide="Entre l'e-mail et l'émargement : Établissement, Niveau, Heure d'arrivée...">
             <Input id="presence-colonne" v-model="fiche.colonne" maxlength="30" autocomplete="off" />
           </ChampFormulaire>
@@ -115,7 +121,12 @@ const apercues = computed(() => lignesValides.value ? Math.min(lignes.value, fic
             <table class="mt-4 w-full table-fixed border-collapse text-left text-[0.55rem]" :class="fiche.orientation === 'portrait' ? 'sm:text-xs' : 'sm:text-sm'">
               <thead>
                 <tr class="bg-brand-800 text-white">
-                  <th v-for="(colonne, index) in colonnes" :key="`${index}-${colonne}`" scope="col" class="hyphens-auto break-words border border-brand-800 px-0.5 py-1.5 font-semibold sm:px-2" :class="largeur(colonne, index)">{{ colonne }}</th>
+                  <th v-for="(colonne, index) in avantSignature" :key="`${index}-${colonne}`" scope="col" :rowspan="demiJournees ? 2 : 1" class="hyphens-auto break-words border border-brand-800 px-0.5 py-1.5 font-semibold sm:px-2" :class="largeur(colonne, index)">{{ colonne }}</th>
+                  <th v-if="demiJournees" scope="colgroup" colspan="2" class="border border-brand-800 border-l-white px-0.5 py-1 text-center font-semibold sm:w-[28%] sm:px-2">Émargement</th>
+                  <th v-else scope="col" class="hyphens-auto break-words border border-brand-800 px-0.5 py-1.5 font-semibold sm:w-[17%] sm:px-2">Émargement</th>
+                </tr>
+                <tr v-if="demiJournees" class="bg-brand-800 text-white">
+                  <th v-for="moment in ['Matin', 'Après-midi']" :key="moment" scope="col" class="break-words border border-brand-800 border-l-white border-t-white px-0.5 py-1 text-center font-semibold sm:px-2">{{ moment }}</th>
                 </tr>
               </thead>
               <tbody>

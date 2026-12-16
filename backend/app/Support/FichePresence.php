@@ -29,6 +29,7 @@ class FichePresence
 
     /**
      * @param  ?string  $colonne  colonne facultative entre « E-mail » et « Émargement »
+     * @param  bool  $demiJournees  deux signatures : « Matin » et « Après-midi »
      */
     public function __construct(
         private readonly string $titre,
@@ -37,6 +38,7 @@ class FichePresence
         private readonly ?Carbon $date = null,
         private readonly ?string $lieu = null,
         private readonly ?string $colonne = null,
+        private readonly bool $demiJournees = false,
     ) {}
 
     public function nomFichier(): string
@@ -88,6 +90,7 @@ class FichePresence
             'feuilles' => array_chunk(range(1, $this->lignes), self::PAR_FEUILLE[$this->orientation]),
             'portrait' => $this->orientation === 'portrait',
             'colonne' => $this->colonne === null ? null : self::imprimer($this->colonne),
+            'demi_journees' => $this->demiJournees,
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'qr' => CodeQr::image($this->adresseVerification()),

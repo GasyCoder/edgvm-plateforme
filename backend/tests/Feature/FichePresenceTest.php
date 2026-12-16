@@ -51,7 +51,18 @@ it('adds one more column before the signature when asked', function (): void {
     expect($colonnes[1])->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Établissement', 'Émargement']);
 });
 
-it('keeps full sheets on their own page, even with the longest texts', function (string $orientation): void {
+it('has one signature for the morning and one for the afternoon when asked', function (): void {
+    $html = (new FichePresence('Réunion', 5, colonne: 'Établissement', demiJournees: true))->html();
+    preg_match_all('/<th[^>]*>([^<]+)<\/th>/', $html, $colonnes);
+    preg_match('/<tr><td class="centre">1<\/td>.*<\/tr>/', $html, $ligne);
+
+    expect($colonnes[1])->toBe(['N°', 'Nom et prénom(s)', 'Téléphone', 'E-mail', 'Établissement', 'Émargement', 'Matin', 'Après-midi'])
+        ->and(substr_count($ligne[0], '<td'))->toBe(7);
+
+    $this->actingAs(superAdmin())->get(route('presence.pdf', ['titre' => 'Réunion', 'lignes' => 20, 'demi_journees' => 1]))->assertOk()->assertHeader('content-type', 'application/pdf');
+});
+
+it('keeps full sheets on their own page, even with the longest texts', function (string $orientation, bool $demiJournees): void {
     $fiche = new FichePresence(
         str_pad('Fiche de présence ', FichePresence::TITRE_MAX, 'MAHAJANGA universite '),
         FichePresence::PAR_FEUILLE[$orientation] * 2,
@@ -59,10 +70,11 @@ it('keeps full sheets on their own page, even with the longest texts', function 
         Carbon::parse('2027-09-22'),
         str_pad('Salle ', FichePresence::LIEU_MAX, 'de conférence '),
         str_pad('Établissement ', FichePresence::COLONNE_MAX, 'ou service '),
+        $demiJournees,
     );
 
     expect(feuillesPdf($fiche->pdf()))->toBe(2);
-})->with(['paysage', 'portrait']);
+})->with(['paysage', 'portrait'])->with(['une signature' => false, 'matin et après-midi' => true]);
 
 it('leads the QR code to a public page that confirms the sheet', function (): void {
     $fiche = new FichePresence(TITRE_PRESENCE, 30, date: Carbon::parse('2027-01-15'), lieu: 'Campus Ambondrona');
@@ -100,6 +112,7 @@ it('refuses wrong settings', function (array $valeurs, string $champ): void {
     'trop de lignes' => [['lignes' => 301], 'lignes'],
     'date' => [['date' => '15/01/2027'], 'date'],
     'orientation' => [['orientation' => 'carré'], 'orientation'],
+    'demi-journées' => [['demi_journees' => 'matin'], 'demi_journees'],
     'colonne trop longue' => [['colonne' => str_repeat('a', 31)], 'colonne'],
 ]);
 

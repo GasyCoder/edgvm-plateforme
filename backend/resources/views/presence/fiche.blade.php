@@ -1,3 +1,11 @@
+@php
+    /* Largeurs en %, le nom prend le reste (écrit aussi : sinon dompdf partage mal la place avec les deux signatures) */
+    $largeurs = $demi_journees
+        ? ($portrait ? ['numero' => 6, 'telephone' => 15, 'email' => $colonne ? 16 : 20, 'colonne' => 14, 'signature' => 13] : ['numero' => 4, 'telephone' => 13, 'email' => $colonne ? 18 : 22, 'colonne' => 14, 'signature' => 12])
+        : ($portrait ? ['numero' => 6, 'telephone' => 16, 'email' => $colonne ? 20 : 25, 'colonne' => 16, 'signature' => 17] : ['numero' => 4, 'telephone' => 14, 'email' => $colonne ? 20 : 25, 'colonne' => 15, 'signature' => 18]);
+    $largeurs['nom'] = 100 - $largeurs['numero'] - $largeurs['telephone'] - $largeurs['email'] - ($colonne ? $largeurs['colonne'] : 0) - ($demi_journees ? 2 : 1) * $largeurs['signature'];
+    $hauteur = $demi_journees ? ' rowspan="2"' : '';
+@endphp
 {{-- Fiche de présence vierge : une feuille par lot de lignes, avec l'en-tête, le titre et le QR code sur chacune --}}
 <!doctype html>
 <html lang="fr">
@@ -30,7 +38,10 @@
     .precisions { text-align: center; font-size: 10pt; margin: 3pt 0 0; color: #333; }
     .presence { width: 100%; table-layout: fixed; }
     .presence th { background: #14563f; color: #fff; text-align: left; font-size: 9.5pt; padding: 0 6pt; height: 0.7cm; border: 0.7pt solid #14563f; vertical-align: middle; }
-    .presence td { height: {{ $portrait ? 0.9 : 0.88 }}cm; padding: 0 6pt; border: 0.7pt solid #8d9992; vertical-align: middle; }
+    .presence td { height: {{ $portrait ? ($demi_journees ? 0.86 : 0.9) : 0.88 }}cm; padding: 0 6pt; border: 0.7pt solid #8d9992; vertical-align: middle; }
+    .presence .deux th { height: 0.45cm; }
+    .presence th.signe { text-align: center; padding: 0; border-left: 0.9pt solid #fff; }
+    .presence th.demi { border-top: 0.9pt solid #fff; }
     .presence .centre { text-align: center; padding: 0; }
     .pied { position: fixed; bottom: -0.65cm; left: 0; right: 0; border-top: 0.5pt solid #999; padding-top: 3pt; font-size: 7pt; color: #555; }
 </style>
@@ -50,18 +61,28 @@
     </table>
     <table class="presence">
         <thead>
-            <tr>
-                <th class="centre" style="width: {{ $portrait ? 6 : 4 }}%">N°</th>
-                <th>Nom et prénom(s)</th>
-                <th style="width: {{ $portrait ? 16 : 14 }}%">Téléphone</th>
-                <th style="width: {{ $colonne ? 20 : 25 }}%">E-mail</th>
-                @if ($colonne)<th style="width: {{ $portrait ? 16 : 15 }}%">{{ $colonne }}</th>@endif
-                <th style="width: {{ $portrait ? 17 : 18 }}%">Émargement</th>
+            <tr{!! $demi_journees ? ' class="deux"' : '' !!}>
+                <th{!! $hauteur !!} class="centre" style="width: {{ $largeurs['numero'] }}%">N°</th>
+                <th{!! $hauteur !!} style="width: {{ $largeurs['nom'] }}%">Nom et prénom(s)</th>
+                <th{!! $hauteur !!} style="width: {{ $largeurs['telephone'] }}%">Téléphone</th>
+                <th{!! $hauteur !!} style="width: {{ $largeurs['email'] }}%">E-mail</th>
+                @if ($colonne)<th{!! $hauteur !!} style="width: {{ $largeurs['colonne'] }}%">{{ $colonne }}</th>@endif
+                @if ($demi_journees)
+                    <th colspan="2" class="signe">Émargement</th>
+                @else
+                    <th style="width: {{ $largeurs['signature'] }}%">Émargement</th>
+                @endif
             </tr>
+            @if ($demi_journees)
+                <tr class="deux">
+                    <th class="signe demi" style="width: {{ $largeurs['signature'] }}%">Matin</th>
+                    <th class="signe demi" style="width: {{ $largeurs['signature'] }}%">Après-midi</th>
+                </tr>
+            @endif
         </thead>
         <tbody>
             @foreach ($numeros as $numero)
-                <tr><td class="centre">{{ $numero }}</td><td></td><td></td><td></td>@if ($colonne)<td></td>@endif<td></td></tr>
+                <tr><td class="centre">{{ $numero }}</td><td></td><td></td><td></td>@if ($colonne)<td></td>@endif<td></td>@if ($demi_journees)<td></td>@endif</tr>
             @endforeach
         </tbody>
     </table>
