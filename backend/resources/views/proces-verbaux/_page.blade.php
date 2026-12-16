@@ -7,7 +7,7 @@
         <tr>
             <td class="cote"></td>
             <td><h1>FICHE D'ÉVALUATION</h1></td>
-            <td class="cote">@if ($fiche['numero_programme'] ?? null)<span class="numero">N° {{ $fiche['numero_programme'] }}</span>@endif</td>
+            <td class="cote">@if ($fiche['numero_programme'] ?? null)<span class="numero">N° {{ $fiche['numero_programme'] }}</span><br><span class="horaire">{{ $fiche['horaire'] }}</span>@endif</td>
         </tr>
     </table>
 

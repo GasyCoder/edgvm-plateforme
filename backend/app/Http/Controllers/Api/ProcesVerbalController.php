@@ -31,7 +31,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class ProcesVerbalController extends Controller
 {
     /**
-     * Fiches d'évaluation pré-remplies des passages choisis (tous si aucun), une par page, dans l'ordre du programme.
+     * Fiches d'évaluation pré-remplies des passages choisis (tous si aucun), une par page, dans l'ordre du programme :
+     * doctorants, et candidats d'une présentation de projet (demandé par l'utilisateur).
      */
     public function fiches(Request $request, Seance $seance): Response
     {
@@ -43,8 +44,8 @@ class ProcesVerbalController extends Controller
             ->when($ids !== [], fn ($query) => $query->whereIn('id', $ids))
             ->get();
         abort_if($passages->isEmpty(), 404, 'Aucun passage à imprimer.');
-        $passages = $passages->filter(fn (Passage $passage) => ProcesVerbal::passageConcerne($passage))->values();
-        abort_if($passages->isEmpty(), 422, 'Les fiches d\'évaluation concernent les séminaires et les états d\'avancement.');
+        $passages = $passages->filter(fn (Passage $passage) => $passage->aFicheEvaluation())->values();
+        abort_if($passages->isEmpty(), 422, 'Les fiches d\'évaluation concernent les séminaires, les états d\'avancement et les présentations de projet.');
 
         return $this->reponsePdf(GenerateurFichesEvaluation::generer($passages), 'fiches-evaluation-'.$seance->date->toDateString().'.pdf');
     }

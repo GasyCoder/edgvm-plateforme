@@ -206,16 +206,22 @@ it('chooses the project version of the form for a first year student, the thesis
     'dérogation' => ['D3', true, 'these', 'Évaluation du document de thèse'],
 ]);
 
-it('refuses forms for candidates, defenses and cancelled sessions', function (array $seance): void {
+it('refuses forms for defenses and cancelled sessions', function (array $seance): void {
     $passage = passagePv($this->equipe, seance: $seance);
 
     $this->actingAs($this->admin)->get(route('seances.fiches-evaluation', $passage->seance))->assertStatus(422);
     $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertStatus(422);
 })->with([
-    'présentation de projet' => [['type' => TypeSeance::PresentationProjet]],
     'soutenance' => [['type' => TypeSeance::Soutenance]],
     'annulée' => [['statut' => StatutSeance::Annulee]],
 ]);
+
+it('prints the form of a candidate but records no report for him', function (): void {
+    $passage = passagePv($this->equipe, seance: ['type' => TypeSeance::PresentationProjet]);
+
+    $this->actingAs($this->admin)->get(route('seances.fiches-evaluation', $passage->seance))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertStatus(422);
+});
 
 it('lets only the school print the forms', function (): void {
     $passage = passagePv($this->equipe);

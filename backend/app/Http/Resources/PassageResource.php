@@ -40,6 +40,7 @@ class PassageResource extends JsonResource
             /* Doctorant déjà inscrit parmi des candidats : il présente son avancement */
             'cas_special' => $this->cas_special && $this->seance->pourCandidats(),
             'fiche_evaluation' => ProcesVerbal::passageConcerne($this->resource),
+            'fiche_imprimable' => $this->resource->aFicheEvaluation(),
             'convoque_le' => $this->convoque_le?->toIso8601String(),
             'convocation' => $this->etatConvocation(),
             'decision' => $this->decision?->value,

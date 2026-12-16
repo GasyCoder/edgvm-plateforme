@@ -14,8 +14,9 @@
     .fiche-evaluation h1 { text-align: center; font-size: 17pt; font-weight: bold; text-decoration: underline; margin: 10pt 0 8pt; }
     .fiche-evaluation .titre { width: 100%; }
     .fiche-evaluation .titre td { vertical-align: middle; padding: 0; }
-    .fiche-evaluation .titre .cote { width: 3cm; text-align: right; }
+    .fiche-evaluation .titre .cote { width: 3.2cm; text-align: right; line-height: 1.1; }
     .fiche-evaluation .numero { font-size: 15pt; font-weight: bold; white-space: nowrap; }
+    .fiche-evaluation .horaire { font-size: 9pt; white-space: nowrap; }
     .fiche-evaluation .infos { margin: 0 0 12pt 1.2cm; }
     .fiche-evaluation .infos p { margin: 0 0 7pt; }
     .fiche-evaluation .infos .these { min-height: 0.9cm; }

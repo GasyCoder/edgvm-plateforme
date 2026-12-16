@@ -368,6 +368,34 @@ it('numbers the evaluation sheets as in the programme, in the same order', funct
     expect($numeros(FichesCandidature::html(collect([$p3->fresh()]))))->toBe([2]);
 });
 
+it('prints the evaluation sheets of a whole project presentation from its programme, each day with its own', function (): void {
+    $pages = fn ($reponse): int => preg_match_all('#/Type\s*/Page[^s]#', $reponse->assertOk()->getContent());
+    [$hier, $demain] = [presentation(['date' => '2026-12-16']), presentation(['date' => '2026-12-17'])];
+    $candidats = collect(['Zafy', 'Koto', 'Soa'])->map(fn (string $nom) => nouveauCandidat($this->equipe, $nom, strtolower($nom).'@exemple.mg'));
+    $premier = Passage::factory()->for($hier)->for($candidats[0])->entre('2026-12-16 15:40', '2026-12-16 15:50')->create();
+    $inscrit = Passage::factory()->for($demain)->entre('2026-12-17 07:00', '2026-12-17 07:10')->create(['cas_special' => true]);
+    $second = Passage::factory()->for($demain)->for($candidats[1])->entre('2026-12-17 07:10', '2026-12-17 07:20')->create();
+    Passage::factory()->for($demain)->for($candidats[2])->entre('2026-12-17 07:20', '2026-12-17 07:30')->create();
+
+    $this->actingAs($this->admin);
+    expect($pages($this->get(route('seances.fiches-evaluation', $hier))))->toBe(1)
+        ->and($pages($this->get(route('seances.fiches-evaluation', $demain))))->toBe(3)
+        ->and($pages($this->get(route('seances.fiches-evaluation', [$demain, 'passages' => [$second->id]]))))->toBe(1);
+    $this->getJson(route('seances.show', $demain))->assertOk()
+        ->assertJsonPath('data.passages.0.fiche_imprimable', true)->assertJsonPath('data.passages.0.fiche_evaluation', true)
+        ->assertJsonPath('data.passages.1.fiche_imprimable', true)->assertJsonPath('data.passages.1.fiche_evaluation', false);
+
+    $fiche = fn (Passage $passage): array => collect(GenerateurFichesEvaluation::fiche($passage->fresh()))->only(['numero_programme', 'horaire', 'candidature'])->all();
+    expect($fiche($premier))->toBe(['numero_programme' => 1, 'horaire' => '16/12/2026 à 15:40', 'candidature' => true])
+        ->and($fiche($inscrit))->toBe(['numero_programme' => 1, 'horaire' => '17/12/2026 à 07:00', 'candidature' => false])
+        ->and($fiche($second))->toBe(['numero_programme' => 2, 'horaire' => '17/12/2026 à 07:10', 'candidature' => true]);
+
+    $demain->update(['statut' => 'annulee']);
+    $this->getJson(route('seances.fiches-evaluation', $demain))->assertUnprocessable();
+    $this->actingAs(User::factory()->membreEad($this->equipe)->create())->get(route('seances.fiches-evaluation', $hier))->assertForbidden();
+    $this->actingAs(Doctorant::factory()->create()->user)->get(route('seances.fiches-evaluation', $hier))->assertForbidden();
+});
+
 it('prints the evaluation sheets of every candidate of the filtered list, not only the page shown', function (): void {
     $autre = EquipeAccueil::factory()->create();
     nouveauCandidat($this->equipe);

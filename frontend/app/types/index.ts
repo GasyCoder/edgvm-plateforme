@@ -457,6 +457,8 @@ export interface PassageSeance {
   cas_special: boolean
   /** Passage évalué par un PV (jamais la présentation d'un candidat) */
   fiche_evaluation: boolean
+  /** Fiche d'évaluation à imprimer depuis le programme : doctorant évalué, ou candidat d'une présentation de projet */
+  fiche_imprimable: boolean
   convoque_le: string | null
   /** jamais envoyée, à jour, ou modifiée depuis l'envoi (horaire, lieu, sujet, modérateurs, jury) */
   convocation: 'jamais' | 'a_jour' | 'modifiee'

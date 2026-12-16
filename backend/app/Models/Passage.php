@@ -138,6 +138,12 @@ class Passage extends Model
         return $this->seance->pourCandidats() && ! $this->cas_special;
     }
 
+    /** Une fiche d'évaluation s'imprime depuis le programme : évaluation d'un doctorant, ou candidature. */
+    public function aFicheEvaluation(): bool
+    {
+        return ProcesVerbal::passageConcerne($this) || ($this->estCandidature() && $this->seance->statut !== StatutSeance::Annulee);
+    }
+
     /** Thèse soutenue : le jury a rendu sa mention. */
     public function estSoutenue(): bool
     {

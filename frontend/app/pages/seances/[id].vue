@@ -280,10 +280,10 @@ async function annoncer() {
   await appeler(`/api/seances/${seance.value!.id}/annoncer`, { method: 'POST' })
 }
 /*
- * Séminaire, état d'avancement : fiches d'évaluation pré-remplies à imprimer, puis saisie du PV.
- * Présentation de projet : seulement pour un doctorant en cas spécial, la fiche de candidature se trouve sur la fiche du candidat.
+ * Fiches d'évaluation pré-remplies à imprimer, dans l'ordre du programme : doctorants, et candidats d'une présentation de projet.
+ * Le PV se saisit ensuite ici pour un doctorant ; l'évaluation d'un candidat, sur sa fiche ou dans Évaluations.
  */
-const fichesImprimables = computed(() => !!seance.value?.fiches_evaluation)
+const fichesImprimables = computed(() => passages.value.some(p => p.fiche_imprimable))
 function imprimerFiches(ids: number[] = []) {
   window.open(`/telechargements/seances/${seance.value!.id}/fiches-evaluation.pdf${ids.length ? `?${ids.map(id => `passages[]=${id}`).join('&')}` : ''}`, '_blank', 'noopener')
 }
@@ -376,7 +376,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <template v-if="gerer">
             <Button variant="outline" class="bg-white" @click="dialogueCandidats = true"><UserPlus /> {{ seance.pour_candidats ? 'Programmer candidats ou doctorants' : 'Programmer des doctorants' }}</Button>
             <Button variant="outline" class="bg-white" :disabled="passages.length < 2 || occupe" @click="ouvrirPause(null)"><Coffee /> Ajouter une pause</Button>
-            <Button v-if="fichesImprimables" variant="outline" class="bg-white" :disabled="!passages.length" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="fichesImprimables" variant="outline" class="bg-white" @click="imprimerFiches()"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length" @click="ouvrirAvis()"><FileText /> Avis de soutenance</Button>
             <Button v-if="seance.est_soutenance" variant="outline" class="bg-white" :disabled="!passages.length || occupe" @click="confirmationAnnonce = true">
               <Megaphone /> {{ seance.annoncee_le ? 'Annoncer de nouveau' : 'Annoncer aux doctorants' }}
@@ -432,7 +432,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             </DropdownMenu>
             <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirDeplacer(passages.filter(p => selection.includes(p.id)))"><CalendarClock /> Déplacer</Button>
             <Button size="sm" variant="outline" :disabled="occupe" @click="ouvrirConvocations([...selection])"><Send /> Convoquer la sélection</Button>
-            <Button v-if="aEvaluer.some(p => selection.includes(p.id))" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
+            <Button v-if="passages.some(p => p.fiche_imprimable && selection.includes(p.id))" size="sm" variant="outline" @click="imprimerFiches(selection)"><Printer /> Fiches d'évaluation</Button>
             <Button v-if="seance.est_soutenance" size="sm" variant="outline" @click="ouvrirAvis(selection)"><FileText /> Avis de soutenance</Button>
             <Button size="sm" variant="outline" @click="ecrire('tous', selection)"><Mail /> E-mail à la sélection</Button>
             <Button size="sm" variant="ghost" @click="selection = []"><X /> Désélectionner</Button>
@@ -572,7 +572,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                         <DropdownMenuItem @select="modifierPassage(passage)"><Clock /> Modifier l'horaire ou le sujet</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.id !== passages.at(-1)?.id" @select="ouvrirPause(passage)"><Coffee /> Ajouter une pause après</DropdownMenuItem>
                         <DropdownMenuItem v-if="seance.est_soutenance" @select="ouvrirAvis([passage.id])"><FileText /> Avis de soutenance</DropdownMenuItem>
-                        <DropdownMenuItem v-if="passage.fiche_evaluation" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
+                        <DropdownMenuItem v-if="passage.fiche_imprimable" @select="imprimerFiches([passage.id])"><Printer /> Fiche d'évaluation</DropdownMenuItem>
                         <DropdownMenuItem v-if="passage.fiche_evaluation" :disabled="!seance.saisie_pv_ouverte" @select="ouvrirPv(passage)"><ClipboardCheck /> {{ passage.proces_verbal ? 'Modifier le PV' : seance.saisie_pv_ouverte ? 'Saisir le PV' : `Saisir le PV (dès le ${formaterDate(seance.date)})` }}</DropdownMenuItem>
                         <DropdownMenuItem @select="affecterA([passage])"><UserCheck /> {{ seance.est_soutenance ? 'Jury' : 'Modérateurs' }}</DropdownMenuItem>
                         <DropdownMenuItem v-if="parRoles(passage, colonnes[0]!.roles).length > 1" @select="ouvrirOrdre([passage])"><ArrowUpDown /> {{ seance.est_soutenance ? 'Ordre du jury' : 'Ordre des modérateurs' }}</DropdownMenuItem>
