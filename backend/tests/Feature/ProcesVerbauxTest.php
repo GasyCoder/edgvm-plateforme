@@ -223,6 +223,19 @@ it('prints the form of a candidate but records no report for him', function (): 
     $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv())->assertStatus(422);
 });
 
+it('keeps a form on one page with a long title, a co-director and four moderators, with room to sign', function (string $niveau, bool $derogation): void {
+    $passage = passagePv($this->equipe, $niveau, derogation: $derogation);
+    $this->equipe->update(['nom' => str_pad('Sciences ', 96, 'de la vie et ')]);
+    $passage->doctorant->update(['sujet_these' => str_pad('', 210, 'Gouvernance des financements de la biodiversité '), 'co_directeur' => 'Pr RABE Hery']);
+    foreach (['RAKOTOARISOA Jean Michel', 'ANDRIANASOLO Jacky Michel', 'RAZAFINDRAKOTO Marie', 'RASOLOFOMANANA Haja Nirina'] as $ordre => $nom) {
+        $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Professeur Titulaire', 'nom' => $nom])->id, ['role' => 'moderateur', 'ordre' => $ordre]);
+    }
+    $sources = collect([$passage->fresh()]);
+
+    expect(preg_match_all('#/Type\s*/Page[^s]#', GenerateurFichesEvaluation::generer($sources)))->toBe(1)
+        ->and(GenerateurFichesEvaluation::html($sources))->toContain('fiche-evaluation serree');
+})->with(['D1' => ['D1', false], 'D2' => ['D2', false], 'dérogation' => ['D3', true]]);
+
 it('lets only the school print the forms', function (): void {
     $passage = passagePv($this->equipe);
 

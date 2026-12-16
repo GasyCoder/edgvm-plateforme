@@ -65,7 +65,7 @@ class GenerateurFichesEvaluation
      * Directeur et co-directeur sont écrits comme dans le répertoire des membres d'équipe (`DirecteurThese::nomOfficiel`).
      *
      * @param  Collection<int, MembreEquipe>|null  $membres  répertoire déjà lu, pour plusieurs fiches
-     * @return array{numero_programme: ?int, horaire: ?string, candidature: bool, doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
+     * @return array{serree: bool, numero_programme: ?int, horaire: ?string, candidature: bool, doctorant: string, niveau: ?string, equipe: ?array{sigle: string, nom: string}, these: ?string, directeur: ?string, co_directeur: ?string, comite: array<int, string>, libelles: array<string, string>, pv: ?array<string, mixed>}
      */
     public static function fiche(Passage|Doctorant|ProcesVerbal $source, bool $remarquesEcole = true, ?Collection $membres = null): array
     {
@@ -77,8 +77,12 @@ class GenerateurFichesEvaluation
         $equipe = $doctorant->equipeAccueil;
         $candidature = ! $pv && ($passage ? $passage->estCandidature() : $doctorant->estCandidat());
         $membres ??= MembreEquipe::query()->orderBy('id')->get();
+        $these = $doctorant->sujet_these ?: $passage?->sujet;
+        $coDirecteur = DirecteurThese::nomOfficiel($doctorant->co_directeur, $membres);
+        $comite = $passage ? self::comite($passage) : [];
 
         return [
+            'serree' => self::estChargee(! $candidature, (string) $these, (string) $equipe?->nom, $coDirecteur, $comite),
             'numero_programme' => $passage?->seance->numeroDe($passage),
             'horaire' => $passage?->debut->format('d/m/Y à H:i'),
             'candidature' => $candidature,
@@ -87,13 +91,26 @@ class GenerateurFichesEvaluation
                 ? self::niveauEnLettres(NiveauDoctorat::tryFrom((string) $pv->niveau), $pv->est_derogation)
                 : self::niveauEnLettres($inscription?->niveau, (bool) $inscription?->est_derogation)),
             'equipe' => $equipe ? ['sigle' => $equipe->sigle, 'nom' => $equipe->nom] : null,
-            'these' => $doctorant->sujet_these ?: $passage?->sujet,
+            'these' => $these,
             'directeur' => DirecteurThese::nomOfficiel($doctorant->directeur_these, $membres),
-            'co_directeur' => DirecteurThese::nomOfficiel($doctorant->co_directeur, $membres),
-            'comite' => $passage ? self::comite($passage) : [],
+            'co_directeur' => $coDirecteur,
+            'comite' => $comite,
             'libelles' => $version->libelles(),
             'pv' => $pv ? self::valeurs($pv, $remarquesEcole) : null,
         ];
+    }
+
+    /**
+     * Fiche de doctorant dont les textes prennent trop de lignes pour la présentation aérée (elle passerait sur deux pages).
+     *
+     * @param  array<int, string>  $comite
+     */
+    private static function estChargee(bool $doctorant, string $these, string $equipe, ?string $coDirecteur, array $comite): bool
+    {
+        $lignes = ceil((mb_strlen($these) + 20) / 60) + ceil((mb_strlen($equipe) + 8) / 80) + ($coDirecteur ? 1 : 0)
+            + array_sum(array_map(fn (array $rangee): float => 1 + ceil(max(array_map(mb_strlen(...), $rangee)) / 34), array_chunk($comite, 2)));
+
+        return $doctorant && $lignes >= 9;
     }
 
     /**

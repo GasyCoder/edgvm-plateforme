@@ -12,7 +12,7 @@
 </head>
 <body>
 @foreach ($fiches as $fiche)
-    <div class="page fiche-evaluation{{ $loop->last ? ' derniere' : '' }}">
+    <div @class(['page fiche-evaluation', 'serree' => $fiche['serree'], 'derniere' => $loop->last])>
         @include('proces-verbaux._page', ['fiche' => $fiche, 'logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite, 'qr' => $qr, 'adresse' => $plateforme, 'numero' => null])
     </div>
 @endforeach

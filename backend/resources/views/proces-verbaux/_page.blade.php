@@ -129,7 +129,7 @@
         @if ($fiche['comite'])
             <table class="membres">
                 @foreach (array_chunk($fiche['comite'], 2) as $rangee)
-                    <tr>@foreach ($rangee as $membre)<td>{{ $membre }}</td>@endforeach @if (count($rangee) === 1)<td></td>@endif</tr>
+                    <tr @class(['dernier' => $loop->last])>@foreach ($rangee as $membre)<td>{{ $membre }}</td>@endforeach @if (count($rangee) === 1)<td></td>@endif</tr>
                 @endforeach
             </table>
         @endif

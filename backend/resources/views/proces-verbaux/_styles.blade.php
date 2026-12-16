@@ -50,9 +50,20 @@
     .fiche-evaluation .signatures p { margin: 0 0 4pt; }
     .fiche-evaluation .signatures .directeur { margin-bottom: 1.2cm; }
     .fiche-evaluation .membres { width: 100%; table-layout: fixed; margin-top: 4pt; }
-    .fiche-evaluation .membres td { padding: 0 6pt 22pt 0; vertical-align: top; }
+    /* Fiche chargée (long titre, co-directeur, plusieurs modérateurs) : resserrée pour tenir sur une page */
+    .fiche-evaluation.serree h1 { margin: 5pt 0 4pt; }
+    .fiche-evaluation.serree .infos { margin-bottom: 7pt; font-size: 10pt; }
+    .fiche-evaluation.serree .infos p { margin-bottom: 4pt; }
+    .fiche-evaluation.serree .grille { margin-bottom: 5pt; }
+    .fiche-evaluation.serree .grille .ligne-comite td { height: 1.25cm; }
+    .fiche-evaluation.serree .regles { font-size: 9pt; line-height: 1.2; margin-bottom: 3pt; }
+    .fiche-evaluation.serree .date { margin-bottom: 4pt; }
+    .fiche-evaluation.serree .signatures .directeur { margin-bottom: 1cm; }
     .fiche-evaluation .fiche-pied { width: 100%; }
     .fiche-evaluation .fiche-pied td { vertical-align: top; padding: 0; }
+    /* Après .fiche-pied td, qui l'annulerait : la place de signer sous chaque nom ; sous la dernière rangée, le bas de la page */
+    .fiche-evaluation .fiche-pied .membres td { padding: 0 6pt 24pt 0; }
+    .fiche-evaluation .fiche-pied .membres .dernier td { padding-bottom: 0; }
     .fiche-evaluation .fiche-pied-qr { width: 4cm; text-align: center; }
     .fiche-evaluation .qr-adresse { white-space: nowrap; }
     .fiche-evaluation .qr { width: 2.1cm; height: 2.1cm; }
