@@ -37,11 +37,13 @@
     .bloc-signature .vide { width: 42%; }
     .bloc-signature .fait-a { width: 1%; white-space: nowrap; }
     .bloc-signature .contenu { text-align: left; }
-    /* Le cachet commence sous le « Le » de « Le Directeur, » et le touche (demandé par l'utilisateur) */
+    /* Le cachet est posé sous « Le Directeur, », le haut du cercle juste sous le mot « Le », comme sur les lettres
+       signées de l'École (demandé par l'utilisateur) : le centre du cercle est 0,6 cm avant le « L », cercle de 4 cm. */
     .bloc-signature .cachet { text-align: left; }
+    .bloc-signature .cachet .image-signature { display: block; margin-left: -2.6cm; }
     .fait { margin-bottom: 6pt; }
     /* Signature et cachet à leur taille réelle sur le papier (cachet de 4 cm environ, demandé par l'utilisateur), quelle que soit la mise en page */
-    .image-signature { height: 4.2cm; margin: -4pt 0 2pt; }
+    .image-signature { height: 4.6cm; margin-top: -9pt; margin-bottom: 2pt; }
     .espace-signature { height: 5.8cm; }
     .fonction-signataire { font-weight: bold; }
     .nom-signataire { font-weight: bold; }
