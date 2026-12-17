@@ -29,6 +29,7 @@ interface Reglages {
   paiement_banque: string
   paiement_titulaire: string
   paiement_compte: string
+  inscription_date_limite: string
   ministere_localisation: string
   ministere_domaine: string
   ministere_mention: string
@@ -49,7 +50,7 @@ const { application, charger } = useApplication()
 const formulaire = reactive<Omit<Reglages, 'logos'>>({
   app_nom: '', app_sous_titre: '', ecole_nom: '', ecole_sigle: '', ecole_universite: '', ecole_ministere: '', ecole_arrete: '', ecole_description: '',
   ecole_contact_email: '', ecole_contact_telephone: '', ecole_adresse: '', ecole_site: '',
-  paiement_banque: '', paiement_titulaire: '', paiement_compte: '',
+  paiement_banque: '', paiement_titulaire: '', paiement_compte: '', inscription_date_limite: '',
   ministere_localisation: '', ministere_domaine: '', ministere_mention: '', ministere_type_formation: '',
   maintenance_message: '', signataire_nom: '', signataire_grade: '', signataire_titre: '', indexation: false, maintenance_active: false, theme: 'clair', couleur: 'vert',
 })
@@ -227,6 +228,19 @@ const enTete = 'border-b border-gray-200 px-5 py-4'
           </ChampFormulaire>
           <ChampFormulaire libelle="Numéro de compte" pour="paiement-compte" :erreur="erreurs.paiement_compte" aide="23 chiffres, clé comprise, comme sur le chèque. La clé est vérifiée à l'enregistrement.">
             <Input id="paiement-compte" v-model="formulaire.paiement_compte" inputmode="numeric" autocomplete="off" maxlength="40" class="tabular-nums" />
+          </ChampFormulaire>
+        </div>
+      </section>
+
+      <!-- Réinscriptions -->
+      <section :class="section" aria-labelledby="titre-reinscriptions">
+        <div :class="enTete">
+          <h2 id="titre-reinscriptions" class="font-bold text-slate-700">Réinscriptions</h2>
+          <p class="text-sm text-slate-400">Rappelée dans l'e-mail d'admission en D2 ou en D3. Sans date, l'e-mail n'en cite pas.</p>
+        </div>
+        <div class="grid gap-4 p-5 sm:grid-cols-2">
+          <ChampFormulaire libelle="Date limite des réinscriptions" pour="inscription-date-limite" :erreur="erreurs.inscription_date_limite">
+            <Input id="inscription-date-limite" v-model="formulaire.inscription_date_limite" type="date" />
           </ChampFormulaire>
         </div>
       </section>

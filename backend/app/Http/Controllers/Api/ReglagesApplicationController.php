@@ -65,6 +65,7 @@ class ReglagesApplicationController extends Controller
                     $echec('Numéro de compte incorrect : 23 chiffres attendus, clé comprise. Vérifiez chaque chiffre.');
                 }
             }],
+            'inscription_date_limite' => ['nullable', 'date_format:Y-m-d'],
             'ministere_localisation' => ['nullable', 'string', 'max:120'],
             'ministere_domaine' => ['nullable', 'string', 'max:255'],
             'ministere_mention' => ['nullable', 'string', 'max:190'],
@@ -87,6 +88,7 @@ class ReglagesApplicationController extends Controller
             '*.max' => 'Trop long.',
             'ecole_contact_email.email' => 'Adresse e-mail attendue.',
             'ecole_site.url' => 'Adresse complète attendue, avec https://.',
+            'inscription_date_limite.date_format' => 'Date attendue.',
             'logo_edgvm.max' => "L'image ne doit pas dépasser 2 Mo.",
             'logo_universite.max' => "L'image ne doit pas dépasser 2 Mo.",
         ]);

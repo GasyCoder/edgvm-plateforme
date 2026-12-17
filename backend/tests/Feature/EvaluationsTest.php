@@ -12,6 +12,7 @@ use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\Passage;
 use App\Models\ProcesVerbal;
+use App\Models\Reglage;
 use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\DecisionCandidature;
@@ -397,6 +398,44 @@ it('sends only the evaluation sheet to a student who is not admitted', function 
     expect(Acte::query()->where('doctorant_id', $pv->doctorant_id)->count())->toBe(1);
     Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class,
         fn (ResultatEvaluation $n) => piecesJointes($n->toMail($pv->doctorant->user)) === ['fiche-evaluation']);
+});
+
+it('writes the admission to the next level in the words of the school, with the deadline of the registrations', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    Reglage::definir('inscription.date_limite', '2027-01-15');
+    $pv = pvEvalue($this->equipe, 'RABE', 'D1', ['admis' => true, 'avis_comite' => AvisEvaluation::Valide]);
+    $pv->doctorant->update(['genre' => 'F']);
+    Inscription::factory()->for($pv->doctorant)->for(AnneeUniversitaire::factory()->rentree(2027)->create(), 'anneeUniversitaire')
+        ->niveau(NiveauDoctorat::D2)->create(['statut' => 'en_attente']);
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, function (ResultatEvaluation $n) use ($pv): bool {
+        $courriel = $n->toMail($pv->doctorant->user);
+        $lignes = collect($courriel->introLines)->map(fn ($ligne): string => strip_tags((string) $ligne))->all();
+
+        return str_starts_with($courriel->subject, "Notification d'admission en deuxième année de doctorat (D2), ")
+            && $courriel->greeting === 'Madame,'
+            && $lignes[0] === 'Nous avons le plaisir de vous informer que votre admission en deuxième année de doctorat (D2) au sein de l&#039;École Doctorale Génie du Vivant et Modélisation (EDGVM) est validée.'
+            && $lignes[1] === "Les démarches de réinscription administrative sont d'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier de réinscription auprès de la scolarité avant la date limite fixée au 15 janvier 2027."
+            && str_contains($lignes[2], 'D2 pour 2027-2028')
+            && $lignes[3] === "Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, Madame, l'expression de nos salutations distinguées."
+            && piecesJointes($courriel) === ['fiche-evaluation'];
+    });
+
+    Reglage::definir('inscription.date_limite', null);
+    $pv->doctorant->update(['genre' => null]);
+    $courriel = (new ResultatEvaluation($pv->fresh()))->toMail($pv->doctorant->user);
+    expect($courriel->greeting)->toBe('Madame, Monsieur,')
+        ->and((string) $courriel->introLines[1])->toEndWith('auprès de la scolarité.');
+});
+
+it('keeps the usual result e-mail for a student who is not admitted to the next level', function (): void {
+    $pv = pvEvalue($this->equipe, 'RABE', 'D2', ['admis' => false, 'avis_comite' => AvisEvaluation::NonValide]);
+    $courriel = (new ResultatEvaluation($pv))->toMail($pv->doctorant->user);
+
+    expect($courriel->subject)->toStartWith('Résultat de votre évaluation')->and($courriel->greeting)->toStartWith('Bonjour ');
 });
 
 it('resends the same acts, and replaces them when the evaluation changed', function (): void {

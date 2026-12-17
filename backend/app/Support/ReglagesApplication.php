@@ -29,6 +29,8 @@ class ReglagesApplication
         'paiement.banque' => '',
         'paiement.titulaire' => '',
         'paiement.compte' => '',
+        /* Date limite des réinscriptions (AAAA-MM-JJ), rappelée dans l'e-mail d'admission au niveau suivant (ResultatEvaluation) */
+        'inscription.date_limite' => '',
         /* En-tête de la liste du Ministère (canevas annuel) */
         'ministere.localisation' => 'Mahajanga',
         'ministere.domaine' => "(STECH) Science et Technologie, Sciences Sociales et Sciences de l'Homme",

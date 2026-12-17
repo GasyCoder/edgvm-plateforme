@@ -117,3 +117,14 @@ it('refuses a too long acronym', function (): void {
     $this->actingAs(User::factory()->superAdmin()->create())->postJson(route('reglages-application.update'), reglagesApplication(['ecole_sigle' => str_repeat('A', 21)]))
         ->assertJsonValidationErrors('ecole_sigle');
 });
+
+it('keeps the deadline of the registrations, and refuses a wrong date', function (): void {
+    $admin = User::factory()->superAdmin()->create();
+
+    $this->actingAs($admin)->postJson(route('reglages-application.update'), reglagesApplication(['inscription_date_limite' => '15/01/2027']))
+        ->assertJsonValidationErrors(['inscription_date_limite' => 'Date attendue.']);
+    $this->actingAs($admin)->postJson(route('reglages-application.update'), reglagesApplication(['inscription_date_limite' => '2027-01-15']))->assertOk()
+        ->assertJsonPath('data.inscription_date_limite', '2027-01-15');
+
+    expect(ReglagesApplication::texte('inscription.date_limite'))->toBe('2027-01-15');
+});
