@@ -24,6 +24,7 @@ use App\Support\EnvoiResultats;
 use App\Support\FichesResultat;
 use App\Support\GenerateurPdfActes;
 use App\Support\LettresAdmission;
+use App\Support\ListeCandidats;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -808,4 +809,37 @@ it('rejects a forged code and a sheet whose evaluation was deleted', function ()
 
     $pv->delete();
     $this->get($adresse)->assertNotFound()->assertDontSee('RABE');
+});
+
+it('prints the list of the candidates in alphabetical order, with their university or diploma', function (): void {
+    $zoe = candidature($this->equipe, 'ZOE', 'admis');
+    $zoe->doctorant->update(['prenoms' => 'Lina', 'diplome' => 'Master II en Biologie', 'universite_diplome' => 'Université de Mahajanga']);
+    $andry = candidature($this->equipe, 'ANDRY', null);
+    $andry->doctorant->update(['prenoms' => 'Hery', 'observation' => "N° de dossier : D001/26\nDiplôme : Master II (RH) Université de Toliara\nAutre téléphone : 0320000000"]);
+    $bako = candidature($this->equipe, 'BAKO', 'ajourne');
+    candidature($this->equipe, 'RABE', 'admis', ['decision_notifiee_le' => now()], statut: 'actif');
+
+    $liste = ListeCandidats::pour(Passage::query()->whereKey([$zoe->id, $andry->id, $bako->id])->with('doctorant')->get());
+    expect($liste->titre())->toBe('Liste des candidats au doctorat')
+        ->and($liste->lignes()->all())->toBe([
+            ['numero' => 1, 'nom' => 'ANDRY Hery', 'diplome' => 'Master II (RH) Université de Toliara', 'universite' => ''],
+            ['numero' => 2, 'nom' => $bako->doctorant->nomComplet(), 'diplome' => '', 'universite' => ''],
+            ['numero' => 3, 'nom' => 'ZOE Lina', 'diplome' => 'Master II en Biologie', 'universite' => 'Université de Mahajanga'],
+        ])
+        ->and($liste->html())->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('Université ou diplôme')->toContain('Master II en Biologie<br>Université de Mahajanga')
+        ->not->toContain('Ajourn')->not->toContain($zoe->doctorant->matricule)
+        ->and(ListeCandidats::pour(Passage::query()->whereKey([$zoe->id])->with('doctorant')->get())->titre())->toBe('Liste des candidats admis au doctorat');
+
+    $this->actingAs($this->admin)->get(route('evaluations.export-liste-candidats', ['ids' => [$zoe->id, $andry->id]]))
+        ->assertOk()->assertHeader('Content-Type', 'application/pdf');
+    $this->get(route('evaluations.export-liste-candidats', ['tous' => 1, 'suivi' => 'a_traiter']))->assertOk();
+});
+
+it('keeps the list of the candidates for the school, and refuses an empty choice', function (): void {
+    $passage = candidature($this->equipe, 'ZOE', 'admis');
+    $membre = User::factory()->membreEad($this->equipe)->create();
+
+    $this->actingAs($membre)->get(route('evaluations.export-liste-candidats', ['ids' => [$passage->id]]))->assertForbidden();
+    $this->actingAs($this->admin)->getJson(route('evaluations.export-liste-candidats'))->assertUnprocessable()->assertJsonValidationErrors('ids');
+    $this->getJson(route('evaluations.export-liste-candidats', ['ids' => [999999]]))->assertNotFound();
 });

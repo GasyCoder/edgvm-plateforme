@@ -67,6 +67,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/fiches-evaluation.pdf', [ProcesVerbalController::class, 'fichesDoctorants'])->name('doctorants.fiches-evaluation');
     Route::get('/evaluations/doctorants.{format}', [EvaluationController::class, 'exporterDoctorants'])->whereIn('format', ['pdf', 'docx'])->name('evaluations.export-doctorants');
     Route::get('/evaluations/candidats.{format}', [EvaluationController::class, 'exporterCandidats'])->whereIn('format', ['pdf', 'docx'])->name('evaluations.export-candidats');
+    Route::get('/evaluations/liste-candidats.pdf', [EvaluationController::class, 'exporterListeCandidats'])->name('evaluations.export-liste-candidats');
     Route::get('/evaluations/lettres-admission.{format}', [EvaluationController::class, 'exporterLettresAdmission'])->whereIn('format', ['pdf', 'docx'])->name('evaluations.export-lettres-admission');
     Route::get('/passages/{passage}/pv-soutenance', [SoutenanceController::class, 'telechargerPv'])->name('passages.pv-soutenance');
     Route::get('/soutenances/{passage}/avis.pdf', [AvisSoutenanceController::class, 'public'])->name('soutenances.avis-public');

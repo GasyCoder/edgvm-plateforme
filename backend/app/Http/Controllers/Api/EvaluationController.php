@@ -25,6 +25,7 @@ use App\Support\FichesResultat;
 use App\Support\FichierWord;
 use App\Support\GenerateurPdfActes;
 use App\Support\LettresAdmission;
+use App\Support\ListeCandidats;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -148,6 +149,28 @@ class EvaluationController extends Controller
         $this->verifierNombre($requete);
 
         return $this->fichesResultat($requete->with(['doctorant.equipeAccueil', 'seance', 'intervenants'])->orderBy('debut')->orderBy('id')->get(), 'candidats', $format);
+    }
+
+    /**
+     * Liste des candidats en PDF (N°, nom et prénom(s), université ou diplôme), par ordre alphabétique :
+     * présentations choisies (`ids`) ou tout l'onglet (`tous`) (ListeCandidats).
+     */
+    public function exporterListeCandidats(Request $request): Response
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $this->verifierChoix($request);
+
+        $requete = $request->boolean('tous') ? $this->candidaturesSuivies($request) : Passage::query()->candidatures()->whereKey($request->input('ids'));
+        abort_if((clone $requete)->count() === 0, 404, 'Aucun candidat dans ce choix.');
+        abort_if((clone $requete)->count() > FichesResultat::MAX, 422, 'Plus de '.FichesResultat::MAX.' candidats : filtrez la liste avant d\'exporter.');
+
+        $liste = ListeCandidats::pour($requete->with('doctorant')->get());
+
+        return response($liste->pdf(), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="'.$liste->nomFichier().'"',
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**
