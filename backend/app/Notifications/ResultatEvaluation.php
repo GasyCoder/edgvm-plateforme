@@ -23,8 +23,8 @@ use Illuminate\Notifications\Messages\MailMessage;
  * L'e-mail est toujours une notification de l'École (demandé par l'utilisateur, plus de « Résultat de votre évaluation ») :
  * admis au niveau suivant (D2 ou D3, hors dérogation), notification d'admission avec la date limite des réinscriptions (Paramètres > Application) ;
  * sinon, notification de la décision du Conseil de l'École Doctorale.
- * Envoyé à une autre adresse (`adresse`, saisie par la scolarité, demandé par l'utilisateur) : la cloche reste sur le compte du doctorant
- * et l'e-mail part à cette adresse seulement.
+ * Envoyé à une autre adresse (`adresse`, saisie par la scolarité, demandé par l'utilisateur) : l'e-mail part à cette adresse seulement,
+ * sans cloche sur le compte du doctorant.
  */
 class ResultatEvaluation extends NotificationPlateforme
 {
@@ -36,17 +36,13 @@ class ResultatEvaluation extends NotificationPlateforme
     public function __construct(public ProcesVerbal $pv, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?string $adresse = null) {}
 
     /**
-     * Le compte reçoit la cloche, et l'e-mail sauf s'il part à une autre adresse ; l'autre adresse reçoit l'e-mail seul.
+     * Le compte reçoit la cloche et l'e-mail ; une autre adresse saisie reçoit l'e-mail seul.
      *
      * @return array<int, string>
      */
     public function via(object $notifiable): array
     {
-        return match (true) {
-            ! $notifiable instanceof User => ['mail'],
-            $this->adresse !== null => ['database'],
-            default => parent::via($notifiable),
-        };
+        return $notifiable instanceof User ? parent::via($notifiable) : ['mail'];
     }
 
     protected function titre(): string

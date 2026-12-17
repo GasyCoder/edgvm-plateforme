@@ -257,9 +257,10 @@ class EvaluationController extends Controller
             $fiche = $delivrerActes($pv, $request->user());
             $compte = $pv->doctorant->user;
             $adresse = $request->autreAdresse($pv);
-            $compte?->notify(new ResultatEvaluation($pv, $message, $fiche, $adresse));
-            if ($adresse !== null) {
-                /* Adresse saisie par la scolarité, à la place de celle du compte */
+            if ($adresse === null) {
+                $compte?->notify(new ResultatEvaluation($pv, $message, $fiche));
+            } else {
+                /* Adresse saisie par la scolarité : l'e-mail part là seulement, sans cloche sur le compte du doctorant (demandé par l'utilisateur) */
                 Notification::route('mail', $adresse)->notify(new ResultatEvaluation($pv, $message, $fiche, $adresse));
                 $autres++;
             }

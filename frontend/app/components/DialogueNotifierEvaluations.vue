@@ -11,8 +11,8 @@ import type { DestinataireEvaluation } from '~/types'
 /**
  * Envoi du résultat des évaluations choisies : au doctorant (cloche et e-mail, fiche d'évaluation signée),
  * et au directeur de thèse en copie si la case est cochée (e-mail à saisir s'il n'est pas dans le répertoire).
- * « Envoyer à » : l'adresse du compte, ou une autre saisie par la scolarité (adresse personnelle, autre personne) ;
- * la cloche reste sur le compte du doctorant.
+ * « Envoyer à » : l'adresse du compte (cloche et e-mail), ou une autre saisie par la scolarité (adresse personnelle, autre personne) :
+ * l'e-mail part là seulement, sans cloche pour le doctorant.
  */
 const props = defineProps<{ ids: number[] }>()
 const emit = defineEmits<{ envoye: [] }>()
@@ -96,7 +96,7 @@ async function envoyer() {
       <DialogHeader>
         <DialogTitle>Envoyer le résultat {{ ids.length > 1 ? `à ${ids.length} doctorants` : destinataires[0] && !chargement ? `à ${destinataires[0].doctorant}` : '' }} ?</DialogTitle>
         <DialogDescription>
-          Rien ne part avant « Envoyer ». Le résultat arrive dans la cloche et par e-mail, avec la fiche d'évaluation signée (sans les remarques réservées à l'École). Changez « Envoyer à » pour l'envoyer à une autre adresse.
+          Rien ne part avant « Envoyer ». Le résultat arrive dans la cloche et par e-mail, avec la fiche d'évaluation signée (sans les remarques réservées à l'École). Changez « Envoyer à » pour l'envoyer seulement à une autre adresse, sans la cloche.
         </DialogDescription>
       </DialogHeader>
 
@@ -117,7 +117,7 @@ async function envoyer() {
             </label>
             <p v-if="erreurs[`adresses.${d.id}`]" class="text-xs text-destructive">{{ erreurs[`adresses.${d.id}`] }}</p>
             <p v-else-if="envoiDe(d) === 'autre'" class="text-xs text-sun-800">
-              E-mail à cette adresse<template v-if="d.email && !memeAdresse(d)"> au lieu de {{ d.email }}</template><template v-if="!d.compte_actif"> (compte non activé)</template> ; la cloche reste sur son compte.
+              E-mail à cette adresse seulement<template v-if="d.email && !memeAdresse(d)">, au lieu de {{ d.email }}</template><template v-if="!d.compte_actif"> (compte non activé)</template> : pas de cloche pour le doctorant.
             </p>
             <p v-else-if="envoiDe(d) === 'cloche'" class="text-xs text-slate-500">{{ d.compte_actif ? 'Sans adresse' : `Compte non activé${d.email ? ` (${d.email})` : ''}` }} : cloche seulement, sauf si vous écrivez une adresse.</p>
           </li>

@@ -165,7 +165,7 @@ it('sends the result to the student, in the bell and by e-mail, and marks the re
         ->resultat_a_renvoyer->toBeFalse();
 });
 
-it('sends the e-mail of the result to another address typed by the school, the bell staying on the student account', function (): void {
+it('sends the e-mail of the result to another address typed by the school only, without the bell of the student', function (): void {
     Notification::fake();
     $pv = pvEvalue($this->equipe, 'RABE');
     $autre = pvEvalue($this->equipe, 'BEZARA');
@@ -175,7 +175,7 @@ it('sends the e-mail of the result to another address typed by the school, the b
         'adresses' => [$pv->id => ' Rabe.Perso@Gmail.com ', $autre->id => $autre->doctorant->user->email],
     ])->assertOk()->assertJsonPath('message', 'Résultat envoyé à 2 doctorants (à une autre adresse).')->assertJsonPath('autres_adresses', 1);
 
-    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux) => $canaux === ['database']);
+    Notification::assertNotSentTo($pv->doctorant->user, ResultatEvaluation::class);
     Notification::assertSentOnDemand(ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux, $destinataire) => $destinataire->routes['mail'] === 'rabe.perso@gmail.com' && $canaux === ['mail'] && $n->pv->is($pv));
     Notification::assertSentOnDemandTimes(ResultatEvaluation::class, 1);
     Notification::assertSentTo($autre->doctorant->user, ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux) => $canaux === ['database', 'mail']);
@@ -197,7 +197,7 @@ it('sends the e-mail to the address of an account never activated when the schoo
 
     $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'adresses' => [$pv->id => $adresse]])->assertOk();
     Notification::assertSentOnDemand(ResultatEvaluation::class, fn ($n, array $canaux, $destinataire) => $destinataire->routes['mail'] === mb_strtolower($adresse));
-    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn ($n, array $canaux) => $canaux === ['database']);
+    Notification::assertNotSentTo($pv->doctorant->user, ResultatEvaluation::class);
 });
 
 it('writes the committee opinion, the admission and the follow-ups, and attaches the report without the school remarks', function (): void {
