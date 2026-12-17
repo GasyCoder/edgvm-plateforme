@@ -18,12 +18,13 @@ it('logs a user in and returns what the interface needs', function (): void {
     expect($user->fresh()->derniere_connexion_le)->not->toBeNull();
 });
 
-it('refuses a wrong password without saying which field is wrong', function (): void {
-    User::factory()->create(['email' => 'doc@edgvm.mg', 'password' => 'motdepasse123']);
+it('says the password is wrong for an account already used', function (): void {
+    User::factory()->create(['email' => 'doc@edgvm.mg', 'password' => 'motdepasse123', 'derniere_connexion_le' => now()->subDay()]);
 
     depuisInterface()->postJson(route('connexion'), ['email' => 'doc@edgvm.mg', 'password' => 'mauvais'])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['email' => 'Adresse e-mail ou mot de passe incorrect.']);
+        ->assertJsonPath('raison', 'mot_de_passe')
+        ->assertJsonValidationErrors(['email' => 'Mot de passe incorrect. Réessayez, ou cliquez sur « Mot de passe oublié ? ».']);
 
     $this->assertGuest();
 });
@@ -141,4 +142,39 @@ it('builds the invitation link to the interface', function (): void {
 
     expect((new InvitationPlateforme('jeton'))->lien($user))
         ->toBe('http://localhost:3000/mot-de-passe/jeton?email=doc%40edgvm.mg&premier=1');
+});
+
+it('says that no account has this address, to use the one given to the school', function (): void {
+    depuisInterface()->postJson(route('connexion'), ['email' => 'inconnu@gmail.com', 'password' => 'motdepasse123'])
+        ->assertUnprocessable()->assertJsonPath('raison', 'inconnu')->assertJsonValidationErrors('email');
+
+    $this->assertGuest();
+});
+
+it('sends a student or team member who never created an access to « Créer mon accès », but not the school', function (string $role, string $raison): void {
+    User::factory()->create(['email' => 'nouveau@edgvm.mg', 'password' => 'aleatoire-123', 'role' => $role]);
+
+    depuisInterface()->postJson(route('connexion'), ['email' => 'nouveau@edgvm.mg', 'password' => 'devine123'])
+        ->assertUnprocessable()->assertJsonPath('raison', $raison);
+    $this->assertGuest();
+})->with([
+    'doctorant' => ['doctorant', 'a_activer'],
+    'membre' => ['membre_ead', 'a_activer'],
+    'administration' => ['super_admin', 'mot_de_passe'],
+]);
+
+it('logs in with the phone number of the account', function (string $saisie): void {
+    $user = User::factory()->create(['email' => 'doc@edgvm.mg', 'telephone' => '+261341234567', 'password' => 'motdepasse123']);
+
+    depuisInterface()->postJson(route('connexion'), ['email' => $saisie, 'password' => 'motdepasse123'])->assertOk();
+    $this->assertAuthenticatedAs($user);
+})->with(['local' => '034 12 345 67', 'international' => '+261 34 12 345 67']);
+
+it('refuses a phone number shared by several accounts, or unknown', function (): void {
+    User::factory()->count(2)->create(['telephone' => '+261341234567', 'password' => 'motdepasse123']);
+
+    depuisInterface()->postJson(route('connexion'), ['email' => '0341234567', 'password' => 'motdepasse123'])->assertUnprocessable()->assertJsonPath('raison', 'plusieurs');
+    depuisInterface()->postJson(route('connexion'), ['email' => '0329999999', 'password' => 'motdepasse123'])->assertUnprocessable()->assertJsonPath('raison', 'inconnu');
+    depuisInterface()->postJson(route('connexion'), ['email' => '', 'password' => 'x'])->assertJsonValidationErrors(['email' => 'Indiquez votre adresse e-mail ou votre numéro de téléphone.']);
+    $this->assertGuest();
 });

@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Enums\ResultatTurnstile;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
@@ -27,6 +29,49 @@ class Turnstile
     public static function actif(): bool
     {
         return filled(config('services.turnstile.cle_site')) && filled(config('services.turnstile.cle_secrete'));
+    }
+
+    /**
+     * La connexion ne demande la vérification qu'après des échecs : un doctorant sur une liaison lente n'attend pas
+     * Cloudflare à chaque essai. Elle est exigée après 3 échecs pour le même identifiant ou 10 depuis la même adresse IP
+     * (un campus la partage ; 15 min), et pour tout le monde quand le site entier reçoit beaucoup d'échecs (attaque répartie sur des IP).
+     */
+    public static function exigePourConnexion(Request $request): bool
+    {
+        $seuil = (int) config('services.turnstile.connexion_apres_echecs', 3);
+        if ($seuil <= 0) {
+            return true;
+        }
+
+        return RateLimiter::attempts(self::cleEchecs('ip', (string) $request->ip())) >= max($seuil, (int) config('services.turnstile.connexion_apres_echecs_ip', 10))
+            || RateLimiter::attempts(self::cleEchecs('saisie', self::saisie($request))) >= $seuil
+            || RateLimiter::attempts(self::cleEchecs('site', '-')) >= (int) config('services.turnstile.connexion_alerte_globale', 30);
+    }
+
+    /** Connexion refusée : compte pour les prochaines demandes de vérification. */
+    public static function noterEchecConnexion(Request $request): void
+    {
+        RateLimiter::hit(self::cleEchecs('ip', (string) $request->ip()), 900);
+        RateLimiter::hit(self::cleEchecs('saisie', self::saisie($request)), 900);
+        RateLimiter::hit(self::cleEchecs('site', '-'), 600);
+    }
+
+    /** Connexion réussie : l'identifiant repart de zéro (l'adresse IP, partagée sur un campus, garde ses échecs). */
+    public static function oublierEchecsConnexion(Request $request): void
+    {
+        RateLimiter::clear(self::cleEchecs('saisie', self::saisie($request)));
+    }
+
+    private static function cleEchecs(string $portee, string $valeur): string
+    {
+        return "connexion-echecs|{$portee}|{$valeur}";
+    }
+
+    private static function saisie(Request $request): string
+    {
+        $saisie = $request->input('email');
+
+        return hash('sha256', is_string($saisie) ? mb_strtolower(trim($saisie)) : '-');
     }
 
     /** Clé publique pour l'interface, ou null si la protection est inactive */

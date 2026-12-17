@@ -12,12 +12,13 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Formulaire public protégé contre les robots : « VerifierTurnstile::class.':connexion' ».
  * Le paramètre est le nom du formulaire, que l'interface donne aussi à Turnstile.
+ * « apres-echecs » (connexion) : demandé seulement après plusieurs échecs (Turnstile::exigePourConnexion).
  */
 class VerifierTurnstile
 {
-    public function handle(Request $request, Closure $next, string $formulaire): Response
+    public function handle(Request $request, Closure $next, string $formulaire, ?string $mode = null): Response
     {
-        if (! Turnstile::actif()) {
+        if (! Turnstile::actif() || ($mode === 'apres-echecs' && ! Turnstile::exigePourConnexion($request))) {
             return $next($request);
         }
 

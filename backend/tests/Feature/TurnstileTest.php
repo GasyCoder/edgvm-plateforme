@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 
 /**
  * Réponse de Cloudflare à la vérification d'un jeton.
@@ -28,6 +29,8 @@ function identifiants(array $plus = []): array
 beforeEach(function (): void {
     Http::preventStrayRequests();
     config(['services.turnstile.cle_site' => 'cle-publique', 'services.turnstile.cle_secrete' => 'cle-tres-secrete']);
+    /* La vérification elle-même : demandée dès le premier essai (la connexion ne la demande sinon qu'après des échecs) */
+    config(['services.turnstile.connexion_apres_echecs' => 0]);
     User::factory()->create(['email' => 'doc@edgvm.mg', 'password' => 'motdepasse123']);
 });
 
@@ -120,4 +123,52 @@ it('gives the public key to the interface, never the secret one', function (): v
     $reponse = $this->getJson(route('application'))->assertOk()->assertJsonPath('data.turnstile', 'cle-publique');
 
     expect($reponse->getContent())->not->toContain('cle-tres-secrete');
+});
+
+it('asks for the check at login only after three failures for the same person', function (): void {
+    config(['services.turnstile.connexion_apres_echecs' => 3]);
+    User::query()->update(['derniere_connexion_le' => now()]);
+    Http::fake();
+
+    foreach ([false, false, true] as $annonce) {
+        depuisInterface()->postJson(route('connexion'), identifiants(['password' => 'faux']))
+            ->assertUnprocessable()->assertJsonPath('raison', 'mot_de_passe')->assertJsonPath('turnstile_requis', $annonce);
+    }
+    depuisInterface()->postJson(route('connexion'), identifiants())->assertUnprocessable()->assertJsonPath('turnstile', 'absent');
+    /* Une autre personne derrière la même adresse IP (campus) n'est pas concernée */
+    depuisInterface()->postJson(route('connexion'), identifiants(['email' => 'autre@edgvm.mg']))->assertJsonPath('raison', 'inconnu');
+
+    $this->assertGuest();
+    Http::assertNothingSent();
+});
+
+it('logs in without any check on the first try, and forgets the failures of the person who got in', function (): void {
+    config(['services.turnstile.connexion_apres_echecs' => 3]);
+    Http::fake();
+
+    depuisInterface()->postJson(route('connexion'), identifiants(['password' => 'faux']))->assertUnprocessable();
+    depuisInterface()->postJson(route('connexion'), identifiants())->assertOk();
+
+    expect(RateLimiter::attempts('connexion-echecs|saisie|'.hash('sha256', 'doc@edgvm.mg')))->toBe(0);
+    Http::assertNothingSent();
+});
+
+it('asks everybody for the check when the whole site receives many failures', function (): void {
+    config(['services.turnstile.connexion_apres_echecs' => 3, 'services.turnstile.connexion_alerte_globale' => 2]);
+    Http::fake();
+
+    foreach (['10.0.0.1', '10.0.0.2'] as $ip) {
+        depuisInterface()->withServerVariables(['REMOTE_ADDR' => $ip])->postJson(route('connexion'), identifiants(['email' => "robot{$ip}@x.mg"]))->assertJsonPath('raison', 'inconnu');
+    }
+    depuisInterface()->withServerVariables(['REMOTE_ADDR' => '10.0.0.3'])->postJson(route('connexion'), identifiants())->assertJsonPath('turnstile', 'absent');
+});
+
+it('asks for the check after ten failures from the same network address, whoever types', function (): void {
+    config(['services.turnstile.connexion_apres_echecs' => 3]);
+    Http::fake();
+
+    foreach (range(1, 10) as $n) {
+        depuisInterface()->postJson(route('connexion'), identifiants(['email' => "personne{$n}@edgvm.mg"]))->assertJsonPath('raison', 'inconnu');
+    }
+    depuisInterface()->postJson(route('connexion'), identifiants())->assertJsonPath('turnstile', 'absent');
 });

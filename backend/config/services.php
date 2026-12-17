@@ -44,6 +44,12 @@ return [
         'cle_secrete' => env('TURNSTILE_CLE_SECRETE'),
         'hotes' => array_filter(array_map('trim', explode(',', (string) env('TURNSTILE_HOTES', '')))),
         'si_indisponible' => env('TURNSTILE_SI_INDISPONIBLE', 'accepter'),
+        /* Connexion : vérification demandée seulement après ce nombre d'échecs pour un même identifiant (15 min), 0 = toujours */
+        'connexion_apres_echecs' => (int) env('TURNSTILE_CONNEXION_APRES_ECHECS', 3),
+        /* ... par adresse IP, plus haut : un campus partage la même adresse */
+        'connexion_apres_echecs_ip' => (int) env('TURNSTILE_CONNEXION_APRES_ECHECS_IP', 10),
+        /* ... ou pour tout le monde quand le site entier reçoit ce nombre d'échecs en 10 min (attaque répartie) */
+        'connexion_alerte_globale' => (int) env('TURNSTILE_CONNEXION_ALERTE_GLOBALE', 30),
     ],
 
     /*

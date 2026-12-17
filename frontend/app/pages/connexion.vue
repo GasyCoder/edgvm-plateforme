@@ -18,8 +18,11 @@ const formulaire = reactive({ email: '', password: '', remember: appMobile })
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
 const voirMotDePasse = ref(false)
-/* Connexion refusée : souvent une personne qui n'a pas encore créé son accès, donc sans mot de passe */
-const refusee = ref(false)
+/* Connexion refusée : la raison donnée par le serveur choisit la suite proposée (créer son accès, mot de passe oublié...) */
+type Raison = 'inconnu' | 'a_activer' | 'mot_de_passe' | 'plusieurs'
+const raison = ref<Raison | null>(null)
+/* La vérification anti-robot n'apparaît qu'après plusieurs échecs : sur une liaison lente, pas d'attente au premier essai */
+const turnstileRequis = ref(false)
 const identifiantSaisi = useState('identifiant-acces', () => '')
 const sessionExpiree = computed(() => route.query.session === 'expiree')
 
@@ -41,7 +44,7 @@ const champCode = ref<{ focus: () => void, vider: () => void } | null>(null)
 async function seConnecter() {
   envoi.value = true
   erreurs.value = {}
-  refusee.value = false
+  raison.value = null
   try {
     const turnstile = await protection.value?.jeton()
     if (await connecter({ ...formulaire, turnstile }) === 'deux_facteurs') {
@@ -55,15 +58,25 @@ async function seConnecter() {
     await allerAuRetour()
   }
   catch (erreur) {
+    const donnees = (erreur as FetchError<{ raison?: Raison, turnstile?: string, turnstile_requis?: boolean }>).data
     erreurs.value = erreursDeValidation(erreur)
-    refusee.value = (erreur as FetchError).statusCode === 422 && !!erreurs.value.email && !!formulaire.email.trim()
-    if (refusee.value) identifiantSaisi.value = formulaire.email.trim()
+    raison.value = donnees?.raison ?? null
+    if (raison.value) identifiantSaisi.value = formulaire.email.trim()
     if (!Object.keys(erreurs.value).length) {
       erreurs.value = { email: messageErreur(erreur) }
     }
-    /* Vérification anti-robot à refaire : le mot de passe, lui, n'a pas été essayé */
-    if (!erreurs.value.turnstile) formulaire.password = ''
+    /* Seul un mot de passe faux se retape ; une adresse inconnue se corrige sans perdre le mot de passe */
+    if (raison.value === 'mot_de_passe' || raison.value === 'a_activer') formulaire.password = ''
     protection.value?.renouveler()
+    if (donnees?.turnstile_requis) turnstileRequis.value = true
+    /* Vérification demandée maintenant : elle s'affiche, et l'envoi repart seul dès qu'elle est réussie */
+    if (donnees?.turnstile === 'absent' && !turnstileRequis.value) {
+      turnstileRequis.value = true
+      envoi.value = false
+      await nextTick()
+      erreurs.value = {}
+      return seConnecter()
+    }
   }
   finally {
     envoi.value = false
@@ -145,8 +158,8 @@ function revenir() {
     </Alert>
 
     <form v-if="!deuxFacteurs" class="grid gap-5" novalidate @submit.prevent="seConnecter">
-      <ChampFormulaire libelle="Adresse e-mail" pour="email" :erreur="erreurs.email">
-        <Input id="email" v-model="formulaire.email" type="email" autocomplete="username" autofocus required class="h-11" placeholder="votre.adresse@exemple.mg" :aria-invalid="!!erreurs.email" />
+      <ChampFormulaire libelle="Adresse e-mail ou numéro de téléphone" pour="email" :erreur="erreurs.email">
+        <Input id="email" v-model="formulaire.email" type="text" inputmode="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required class="h-11" placeholder="votre.adresse@gmail.com ou 034 00 000 00" :aria-invalid="!!erreurs.email" />
       </ChampFormulaire>
       <div class="grid gap-2">
         <div class="flex items-center justify-between">
@@ -171,19 +184,26 @@ function revenir() {
         <Checkbox id="remember" v-model="formulaire.remember" />
         <Label for="remember" class="font-normal text-slate-600">Rester connecté</Label>
       </div>
-      <ProtectionTurnstile ref="protection" formulaire="connexion" :erreur="erreurs.turnstile" />
+      <ProtectionTurnstile v-if="turnstileRequis" ref="protection" formulaire="connexion" :erreur="erreurs.turnstile" />
       <Button type="submit" size="lg" class="w-full" :disabled="envoi">
         <Loader2 v-if="envoi" class="animate-spin" />
         Se connecter
       </Button>
     </form>
 
-    <div v-if="!deuxFacteurs && refusee" class="grid gap-3 rounded-md border border-sun-300 bg-sun-50 px-4 py-3 text-sm text-slate-600" role="status">
-      <p><span class="font-semibold">Jamais connecté à la plateforme ?</span> Vous n'avez pas encore de mot de passe : créez d'abord votre accès, un code vous sera envoyé par e-mail.</p>
-      <Button as-child variant="outline" class="w-full"><NuxtLink to="/creer-mon-acces">Créer mon accès</NuxtLink></Button>
-      <p>Déjà connecté une fois ? <NuxtLink to="/mot-de-passe-oublie" class="font-semibold text-brand-700 hover:underline">Choisir un nouveau mot de passe</NuxtLink></p>
+    <!-- Après un refus, la suite qui correspond à la raison -->
+    <div v-if="!deuxFacteurs && raison === 'a_activer'" class="grid">
+      <Button as-child class="w-full"><NuxtLink to="/creer-mon-acces">Créer mon accès</NuxtLink></Button>
     </div>
-    <div v-else-if="!deuxFacteurs" class="rounded-md border border-sun-200 bg-sun-50 px-4 py-3 text-center text-sm text-slate-500">
+    <div v-else-if="!deuxFacteurs && raison === 'mot_de_passe'" class="grid gap-3 rounded-md border border-sun-300 bg-sun-50 px-4 py-3 text-sm text-slate-600" role="status">
+      <p>Vérifiez les majuscules : l'œil à droite du champ affiche ce que vous tapez.</p>
+      <Button as-child variant="outline" class="w-full"><NuxtLink to="/mot-de-passe-oublie">Choisir un nouveau mot de passe</NuxtLink></Button>
+    </div>
+    <div v-else-if="!deuxFacteurs && raison === 'inconnu'" class="grid gap-3 rounded-md border border-sun-300 bg-sun-50 px-4 py-3 text-sm text-slate-600" role="status">
+      <p>Vérifiez l'orthographe (gmail.com, pas gmail.con). Toujours rien ? La scolarité vous dira l'adresse enregistrée.</p>
+      <p>Jamais connecté ? <NuxtLink to="/creer-mon-acces" class="font-semibold text-brand-700 hover:underline">Créer mon accès</NuxtLink></p>
+    </div>
+    <div v-else-if="!deuxFacteurs && raison !== 'plusieurs'" class="rounded-md border border-sun-200 bg-sun-50 px-4 py-3 text-center text-sm text-slate-500">
       Première connexion ?
       <NuxtLink to="/creer-mon-acces" class="font-semibold text-brand-700 hover:underline">Créer mon accès</NuxtLink>
       <span class="block text-xs text-slate-400">Avec votre e-mail ou votre numéro, si la scolarité vous a enregistré.</span>

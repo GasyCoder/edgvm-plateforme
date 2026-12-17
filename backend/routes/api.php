@@ -60,7 +60,7 @@ use Illuminate\Support\Facades\Route;
  * API de l'interface Nuxt (session Sanctum). Les droits sont vérifiés par les policies.
  */
 Route::post('/connexion', [AuthentificationController::class, 'connexion'])
-    ->middleware(['throttle:connexion', VerifierTurnstile::class.':connexion'])->name('connexion');
+    ->middleware(['throttle:connexion', VerifierTurnstile::class.':connexion,apres-echecs'])->name('connexion');
 Route::post('/connexion/deux-facteurs', [AuthentificationController::class, 'deuxFacteurs'])
     ->middleware('throttle:deux-facteurs')->name('connexion.deux-facteurs');
 Route::post('/mot-de-passe/oublie', [AuthentificationController::class, 'motDePasseOublie'])
