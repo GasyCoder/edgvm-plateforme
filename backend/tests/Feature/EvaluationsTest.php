@@ -456,18 +456,19 @@ it('writes the admission to the next level in the words of the school, with the 
         $lignes = collect($courriel->introLines)->map(fn ($ligne): string => strip_tags((string) $ligne))->all();
 
         return str_starts_with($courriel->subject, "Notification d'admission en deuxième année de doctorat (D2), ")
-            && $courriel->greeting === 'Madame,'
+            && $courriel->greeting === 'Madame '.$pv->doctorant->nomComplet().','
             && $lignes[0] === 'Nous avons le plaisir de vous informer que votre admission en deuxième année de doctorat (D2) au sein de l&#039;École Doctorale Génie du Vivant et Modélisation (EDGVM) est validée.'
             && $lignes[1] === "Les démarches de réinscription administrative sont d'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier de réinscription auprès de la scolarité avant la date limite fixée au 15 janvier 2027."
-            && str_contains($lignes[2], 'D2 pour 2027-2028')
-            && $lignes[3] === "Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, Madame, l'expression de nos salutations distinguées."
+            && $lignes[2] === 'Veuillez consulter sur notre plateforme, dans le menu « Documents », toutes les pièces à fournir pour votre réinscription.'
+            && str_contains($lignes[3], 'D2 pour 2027-2028')
+            && $lignes[4] === "Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, Madame, l'expression de nos salutations distinguées."
             && piecesJointes($courriel) === ['fiche-evaluation'];
     });
 
     Reglage::definir('inscription.date_limite', null);
     $pv->doctorant->update(['genre' => null]);
     $courriel = (new ResultatEvaluation($pv->fresh()))->toMail($pv->doctorant->user);
-    expect($courriel->greeting)->toBe('Madame, Monsieur,')
+    expect($courriel->greeting)->toBe('Madame, Monsieur '.$pv->doctorant->nomComplet().',')
         ->and((string) $courriel->introLines[1])->toEndWith('auprès de la scolarité.');
 });
 
@@ -477,7 +478,8 @@ it('notifies the decision of the council in the words of the school to a student
     $courriel = (new ResultatEvaluation($pv->fresh(), 'Nouvelle présentation en mars.'))->toMail($pv->doctorant->user);
 
     expect($courriel->subject)->toBe("Notification de la décision du Conseil de l'École Doctorale, EDGVM")
-        ->and($courriel->greeting)->toBe('Madame,')
+        ->and($courriel->greeting)->toBe('Madame '.$pv->doctorant->nomComplet().',')
+        ->and(collect($courriel->introLines)->implode(' '))->not->toContain('pièces à fournir')
         ->and((string) $courriel->introLines[0])->toContain('à la suite de votre évaluation du')->toContain('<strong>Ajournée</strong>')
         ->and((string) $courriel->render())->toContain('Nouvelle présentation en mars.')->toContain('salutations distinguées')->not->toContain('Résultat de votre évaluation')
         ->and($courriel->rawAttachments[0]['name'])->toStartWith('fiche-evaluation-');

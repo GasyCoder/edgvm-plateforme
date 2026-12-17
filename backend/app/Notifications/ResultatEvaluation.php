@@ -62,6 +62,8 @@ class ResultatEvaluation extends NotificationPlateforme
             'M' => 'Monsieur',
             default => 'Madame, Monsieur',
         };
+        /* « Monsieur BEZARA Roussel Florent, » : le nom du doctorant après l'appel (demandé par l'utilisateur) */
+        $salutation = $appel.' '.$this->pv->doctorant->nomComplet().',';
         $sigle = ReglagesApplication::texte('ecole.sigle');
         $ecole = ReglagesApplication::texte('ecole.nom').($sigle !== '' ? " ({$sigle})" : '');
         $resultat = $this->pv->detailsResultat();
@@ -69,15 +71,16 @@ class ResultatEvaluation extends NotificationPlateforme
         $niveau = $this->niveauAdmis();
         if ($niveau !== null) {
             $limite = ReglagesApplication::texte('inscription.date_limite');
-            $courriel = Courriel::message("Notification d'admission en {$niveau}", $appel.',', "Admission en {$niveau}")
+            $courriel = Courriel::message("Notification d'admission en {$niveau}", $salutation, "Admission en {$niveau}")
                 ->line(TableauCourriel::phrase("Nous avons le plaisir de vous informer que votre admission en {$niveau} au sein de l'{$ecole} :valide.", ['valide' => 'est validée']))
                 ->line('Les démarches de réinscription administrative sont d\'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier de réinscription auprès de la scolarité'
-                    .($limite !== '' ? ' avant la date limite fixée au '.GabaritActe::dateLongue(CarbonImmutable::parse($limite)) : '').'.');
+                    .($limite !== '' ? ' avant la date limite fixée au '.GabaritActe::dateLongue(CarbonImmutable::parse($limite)) : '').'.')
+                ->line('Veuillez consulter sur notre plateforme, dans le menu « Documents », toutes les pièces à fournir pour votre réinscription.');
             $details = ['Inscription' => $resultat['Inscription'] ?? null, 'Frais à régler' => $resultat['Frais à régler'] ?? null];
         } else {
             /* Pas d'admission au niveau suivant (non admis, ajourné, dérogation...) : même notification de l'École, avec la décision */
             $decision = $this->pv->decisionConseil();
-            $courriel = Courriel::message("Notification de la décision du Conseil de l'École Doctorale", $appel.',', 'Décision du Conseil')
+            $courriel = Courriel::message("Notification de la décision du Conseil de l'École Doctorale", $salutation, 'Décision du Conseil')
                 ->line(TableauCourriel::phrase(
                     $decision !== null
                         ? "Nous vous informons qu'à la suite de votre évaluation du :date, la décision du Conseil de l'{$ecole} est la suivante : :decision."
