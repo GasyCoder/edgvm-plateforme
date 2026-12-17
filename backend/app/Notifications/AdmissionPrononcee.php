@@ -41,12 +41,26 @@ class AdmissionPrononcee extends NotificationPlateforme
             .($this->droits > 0 ? ', droits d\'inscription à régler : '.self::ar($this->droits) : '').'.';
     }
 
+    /**
+     * Texte de l'École (demandé par l'utilisateur), en deux paragraphes ; « autorisé » ou « autorisée » selon le dossier.
+     */
     protected function introductionCourriel(): HtmlString
     {
-        return TableauCourriel::phrase('Félicitations : après la présentation de votre projet de thèse, le jury vous a déclaré :admis. Vous êtes désormais doctorant(e) de l\'École, inscrit(e) en :niveau.', [
-            'admis' => 'admis(e)',
-            'niveau' => 'première année (D1)',
-        ]);
+        $autorise = match ($this->doctorant->genre) {
+            'F' => 'autorisée',
+            'M' => 'autorisé',
+            default => 'autorisé(e)',
+        };
+
+        return new HtmlString(
+            TableauCourriel::phrase("À la suite de votre présentation du projet de thèse, l'École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat :retenue.", [
+                'retenue' => 'a été retenue',
+            ])
+            .'<br><br>'
+            .TableauCourriel::phrase("À ce titre, vous êtes {$autorise} à vous inscrire en :niveau. Nous vous remercions de bien vouloir prendre immédiatement contact avec notre secrétariat principal afin de finaliser votre inscription.", [
+                'niveau' => 'D1',
+            ]),
+        );
     }
 
     /**

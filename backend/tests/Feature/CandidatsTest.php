@@ -132,7 +132,9 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
     Notification::assertSentTo($admis->user, AdmissionPrononcee::class, function (AdmissionPrononcee $n) use ($admis): bool {
         $courriel = $n->toMail($admis->user);
 
-        return count($courriel->rawAttachments) === 1 && str_contains($n->toArray($admis->user)['message'], '700');
+        return count($courriel->rawAttachments) === 1 && str_contains($n->toArray($admis->user)['message'], '700')
+            && (string) $courriel->introLines[0] === 'À la suite de votre présentation du projet de thèse, l&#039;École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat <strong>a été retenue</strong>.<br><br>'
+                .'À ce titre, vous êtes autorisé(e) à vous inscrire en <strong>D1</strong>. Nous vous remercions de bien vouloir prendre immédiatement contact avec notre secrétariat principal afin de finaliser votre inscription.';
     });
     expect($ajourne->fresh()->statut->value)->toBe('candidat');
 
