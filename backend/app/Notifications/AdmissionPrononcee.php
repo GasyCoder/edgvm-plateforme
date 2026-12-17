@@ -115,13 +115,14 @@ class AdmissionPrononcee extends NotificationPlateforme
     }
 
     /**
-     * Documents de l'École cochés « admission » et visibles (charte de thèse, fiche d'inscription...), cités dans l'e-mail.
+     * Documents de l'École cochés « admission » et visibles (charte de thèse, fiche d'inscription...), pour tous ou pour D1, cités dans l'e-mail.
      *
      * @return Collection<int, DocumentEcole>
      */
     private function documentsCites(): Collection
     {
-        return $this->documentsCites ??= DocumentEcole::query()->where('joindre_admission', true)->where('visible_doctorants', true)->dansLOrdre()->get();
+        return $this->documentsCites ??= DocumentEcole::query()->where('joindre_admission', true)->where('visible_doctorants', true)->dansLOrdre()->get()
+            ->filter(fn (DocumentEcole $document): bool => $document->concerne(['D1']))->values();
     }
 
     protected function lien(): string

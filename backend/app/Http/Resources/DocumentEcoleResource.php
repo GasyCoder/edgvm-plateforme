@@ -20,6 +20,7 @@ class DocumentEcoleResource extends JsonResource
             'id' => $this->id,
             'titre' => $this->titre,
             'description' => $this->description,
+            'niveaux' => $this->niveaux ?? [],
             'nom_original' => $this->nom_original,
             'type_mime' => $this->type_mime,
             'taille' => $this->taille,

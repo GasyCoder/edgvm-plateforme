@@ -655,6 +655,8 @@ export interface DocumentEcole {
   id: number
   titre: string
   description: string | null
+  /** Pièces d'inscription de ces niveaux (« D1 » : nouveaux doctorants) ; vide : pour tous */
+  niveaux: string[]
   nom_original: string
   type_mime: string
   taille: number

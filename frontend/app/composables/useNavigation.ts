@@ -41,6 +41,7 @@ const LIENS: LienNavigation[] = [
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
   { libelle: 'Demandes', vers: '/demandes', icone: Inbox, roles: ['super_admin'], section: 'Actes administratifs', badge: 'demandes' },
   { libelle: "Modèles d'actes", court: 'Modèles', vers: '/actes/modeles', icone: FilePen, roles: ['super_admin'], section: 'Actes administratifs' },
+  { libelle: "Documents de l'École", court: 'Documents', vers: '/documents', icone: FileDown, roles: ['super_admin'], section: 'Actes administratifs' },
   { libelle: 'Mes actes', court: 'Actes', vers: '/actes', icone: FileStack, image: 'actes', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Documents', vers: '/documents', icone: FileDown, image: 'documents', roles: ['doctorant', 'membre_ead'], section: 'Mon espace' },
   { libelle: 'Anomalies', vers: '/anomalies', icone: TriangleAlert, roles: ['super_admin'], section: 'Administration', badge: 'anomalies' },

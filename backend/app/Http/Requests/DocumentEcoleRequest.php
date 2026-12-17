@@ -4,9 +4,10 @@ namespace App\Http\Requests;
 
 use App\Models\DocumentEcole;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
- * Ajout (avec le fichier) ou modification (titre, description, cases, ordre) d'un document de l'École.
+ * Ajout (avec le fichier) ou modification (titre, description, niveaux, cases, ordre, fichier remplacé) d'un document de l'École.
  */
 class DocumentEcoleRequest extends FormRequest
 {
@@ -29,11 +30,21 @@ class DocumentEcoleRequest extends FormRequest
         return [
             'titre' => [$ajout ? 'required' : 'sometimes', 'string', 'max:190'],
             'description' => ['nullable', 'string', 'max:1000'],
-            'fichier' => $ajout ? ['required', 'file', 'mimes:'.implode(',', DocumentEcole::EXTENSIONS), 'max:'.DocumentEcole::TAILLE_MAX_KO] : ['prohibited'],
+            'niveaux' => ['nullable', 'array'],
+            'niveaux.*' => ['string', 'distinct', Rule::in(DocumentEcole::NIVEAUX)],
+            'fichier' => [$ajout ? 'required' : 'sometimes', 'file', 'mimes:'.implode(',', DocumentEcole::EXTENSIONS), 'max:'.DocumentEcole::TAILLE_MAX_KO],
             'joindre_admission' => ['boolean'],
             'visible_doctorants' => ['boolean'],
             'ordre' => ['nullable', 'integer', 'min:0', 'max:999'],
         ];
+    }
+
+    /** Niveaux cochés, dans l'ordre ; aucun : document pour tous (null). */
+    public function niveaux(): ?array
+    {
+        $niveaux = array_values(array_intersect(DocumentEcole::NIVEAUX, (array) $this->validated('niveaux', [])));
+
+        return $niveaux === [] ? null : $niveaux;
     }
 
     /**
@@ -46,7 +57,7 @@ class DocumentEcoleRequest extends FormRequest
             'fichier.required' => 'Choisissez le fichier.',
             'fichier.mimes' => 'PDF, Word (doc, docx) ou image (jpg, png) seulement.',
             'fichier.max' => 'Fichier trop lourd (10 Mo au plus).',
-            'fichier.prohibited' => 'Pour changer de fichier, supprimez le document et ajoutez-le de nouveau.',
+            'niveaux.*.in' => 'Niveau inconnu (D1, D2 ou D3).',
         ];
     }
 }

@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { CalendarDays, FolderOpen, UsersRound } from '@lucide/vue'
+import { CalendarDays, ClipboardList, FolderOpen, UsersRound } from '@lucide/vue'
 import type { DocumentEcole, DocumentsNiveau } from '~/types'
 
-/** « Documents » : les programmes et la liste de son niveau, puis les fichiers communs de l'École. */
-const props = defineProps<{ documents: DocumentEcole[], niveau?: DocumentsNiveau }>()
+/** « Documents » : les programmes et la liste de son niveau, les pièces d'inscription de son niveau, puis les fichiers communs de l'École. */
+const props = defineProps<{ documents: DocumentEcole[], niveaux?: string[], niveau?: DocumentsNiveau }>()
+
+const pieces = computed(() => props.documents.filter(d => d.niveaux.length))
+const communs = computed(() => props.documents.filter(d => !d.niveaux.length))
+/** « Pièces d'inscription en D2 » : les niveaux du doctorant que ces pièces concernent */
+const niveauxPieces = computed(() => (props.niveaux ?? []).filter(n => pieces.value.some(d => d.niveaux.includes(n))))
+const titrePieces = computed(() => niveauxPieces.value.length ? `Pièces d'inscription en ${niveauxPieces.value.join(' et ')}` : "Pièces d'inscription")
+/** Pièce d'un seul de ses niveaux, quand il en a deux (admis en D2) : le niveau est rappelé sur la ligne */
+const niveauDe = (d: DocumentEcole) => niveauxPieces.value.length > 1 ? d.niveaux.filter(n => niveauxPieces.value.includes(n)).join(', ') : ''
+const format = (d: DocumentEcole) => extension(d) === 'PDF' ? 'PDF' : ['DOC', 'DOCX'].includes(extension(d)) ? 'Word' : extension(d)
 
 const programmes = computed(() => {
   const tous = props.niveau?.programmes ?? []
@@ -42,14 +51,27 @@ const vide = computed(() => !props.documents.length && !programmes.value.length 
       </ul>
     </section>
 
-    <section v-if="documents.length" aria-labelledby="titre-ecole">
+    <section v-if="pieces.length" aria-labelledby="titre-pieces">
+      <h2 id="titre-pieces" class="bandeau-app flex items-center gap-2"><ClipboardList class="size-[1.1rem] text-brand-600" aria-hidden="true" />{{ titrePieces }}</h2>
+      <ul class="divide-y divide-gray-200">
+        <DoctorantDocumentLigne v-for="d in pieces" :key="d.id" :titre="d.titre" :url="d.url" :affichable="d.affichable" telechargeable>
+          <template #icone><AppFichier :nom="d.nom_original" :type="d.type_mime" /></template>
+          <p v-if="niveauDe(d)" class="mt-0.5 font-semibold text-brand-800">Inscription en {{ niveauDe(d) }}</p>
+          <p v-if="d.description" class="mt-0.5">{{ d.description }}</p>
+          <template #premiere><p>{{ formaterTaille(d.taille) }}</p></template>
+          <template #seconde><p class="@max-3xl:hidden">{{ format(d) }}</p></template>
+        </DoctorantDocumentLigne>
+      </ul>
+    </section>
+
+    <section v-if="communs.length" aria-labelledby="titre-ecole">
       <h2 id="titre-ecole" class="bandeau-app flex items-center gap-2"><FolderOpen class="size-[1.1rem] text-brand-600" aria-hidden="true" />Documents de l'École</h2>
       <ul class="divide-y divide-gray-200">
-        <DoctorantDocumentLigne v-for="d in documents" :key="d.id" :titre="d.titre" :url="d.url" :affichable="d.affichable" telechargeable>
+        <DoctorantDocumentLigne v-for="d in communs" :key="d.id" :titre="d.titre" :url="d.url" :affichable="d.affichable" telechargeable>
           <template #icone><AppFichier :nom="d.nom_original" :type="d.type_mime" /></template>
           <p v-if="d.description" class="mt-0.5">{{ d.description }}</p>
           <template #premiere><p>{{ formaterTaille(d.taille) }}</p></template>
-          <template #seconde><p class="@max-3xl:hidden">{{ extension(d) === 'PDF' ? 'PDF' : ['DOC', 'DOCX'].includes(extension(d)) ? 'Word' : extension(d) }}</p></template>
+          <template #seconde><p class="@max-3xl:hidden">{{ format(d) }}</p></template>
         </DoctorantDocumentLigne>
       </ul>
     </section>

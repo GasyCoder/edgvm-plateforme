@@ -10,6 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -19,9 +20,19 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class DocumentEcoleController extends Controller
 {
+    /**
+     * Administration : tout. Membre d'équipe : les documents visibles. Doctorant : ceux pour tous et les pièces de ses niveaux
+     * (`meta.niveaux`).
+     */
     public function index(Request $request): AnonymousResourceCollection
     {
         $this->authorize('viewAny', DocumentEcole::class);
+        $doctorant = $request->user()->estDoctorant() ? $request->user()->doctorant : null;
+
+        if ($doctorant !== null) {
+            return DocumentEcoleResource::collection(DocumentEcole::pourDoctorant($doctorant))
+                ->additional(['meta' => ['niveaux' => DocumentEcole::niveauxDe($doctorant)]]);
+        }
 
         return DocumentEcoleResource::collection(DocumentEcole::query()
             ->when(! $request->user()->estSuperAdmin(), fn ($q) => $q->where('visible_doctorants', true))
@@ -31,16 +42,11 @@ class DocumentEcoleController extends Controller
 
     public function store(DocumentEcoleRequest $request): JsonResponse
     {
-        $fichier = $request->file('fichier');
-        $extension = strtolower($fichier->getClientOriginalExtension() ?: (string) $fichier->extension());
-
         $document = DocumentEcole::query()->create([
             'titre' => trim($request->validated('titre')),
             'description' => $request->validated('description'),
-            'chemin' => $fichier->storeAs('documents-ecole', Str::uuid().'.'.$extension, DocumentEcole::DISQUE),
-            'nom_original' => $fichier->getClientOriginalName(),
-            'type_mime' => $fichier->getMimeType() ?? 'application/octet-stream',
-            'taille' => $fichier->getSize(),
+            'niveaux' => $request->niveaux(),
+            ...$this->fichier($request->file('fichier')),
             'joindre_admission' => $request->boolean('joindre_admission'),
             'visible_doctorants' => $request->boolean('visible_doctorants', true),
             'ordre' => $request->integer('ordre'),
@@ -50,11 +56,45 @@ class DocumentEcoleController extends Controller
         return (new DocumentEcoleResource($document))->response()->setStatusCode(201);
     }
 
+    /** Seuls les champs envoyés changent ; un nouveau fichier remplace l'ancien, effacé ensuite. */
     public function update(DocumentEcoleRequest $request, DocumentEcole $document): DocumentEcoleResource
     {
-        $document->update(collect($request->validated())->except('fichier')->all());
+        $valeurs = collect($request->validated())->except(['fichier', 'niveaux'])->all();
+        if (array_key_exists('titre', $valeurs)) {
+            $valeurs['titre'] = trim($valeurs['titre']);
+        }
+        if ($request->exists('niveaux')) {
+            $valeurs['niveaux'] = $request->niveaux();
+        }
+        $ancien = null;
+        if ($request->hasFile('fichier')) {
+            $ancien = $document->chemin;
+            $valeurs = [...$valeurs, ...$this->fichier($request->file('fichier'))];
+        }
+
+        $document->update($valeurs);
+        if ($ancien !== null && $ancien !== $document->chemin) {
+            Storage::disk(DocumentEcole::DISQUE)->delete($ancien);
+        }
 
         return new DocumentEcoleResource($document);
+    }
+
+    /**
+     * Range le fichier déposé sous un nom aléatoire.
+     *
+     * @return array{chemin: string, nom_original: string, type_mime: string, taille: int}
+     */
+    private function fichier(UploadedFile $fichier): array
+    {
+        $extension = strtolower($fichier->getClientOriginalExtension() ?: (string) $fichier->extension());
+
+        return [
+            'chemin' => $fichier->storeAs('documents-ecole', Str::uuid().'.'.$extension, DocumentEcole::DISQUE),
+            'nom_original' => $fichier->getClientOriginalName(),
+            'type_mime' => $fichier->getMimeType() ?? 'application/octet-stream',
+            'taille' => (int) $fichier->getSize(),
+        ];
     }
 
     public function destroy(DocumentEcole $document): Response
