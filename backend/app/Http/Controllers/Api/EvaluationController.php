@@ -252,9 +252,17 @@ class EvaluationController extends Controller
         $message = filled($request->validated('message')) ? trim($request->validated('message')) : null;
         $directeurs = 0;
 
+        $autres = 0;
         foreach ($request->pvs() as $pv) {
             $fiche = $delivrerActes($pv, $request->user());
-            $pv->doctorant->user?->notify(new ResultatEvaluation($pv, $message, $fiche));
+            $compte = $pv->doctorant->user;
+            $adresse = $request->autreAdresse($pv);
+            $compte?->notify(new ResultatEvaluation($pv, $message, $fiche, $adresse));
+            if ($adresse !== null) {
+                /* Adresse saisie par la scolarité, à la place de celle du compte */
+                Notification::route('mail', $adresse)->notify(new ResultatEvaluation($pv, $message, $fiche, $adresse));
+                $autres++;
+            }
 
             $email = $copie && filled($pv->doctorant->directeur_these) ? $request->emailDirecteur($pv->doctorant->directeur_these) : null;
             if ($email !== null) {
@@ -278,9 +286,11 @@ class EvaluationController extends Controller
 
         return response()->json([
             'message' => "Résultat envoyé à {$doctorants} doctorant".($doctorants > 1 ? 's' : '')
-                .($directeurs > 0 ? ", avec {$directeurs} directeur".($directeurs > 1 ? 's' : '').' en copie' : '').'.',
+                .($directeurs > 0 ? ", avec {$directeurs} directeur".($directeurs > 1 ? 's' : '').' en copie' : '')
+                .($autres > 0 ? ($autres > 1 ? " ({$autres} à une autre adresse)" : ' (à une autre adresse)') : '').'.',
             'envoyes' => $doctorants,
             'directeurs' => $directeurs,
+            'autres_adresses' => $autres,
         ]);
     }
 

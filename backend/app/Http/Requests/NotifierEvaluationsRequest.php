@@ -11,6 +11,7 @@ use Illuminate\Validation\Validator;
 /**
  * Envoi du résultat d'évaluations choisies : directeur de thèse en copie ou non, message facultatif,
  * e-mails des directeurs absents du répertoire. Une copie demandée sans e-mail est refusée : rien ne part.
+ * Adresse d'envoi par évaluation (`adresses[id]`) : l'e-mail du doctorant part à celle-ci au lieu de celle de son compte.
  */
 class NotifierEvaluationsRequest extends FormRequest
 {
@@ -34,6 +35,8 @@ class NotifierEvaluationsRequest extends FormRequest
             'message' => ['nullable', 'string', 'max:1000'],
             'emails_directeurs' => ['nullable', 'array'],
             'emails_directeurs.*' => ['nullable', 'email', 'max:190'],
+            'adresses' => ['nullable', 'array'],
+            'adresses.*' => ['nullable', 'email', 'max:190'],
         ];
     }
 
@@ -69,7 +72,25 @@ class NotifierEvaluationsRequest extends FormRequest
             'ids.*.exists' => 'Évaluation introuvable.',
             'message.max' => 'Message trop long (1 000 caractères au plus).',
             'emails_directeurs.*.email' => 'Adresse e-mail non valide.',
+            'adresses.*.email' => 'Adresse e-mail non valide.',
+            'adresses.*.max' => 'Adresse e-mail trop longue.',
         ];
+    }
+
+    /**
+     * Autre adresse d'envoi saisie pour cette évaluation, ou null si l'e-mail part au compte du doctorant comme d'habitude :
+     * champ vide, ou même adresse que celle d'un compte qui reçoit déjà ses e-mails.
+     */
+    public function autreAdresse(ProcesVerbal $pv): ?string
+    {
+        $adresse = mb_strtolower(trim((string) ($this->input('adresses')[$pv->id] ?? '')));
+        $compte = $pv->doctorant->user;
+
+        if ($adresse === '' || ($compte !== null && $compte->recoitCourriels() && $adresse === mb_strtolower((string) $compte->email))) {
+            return null;
+        }
+
+        return $adresse;
     }
 
     /**

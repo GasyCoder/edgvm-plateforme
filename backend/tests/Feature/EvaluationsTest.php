@@ -165,6 +165,41 @@ it('sends the result to the student, in the bell and by e-mail, and marks the re
         ->resultat_a_renvoyer->toBeFalse();
 });
 
+it('sends the e-mail of the result to another address typed by the school, the bell staying on the student account', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $autre = pvEvalue($this->equipe, 'BEZARA');
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), [
+        'ids' => [$pv->id, $autre->id], 'directeur_en_copie' => false,
+        'adresses' => [$pv->id => ' Rabe.Perso@Gmail.com ', $autre->id => $autre->doctorant->user->email],
+    ])->assertOk()->assertJsonPath('message', 'Résultat envoyé à 2 doctorants (à une autre adresse).')->assertJsonPath('autres_adresses', 1);
+
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux) => $canaux === ['database']);
+    Notification::assertSentOnDemand(ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux, $destinataire) => $destinataire->routes['mail'] === 'rabe.perso@gmail.com' && $canaux === ['mail'] && $n->pv->is($pv));
+    Notification::assertSentOnDemandTimes(ResultatEvaluation::class, 1);
+    Notification::assertSentTo($autre->doctorant->user, ResultatEvaluation::class, fn (ResultatEvaluation $n, array $canaux) => $canaux === ['database', 'mail']);
+    expect($pv->fresh()->resultat_notifie_le)->not->toBeNull();
+
+    $courriel = (new ResultatEvaluation($pv, adresse: 'rabe.perso@gmail.com'))->toMail(new AnonymousNotifiable);
+    expect($courriel->subject)->toContain('Notification d')->and($courriel->rawAttachments)->toHaveCount(1);
+});
+
+it('sends the e-mail to the address of an account never activated when the school types it, and refuses a wrong address', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $pv->doctorant->user->update(['actif' => false]);
+    $adresse = $pv->doctorant->user->email;
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'adresses' => [$pv->id => 'pas une adresse']])
+        ->assertUnprocessable()->assertJsonValidationErrors(["adresses.{$pv->id}" => 'Adresse e-mail non valide.']);
+    Notification::assertNothingSent();
+
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'adresses' => [$pv->id => $adresse]])->assertOk();
+    Notification::assertSentOnDemand(ResultatEvaluation::class, fn ($n, array $canaux, $destinataire) => $destinataire->routes['mail'] === mb_strtolower($adresse));
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn ($n, array $canaux) => $canaux === ['database']);
+});
+
 it('writes the committee opinion, the admission and the follow-ups, and attaches the report without the school remarks', function (): void {
     $pv = pvEvalue($this->equipe, 'RABE', 'D3', [
         'avis_comite' => AvisEvaluation::ValideSousReserve, 'admis' => false, 'derogation_a_deposer' => true,

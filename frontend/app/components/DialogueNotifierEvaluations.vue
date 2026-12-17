@@ -11,6 +11,8 @@ import type { DestinataireEvaluation } from '~/types'
 /**
  * Envoi du résultat des évaluations choisies : au doctorant (cloche et e-mail, fiche d'évaluation signée),
  * et au directeur de thèse en copie si la case est cochée (e-mail à saisir s'il n'est pas dans le répertoire).
+ * « Envoyer à » : l'adresse du compte, ou une autre saisie par la scolarité (adresse personnelle, autre personne) ;
+ * la cloche reste sur le compte du doctorant.
  */
 const props = defineProps<{ ids: number[] }>()
 const emit = defineEmits<{ envoye: [] }>()
@@ -23,6 +25,8 @@ const destinataires = ref<DestinataireEvaluation[]>([])
 const copie = ref(false)
 const message = ref('')
 const emails = reactive<Record<string, string>>({})
+/* Adresse d'envoi de chaque évaluation, préremplie avec celle du compte */
+const adresses = reactive<Record<number, string>>({})
 const erreurs = ref<Record<string, string>>({})
 
 watch(ouvert, async (valeur) => {
@@ -35,6 +39,8 @@ watch(ouvert, async (valeur) => {
   try {
     const reponse = await api<{ data: DestinataireEvaluation[] }>('/api/evaluations/destinataires', { query: { 'ids[]': props.ids } })
     destinataires.value = reponse.data
+    Object.keys(adresses).forEach(cle => delete adresses[Number(cle)])
+    reponse.data.forEach((d) => { adresses[d.id] = d.compte_actif ? d.email ?? '' : '' })
   }
   catch (e) {
     toast.error(messageErreur(e))
@@ -47,7 +53,14 @@ watch(ouvert, async (valeur) => {
 
 /** Directeurs sans e-mail connu (une seule fois chacun) : à saisir si la copie est demandée */
 const directeursSansEmail = computed(() => [...new Set(destinataires.value.filter(d => d.directeur && !d.directeur_email).map(d => d.directeur as string))])
-const sansCompte = computed(() => destinataires.value.filter(d => !d.compte_actif).length)
+const memeAdresse = (d: DestinataireEvaluation) => (adresses[d.id] ?? '').trim().toLowerCase() === (d.email ?? '').toLowerCase()
+/* Ce que reçoit chaque doctorant : e-mail au compte, à une autre adresse, ou cloche seulement */
+const envoiDe = (d: DestinataireEvaluation): 'compte' | 'autre' | 'cloche' => {
+  const adresse = (adresses[d.id] ?? '').trim()
+  if (!adresse) return 'cloche'
+  return memeAdresse(d) && d.compte_actif ? 'compte' : 'autre'
+}
+const sansEmail = computed(() => destinataires.value.filter(d => envoiDe(d) === 'cloche').length)
 
 async function envoyer() {
   occupe.value = true
@@ -60,6 +73,7 @@ async function envoyer() {
         directeur_en_copie: copie.value,
         message: message.value.trim() || null,
         emails_directeurs: copie.value ? Object.fromEntries(Object.entries(emails).filter(([, v]) => v.trim())) : {},
+        adresses: Object.fromEntries(destinataires.value.filter(d => envoiDe(d) === 'autre').map(d => [d.id, adresses[d.id]!.trim()])),
       },
     })
     toast.success(reponse.message)
@@ -82,7 +96,7 @@ async function envoyer() {
       <DialogHeader>
         <DialogTitle>Envoyer le résultat {{ ids.length > 1 ? `à ${ids.length} doctorants` : destinataires[0] && !chargement ? `à ${destinataires[0].doctorant}` : '' }} ?</DialogTitle>
         <DialogDescription>
-          Rien ne part avant « Envoyer ». Le résultat arrive dans la cloche et par e-mail, avec la fiche d'évaluation signée (sans les remarques réservées à l'École).
+          Rien ne part avant « Envoyer ». Le résultat arrive dans la cloche et par e-mail, avec la fiche d'évaluation signée (sans les remarques réservées à l'École). Changez « Envoyer à » pour l'envoyer à une autre adresse.
         </DialogDescription>
       </DialogHeader>
 
@@ -91,14 +105,25 @@ async function envoyer() {
       </div>
 
       <form v-else id="form-notifier" class="grid gap-4" @submit.prevent="envoyer">
-        <ul class="max-h-48 divide-y overflow-y-auto rounded-md border border-gray-300 text-sm">
-          <li v-for="d in destinataires" :key="d.id" class="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-2">
+        <ul class="max-h-72 divide-y overflow-y-auto rounded-md border border-gray-300 text-sm">
+          <li v-for="d in destinataires" :key="d.id" class="grid gap-1.5 px-3 py-2.5">
             <span class="font-medium text-slate-700">{{ d.doctorant }}</span>
-            <span class="text-xs text-slate-500">{{ d.email || 'Sans e-mail' }}<template v-if="!d.compte_actif"> · cloche seulement (compte non activé)</template></span>
+            <label class="grid gap-1 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-2">
+              <span class="text-xs text-slate-500">Envoyer à</span>
+              <Input
+                v-model="adresses[d.id]" type="email" autocomplete="off" placeholder="adresse@exemple.mg" class="h-8"
+                :aria-label="`Adresse d'envoi pour ${d.doctorant}`" :aria-invalid="!!erreurs[`adresses.${d.id}`]"
+              />
+            </label>
+            <p v-if="erreurs[`adresses.${d.id}`]" class="text-xs text-destructive">{{ erreurs[`adresses.${d.id}`] }}</p>
+            <p v-else-if="envoiDe(d) === 'autre'" class="text-xs text-sun-800">
+              E-mail à cette adresse<template v-if="d.email && !memeAdresse(d)"> au lieu de {{ d.email }}</template><template v-if="!d.compte_actif"> (compte non activé)</template> ; la cloche reste sur son compte.
+            </p>
+            <p v-else-if="envoiDe(d) === 'cloche'" class="text-xs text-slate-500">{{ d.compte_actif ? 'Sans adresse' : `Compte non activé${d.email ? ` (${d.email})` : ''}` }} : cloche seulement, sauf si vous écrivez une adresse.</p>
           </li>
         </ul>
-        <p v-if="sansCompte" class="text-xs text-slate-500">
-          {{ sansCompte }} doctorant{{ sansCompte > 1 ? 's' : '' }} sans compte activé : le résultat les attendra dans la cloche.
+        <p v-if="sansEmail" class="text-xs text-slate-500">
+          {{ sansEmail }} doctorant{{ sansEmail > 1 ? 's' : '' }} sans adresse d'envoi : le résultat les attendra dans la cloche.
         </p>
 
         <label class="flex items-center justify-between gap-4 rounded-md border border-gray-300 px-3 py-2.5 text-sm font-medium" for="copie-directeur">

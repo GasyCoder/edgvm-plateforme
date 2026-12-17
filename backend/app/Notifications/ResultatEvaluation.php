@@ -23,6 +23,8 @@ use Illuminate\Notifications\Messages\MailMessage;
  * L'e-mail est toujours une notification de l'École (demandé par l'utilisateur, plus de « Résultat de votre évaluation ») :
  * admis au niveau suivant (D2 ou D3, hors dérogation), notification d'admission avec la date limite des réinscriptions (Paramètres > Application) ;
  * sinon, notification de la décision du Conseil de l'École Doctorale.
+ * Envoyé à une autre adresse (`adresse`, saisie par la scolarité, demandé par l'utilisateur) : la cloche reste sur le compte du doctorant
+ * et l'e-mail part à cette adresse seulement.
  */
 class ResultatEvaluation extends NotificationPlateforme
 {
@@ -31,7 +33,21 @@ class ResultatEvaluation extends NotificationPlateforme
 
     protected bool $parEmail = true;
 
-    public function __construct(public ProcesVerbal $pv, public ?string $messageScolarite = null, public ?Acte $fiche = null) {}
+    public function __construct(public ProcesVerbal $pv, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?string $adresse = null) {}
+
+    /**
+     * Le compte reçoit la cloche, et l'e-mail sauf s'il part à une autre adresse ; l'autre adresse reçoit l'e-mail seul.
+     *
+     * @return array<int, string>
+     */
+    public function via(object $notifiable): array
+    {
+        return match (true) {
+            ! $notifiable instanceof User => ['mail'],
+            $this->adresse !== null => ['database'],
+            default => parent::via($notifiable),
+        };
+    }
 
     protected function titre(): string
     {
@@ -43,7 +59,7 @@ class ResultatEvaluation extends NotificationPlateforme
         return 'Évaluation du '.GabaritActe::dateLongue($this->pv->evalue_le).'. '.$this->pv->phraseResultat();
     }
 
-    public function toMail(User $notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
         $appel = match ($this->pv->doctorant->genre) {
             'F' => 'Madame',
@@ -84,7 +100,7 @@ class ResultatEvaluation extends NotificationPlateforme
 
         $courriel->line("Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, {$appel}, l'expression de nos salutations distinguées.");
 
-        if ($notifiable->actif) {
+        if ($this->pv->doctorant->user?->actif) {
             $courriel->action('Voir sur la plateforme', Courriel::lien($this->lien()));
         }
 
