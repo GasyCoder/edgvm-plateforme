@@ -360,7 +360,8 @@ class EvaluationController extends Controller
             ->when(in_array($request->string('niveau')->toString(), ['D1', 'D2', 'D3'], true), fn (Builder $q) => $q->where('niveau', $request->string('niveau')->toString()))
             ->when($request->filled('avis'), fn (Builder $q) => $q->where('avis_comite', $request->string('avis')->toString()))
             ->when($request->string('admis')->toString() === 'oui', fn (Builder $q) => $q->where('admis', true))
-            ->when($request->string('admis')->toString() === 'non', fn (Builder $q) => $q->where('admis', false))
+            ->when($request->string('admis')->toString() === 'non', fn (Builder $q) => $q->where('admis', false)->where('ajourne', false))
+            ->when($request->string('admis')->toString() === 'ajourne', fn (Builder $q) => $q->where('ajourne', true))
             ->when($request->string('admis')->toString() === 'aucun', fn (Builder $q) => $q->whereNull('admis'));
     }
 }

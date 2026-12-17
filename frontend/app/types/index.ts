@@ -559,6 +559,12 @@ export interface ProcesVerbal {
   derogation_a_deposer: boolean
   /** Case « ADMIS » de la fiche : null tant que le comité ne s'est pas prononcé */
   admis: boolean | null
+  /** Ajourné(e) : vaut « non admis » pour l'inscription */
+  ajourne: boolean
+  /** Décision écrite à la main, imprimée à la place de la case cochée */
+  decision_texte: string | null
+  /** « Admis en D2 pour l'année universitaire 2027-2028 », « Ajournée »... ou le texte libre */
+  decision_conseil: string | null
   evalue_le: string
   fiche_signee: { nom: string, taille: number, url: string } | null
   rappels: RappelProcesVerbal[]
@@ -620,6 +626,9 @@ export interface Evaluation {
   avis_comite: AvisEvaluation
   avis_comite_libelle: string
   admis: boolean | null
+  ajourne: boolean
+  decision_texte: string | null
+  decision_conseil: string | null
   credits_accordes: number | null
   rappels: RappelProcesVerbal[]
   inscription_suivante: { annee: string, niveau: string, statut_libelle: string } | null

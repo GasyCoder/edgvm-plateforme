@@ -93,9 +93,9 @@ function saisir(pv: ProcesVerbal | null = null) {
                 <dt class="text-xs text-slate-400">Remarques du comité de suivi</dt>
                 <dd class="whitespace-pre-line text-slate-700">{{ [pv.remarques_generales, pv.observation_comite].filter(Boolean).join('\n') }}</dd>
               </div>
-              <div v-if="pv.admis !== null">
-                <dt class="text-xs text-slate-400">Admis</dt>
-                <dd class="font-medium" :class="pv.admis ? 'text-brand-700' : 'text-slate-700'">{{ pv.admis ? 'Oui' : 'Non' }}</dd>
+              <div v-if="pv.decision_conseil">
+                <dt class="text-xs text-slate-400">Décision du Conseil de l'École Doctorale</dt>
+                <dd class="font-medium" :class="pv.admis ? 'text-brand-700' : 'text-slate-700'">{{ pv.decision_conseil }}</dd>
               </div>
               <div v-if="pv.derogation_a_deposer">
                 <dt class="sr-only">Dérogation</dt>

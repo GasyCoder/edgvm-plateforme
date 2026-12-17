@@ -337,14 +337,7 @@ class FichesResultat
      */
     public static function decisionConseil(ProcesVerbal $pv): ?string
     {
-        $suivante = $pv->admis ? $pv->inscriptionSuivante() : null;
-
-        return match (true) {
-            $pv->admis === null => null,
-            $pv->admis === false => 'Non admis',
-            $suivante === null => 'Admis',
-            default => 'Admis en '.($suivante->est_derogation ? 'année de dérogation' : $suivante->niveau->value)." pour l'année universitaire ".$suivante->anneeUniversitaire->libelle,
-        };
+        return $pv->decisionConseil();
     }
 
     /**
@@ -509,6 +502,9 @@ class FichesResultat
      */
     private static function decisionDoctorant(ProcesVerbal $pv): array
     {
+        if ($pv->decision_texte || $pv->ajourne) {
+            return [$pv->decisionConseil(), null];
+        }
         $suivante = $pv->admis ? $pv->inscriptionSuivante() : null;
 
         return match (true) {

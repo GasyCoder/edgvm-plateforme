@@ -41,6 +41,8 @@ class EnregistrerProcesVerbalRequest extends FormRequest
             'observation_comite' => ['nullable', 'string', 'max:3000'],
             'derogation_a_deposer' => ['boolean'],
             'admis' => ['nullable', 'boolean'],
+            'ajourne' => ['boolean'],
+            'decision_texte' => ['nullable', 'string', 'max:255'],
             'evalue_le' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
 
@@ -65,6 +67,7 @@ class EnregistrerProcesVerbalRequest extends FormRequest
         return [
             'avis_comite.required' => "Cochez l'avis du comité de suivi.",
             'admis.boolean' => 'Admis : oui ou non.',
+            'decision_texte.max' => 'La décision tient en 255 caractères au plus.',
             'credits_accordes.max' => 'Les crédits accordés ne dépassent pas '.ProcesVerbal::CREDITS_MAX.'.',
             'evalue_le.before_or_equal' => "La date de l'évaluation ne peut pas être dans le futur.",
             'evalue_le.required' => "Indiquez la date de l'évaluation.",

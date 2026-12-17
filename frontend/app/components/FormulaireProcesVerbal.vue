@@ -75,6 +75,8 @@ const depuisPv = (d: ProcesVerbal) => ({
   observation_comite: d.observation_comite ?? '',
   derogation_a_deposer: d.derogation_a_deposer,
   admis: d.admis,
+  ajourne: d.ajourne,
+  decision_texte: d.decision_texte ?? '',
   evalue_le: d.evalue_le,
 })
 const proposition = props.depart.proposition
@@ -84,7 +86,7 @@ const ouverture: ReturnType<typeof depuisPv> = props.depart.pv
       version: seances[0]?.version ?? proposition?.version ?? 'these',
       avis_rapport: null, remarques_rapport: '', credits_accordes: '', articles_publies: '',
       avis_document: null, remarques_ecole: '', formations_suivies: '',
-      avis_comite: null, remarques_generales: '', observation_comite: '', derogation_a_deposer: false, admis: null,
+      avis_comite: null, remarques_generales: '', observation_comite: '', derogation_a_deposer: false, admis: null, ajourne: false, decision_texte: '',
       evalue_le: seances[0]?.date ?? proposition?.evalue_le ?? '',
     }
 const formulaire = reactive({ ...ouverture })
@@ -109,6 +111,7 @@ const corps = () => ({
   remarques_ecole: texte(formulaire.remarques_ecole),
   remarques_generales: texte(formulaire.remarques_generales),
   observation_comite: texte(formulaire.observation_comite),
+  decision_texte: texte(formulaire.decision_texte),
   credits_accordes: nombre(formulaire.credits_accordes),
   articles_publies: nombre(formulaire.articles_publies),
   formations_suivies: nombre(formulaire.formations_suivies),
@@ -118,7 +121,7 @@ const corps = () => ({
 const cle = globalThis.crypto?.randomUUID?.()
 async function creer(champs: Record<string, unknown>) {
   /* Sans « Admis » : l'inscription suivante ne se crée qu'à la fermeture */
-  const corpsCreation = { version: ouverture.version, evalue_le: ouverture.evalue_le, avis_comite: formulaire.avis_comite, ...champs, admis: null }
+  const corpsCreation = { version: ouverture.version, evalue_le: ouverture.evalue_le, avis_comite: formulaire.avis_comite, ...champs, admis: null, ajourne: false }
   const { data } = props.passageId
     ? await api<{ data: ProcesVerbal }>(`/api/passages/${props.passageId}/proces-verbal`, { method: 'PUT', body: corpsCreation })
     : await api<{ data: ProcesVerbal }>(`/api/doctorants/${props.doctorantId}/proces-verbaux`, { method: 'POST', body: { ...corpsCreation, cle, passage_id: seance.value?.id ?? null } })
@@ -128,7 +131,7 @@ async function envoyer(champs: Record<string, unknown>) {
   let reste = champs
   if (!pv.value) {
     await creer(champs)
-    reste = champs.admis == null ? {} : { admis: champs.admis }
+    reste = { ...(champs.admis == null ? {} : { admis: champs.admis }), ...(champs.ajourne ? { ajourne: true } : {}) }
     envoyerFichier()
   }
   if (!Object.keys(reste).length) return
@@ -139,7 +142,7 @@ async function envoyer(champs: Record<string, unknown>) {
 
 const auto = useEnregistrementAuto({ actif: () => !!pv.value || !!formulaire.avis_comite, valeurs: corps, envoyer, delicats: ['evalue_le'] })
 /* Une case ou une liste s'enregistre au clic ; un texte, quand on quitte le champ ou après une pause */
-watch(() => [formulaire.version, formulaire.avis_rapport, formulaire.avis_document, formulaire.avis_comite, formulaire.derogation_a_deposer, formulaire.admis], () => { auto.enregistrer() })
+watch(() => [formulaire.version, formulaire.avis_rapport, formulaire.avis_document, formulaire.avis_comite, formulaire.derogation_a_deposer, formulaire.admis, formulaire.ajourne], () => { auto.enregistrer() })
 
 const avisManquant = ref(false)
 watch(() => formulaire.avis_comite, () => { avisManquant.value = false })
@@ -307,7 +310,20 @@ function retablir() {
 }
 
 const sousTitre = computed(() => [pv.value?.est_derogation ? 'Dérogation' : niveau.value, pv.value?.seance?.intitule].filter(Boolean).join(', ') || 'Recopiez la fiche signée par le comité.')
-const ADMIS = [{ valeur: true, libelle: 'Oui', teinte: 'positif' as const }, { valeur: false, libelle: 'Non', teinte: 'negatif' as const }]
+/* Décision du Conseil : trois cases, gardées dans « admis » et « ajourne » (ajourné vaut non admis pour l'inscription) */
+type Decision = 'admis' | 'non_admis' | 'ajourne'
+const DECISIONS: { valeur: Decision, libelle: string, teinte: 'positif' | 'negatif' | 'attention' }[] = [
+  { valeur: 'admis', libelle: 'Admis', teinte: 'positif' },
+  { valeur: 'non_admis', libelle: 'Non admis', teinte: 'negatif' },
+  { valeur: 'ajourne', libelle: 'Ajourné(e)', teinte: 'attention' },
+]
+const decision = computed<Decision | null>({
+  get: () => formulaire.ajourne ? 'ajourne' : formulaire.admis === null ? null : formulaire.admis ? 'admis' : 'non_admis',
+  set: (valeur) => {
+    formulaire.admis = valeur === null ? null : valeur === 'admis'
+    formulaire.ajourne = valeur === 'ajourne'
+  },
+})
 /* Champs de texte sur toute la largeur ; sur ordinateur, ils se partagent la hauteur restante (« extensible ») */
 const zoneTexte = 'bg-white px-3.5 py-2 text-base leading-relaxed md:text-[0.95rem] lg:field-sizing-fixed lg:resize-none lg:[@media(max-height:42rem)]:min-h-10! lg:[@media(max-height:42rem)]:py-1.5!'
 const extensible = 'gap-1.5! lg:min-h-0 lg:content-stretch! lg:grid-rows-[auto_minmax(0,1fr)]'
@@ -393,17 +409,23 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
           <ChampFormulaire libelle="Remarques et recommandations générales" pour="pv-remarques-generales" :erreur="erreurs.remarques_generales" :class="extensible" class="lg:flex-[1.6]">
             <Textarea id="pv-remarques-generales" v-model="formulaire.remarques_generales" rows="4" maxlength="3000" :class="zoneTexte" class="min-h-28 lg:min-h-18" />
           </ChampFormulaire>
-          <ChampFormulaire libelle="Observation" pour="pv-observation" :erreur="erreurs.observation_comite" :class="extensible" class="lg:flex-1">
-            <Textarea id="pv-observation" v-model="formulaire.observation_comite" rows="2" maxlength="3000" placeholder="Par exemple : D3, dérogation 6 mois" :class="zoneTexte" class="min-h-20 lg:min-h-14" />
-          </ChampFormulaire>
-          <div class="grid items-end gap-x-4 gap-y-3 sm:grid-cols-2">
-            <ChoixUnique v-model="formulaire.admis" nom="admis" libelle="Admis" :options="ADMIS" :erreur="erreurs.admis" />
-            <label v-if="concerneDerogation" class="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium leading-tight text-slate-700 lg:min-h-10" for="pv-derogation">
+          <div class="relative grid lg:min-h-0 lg:flex-1">
+            <ChampFormulaire libelle="Observation" pour="pv-observation" :erreur="erreurs.observation_comite" :class="extensible">
+              <Textarea id="pv-observation" v-model="formulaire.observation_comite" rows="2" maxlength="3000" placeholder="Par exemple : D3, dérogation 6 mois" :class="zoneTexte" class="min-h-20 lg:min-h-14" />
+            </ChampFormulaire>
+            <!-- D3 : sur la ligne du libellé, pour ne pas prendre de hauteur -->
+            <label v-if="concerneDerogation" class="flex cursor-pointer items-center justify-between gap-2 text-sm max-sm:mt-3 sm:absolute sm:end-0 sm:top-0 font-medium leading-none text-slate-700" for="pv-derogation">
               Demande de dérogation à déposer
               <Switch id="pv-derogation" v-model="formulaire.derogation_a_deposer" />
             </label>
-            <p v-else class="text-xs leading-snug text-slate-500 sm:pb-1">« Oui » inscrit un D1 ou un D2 au niveau supérieur l'année suivante, avec ses frais, à la fermeture de cette fenêtre.</p>
           </div>
+          <div class="grid items-end gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+            <ChoixUnique v-model="decision" nom="decision" libelle="Décision du Conseil de l'École Doctorale" :options="DECISIONS" :erreur="erreurs.admis ?? erreurs.ajourne" />
+            <ChampFormulaire libelle="Ou texte libre" pour="pv-decision-texte" :erreur="erreurs.decision_texte" class="gap-1.5!">
+              <Input id="pv-decision-texte" v-model="formulaire.decision_texte" maxlength="255" :placeholder="pv?.decision_conseil ?? 'Imprimé à la place de la case cochée'" :class="nombreChamp" />
+            </ChampFormulaire>
+          </div>
+          <p v-if="!concerneDerogation" class="-mt-1 text-xs leading-snug text-slate-500 lg:[@media(max-height:42rem)]:hidden">« Admis » inscrit un D1 ou un D2 au niveau supérieur l'année suivante, avec ses frais, à la fermeture de cette fenêtre.</p>
         </section>
 
         <section class="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-6 lg:py-3 lg:[@media(max-height:42rem)]:py-2!" aria-labelledby="pv-titre-4">

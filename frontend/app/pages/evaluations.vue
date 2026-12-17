@@ -174,7 +174,9 @@ const VIDES = {
 } as const
 const vide = computed(() => VIDES[filtres.value.onglet as keyof typeof VIDES] ?? VIDES.a_notifier)
 
-const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis' : 'Non admis'
+/** Décision du Conseil, en court : le texte libre s'il est saisi */
+const admisTexte = (e: Evaluation) => e.decision_texte ?? (e.ajourne ? 'Ajourné(e)' : e.admis === null ? null : e.admis ? 'Admis' : 'Non admis')
+const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-sun-50 text-sun-800' : e.admis ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'
 </script>
 
 <template>
@@ -251,9 +253,10 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
             <Select :model-value="filtres.admis" @update:model-value="v => filtrer({ admis: String(v) })">
               <SelectTrigger class="w-full sm:w-36" aria-label="Admission"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="tous">Admis ou non</SelectItem>
+                <SelectItem value="tous">Toute décision</SelectItem>
                 <SelectItem value="oui">Admis</SelectItem>
                 <SelectItem value="non">Non admis</SelectItem>
+                <SelectItem value="ajourne">Ajourné(e)</SelectItem>
                 <SelectItem value="aucun">Non renseigné</SelectItem>
               </SelectContent>
             </Select>
@@ -292,7 +295,7 @@ const admisTexte = (e: Evaluation) => e.admis === null ? null : e.admis ? 'Admis
                 <div class="col-start-2 min-w-0 @4xl/liste:col-start-auto">
                   <p class="flex flex-wrap items-center gap-1.5 text-xs">
                     <span class="rounded px-2 py-0.5 font-semibold" :class="classeAvis(e.avis_comite)">{{ e.avis_comite_libelle }}</span>
-                    <span v-if="admisTexte(e)" class="rounded px-2 py-0.5 font-semibold" :class="e.admis ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'">{{ admisTexte(e) }}</span>
+                    <span v-if="admisTexte(e)" class="max-w-full truncate rounded px-2 py-0.5 font-semibold" :class="classeDecision(e)" :title="e.decision_conseil ?? undefined">{{ admisTexte(e) }}</span>
                     <span v-if="e.credits_accordes !== null" class="text-slate-500">{{ e.credits_accordes }} crédits</span>
                   </p>
                   <p v-if="e.inscription_suivante" class="mt-1 text-xs text-slate-600">{{ e.inscription_suivante.niveau }} en {{ e.inscription_suivante.annee }}, {{ e.inscription_suivante.statut_libelle.toLowerCase() }}</p>

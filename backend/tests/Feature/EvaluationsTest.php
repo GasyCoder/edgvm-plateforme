@@ -171,7 +171,7 @@ it('writes the committee opinion, the admission and the follow-ups, and attaches
     $donnees = $notification->toArray($pv->doctorant->user);
     $courriel = $notification->toMail($pv->doctorant->user);
 
-    expect($donnees['message'])->toContain('Validé sous réserve')->toContain('Admis : non')->toContain('Déposer la demande de dérogation')
+    expect($donnees['message'])->toContain('Validé sous réserve')->toContain('Décision du Conseil : Non admis')->toContain('Déposer la demande de dérogation')
         ->and(collect($courriel->introLines)->map(fn ($ligne) => (string) $ligne)->implode(' '))->toContain('Passez à la scolarité.')
         ->and($courriel->rawAttachments[0]['name'])->toBe('pv-evaluation-2026-12-10.pdf')
         ->and($notification->htmlPv())->not->toContain('Note interne de la scolarité')
@@ -188,7 +188,7 @@ it('tells an admitted student the enrolment of the next year and the fees to pay
 
     $notification = new ResultatEvaluation($pv->fresh(), null);
 
-    expect($notification->toArray($pv->doctorant->user)['message'])->toContain('Admis : oui')->toContain('Inscrit en D2 pour 2027-2028')
+    expect($notification->toArray($pv->doctorant->user)['message'])->toContain('Décision du Conseil : Admis en D2 pour l\'année universitaire 2027-2028')->toContain('Inscrit en D2 pour 2027-2028')
         ->and(collect($notification->toMail($pv->doctorant->user)->introLines)->map(fn ($ligne) => (string) $ligne)->implode(' '))->toContain("1\u{00A0}200\u{00A0}000");
 });
 

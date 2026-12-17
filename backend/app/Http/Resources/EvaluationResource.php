@@ -35,6 +35,9 @@ class EvaluationResource extends JsonResource
             'avis_comite' => $this->avis_comite->value,
             'avis_comite_libelle' => $this->avis_comite->libelle(),
             'admis' => $this->admis,
+            'ajourne' => (bool) $this->ajourne,
+            'decision_texte' => $this->decision_texte,
+            'decision_conseil' => $this->decisionConseil(),
             'credits_accordes' => $this->credits_accordes,
             'rappels' => $this->rappels(),
             'inscription_suivante' => $suivante ? [

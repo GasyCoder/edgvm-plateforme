@@ -107,6 +107,7 @@
         <span class="case">@if ($pv && $pv['admis'] === true)<span class="saisie">X</span>@endif</span> Oui
         <span class="espace"></span>
         <span class="case">@if ($pv && $pv['admis'] === false)<span class="saisie">X</span>@endif</span> Non
+        @if ($pv && ($pv['decision'] ?? null))<span class="espace"></span><span class="saisie">{{ $pv['decision'] }}</span>@endif
     </div>
 
     <ul class="regles">

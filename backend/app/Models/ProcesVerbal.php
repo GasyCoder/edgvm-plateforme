@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Storage;
     'passage_id', 'doctorant_id', 'version', 'niveau', 'est_derogation',
     'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies',
     'avis_document', 'remarques_ecole', 'formations_suivies',
-    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'evalue_le', 'resultat_notifie_le', 'resultat_notifie_par', 'directeur_en_copie', 'resultat_a_renvoyer',
+    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'ajourne', 'decision_texte', 'evalue_le', 'resultat_notifie_le', 'resultat_notifie_par', 'directeur_en_copie', 'resultat_a_renvoyer',
     'fiche_signee_chemin', 'fiche_signee_nom', 'fiche_signee_type', 'fiche_signee_taille', 'saisi_par',
 ])]
 class ProcesVerbal extends Model
@@ -56,11 +56,22 @@ class ProcesVerbal extends Model
     /** Ce que le doctorant reçoit : un changement après l'envoi le remet « à notifier » */
     public const CHAMPS_RESULTAT = [
         'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies', 'avis_document', 'formations_suivies',
-        'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'evalue_le',
+        'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'ajourne', 'decision_texte', 'evalue_le',
     ];
 
     protected static function booted(): void
     {
+        static::saving(function (ProcesVerbal $pv): void {
+            if ($pv->isDirty('admis') && ! $pv->isDirty('ajourne')) {
+                $pv->ajourne = false;
+            }
+            $pv->ajourne = (bool) $pv->ajourne;
+            if ($pv->ajourne) {
+                $pv->admis = false;
+            }
+            $pv->decision_texte = trim((string) $pv->decision_texte) ?: null;
+        });
+
         static::updating(function (ProcesVerbal $pv): void {
             if ($pv->getOriginal('resultat_notifie_le') !== null && ! $pv->isDirty('resultat_notifie_le') && $pv->isDirty(self::CHAMPS_RESULTAT)) {
                 $pv->resultat_a_renvoyer = true;
@@ -83,6 +94,7 @@ class ProcesVerbal extends Model
             'version' => VersionFicheEvaluation::class,
             'est_derogation' => 'boolean',
             'admis' => 'boolean',
+            'ajourne' => 'boolean',
             'resultat_notifie_le' => 'datetime',
             'directeur_en_copie' => 'boolean',
             'resultat_a_renvoyer' => 'boolean',
@@ -291,7 +303,7 @@ class ProcesVerbal extends Model
             'Évaluation' => GabaritActe::dateLongue($this->evalue_le).($this->passage?->seance ? ', '.$this->passage->seance->intitule() : ''),
             'Avis du comité de suivi' => $this->avis_comite->libelle(),
             'Crédits accordés' => $this->credits_accordes !== null ? $this->credits_accordes.' sur '.self::CREDITS_MAX : null,
-            'Admis' => $this->admis === null ? null : ($this->admis ? 'oui' : 'non'),
+            'Décision du Conseil' => $this->decisionConseil(),
             'Inscription' => $suivante ? "{$suivante->niveau->value} pour {$suivante->anneeUniversitaire->libelle} ({$suivante->statut->libelle()})" : null,
             'Frais à régler' => $avecFrais && $frais > 0 ? number_format($frais, 0, ',', "\u{00A0}")."\u{00A0}Ar, auprès de la scolarité" : null,
             'À faire' => collect($this->rappels())->pluck('message')->implode(' ') ?: null,
@@ -307,10 +319,36 @@ class ProcesVerbal extends Model
 
         return collect([
             'Avis du comité : '.$this->avis_comite->libelle().'.',
-            $this->admis === null ? null : 'Admis : '.($this->admis ? 'oui' : 'non').'.',
+            $this->decisionConseil() === null ? null : 'Décision du Conseil : '.$this->decisionConseil().'.',
             $suivante ? "Inscrit en {$suivante->niveau->value} pour {$suivante->anneeUniversitaire->libelle}." : null,
             ...collect($this->rappels())->pluck('message')->all(),
         ])->filter()->implode(' ');
+    }
+
+    /**
+     * Décision du Conseil de l'École Doctorale : le texte libre saisi, sinon « Ajourné » ou « Ajournée », « Non admis »,
+     * « Admis en D2 pour l'année universitaire 2027-2028 »... ; null tant que rien n'est choisi.
+     */
+    public function decisionConseil(): ?string
+    {
+        if ($this->decision_texte) {
+            return $this->decision_texte;
+        }
+        if ($this->ajourne) {
+            return match ($this->doctorant?->genre) {
+                'F' => 'Ajournée',
+                'M' => 'Ajourné',
+                default => 'Ajourné(e)',
+            };
+        }
+        $suivante = $this->admis ? $this->inscriptionSuivante() : null;
+
+        return match (true) {
+            $this->admis === null => null,
+            $this->admis === false => 'Non admis',
+            $suivante === null => 'Admis',
+            default => 'Admis en '.($suivante->est_derogation ? 'année de dérogation' : $suivante->niveau->value)." pour l'année universitaire ".$suivante->anneeUniversitaire->libelle,
+        };
     }
 
     /** Résultat visible par le doctorant : notifié par l'École, et pas modifié depuis (il attend alors le nouvel envoi). */
