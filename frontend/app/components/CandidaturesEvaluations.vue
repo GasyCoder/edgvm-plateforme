@@ -84,6 +84,11 @@ const choisies = computed(() => lignes.value.filter(c => selection.value.include
 const etatEntete = computed<boolean | 'indeterminate'>(() => lignes.value.length > 0 && lignes.value.every(c => selection.value.includes(c.id)) ? true : selection.value.length ? 'indeterminate' : false)
 const basculerTout = (coche: boolean | 'indeterminate') => { selection.value = coche === true ? lignes.value.map(c => c.id) : [] }
 const basculer = (id: number, coche: boolean | 'indeterminate') => { selection.value = coche === true ? [...selection.value, id] : selection.value.filter(s => s !== id) }
+/* Toute la page cochée : « Sélectionner les N candidats » prend tout l'onglet (liste et export seulement, comme sur la page Candidats) */
+const totalOnglet = computed(() => data.value?.meta.total ?? 0)
+const toutesPages = ref(false)
+const peutToutPrendre = computed(() => etatEntete.value === true && totalOnglet.value > lignes.value.length)
+watch(selection, () => { if (etatEntete.value !== true) toutesPages.value = false })
 const lotAdmettre = computed(() => choisies.value.filter(c => c.etat === 'a_admettre'))
 const lotInformer = computed(() => choisies.value.filter(c => c.etat === 'a_informer'))
 const lotFiches = computed(() => [...new Set(choisies.value.filter(c => c.etat !== 'admis').map(c => c.doctorant.id))])
@@ -207,7 +212,18 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
 
       <!-- Sélection, ou recherche -->
       <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
-        <span class="me-1 text-sm font-semibold text-slate-700">{{ selection.length }} sélectionnée{{ selection.length > 1 ? 's' : '' }}</span>
+        <span class="me-1 text-sm font-semibold text-slate-700">
+          <template v-if="toutesPages">Les {{ totalOnglet }} candidats de l'onglet</template>
+          <template v-else>{{ selection.length }} sélectionnée{{ selection.length > 1 ? 's' : '' }}</template>
+        </span>
+        <Button v-if="peutToutPrendre && !toutesPages" size="sm" variant="link" class="px-0" @click="toutesPages = true">Sélectionner les {{ totalOnglet }} candidats</Button>
+        <template v-if="toutesPages">
+          <MenuExportFiches v-if="suivi !== 'a_evaluer'" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="totalOnglet" lettres="tous" />
+          <Button size="sm" variant="outline" as-child>
+            <a :href="lienListe()" target="_blank" rel="noopener" title="N°, référence du dossier, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste ({{ totalOnglet }}, PDF)</a>
+          </Button>
+        </template>
+        <template v-else>
         <Button v-if="lotFiches.length" size="sm" variant="outline" as-child>
           <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
         </Button>
@@ -221,6 +237,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </Button>
         <Button v-if="lotRenvoyer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderRenvoi(lotRenvoyer)"><Send /> Renvoyer l'e-mail ({{ lotRenvoyer.length }})</Button>
         <Button v-if="lotSupprimable.length" size="sm" variant="outline" class="text-destructive hover:text-destructive" @click="suppression = true"><Trash2 /> Supprimer les dossiers ({{ lotSupprimable.length }})</Button>
+        </template>
         <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
       </div>
       <div v-else class="flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-3 sm:px-5">
