@@ -560,11 +560,11 @@ class FichesResultat
 
     /**
      * Pied de page d'une fiche : QR code, École, arrêté d'habilitation et site web (comme la vue pdf.pied-ecole).
-     * Sans adresse (lettre d'admission modifiable), ni QR code ni mention de vérification.
+     * Sans adresse, ni QR code ni mention de vérification.
      *
      * @return array{pied: string, images: array<int, array{extension: string, contenu: string}>}
      */
-    public static function piedWord(?string $adresse): array
+    public static function piedWord(?string $adresse, string $mention = 'Fiche vérifiable en scannant le code.'): array
     {
         $qr = $adresse === null ? null : FichierWord::image(CodeQr::image($adresse));
         $style = ['taille' => 7.5, 'police' => 'Arial'];
@@ -578,7 +578,7 @@ class FichesResultat
         return [
             'pied' => FichierWord::bandeau($adresse === null ? [['largeur' => 16.6, 'contenu' => $ecole]] : [
                 ['largeur' => 2.2, 'contenu' => FichierWord::paragraphe($qr ? FichierWord::dessin($qr, 1, 1.9) : '', ['avant' => 3])],
-                ['largeur' => 14.4, 'contenu' => $ecole.$ligne(FichierWord::morceau('Fiche vérifiable en scannant le code.', $style))],
+                ['largeur' => 14.4, 'contenu' => $ecole.$ligne(FichierWord::morceau($mention, $style))],
             ], pied: true).FichierWord::paragraphe(''),
             'images' => $qr ? [$qr] : [],
         ];

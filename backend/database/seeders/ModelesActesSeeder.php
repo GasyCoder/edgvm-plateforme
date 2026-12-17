@@ -32,7 +32,7 @@ class ModelesActesSeeder extends Seeder
 <li>Une lettre d'engagement dûment signée&nbsp;;</li>
 <li>Le justificatif d'acquittement des droits d'inscription.</li>
 </ul>
-<p style="text-align: justify">NB&nbsp;: Tout dossier incomplet ou déposé après la date limite du 15 janvier 2027 à 16h00 ne pourra être pris en compte, entraînant l'annulation du bénéfice de l'admission.</p>
+<p style="text-align: justify"><strong>NB&nbsp;:</strong> Tout dossier incomplet ou déposé après la date limite du 15 janvier 2027 à 16h00 ne pourra être pris en compte, entraînant l'annulation du bénéfice de l'admission.</p>
 <p style="text-align: justify">Une attestation d'inscription vous sera délivrée dès la fin du processus de votre admission. L'École Doctorale Génie du Vivant et Modélisation vous adresse ses chaleureuses félicitations, vous souhaite la bienvenue et une belle réussite pour votre projet de thèse.</p>
 HTML;
 

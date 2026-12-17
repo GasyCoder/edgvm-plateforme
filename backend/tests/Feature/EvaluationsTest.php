@@ -596,7 +596,7 @@ it('keeps the export of the sheets for the school, and refuses an empty choice o
     $this->get('/telechargements/evaluations/doctorants.csv?tous=1')->assertNotFound();
 });
 
-it('exports the admission letter of the admitted candidates only, in Word without signature nor code', function (): void {
+it('exports the admission letter of the admitted candidates only, in Word without signature, with a verification code', function (): void {
     $this->seed(ModelesActesSeeder::class);
     $admis = candidature($this->equipe, 'BAKO', 'admis');
     $ajourne = candidature($this->equipe, 'CELA', 'ajourne');
@@ -608,7 +608,8 @@ it('exports the admission letter of the admitted candidates only, in Word withou
         ->and($word)->toContain('Objet : Admission en 1ère année de Doctorat')->toContain('BAKO')->toContain("au titre de l'année universitaire {$this->annee->libelle}")
         ->toContain('Le Directeur')->not->toContain('CELA')->not->toContain('LETTRE D\'ADMISSION')
         ->and(substr_count(texteWord($reponse->streamedContent(), 'word/document.xml', brut: true), '<w:numId w:val="1"/>'))->toBe(8)
-        ->and(texteWord($reponse->streamedContent(), 'word/footer1.xml'))->not->toContain('vérifiable')
+        ->and(texteWord($reponse->streamedContent(), 'word/footer1.xml'))->toContain('Lettre vérifiable en scannant le code.')
+        ->and(texteWord($reponse->streamedContent(), 'word/document.xml', brut: true))->toContain('<w:b/><w:sz w:val="23"/></w:rPr><w:t xml:space="preserve">NB'."\u{00A0}".':</w:t>')
         ->and(texteWord($reponse->streamedContent(), 'word/document.xml', brut: true))->toContain('<w:u w:val="single"/>');
 });
 
@@ -633,6 +634,48 @@ it('gives back the delivered letter of an admitted candidate, and an unsigned le
     $pdf = $this->actingAs($this->admin)->get(route('evaluations.export-lettres-admission', ['format' => 'pdf', 'tous' => 1, 'suivi' => 'envoyees']))->assertOk();
     expect($pdf->getContent())->toStartWith('%PDF')->and($pdf->headers->get('Content-Disposition'))->toContain('filename="lettre-admission-bako');
     $this->get(route('evaluations.export-lettres-admission', ['format' => 'pdf', 'tous' => 1, 'suivi' => 'a_traiter']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+});
+
+it('verifies the code of an admission letter exported before the admission, without storing anything', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $passage = candidature($this->equipe, 'BAKO', 'admis');
+    $lettre = LettresAdmission::actes(Passage::query()->with('doctorant')->whereKey($passage->id)->get())->sole();
+    $adresse = $lettre->urlVerification();
+
+    expect($adresse)->toStartWith(rtrim((string) config('app.url'), '/').'/verifier/admission/')
+        ->and(GenerateurPdfActes::html(collect([$lettre])))->toContain('Lettre vérifiable en scannant le code.')->not->toContain('<strong>N° ')
+        ->and(Acte::query()->count())->toBe(0);
+
+    $chemin = parse_url($adresse, PHP_URL_PATH);
+    $this->get($chemin)->assertOk()->assertSee('Admission prononcée par le jury')->assertSee($passage->doctorant->nomComplet())->assertDontSee('Lettre officielle');
+
+    $passage->doctorant->update(['decision_candidature' => 'admis']);
+    app(AdmettreCandidat::class)($passage->doctorant, $this->admin, $passage);
+    $this->get($chemin)->assertOk()->assertSee('Lettre officielle')->assertSee(Acte::query()->value('numero'));
+
+    $passage->update(['decision' => 'ajourne']);
+    $this->get($chemin)->assertOk()->assertSee('Décision du jury modifiée depuis cette lettre');
+
+    $this->get(substr($chemin, 0, -1).(str_ends_with($chemin, '0') ? '1' : '0'))->assertNotFound()->assertSee("Aucune lettre d'admission", false);
+});
+
+it('puts « NB : » in bold in the starting admission letter, and leaves a letter rewritten by the school', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+    $modele = ModeleActe::query()->where('code', 'admission-doctorat')->sole();
+    $migration = require database_path('migrations/2026_12_17_101744_mettre_nb_en_gras_dans_la_lettre_admission.php');
+
+    expect($modele->corps)->toContain('<strong>NB&nbsp;:</strong> Tout dossier');
+
+    $migration->down();
+    expect($modele->fresh()->corps)->toContain('>NB&nbsp;: Tout dossier')->not->toContain('<strong>NB');
+    $migration->up();
+    $migration->up();
+    expect(substr_count($modele->fresh()->corps, '<strong>NB&nbsp;:</strong>'))->toBe(1);
+
+    $modele->update(['corps' => '<p>Texte de l\'École</p>']);
+    $migration->up();
+    expect($modele->fresh()->corps)->toBe('<p>Texte de l\'École</p>');
 });
 
 it('keeps the admission letters for the school, and says when no candidate is admitted or the model is disabled', function (): void {

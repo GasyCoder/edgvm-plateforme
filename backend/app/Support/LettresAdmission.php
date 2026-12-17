@@ -8,10 +8,12 @@ use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
 use App\Models\ModeleActe;
 use App\Models\Passage;
+use Carbon\CarbonInterface;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
 use DOMText;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -19,7 +21,8 @@ use Illuminate\Support\Str;
  * Lettres d'admission en première année des candidats admis par le jury (Évaluations > Candidats, « Exporter »), en PDF ou en Word modifiable.
  * Un candidat déjà admis retrouve la lettre qui lui a été délivrée (numérotée et signée en PDF) ; un candidat encore à admettre
  * reçoit le modèle « admission-doctorat » rempli, daté du jour, sans numéro ni signature : la lettre officielle est délivrée à l'admission.
- * Le Word n'a jamais de signature ni de QR code : il se modifie, puis se signe à la main.
+ * QR code : celui de la lettre délivrée, sinon une page de vérification signée (`/verifier/admission/{code}`, rien n'est enregistré)
+ * qui dit si le jury a toujours admis le candidat. Le Word n'a jamais de signature : il se modifie, puis se signe à la main.
  */
 class LettresAdmission
 {
@@ -61,17 +64,57 @@ class LettresAdmission
                 $doctorant->loadMissing(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire']);
                 $valeurs = GabaritActe::valeurs($doctorant, null, $annee, $modele, [], '', now(), $ville);
 
-                /* Lettre à signer : ni numéro, ni code de vérification, ni signature (jamais enregistrée) */
-                return new Acte([
+                /* Lettre à signer : ni numéro ni signature (jamais enregistrée), QR code vers la vérification de l'admission */
+                return tap(new Acte([
                     'numero' => '',
                     'titre' => GabaritActe::remplir($modele->titre, $valeurs, html: false),
                     'contenu' => NettoyeurHtml::nettoyer(GabaritActe::remplir($modele->corps, $valeurs)),
                     'signataire' => ReglagesActes::instantane(false),
                     'delivre_le' => now(),
-                ]);
+                ]), fn (Acte $lettre) => $lettre->adresseVerification = self::adresse($passage));
             })
             ->filter()
             ->values();
+    }
+
+    /**
+     * Adresse du QR code d'une lettre à signer : présentation et jour de l'export, signés.
+     */
+    public static function adresse(Passage $passage): string
+    {
+        $contenu = $passage->id.'-'.now()->format('Ymd');
+
+        return rtrim((string) config('app.url'), '/').'/verifier/admission/'.$contenu.'-'.self::signer($contenu);
+    }
+
+    /**
+     * Ce que dit le QR code d'une lettre à signer, ou null s'il ne vient pas de la plateforme ou si la présentation n'existe plus.
+     *
+     * @return ?array{nom: string, presentation: CarbonInterface, etablie_le: Carbon, admis: bool, lettre: ?Acte}
+     */
+    public static function verifier(string $code): ?array
+    {
+        if (! preg_match('/^((\d{1,18})-(\d{8}))-([0-9a-f]{16})$/D', $code, $m) || ! hash_equals(self::signer($m[1]), $m[4])) {
+            return null;
+        }
+
+        $passage = Passage::query()->candidatures()->with('doctorant')->find((int) $m[2]);
+        if ($passage === null || $passage->doctorant === null) {
+            return null;
+        }
+
+        return [
+            'nom' => $passage->doctorant->nomComplet(),
+            'presentation' => $passage->debut,
+            'etablie_le' => Carbon::createFromFormat('!Ymd', $m[3]),
+            'admis' => $passage->decision === DecisionCandidature::Admis,
+            'lettre' => self::actes(collect([$passage]))->first(fn (Acte $acte): bool => $acte->exists),
+        ];
+    }
+
+    private static function signer(string $contenu): string
+    {
+        return substr(hash_hmac('sha256', 'lettre-admission|'.$contenu, (string) config('app.key')), 0, 16);
     }
 
     /**
@@ -104,7 +147,9 @@ class LettresAdmission
                 .FichierWord::morceau(($signataire['ville'] ?? ReglagesActes::texte('ville')).', le '.GabaritActe::dateLongue($acte->delivre_le), ['taille' => self::TAILLE]),
                 ['avant' => 8, 'apres' => 4, 'retrait' => FichesResultat::RETRAIT_SIGNATURE, 'suspendu' => FichesResultat::FAIT_A, 'solidaire' => true])
                 .FichierWord::paragraphe(FichierWord::morceau((string) ($signataire['fonction'] ?? ReglagesActes::texte('signataire_fonction')), ['gras' => true, 'taille' => self::TAILLE]), ['retrait' => FichesResultat::RETRAIT_SIGNATURE]);
-            $sections[] = ['corps' => $corps, ...FichesResultat::piedWord(null)];
+            $sections[] = ['corps' => $corps, ...FichesResultat::piedWord($acte->urlVerification(), $acte->exists
+                ? "Lettre N° {$acte->numero}, vérifiable en scannant le code."
+                : 'Lettre vérifiable en scannant le code.')];
         }
 
         [$entete, $images] = FichesResultat::enteteWord();

@@ -54,8 +54,8 @@ class GenerateurPdfActes
                 'logo_gauche' => $image($signataire['logo_gauche'] ?? null, 'logo_gauche'),
                 'logo_droite' => $image($signataire['logo_droite'] ?? null, 'logo_droite'),
                 'signature' => ($signataire['signature'] ?? null) ? $image($signataire['signature'], 'signature') : null,
-                'qr' => $apercu || ! $acte->exists ? null : CodeQr::image($acte->urlVerification()),
-                /* Acte jamais enregistré (lettre d'admission exportée avant l'admission) : ni numéro ni QR code */
+                'qr' => $apercu || (! $acte->exists && $acte->adresseVerification === null) ? null : CodeQr::image($acte->urlVerification()),
+                /* Acte jamais enregistré (lettre d'admission exportée avant l'admission) : pas de numéro, QR code de LettresAdmission */
                 'a_signer' => ! $apercu && ! $acte->exists,
                 'date' => GabaritActe::dateLongue($acte->delivre_le),
                 'compact' => self::estLong($acte->contenu),

@@ -149,7 +149,8 @@
                 @endif
                 <td>
                     @if ($page['a_signer'])
-                        {{-- Lettre exportée avant l'admission : ni numéro ni vérification, la lettre officielle est délivrée à l'admission --}}
+                        {{-- Lettre exportée avant l'admission : pas de numéro, la lettre officielle est délivrée à l'admission --}}
+                        @if ($page['qr'])Lettre vérifiable en scannant le code.<br>@endif
                         @include('pdf.pied-ecole')
                     @else
                     <strong>N° {{ $acte->numero }}</strong><br>

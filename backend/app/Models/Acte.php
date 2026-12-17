@@ -23,6 +23,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 ])]
 class Acte extends Model
 {
+    /** Adresse du QR code d'un acte jamais enregistré (lettre d'admission exportée avant l'admission, LettresAdmission) */
+    public ?string $adresseVerification = null;
+
     /**
      * @return array<string, string>
      */
@@ -102,7 +105,7 @@ class Acte extends Model
 
     public function urlVerification(): string
     {
-        return rtrim((string) config('app.url'), '/').'/verifier/'.$this->code_verification;
+        return $this->adresseVerification ?? rtrim((string) config('app.url'), '/').'/verifier/'.$this->code_verification;
     }
 
     /**
