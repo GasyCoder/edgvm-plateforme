@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Doctorant;
+use App\Models\Reglage;
 use App\Models\User;
 use App\Support\CarteDoctorat;
 use App\Support\ReglagesApplication;
@@ -99,4 +100,19 @@ it('keeps search engines out unless indexing is allowed', function (): void {
     auth()->forgetGuards();
 
     $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /api/')->assertDontSee("Disallow: /\n", false);
+});
+
+it('prints the acronym after the name of the school in the header of the documents', function (?string $sigle, string $attendu): void {
+    $this->actingAs(User::factory()->superAdmin()->create())->getJson(route('reglages-application.show'))->assertJsonPath('data.ecole_sigle', 'EDGVM');
+    Reglage::definir('ecole.sigle', $sigle);
+
+    expect(ReglagesApplication::ecoleEnTete())->toBe($attendu);
+})->with([
+    'par défaut' => ['EDGVM', 'ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION (EDGVM)'],
+    'sans sigle' => ['', 'ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION'],
+]);
+
+it('refuses a too long acronym', function (): void {
+    $this->actingAs(User::factory()->superAdmin()->create())->postJson(route('reglages-application.update'), reglagesApplication(['ecole_sigle' => str_repeat('A', 21)]))
+        ->assertJsonValidationErrors('ecole_sigle');
 });

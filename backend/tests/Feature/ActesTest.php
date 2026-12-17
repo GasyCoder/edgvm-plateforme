@@ -225,7 +225,7 @@ it('leaves the signatory name to the stamp unless asked to print it', function (
 
     $delivrer();
     $html = GenerateurPdfActes::html(Acte::query()->get());
-    expect($html)->toContain('Le Directeur,')->toContain('Fait à Mahajanga')->not->toContain('ASSOUMACOU')->not->toContain('Professeure Titulaire');
+    expect($html)->toContain('Le Directeur,')->toContain('Fait à&nbsp;')->toContain('Mahajanga, le ')->not->toContain('ASSOUMACOU')->not->toContain('Professeure Titulaire');
 
     $this->actingAs($admin)->post(route('reglages-actes.update'), [
         'afficher_nom_signataire' => true, 'signataire_nom' => 'ASSOUMACOU Elia Béatrice', 'signataire_fonction' => 'Le Directeur,', 'signataire_titre' => 'Professeure Titulaire', 'ville' => 'Mahajanga',

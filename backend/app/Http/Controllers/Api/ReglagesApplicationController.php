@@ -49,6 +49,7 @@ class ReglagesApplicationController extends Controller
             'app_nom' => ['required', 'string', 'max:60'],
             'app_sous_titre' => ['nullable', 'string', 'max:120'],
             'ecole_nom' => ['required', 'string', 'max:190'],
+            'ecole_sigle' => ['nullable', 'string', 'max:20'],
             'ecole_universite' => ['required', 'string', 'max:120'],
             'ecole_ministere' => ['required', 'string', 'max:255'],
             'ecole_arrete' => ['required', 'string', 'max:255'],

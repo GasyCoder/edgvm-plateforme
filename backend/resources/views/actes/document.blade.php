@@ -33,9 +33,12 @@
     .compact .corps table.champs td { padding-top: 2.5pt; padding-bottom: 2.5pt; }
     .compact .corps table.champs tr.section th { padding-top: 7pt; padding-bottom: 3pt; }
     .bloc-signature { width: 100%; margin-top: 26pt; }
-    .bloc-signature .vide { width: 34%; }
-    .bloc-signature .contenu { text-align: center; }
-    .fait { text-align: right; margin-bottom: 6pt; }
+    .bloc-signature td { vertical-align: top; }
+    .bloc-signature .vide { width: 42%; }
+    .bloc-signature .fait-a { width: 1%; white-space: nowrap; }
+    .bloc-signature .contenu { text-align: left; }
+    .bloc-signature .cachet { text-align: center; }
+    .fait { margin-bottom: 6pt; }
     .image-signature { height: 5.8cm; margin: 2pt 0; }
     .espace-signature { height: 5.8cm; }
     .fonction-signataire { font-weight: bold; }
@@ -85,19 +88,23 @@
 
         <table class="bloc-signature">
             <tr>
+                {{-- « Le Directeur, » commence sous « Mahajanga » (demandé par l'utilisateur) --}}
                 <td class="vide"></td>
+                <td class="fait-a">Fait à&nbsp;</td>
                 <td class="contenu">
-                    <div class="fait">Fait à {{ $acte->signataire['ville'] ?? 'Mahajanga' }}, le {{ $page['date'] }}</div>
+                    <div class="fait">{{ $acte->signataire['ville'] ?? 'Mahajanga' }}, le {{ $page['date'] }}</div>
                     <div class="fonction-signataire">{{ $acte->signataire['fonction'] ?? '' }}</div>
-                    @if ($page['signature'])
-                        <img class="image-signature" src="{{ $page['signature'] }}" alt="">
-                    @else
-                        <div class="espace-signature"></div>
-                    @endif
-                    @if (! empty($acte->signataire['afficher_nom']))
-                        <div class="nom-signataire">{{ $acte->signataire['nom'] ?? '' }}</div>
-                        <div class="titre-signataire">{{ $acte->signataire['titre'] ?? '' }}</div>
-                    @endif
+                    <div class="cachet">
+                        @if ($page['signature'])
+                            <img class="image-signature" src="{{ $page['signature'] }}" alt="">
+                        @else
+                            <div class="espace-signature"></div>
+                        @endif
+                        @if (! empty($acte->signataire['afficher_nom']))
+                            <div class="nom-signataire">{{ $acte->signataire['nom'] ?? '' }}</div>
+                            <div class="titre-signataire">{{ $acte->signataire['titre'] ?? '' }}</div>
+                        @endif
+                    </div>
                 </td>
             </tr>
         </table>

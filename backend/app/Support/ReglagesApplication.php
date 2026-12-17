@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Reglage;
+use Illuminate\Support\Str;
 
 /**
  * Réglages généraux de la plateforme, modifiables dans Paramètres > Application :
@@ -15,6 +16,7 @@ class ReglagesApplication
         'app.nom' => 'EDGVM',
         'app.sous_titre' => "Plateforme de l'École doctorale",
         'ecole.nom' => 'École Doctorale Génie du Vivant et Modélisation',
+        'ecole.sigle' => 'EDGVM',
         'ecole.universite' => 'Université de Mahajanga',
         'ecole.ministere' => "MINISTERE DE L'ENSEIGNEMENT SUPERIEUR ET DE LA RECHERCHE SCIENTIFIQUE",
         'ecole.arrete' => "Arrêté d'habilitation N° 12259-2022-MESupRES du 29 Avril 2022.",
@@ -50,6 +52,18 @@ class ReglagesApplication
     public static function texte(string $cle): string
     {
         return (string) Reglage::valeur($cle, self::TEXTES[$cle] ?? '');
+    }
+
+    /**
+     * Ligne de l'École dans l'en-tête officiel des documents, en majuscules sans accents, suivie du sigle :
+     * « ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION (EDGVM) » (demandé par l'utilisateur).
+     */
+    public static function ecoleEnTete(): string
+    {
+        $nom = mb_strtoupper(Str::ascii(self::texte('ecole.nom')));
+        $sigle = mb_strtoupper(trim(self::texte('ecole.sigle')));
+
+        return $sigle === '' || str_contains($nom, "({$sigle})") ? $nom : "{$nom} ({$sigle})";
     }
 
     public static function directeur(string $cle): string

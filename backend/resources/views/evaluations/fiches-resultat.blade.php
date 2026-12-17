@@ -24,8 +24,10 @@
     .mention { text-align: center; margin-bottom: 12pt; }
     .serree .mention { margin-bottom: 8pt; }
     sub { font-size: 8.5pt; }
-    .signature { width: 60%; margin: 22pt 0 0 40%; text-align: center; page-break-inside: avoid; }
-    .signature p { margin-bottom: 6pt; }
+    .signature { width: 100%; margin-top: 22pt; page-break-inside: avoid; }
+    .signature td { vertical-align: top; padding: 0 0 6pt; line-height: 1.35; }
+    .signature .vide { width: 42%; }
+    .signature .fait-a { width: 1%; white-space: nowrap; }
     .place { height: 3.2cm; }
     .serree h1 { font-size: 14pt; margin: 40pt 30pt 5pt; }
     .serree p { font-size: 11.5pt; margin-bottom: 5.5pt; line-height: 1.25; }
@@ -63,11 +65,12 @@
             </p>
         @endforeach
 
-        <div class="signature">
-            <p>{{ $fait }}</p>
-            <p><strong>{{ $fonction }}</strong></p>
-            <div class="place"></div>
-        </div>
+        {{-- « Le Directeur, » commence sous « Mahajanga » (demandé par l'utilisateur) --}}
+        <table class="signature">
+            <tr><td class="vide"></td><td class="fait-a">Fait à&nbsp;</td><td>{{ $lieu_date }}</td></tr>
+            <tr><td class="vide"></td><td></td><td><strong>{{ $fonction }}</strong></td></tr>
+        </table>
+        <div class="place"></div>
 
         <table class="pied">
             <tr>

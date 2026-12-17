@@ -123,16 +123,22 @@ class FichierWord
      * Un paragraphe. Espaces en points, retrait à gauche, ou marges des deux côtés, en centimètres.
      *
      * @param  string  $contenu  morceaux de texte (voir morceau()) ou image
-     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, marges?: float, solidaire?: bool}  $options
+     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, suspendu?: float, marges?: float, solidaire?: bool}  $options
      */
     public static function paragraphe(string $contenu, array $options = []): string
     {
         return '<w:p><w:pPr>'
             .(($options['solidaire'] ?? false) ? '<w:keepNext/>' : '')
             .'<w:spacing w:before="'.(int) round(($options['avant'] ?? 0) * 20).'" w:after="'.(int) round(($options['apres'] ?? 0) * 20).'" w:line="'.(int) round(($options['interligne'] ?? 1) * 240).'" w:lineRule="auto"/>'
-            .(isset($options['retrait']) ? '<w:ind w:left="'.(int) round($options['retrait'] * 567).'"/>' : '')
+            .(isset($options['retrait']) ? '<w:ind w:left="'.(int) round($options['retrait'] * 567).'"'.(isset($options['suspendu']) ? ' w:hanging="'.(int) round($options['suspendu'] * 567).'"' : '').'/>' : '')
             .(isset($options['marges']) ? '<w:ind w:left="'.(int) round($options['marges'] * 567).'" w:right="'.(int) round($options['marges'] * 567).'"/>' : '')
             .'<w:jc w:val="'.($options['alignement'] ?? 'left').'"/></w:pPr>'.$contenu.'</w:p>';
+    }
+
+    /** Tabulation : avec un retrait suspendu, le texte suivant part du bord du retrait. */
+    public static function tabulation(): string
+    {
+        return '<w:r><w:tab/></w:r>';
     }
 
     /**

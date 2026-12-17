@@ -11,7 +11,7 @@
     .feuille.derniere { page-break-after: auto; }
     .entete { width: 100%; border-bottom: 1.2pt solid #1b1b1b; }
     .entete td { vertical-align: middle; padding-bottom: 3pt; }
-    .entete .gauche, .entete .droite { width: {{ $portrait ? 24 : 18 }}%; text-align: center; }
+    .entete .gauche, .entete .droite { width: {{ $portrait ? 20 : 18 }}%; text-align: center; }
     .entete .centre { text-align: center; line-height: 1.15; }
     .entete .gauche img { height: 1.1cm !important; }
     .entete .droite img { height: 1.5cm !important; }
@@ -19,7 +19,7 @@
     .pays, .universite { font-weight: bold; font-size: 9.5pt; }
     .devise { font-style: italic; font-size: 7pt; margin-bottom: 2pt; }
     .etoiles { display: none; }
-    .ecole { font-weight: bold; font-size: 8.4pt; margin-top: 1pt; }
+    .ecole { font-weight: bold; font-size: {{ $portrait ? 7.6 : 8.4 }}pt; margin-top: 1pt; }
     .intitule { width: 100%; margin: 4pt 0 5pt; }
     .intitule td { vertical-align: middle; height: 1.9cm; }
     .intitule .cote { width: 2.1cm; text-align: right; }

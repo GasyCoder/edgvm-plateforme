@@ -17,6 +17,7 @@ interface Reglages {
   app_nom: string
   app_sous_titre: string
   ecole_nom: string
+  ecole_sigle: string
   ecole_universite: string
   ecole_ministere: string
   ecole_arrete: string
@@ -46,7 +47,7 @@ interface Reglages {
 const api = useApi()
 const { application, charger } = useApplication()
 const formulaire = reactive<Omit<Reglages, 'logos'>>({
-  app_nom: '', app_sous_titre: '', ecole_nom: '', ecole_universite: '', ecole_ministere: '', ecole_arrete: '', ecole_description: '',
+  app_nom: '', app_sous_titre: '', ecole_nom: '', ecole_sigle: '', ecole_universite: '', ecole_ministere: '', ecole_arrete: '', ecole_description: '',
   ecole_contact_email: '', ecole_contact_telephone: '', ecole_adresse: '', ecole_site: '',
   paiement_banque: '', paiement_titulaire: '', paiement_compte: '',
   ministere_localisation: '', ministere_domaine: '', ministere_mention: '', ministere_type_formation: '',
@@ -153,8 +154,11 @@ const enTete = 'border-b border-gray-200 px-5 py-4'
         <ChampFormulaire libelle="Sous-titre" pour="app-sous-titre" :erreur="erreurs.app_sous_titre">
           <Input id="app-sous-titre" v-model="formulaire.app_sous_titre" maxlength="120" />
         </ChampFormulaire>
-        <ChampFormulaire libelle="Nom de l'École" pour="ecole-nom" :erreur="erreurs.ecole_nom" requis class="sm:col-span-2">
+        <ChampFormulaire libelle="Nom de l'École" pour="ecole-nom" :erreur="erreurs.ecole_nom" requis>
           <Input id="ecole-nom" v-model="formulaire.ecole_nom" maxlength="190" />
+        </ChampFormulaire>
+        <ChampFormulaire libelle="Sigle" pour="ecole-sigle" :erreur="erreurs.ecole_sigle" aide="Après le nom de l'École, dans l'en-tête des documents.">
+          <Input id="ecole-sigle" v-model="formulaire.ecole_sigle" maxlength="20" />
         </ChampFormulaire>
         <ChampFormulaire libelle="Université" pour="ecole-universite" :erreur="erreurs.ecole_universite" requis class="sm:col-span-2">
           <Input id="ecole-universite" v-model="formulaire.ecole_universite" maxlength="120" />

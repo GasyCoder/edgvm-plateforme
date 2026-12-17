@@ -11,7 +11,7 @@
             <div class="etoiles">************************************</div>
             <div class="universite">{{ mb_strtoupper(\Illuminate\Support\Str::ascii(\App\Support\ReglagesApplication::texte('ecole.universite'))) }}</div>
             <div class="etoiles">************************************</div>
-            <div class="ecole">{{ mb_strtoupper(\Illuminate\Support\Str::ascii(\App\Support\ReglagesApplication::texte('ecole.nom'))) }}</div>
+            <div class="ecole">{{ \App\Support\ReglagesApplication::ecoleEnTete() }}</div>
             <div class="etoiles">****************************************</div>
         </td>
         <td class="droite">

@@ -22,6 +22,12 @@ use Illuminate\Support\Str;
  */
 class FichesResultat
 {
+    /** Bord gauche de « Mahajanga, le ... » et de « Le Directeur, » dans le Word (cm) */
+    private const RETRAIT_SIGNATURE = 8.4;
+
+    /** Place de « Fait à » avant ce bord (cm, Times 12) */
+    private const FAIT_A = 1.15;
+
     /** Fiches exportées d'un coup, au plus */
     public const MAX = 300;
 
@@ -97,8 +103,9 @@ class FichesResultat
                     ['apres' => $apres, 'interligne' => $fiche['serree'] ? 1 : 1.15, 'solidaire' => $ligne['section']],
                 );
             }
-            $corps .= FichierWord::paragraphe(FichierWord::morceau($signature['fait']), ['alignement' => 'center', 'avant' => 12, 'apres' => 6, 'retrait' => 7.5, 'solidaire' => true])
-                .FichierWord::paragraphe(FichierWord::morceau($signature['fonction'], ['gras' => true]), ['alignement' => 'center', 'retrait' => 7.5]);
+            /* « Fait à » dans le retrait suspendu, puis une tabulation : la date et « Le Directeur, » partent du même bord */
+            $corps .= FichierWord::paragraphe(FichierWord::morceau('Fait à').FichierWord::tabulation().FichierWord::morceau($signature['lieu_date']), ['avant' => 12, 'apres' => 6, 'retrait' => self::RETRAIT_SIGNATURE, 'suspendu' => self::FAIT_A, 'solidaire' => true])
+                .FichierWord::paragraphe(FichierWord::morceau($signature['fonction'], ['gras' => true]), ['retrait' => self::RETRAIT_SIGNATURE]);
             $sections[] = ['corps' => $corps, ...self::piedWord($fiche['adresse'])];
         }
 
@@ -376,11 +383,13 @@ class FichesResultat
     }
 
     /**
-     * @return array{fait: string, fonction: string}
+     * « Fait à » d'un côté, « Mahajanga, le ... » de l'autre : « Le Directeur, » commence sous « Mahajanga ».
+     *
+     * @return array{lieu_date: string, fonction: string}
      */
     private static function signature(): array
     {
-        return ['fait' => 'Fait à '.ReglagesActes::texte('ville').', le '.GabaritActe::dateLongue(now()), 'fonction' => ReglagesActes::texte('signataire_fonction')];
+        return ['lieu_date' => ReglagesActes::texte('ville').', le '.GabaritActe::dateLongue(now()), 'fonction' => ReglagesActes::texte('signataire_fonction')];
     }
 
     /**
@@ -436,7 +445,7 @@ class FichesResultat
                 .$ligne(str_repeat('*', 36), 6, gras: false)
                 .$ligne(mb_strtoupper(Str::ascii($universite)), 11)
                 .$ligne(str_repeat('*', 36), 6, gras: false)
-                .$ligne(mb_strtoupper(Str::ascii(ReglagesApplication::texte('ecole.nom'))), 8.5)
+                .$ligne(ReglagesApplication::ecoleEnTete(), 8.5)
                 .$ligne(str_repeat('*', 40), 6, gras: false)],
             ['largeur' => 3, 'contenu' => FichierWord::paragraphe($logo('logo_droite', 2), ['alignement' => 'center'])],
         ]).FichierWord::paragraphe('');
