@@ -29,6 +29,8 @@ class FraisDoctorant extends Model
      */
     protected static function booted(): void
     {
+        static::saved(fn () => Inscription::oublierEnAttente());
+        static::deleted(fn () => Inscription::oublierEnAttente());
         static::addGlobalScope('resultats_annonces', function (Builder $frais): void {
             if (ResultatsEnAttente::masques()) {
                 $frais->where(fn (Builder $q) => $q->whereNull('frais_doctorants.inscription_id')

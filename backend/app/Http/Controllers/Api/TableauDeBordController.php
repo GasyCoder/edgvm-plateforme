@@ -51,6 +51,8 @@ class TableauDeBordController extends Controller
         $inscriptions = fn (): Builder => Inscription::query()
             ->where('annee_universitaire_id', $annee?->id)
             ->where('statut', '!=', StatutInscription::Annulee->value)
+            /* Une inscription créée par un résultat pas encore envoyé ne compte qu'à l'envoi */
+            ->annoncees()
             ->whereHas('doctorant', fn (Builder $doctorant) => $doctorant->visiblesPour($user));
 
         return response()->json(['data' => [
@@ -66,7 +68,7 @@ class TableauDeBordController extends Controller
             'reste_a_recouvrer' => $admin ? (int) FraisDoctorant::query()->impayes()->selectRaw('coalesce(sum(montant - montant_paye), 0) as reste')->value('reste') : null,
             'encaisse_annee' => $admin && $annee ? (int) Paiement::query()->whereNull('annule_le')->whereBetween('date_paiement', [$annee->debut, $annee->fin])->sum('montant') : null,
             'versements_a_verifier' => $admin ? DeclarationVersement::query()->enAttente()->count() : 0,
-            'actifs_sans_inscription' => $annee ? $doctorants()->where('statut', StatutDoctorant::Actif->value)->whereDoesntHave('inscriptionCourante')->count() : 0,
+            'actifs_sans_inscription' => $annee ? $doctorants()->where('statut', StatutDoctorant::Actif->value)->whereDoesntHave('inscriptionCourante', fn (Builder $courante) => $courante->annoncees())->count() : 0,
             'boursiers' => $doctorants()->where('statut', StatutDoctorant::Actif->value)->where('est_boursier', true)->count(),
             'par_equipe' => EquipeAccueil::query()
                 ->when(! $admin, fn (Builder $equipe) => $equipe->whereIn('id', $user->idsEquipesSuivies()))

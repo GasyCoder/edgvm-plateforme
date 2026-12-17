@@ -62,6 +62,8 @@ class ProcesVerbal extends Model
 
     protected static function booted(): void
     {
+        static::saved(fn () => Inscription::oublierEnAttente());
+        static::deleted(fn () => Inscription::oublierEnAttente());
         static::saving(function (ProcesVerbal $pv): void {
             if ($pv->isDirty('admis') && ! $pv->isDirty('ajourne')) {
                 $pv->ajourne = false;
@@ -234,7 +236,8 @@ class ProcesVerbal extends Model
     }
 
     /**
-     * Inscription du doctorant pour l'année de la séance, sinon la courante, sinon la dernière (pas encore réinscrit).
+     * Inscription du doctorant pour l'année de la séance, sinon la courante, sinon la dernière (pas encore réinscrit) ;
+     * jamais celle créée par un résultat pas encore envoyé (le doctorant est encore évalué à son niveau d'avant).
      */
     public static function inscriptionPour(Passage $passage): ?Inscription
     {
@@ -242,7 +245,7 @@ class ProcesVerbal extends Model
         $annee = $passage->seance->annee_universitaire_id;
 
         if ($annee !== null) {
-            $inscription = $doctorant->inscriptions()->where('annee_universitaire_id', $annee)->first();
+            $inscription = $doctorant->inscriptions()->annoncees()->where('annee_universitaire_id', $annee)->first();
             if ($inscription !== null) {
                 return $inscription;
             }

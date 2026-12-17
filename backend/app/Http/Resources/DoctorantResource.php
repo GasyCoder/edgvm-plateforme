@@ -129,9 +129,11 @@ class DoctorantResource extends JsonResource
             'inscription_courante' => $this->whenLoaded('inscriptionCourante', fn () => $this->inscriptionCourante
                 ? $this->avecRang(new InscriptionResource($this->inscriptionCourante), $rangs, $personnel)
                 : null),
-            /* Actif pas encore réinscrit : sa dernière inscription, pour son niveau */
+            /* Admis au niveau supérieur, résultat pas encore envoyé : son niveau reste celui d'avant jusqu'à l'envoi */
+            'resultat_en_cours' => $this->when($this->relationLoaded('inscriptionCourante'), fn (): bool => $this->resultatEnCours()),
+            /* Actif pas encore réinscrit, ou résultat pas encore envoyé : sa dernière inscription annoncée, pour son niveau */
             'derniere_inscription' => $this->when(
-                $this->relationLoaded('derniereInscription') && $this->statut === StatutDoctorant::Actif && $this->inscriptionCourante === null,
+                $this->relationLoaded('derniereInscription') && $this->statut === StatutDoctorant::Actif && ($this->inscriptionCourante === null || $this->resultatEnCours()),
                 fn () => $this->derniereInscription ? new InscriptionResource($this->derniereInscription) : null,
             ),
             'inscriptions' => $this->whenLoaded('inscriptions', fn () => $this->inscriptions

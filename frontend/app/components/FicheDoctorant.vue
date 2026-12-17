@@ -151,7 +151,7 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
             <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-500">
               <span class="tabular-nums">{{ doctorant.matricule }}</span>
               <BadgeStatut :statut="doctorant.statut" :libelle="doctorant.statut_libelle" />
-              <BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" />
+              <BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" :resultat-en-cours="doctorant.resultat_en_cours" />
               <span v-if="doctorant.est_boursier" class="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700"><GraduationCap class="size-3.5" aria-hidden="true" />Boursier</span>
               <span v-if="doctorant.est_retardataire" class="rounded bg-sun-100 px-1.5 py-0.5 text-xs font-semibold text-sun-800">Retardataire</span>
             </div>

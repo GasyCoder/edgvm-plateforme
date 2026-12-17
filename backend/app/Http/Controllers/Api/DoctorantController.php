@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Actions\CreerDoctorant;
 use App\Actions\SupprimerDoctorant;
 use App\Enums\StatutDoctorant;
-use App\Enums\StatutInscription;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DoctorantRequest;
 use App\Http\Requests\RetardatairesRequest;
@@ -57,10 +56,11 @@ class DoctorantController extends Controller
                 fn ($requete) => $requete->where('statut', '!=', StatutDoctorant::Candidat->value),
             )
             ->niveauCourant($avecFiltreNiveau ? ($request->string('niveau')->toString() ?: null) : null)
+            ->parcours($avecFiltreNiveau ? ($request->string('parcours')->toString() ?: null) : null)
             ->when($request->filled('boursier'), fn ($requete) => $requete->where('est_boursier', $request->boolean('boursier')))
             /* Signalement interne : le filtre ne répond qu'à l'administration */
             ->when($request->filled('retardataire') && $request->user()->estSuperAdmin(), fn ($requete) => $requete->where('est_retardataire', $request->boolean('retardataire')))
-            ->when($request->boolean('sans_inscription'), fn ($requete) => $requete->whereDoesntHave('inscriptionCourante'))
+            ->when($request->boolean('sans_inscription'), fn ($requete) => $requete->whereDoesntHave('inscriptionCourante', fn (Builder $courante) => $courante->annoncees()))
             ->when($request->input('paiement'), fn (Builder $requete, string $situation) => PaiementController::filtrerSituation($requete, $situation))
             ->orderBy('nom')
             ->orderBy('prenoms');
@@ -70,7 +70,10 @@ class DoctorantController extends Controller
      * Compteurs des cartes de la liste : doctorants par niveau (D1, D2, D3, dérogation ; le dernier connu tant que la réinscription manque),
      * avec tous les filtres de la liste sauf le niveau, pour que les cartes restent comparables quand on en choisit une.
      *
-     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, inscrits: int, boursiers: int, retardataires?: int}
+     * Chaque niveau se partage en « nouveaux » (inscrits cette année, résultat annoncé) et « anciens » (encore au niveau de l'an dernier :
+     * pas réinscrits, ou résultat d'évaluation pas encore envoyé ; ils passent au niveau supérieur dès l'envoi).
+     *
+     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, parcours: array<string, array{nouveaux: int, anciens: int}>, inscrits: int, boursiers: int, retardataires?: int}
      */
     public function compteurs(Request $request): array
     {
@@ -79,12 +82,16 @@ class DoctorantController extends Controller
         $base = self::requeteFiltree($request, avecFiltreNiveau: false);
         $compter = fn (callable $filtre): int => tap($base->clone(), $filtre)->count();
 
+        $parcours = collect(['D1', 'D2', 'D3', 'derogation'])->mapWithKeys(fn (string $niveau) => [$niveau => [
+            'nouveaux' => $compter(fn (Builder $q) => $q->niveauCourant($niveau)->parcours('nouveau')),
+            'anciens' => $compter(fn (Builder $q) => $q->niveauCourant($niveau)->parcours('ancien')),
+        ]]);
+
         return [
             'total' => $base->clone()->count(),
-            'niveaux' => collect(['D1', 'D2', 'D3', 'derogation'])
-                ->mapWithKeys(fn (string $niveau) => [$niveau => $compter(fn (Builder $q) => $q->niveauCourant($niveau))])
-                ->all(),
-            'inscrits' => $compter(fn (Builder $q) => $q->whereHas('inscriptionCourante', fn (Builder $i) => $i->where('statut', '!=', StatutInscription::Annulee->value))),
+            'niveaux' => $parcours->map(fn (array $nombres): int => $nombres['nouveaux'] + $nombres['anciens'])->all(),
+            'parcours' => $parcours->all(),
+            'inscrits' => $compter(fn (Builder $q) => $q->parcours('nouveau')),
             'boursiers' => $compter(fn (Builder $q) => $q->where('est_boursier', true)),
             ...($request->user()->estSuperAdmin() ? ['retardataires' => $compter(fn (Builder $q) => $q->where('est_retardataire', true))] : []),
         ];

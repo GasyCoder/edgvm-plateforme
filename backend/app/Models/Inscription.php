@@ -36,6 +36,8 @@ class Inscription extends Model
         $recontroler = fn (Inscription $inscription) => ControleAnomalies::apresEnregistrement(Doctorant::query()->find($inscription->doctorant_id));
         static::saved($recontroler);
         static::deleted($recontroler);
+        static::saved(fn () => self::oublierEnAttente());
+        static::deleted(fn () => self::oublierEnAttente());
 
         static::addGlobalScope('resultats_annonces', function (Builder $inscriptions): void {
             if (ResultatsEnAttente::masques()) {
@@ -44,6 +46,47 @@ class Inscription extends Model
                 $inscriptions->whereNotIn("{$table}.id", self::idsEnAttenteDeResultat());
             }
         });
+    }
+
+    private const EN_ATTENTE = 'inscriptions.en-attente-de-resultat';
+
+    /**
+     * Ids des inscriptions en attente de résultat, lus une fois par requête ; oubliés dès qu'une inscription, un frais ou un PV change.
+     *
+     * @return list<int>
+     */
+    public static function idsEnAttente(): array
+    {
+        if (! app()->bound(self::EN_ATTENTE)) {
+            app()->instance(self::EN_ATTENTE, self::idsEnAttenteDeResultat()->pluck('secretes.id')->map(fn ($id): int => (int) $id)->all());
+        }
+
+        return app(self::EN_ATTENTE);
+    }
+
+    public static function oublierEnAttente(): void
+    {
+        app()->forgetInstance(self::EN_ATTENTE);
+    }
+
+    /**
+     * Créée par « Admis : Oui » d'un PV dont le résultat n'est pas encore envoyé : le doctorant reste à son niveau d'avant
+     * (compteurs, listes, documents) jusqu'à l'envoi, qui le fait passer au niveau supérieur.
+     */
+    public function estEnAttenteDeResultat(): bool
+    {
+        return $this->statut === StatutInscription::EnAttente && $this->proces_verbal_id !== null && in_array($this->id, self::idsEnAttente(), true);
+    }
+
+    /**
+     * Inscriptions dont le résultat est annoncé (toutes, sauf celles en attente de résultat), quel que soit le lecteur.
+     *
+     * @param  Builder<Inscription>  $query
+     */
+    public function scopeAnnoncees(Builder $query): void
+    {
+        $table = last(preg_split('/\s+as\s+/i', (string) $query->getQuery()->from));
+        $query->whereNotIn("{$table}.id", self::idsEnAttenteDeResultat());
     }
 
     /**

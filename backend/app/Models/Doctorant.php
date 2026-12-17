@@ -203,13 +203,25 @@ class Doctorant extends Model
     {
         return $this->hasOne(Inscription::class)
             ->where('statut', '!=', StatutInscription::Annulee->value)
+            ->whereNotIn('inscriptions.id', Inscription::idsEnAttenteDeResultat())
             ->orderByDesc(AnneeUniversitaire::query()->select('debut')->whereColumn('annees_universitaires.id', 'inscriptions.annee_universitaire_id'));
     }
 
-    /** Inscription de l'année en cours, sinon la dernière (réinscription pas encore faite) : pour le niveau seulement, jamais pour un acte ni un frais. */
+    /**
+     * Inscription de l'année en cours, sinon la dernière (réinscription pas encore faite) : pour le niveau seulement, jamais pour un acte ni un frais.
+     * Celle créée par un résultat pas encore envoyé ne compte pas : le doctorant reste à son niveau d'avant jusqu'à l'envoi.
+     */
     public function inscriptionConnue(): ?Inscription
     {
-        return $this->loadMissing('inscriptionCourante')->inscriptionCourante ?? $this->loadMissing('derniereInscription')->derniereInscription;
+        $courante = $this->loadMissing('inscriptionCourante')->inscriptionCourante;
+
+        return $courante !== null && ! $courante->estEnAttenteDeResultat() ? $courante : $this->loadMissing('derniereInscription')->derniereInscription;
+    }
+
+    /** Admis au niveau supérieur, résultat pas encore envoyé : l'inscription de l'année existe mais ne compte pas encore. */
+    public function resultatEnCours(): bool
+    {
+        return (bool) $this->loadMissing('inscriptionCourante')->inscriptionCourante?->estEnAttenteDeResultat();
     }
 
     public function niveauConnu(): string
@@ -404,7 +416,7 @@ class Doctorant extends Model
         }
 
         $auNiveau = function (Builder $inscription) use ($niveau): void {
-            $inscription->where('inscriptions.statut', '!=', StatutInscription::Annulee->value);
+            $inscription->where('inscriptions.statut', '!=', StatutInscription::Annulee->value)->annoncees();
             $niveau === 'derogation'
                 ? $inscription->where('est_derogation', true)
                 : $inscription->where('est_derogation', false)->where('niveau', $niveau);
@@ -413,6 +425,7 @@ class Doctorant extends Model
             ->join('annees_universitaires', 'annees_universitaires.id', '=', 'recente.annee_universitaire_id')
             ->whereColumn('recente.doctorant_id', 'inscriptions.doctorant_id')
             ->where('recente.statut', '!=', StatutInscription::Annulee->value)
+            ->whereNotIn('recente.id', Inscription::idsEnAttenteDeResultat())
             ->orderByDesc('annees_universitaires.debut')
             ->limit(1);
 
@@ -420,8 +433,25 @@ class Doctorant extends Model
             ->whereHas('inscriptionCourante', $auNiveau)
             ->orWhere(fn (Builder $attente) => $attente
                 ->where('doctorants.statut', StatutDoctorant::Actif->value)
-                ->whereDoesntHave('inscriptionCourante')
+                ->whereDoesntHave('inscriptionCourante', fn (Builder $courante) => $courante->annoncees())
                 ->whereHas('inscriptions', fn (Builder $inscription) => $inscription->tap($auNiveau)->where('inscriptions.id', $laDerniere))));
+    }
+
+    /**
+     * « nouveau » : inscrit cette année (résultat annoncé) ; « ancien » : encore à son niveau de l'an dernier, pas réinscrit
+     * ou résultat d'évaluation pas encore envoyé (il bascule dans « nouveau » au niveau supérieur dès l'envoi).
+     *
+     * @param  Builder<Doctorant>  $query
+     */
+    public function scopeParcours(Builder $query, ?string $parcours): void
+    {
+        $inscrit = fn (Builder $courante) => $courante->where('inscriptions.statut', '!=', StatutInscription::Annulee->value)->annoncees();
+
+        match ($parcours) {
+            'nouveau' => $query->whereHas('inscriptionCourante', $inscrit),
+            'ancien' => $query->whereDoesntHave('inscriptionCourante', $inscrit),
+            default => null,
+        };
     }
 
     /**

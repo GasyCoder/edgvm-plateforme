@@ -100,6 +100,43 @@ it('still shows everything to the school and to the team members', function (): 
     }
 });
 
+it('counts the student at his previous level until the result is sent, then moves him up', function (): void {
+    Notification::fake();
+    $nouveau = Doctorant::factory()->dansEquipe($this->equipe)->create();
+    Inscription::factory()->for($nouveau)->for($this->annee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.compteurs'))->assertOk()
+        ->assertJsonPath('niveaux.D1', 1)->assertJsonPath('niveaux.D2', 1)
+        ->assertJsonPath('parcours.D1', ['nouveaux' => 0, 'anciens' => 1])
+        ->assertJsonPath('parcours.D2', ['nouveaux' => 1, 'anciens' => 0])
+        ->assertJsonPath('inscrits', 1);
+    $this->getJson(route('doctorants.index', ['niveau' => 'D1', 'parcours' => 'ancien']))->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.resultat_en_cours', true)
+        ->assertJsonPath('data.0.inscription_courante.niveau', 'D2')
+        ->assertJsonPath('data.0.derniere_inscription.niveau', 'D1');
+    $this->getJson(route('doctorants.index', ['niveau' => 'D1', 'parcours' => 'nouveau']))->assertJsonCount(0, 'data');
+    $this->getJson(route('doctorants.index', ['niveau' => 'D2']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.resultat_en_cours', false);
+    $this->getJson(route('tableau-de-bord'))->assertJsonPath('data.par_niveau.D1', 1)->assertJsonPath('data.par_niveau.D2', 1)->assertJsonPath('data.inscrits', 1);
+    expect($this->doctorant->fresh()->niveauConnu())->toBe('D1');
+
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$this->pv->id], 'directeur_en_copie' => false])->assertOk();
+
+    $this->getJson(route('doctorants.compteurs'))
+        ->assertJsonPath('niveaux.D1', 0)->assertJsonPath('niveaux.D2', 2)
+        ->assertJsonPath('parcours.D2', ['nouveaux' => 2, 'anciens' => 0])
+        ->assertJsonPath('inscrits', 2);
+    $this->getJson(route('doctorants.index', ['niveau' => 'D2', 'parcours' => 'nouveau']))->assertJsonCount(2, 'data')->assertJsonPath('data.0.resultat_en_cours', false);
+    expect($this->doctorant->fresh()->niveauConnu())->toBe('D2');
+});
+
+it('evaluates and prints the student at the level he was evaluated for while the result is pending', function (): void {
+    $passage = Passage::factory()->for(Seance::factory()->create(['date' => '2026-12-18', 'annee_universitaire_id' => $this->annee->id]))->for($this->doctorant)->entre('2026-12-18 08:00', '2026-12-18 08:30')->create();
+
+    expect(ProcesVerbal::inscriptionPour($passage)?->niveau)->toBe(NiveauDoctorat::D1)
+        ->and(Doctorant::query()->niveauCourant('D1')->whereKey($this->doctorant->id)->exists())->toBeTrue()
+        ->and(Doctorant::query()->niveauCourant('D2')->whereKey($this->doctorant->id)->exists())->toBeFalse();
+});
+
 it('puts a result corrected after its sending back on hold', function (): void {
     $this->pv->update(['resultat_notifie_le' => now()]);
     $this->pv->refresh()->update(['admis' => false]);
