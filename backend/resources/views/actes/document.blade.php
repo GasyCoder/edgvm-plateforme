@@ -39,7 +39,8 @@
     .bloc-signature .contenu { text-align: left; }
     .bloc-signature .cachet { text-align: center; }
     .fait { margin-bottom: 6pt; }
-    .image-signature { height: 5.8cm; margin: 2pt 0; }
+    /* Signature et cachet à leur taille réelle sur le papier (cachet de 4 cm environ, demandé par l'utilisateur), quelle que soit la mise en page */
+    .image-signature { height: 4.2cm; margin: 2pt 0; }
     .espace-signature { height: 5.8cm; }
     .fonction-signataire { font-weight: bold; }
     .nom-signataire { font-weight: bold; }
@@ -51,7 +52,6 @@
     .compact .corps { line-height: 1.38; font-size: 12pt; }
     .compact .corps p { margin: 0 0 5.5pt; }
     .compact .bloc-signature { margin-top: 12pt; }
-    .compact .image-signature { height: 5.4cm; }
     .compact .espace-signature { height: 5.4cm; }
     /* Fiche : titre coupé comme sur le modèle de l'École ; chargée, elle se resserre pour garder la signature sur la page */
     .fiche h1.titre { padding: 0 2.25cm; }
@@ -71,7 +71,7 @@
     .tres-dense .corps table.champs td { padding-top: 1.2pt; padding-bottom: 1.2pt; }
     .tres-dense .bloc-signature { margin-top: 5pt; }
     .tres-dense .fait { margin-bottom: 2pt; }
-    .tres-dense .image-signature, .tres-dense .espace-signature { height: 5cm; }
+    .tres-dense .espace-signature { height: 5cm; }
     /* Fiche au modèle de l'École (demandé par l'utilisateur) : paragraphes, encadrants et examinateurs en puces, comme la fiche exportée.
        Placé après les règles « compact » et « dense » : ces réglages l'emportent pour ce modèle. */
     .modele-ecole h1.titre { margin: 30pt 0 6pt; font-size: 15pt; line-height: 1.3; }
@@ -99,7 +99,7 @@
     .lettre .corps li { margin: 0; }
     .lettre .bloc-signature { margin-top: 6pt; font-size: 11.5pt; }
     .lettre .fait { margin-bottom: 3pt; }
-    .lettre .image-signature, .lettre .espace-signature { height: 4.4cm; }
+    .lettre .espace-signature { height: 4.4cm; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
 </style>

@@ -40,7 +40,7 @@
     .bas .verifier { width: 5.4cm; vertical-align: bottom; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; color: #444; line-height: 1.3; padding-bottom: 0.5cm; }
     .bas .verifier img { width: 2.2cm; height: 2.2cm; }
     .bas .signataire { text-align: center; font-family: 'Helvetica', sans-serif; font-size: 11.5pt; line-height: 1.3; }
-    .signature-image { height: 5cm; }
+    .signature-image { height: 4.2cm; }
     .signature-place { height: 3.4cm; }
 
     .moyen .entete .cote img { height: 2.5cm; }
@@ -75,10 +75,8 @@
     .dense .devant { margin: 1pt 0 4pt; }
     .dense .jury { line-height: 1.04; }
     .dense .jury td { padding-bottom: 1pt; }
-    .dense .signature-image { height: 4.8cm; }
 
     .mini .these { font-size: 11pt; line-height: 1.2; }
-    .mini .signature-image { height: 4.6cm; }
     .mini .signature-place { height: 2.2cm; }
 </style>
 </head>
