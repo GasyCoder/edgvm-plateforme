@@ -13,6 +13,7 @@ import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -312,10 +313,10 @@ function retablir() {
 const sousTitre = computed(() => [pv.value?.est_derogation ? 'Dérogation' : niveau.value, pv.value?.seance?.intitule].filter(Boolean).join(', ') || 'Recopiez la fiche signée par le comité.')
 /* Décision du Conseil : trois cases, gardées dans « admis » et « ajourne » (ajourné vaut non admis pour l'inscription) */
 type Decision = 'admis' | 'non_admis' | 'ajourne'
-const DECISIONS: { valeur: Decision, libelle: string, teinte: 'positif' | 'negatif' | 'attention' }[] = [
+const DECISIONS: { valeur: Decision, libelle: string, teinte: 'positif' | 'negatif' | 'report' }[] = [
   { valeur: 'admis', libelle: 'Admis', teinte: 'positif' },
   { valeur: 'non_admis', libelle: 'Non admis', teinte: 'negatif' },
-  { valeur: 'ajourne', libelle: 'Ajourné(e)', teinte: 'attention' },
+  { valeur: 'ajourne', libelle: 'Ajourné(e)', teinte: 'report' },
 ]
 const decision = computed<Decision | null>({
   get: () => formulaire.ajourne ? 'ajourne' : formulaire.admis === null ? null : formulaire.admis ? 'admis' : 'non_admis',
@@ -325,7 +326,8 @@ const decision = computed<Decision | null>({
   },
 })
 /* Champs de texte sur toute la largeur ; sur ordinateur, ils se partagent la hauteur restante (« extensible ») */
-const zoneTexte = 'bg-white px-3.5 py-2 text-base leading-relaxed md:text-[0.95rem] lg:field-sizing-fixed lg:resize-none lg:[@media(max-height:42rem)]:min-h-10! lg:[@media(max-height:42rem)]:py-1.5!'
+const zoneTexte = 'bg-white px-3.5 py-2 text-base leading-relaxed md:text-[0.95rem] lg:field-sizing-fixed lg:resize-none lg:[@media(max-height:42rem)]:py-1.5!'
+const basse = 'lg:[@media(max-height:42rem)]:min-h-10!'
 const extensible = 'gap-1.5! lg:min-h-0 lg:content-stretch! lg:grid-rows-[auto_minmax(0,1fr)]'
 const nombreChamp = 'h-11 bg-white text-base tabular-nums md:text-[0.95rem] lg:h-10'
 const section = 'flex flex-col gap-4 px-5 py-4 sm:px-6 lg:min-h-0 lg:gap-3 lg:py-3 lg:[@media(max-height:42rem)]:gap-2! lg:[@media(max-height:42rem)]:py-2!'
@@ -365,12 +367,12 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
   </div>
 
   <div ref="zone" class="min-h-0 flex-1 overflow-y-auto overscroll-contain max-lg:[scrollbar-width:none]">
-    <form id="form-pv" class="grid lg:h-full lg:grid-cols-2 lg:divide-x lg:divide-gray-200" novalidate @submit.prevent="terminer()" @focusout="auto.enregistrer()" @dragover.prevent="survol = true" @dragleave="survol = false" @drop.prevent="deposerFichier">
+    <form id="form-pv" class="grid lg:h-full lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:divide-x lg:divide-gray-200" novalidate @submit.prevent="terminer()" @focusout="auto.enregistrer()" @dragover.prevent="survol = true" @dragleave="survol = false" @drop.prevent="deposerFichier">
       <!-- Les deux tableaux de la fiche -->
-      <div class="flex flex-col divide-y divide-gray-200">
+      <div class="flex flex-col divide-y divide-gray-200 lg:min-h-0">
         <section :class="section" class="lg:flex-1" aria-labelledby="pv-titre-1">
           <h3 id="pv-titre-1" :class="titre"><span :class="numero" aria-hidden="true">1</span>{{ libelles.tableau_rapport }}</h3>
-          <ChoixAvis v-model="formulaire.avis_rapport" nom="avis-rapport" :libelle="libelles.critere_rapport" :erreur="erreurs.avis_rapport" />
+          <ChoixAvis v-model="formulaire.avis_rapport" ajourne nom="avis-rapport" :libelle="libelles.critere_rapport" :erreur="erreurs.avis_rapport" />
           <div class="grid grid-cols-2 gap-4">
             <ChampFormulaire libelle="Crédits accordés" pour="pv-credits" :erreur="erreurs.credits_accordes" class="gap-1.5!">
               <div class="relative">
@@ -383,35 +385,35 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
             </ChampFormulaire>
           </div>
           <ChampFormulaire libelle="Remarques et recommandations" pour="pv-remarques-rapport" :erreur="erreurs.remarques_rapport" :class="extensible" class="lg:flex-1">
-            <Textarea id="pv-remarques-rapport" v-model="formulaire.remarques_rapport" rows="2" maxlength="3000" :class="zoneTexte" class="min-h-20 lg:min-h-14" />
+            <Textarea id="pv-remarques-rapport" v-model="formulaire.remarques_rapport" rows="2" maxlength="3000" :class="[zoneTexte, basse]" class="min-h-20 lg:min-h-14" />
           </ChampFormulaire>
         </section>
 
         <section :class="section" class="lg:flex-[0.7]" aria-labelledby="pv-titre-2">
           <h3 id="pv-titre-2" :class="titre"><span :class="numero" aria-hidden="true">2</span>{{ libelles.tableau_document }}</h3>
-          <ChoixAvis v-model="formulaire.avis_document" nom="avis-document" libelle="Avis" :erreur="erreurs.avis_document" />
+          <ChoixAvis v-model="formulaire.avis_document" ajourne nom="avis-document" libelle="Avis" :erreur="erreurs.avis_document" />
           <div class="grid gap-4 sm:grid-cols-[8.5rem_minmax(0,1fr)] lg:min-h-0 lg:flex-1">
             <ChampFormulaire libelle="Formations suivies" pour="pv-formations" :erreur="erreurs.formations_suivies" class="gap-1.5!">
               <Input id="pv-formations" v-model="formulaire.formations_suivies" type="number" min="0" max="50" inputmode="numeric" :class="nombreChamp" :aria-invalid="!!erreurs.formations_suivies" @wheel="lacher" />
             </ChampFormulaire>
             <ChampFormulaire libelle="Remarques réservées à l'École doctorale" pour="pv-remarques-ecole" :erreur="erreurs.remarques_ecole" :class="extensible">
-              <Textarea id="pv-remarques-ecole" v-model="formulaire.remarques_ecole" rows="2" maxlength="3000" placeholder="Jamais vues par le doctorant" :class="zoneTexte" class="min-h-20 lg:min-h-14" />
+              <Textarea id="pv-remarques-ecole" v-model="formulaire.remarques_ecole" rows="2" maxlength="3000" placeholder="Jamais vues par le doctorant" :class="[zoneTexte, basse]" class="min-h-20 lg:min-h-14" />
             </ChampFormulaire>
           </div>
         </section>
       </div>
 
       <!-- Avis du comité et fiche signée -->
-      <div class="flex flex-col divide-y divide-gray-200 max-lg:border-t max-lg:border-gray-200">
+      <div class="flex flex-col divide-y divide-gray-200 lg:min-h-0 max-lg:border-t max-lg:border-gray-200">
         <section :class="section" class="lg:flex-1" aria-labelledby="pv-titre-3">
           <h3 id="pv-titre-3" :class="titre"><span :class="numero" aria-hidden="true">3</span>Avis du comité de suivi</h3>
-          <ChoixAvis v-model="formulaire.avis_comite" nom="avis-comite" libelle="Avis du comité" requis :erreur="erreurs.avis_comite" />
+          <ChoixAvis v-model="formulaire.avis_comite" ajourne nom="avis-comite" libelle="Avis du comité" requis :erreur="erreurs.avis_comite" />
           <ChampFormulaire libelle="Remarques et recommandations générales" pour="pv-remarques-generales" :erreur="erreurs.remarques_generales" :class="extensible" class="lg:flex-[1.6]">
-            <Textarea id="pv-remarques-generales" v-model="formulaire.remarques_generales" rows="4" maxlength="3000" :class="zoneTexte" class="min-h-28 lg:min-h-18" />
+            <Textarea id="pv-remarques-generales" v-model="formulaire.remarques_generales" rows="4" maxlength="3000" :class="[zoneTexte, basse]" class="min-h-28 lg:min-h-18" />
           </ChampFormulaire>
-          <div class="relative grid lg:min-h-0 lg:flex-1">
+          <div class="relative grid lg:flex-1 lg:grid-rows-[minmax(0,1fr)]">
             <ChampFormulaire libelle="Observation" pour="pv-observation" :erreur="erreurs.observation_comite" :class="extensible">
-              <Textarea id="pv-observation" v-model="formulaire.observation_comite" rows="2" maxlength="3000" placeholder="Par exemple : D3, dérogation 6 mois" :class="zoneTexte" class="min-h-20 lg:min-h-14" />
+              <Textarea id="pv-observation" v-model="formulaire.observation_comite" rows="2" maxlength="3000" placeholder="Par exemple : D3, dérogation 6 mois" :class="zoneTexte" class="min-h-20 lg:min-h-14 lg:[@media(max-height:42rem)]:min-h-15" />
             </ChampFormulaire>
             <!-- D3 : sur la ligne du libellé, pour ne pas prendre de hauteur -->
             <label v-if="concerneDerogation" class="flex cursor-pointer items-center justify-between gap-2 text-sm max-sm:mt-3 sm:absolute sm:end-0 sm:top-0 font-medium leading-none text-slate-700" for="pv-derogation">
@@ -419,11 +421,14 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
               <Switch id="pv-derogation" v-model="formulaire.derogation_a_deposer" />
             </label>
           </div>
-          <div class="grid items-end gap-x-4 gap-y-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+          <div class="grid gap-2 lg:[@media(max-height:42rem)]:gap-1.5">
             <ChoixUnique v-model="decision" nom="decision" libelle="Décision du Conseil de l'École Doctorale" :options="DECISIONS" :erreur="erreurs.admis ?? erreurs.ajourne" />
-            <ChampFormulaire libelle="Ou texte libre" pour="pv-decision-texte" :erreur="erreurs.decision_texte" class="gap-1.5!">
-              <Input id="pv-decision-texte" v-model="formulaire.decision_texte" maxlength="255" :placeholder="pv?.decision_conseil ?? 'Imprimé à la place de la case cochée'" :class="nombreChamp" />
-            </ChampFormulaire>
+            <!-- Texte libre sur toute la largeur, pour l'écrire et le relire en entier -->
+            <div class="grid gap-1.5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-3">
+              <Label for="pv-decision-texte" class="text-slate-700">Ou texte libre</Label>
+              <Input id="pv-decision-texte" v-model="formulaire.decision_texte" maxlength="255" :placeholder="pv?.decision_conseil ?? 'Imprimé à la place de la case cochée'" :class="nombreChamp" :aria-invalid="!!erreurs.decision_texte" />
+              <p v-if="erreurs.decision_texte" data-erreur class="text-sm text-destructive sm:col-span-2">{{ erreurs.decision_texte }}</p>
+            </div>
           </div>
           <p v-if="!concerneDerogation" class="-mt-1 text-xs leading-snug text-slate-500 lg:[@media(max-height:42rem)]:hidden">« Admis » inscrit un D1 ou un D2 au niveau supérieur l'année suivante, avec ses frais, à la fermeture de cette fenêtre.</p>
         </section>

@@ -520,11 +520,12 @@ export interface Seance {
   peut: { modifier: boolean, telecharger_programme: boolean }
 }
 
-export type AvisEvaluation = 'valide' | 'non_valide' | 'valide_sous_reserve'
+/** « ajourne » : seulement dans le PV d'un doctorant */
+export type AvisEvaluation = 'valide' | 'non_valide' | 'ajourne' | 'valide_sous_reserve'
 export type VersionFicheEvaluation = 'projet_these' | 'these'
 
 export interface RappelProcesVerbal {
-  type: 'nouvelle_presentation' | 'corrections' | 'derogation'
+  type: 'nouvelle_presentation' | 'ajournement' | 'corrections' | 'derogation'
   message: string
   echeance: string | null
   en_retard: boolean

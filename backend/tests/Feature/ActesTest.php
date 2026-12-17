@@ -425,6 +425,7 @@ it('puts the evaluation sheets in the layout of the school, without touching a t
 
     $migration->up();
     $troisLignes->up();
+    (require collect(glob(database_path('migrations/*ajouter_ajourne_aux_avis_fiche_evaluation.php')))->sole())->up();
 
     expect($modele('fiche-evaluation-doctorant')->corps)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['corps'])
         ->and($modele('fiche-evaluation-doctorant')->champs)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['champs'])
@@ -488,4 +489,18 @@ it('keeps the admission letter on one page with its signature, even for a long n
 
     expect(preg_match_all('#/Type\s*/Page\b(?!s)#', GenerateurPdfActes::generer(collect([$acte]))))->toBe(1)
         ->and($acte->contenu)->toContain('<br>À<br>Monsieur ANDRIAMANDIMBIMANANA')->toContain('<p>Monsieur,</p>');
+});
+
+it('adds « Ajourné(e) » to the opinions of the committee of the evaluation form, once', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+    $options = fn (): array => collect(ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->sole()->champs)->firstWhere('cle', 'avis_comite')['options'];
+    $migration = require collect(glob(database_path('migrations/*ajouter_ajourne_aux_avis_fiche_evaluation.php')))->sole();
+
+    $migration->down();
+    expect($options())->toBe(['Validé', 'Validé sous réserve', 'Non validé']);
+
+    $migration->up();
+    $migration->up();
+    expect($options())->toBe(['Validé', 'Validé sous réserve', 'Non validé', 'Ajourné(e)'])
+        ->and(ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->sole()->champs)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['champs']);
 });

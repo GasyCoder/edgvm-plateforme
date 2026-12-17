@@ -176,7 +176,7 @@ const vide = computed(() => VIDES[filtres.value.onglet as keyof typeof VIDES] ??
 
 /** Décision du Conseil, en court : le texte libre s'il est saisi */
 const admisTexte = (e: Evaluation) => e.decision_texte ?? (e.ajourne ? 'Ajourné(e)' : e.admis === null ? null : e.admis ? 'Admis' : 'Non admis')
-const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-sun-50 text-sun-800' : e.admis ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'
+const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-700' : e.admis ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'
 </script>
 
 <template>

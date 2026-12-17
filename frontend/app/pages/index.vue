@@ -27,7 +27,7 @@ interface TableauDeBord {
   statuts: { actif: number, suspendu: number, abandon: number, diplome: number }
   paiements_situation: { solde: number, partiel: number, a_venir: number, en_retard: number, rien_a_payer: number }
   inscrits_par_annee: Array<{ libelle: string, D1: number, D2: number, D3: number, derogation: number }>
-  pv: { a_saisir: number, avis: { valide: number, non_valide: number, valide_sous_reserve: number }, rappels: RappelPv[], rappels_total: number }
+  pv: { a_saisir: number, avis: { valide: number, non_valide: number, ajourne: number, valide_sous_reserve: number }, rappels: RappelPv[], rappels_total: number }
   seances_a_venir: SeanceProchaine[]
   soutenances: { soutenues_annee: number, livres_finaux_deposes: number }
   candidats: { en_attente: number, admis_jury: number, ajourne: number, non_admis: number } | null
@@ -87,6 +87,7 @@ const avisPv = computed(() => data.value
   ? [
       { cle: 'valide', libelle: 'Validé', valeur: data.value.pv.avis.valide, couleur: ETAT.bon },
       { cle: 'valide_sous_reserve', libelle: 'Validé sous réserve', valeur: data.value.pv.avis.valide_sous_reserve, couleur: ETAT.attention },
+      { cle: 'ajourne', libelle: 'Ajourné(e)', valeur: data.value.pv.avis.ajourne ?? 0, couleur: '#dd7a1c' },
       { cle: 'non_valide', libelle: 'Non validé', valeur: data.value.pv.avis.non_valide, couleur: ETAT.grave },
     ]
   : [])

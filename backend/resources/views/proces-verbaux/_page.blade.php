@@ -26,11 +26,12 @@
         @endif
     </div>
 
-    <table class="grille">
+    <table class="grille{{ $candidature ? '' : ' quatre' }}">
         <tr>
             <th class="critere">{{ $candidature ? 'Évaluation du projet de thèse' : $fiche['libelles']['tableau_rapport'] }}</th>
             <th class="valide">Validé</th>
             <th class="non-valide">Non validé</th>
+            @unless ($candidature)<th class="ajourne">Ajourné(e)</th>@endunless
             <th class="reserve">Validé sous réserve</th>
             @if ($candidature)
             <th class="remarques"><span class="une-ligne">Remarques et Recommandations</span></th>
@@ -40,7 +41,7 @@
         </tr>
         <tr class="ligne">
             <td>{{ $candidature ? 'Pertinence, originalité et faisabilité du projet présenté' : $fiche['libelles']['critere_rapport'] }}</td>
-            @foreach (['valide', 'non_valide', 'valide_sous_reserve'] as $avis)
+            @foreach ($candidature ? ['valide', 'non_valide', 'valide_sous_reserve'] : ['valide', 'non_valide', 'ajourne', 'valide_sous_reserve'] as $avis)
                 <td class="coche">@if ($pv && $pv['avis_rapport'] === $avis)<span class="saisie">X</span>@endif</td>
             @endforeach
             <td class="saisie">@if ($pv)@foreach ($pv['remarques_rapport'] as $ligne)<p>{!! nl2br(e($ligne)) !!}</p>@endforeach @endif</td>
@@ -48,17 +49,18 @@
     </table>
 
     @unless ($candidature)
-    <table class="grille">
+    <table class="grille quatre">
         <tr>
             <th class="critere">{{ $fiche['libelles']['tableau_document'] }}</th>
             <th class="valide">Validé</th>
             <th class="non-valide">Non validé</th>
+            <th class="ajourne">Ajourné(e)</th>
             <th class="reserve">Validé sous réserve</th>
             <th class="remarques"><span class="une-ligne">Remarques et Recommandations</span><br><span class="une-ligne">réservées à l'École Doctorale</span></th>
         </tr>
         <tr class="ligne">
             <td class="saisie">{{ $pv['formations'] ?? '' }}</td>
-            @foreach (['valide', 'non_valide', 'valide_sous_reserve'] as $avis)
+            @foreach (['valide', 'non_valide', 'ajourne', 'valide_sous_reserve'] as $avis)
                 <td class="coche">@if ($pv && $pv['avis_document'] === $avis)<span class="saisie">X</span>@endif</td>
             @endforeach
             <td class="saisie">@if ($pv && $pv['remarques_ecole']){!! nl2br(e($pv['remarques_ecole'])) !!}@endif</td>
@@ -86,16 +88,17 @@
     </ul>
     @else
     <div class="comite-titre">Avis du comité de suivi sur le projet :</div>
-    <table class="grille">
+    <table class="grille quatre">
         <tr>
             <th class="comite-valide">Validé</th>
             <th class="non-valide">Non validé</th>
+            <th class="ajourne">Ajourné(e)</th>
             <th class="reserve">Validé sous réserve</th>
             <th class="remarques-generales"><span class="une-ligne">Remarques et Recommandations</span><br>Générales</th>
             <th class="libre"></th>
         </tr>
         <tr class="ligne-comite">
-            @foreach (['valide', 'non_valide', 'valide_sous_reserve'] as $avis)
+            @foreach (['valide', 'non_valide', 'ajourne', 'valide_sous_reserve'] as $avis)
                 <td class="coche">@if ($pv && $pv['avis_comite'] === $avis)<span class="saisie">X</span>@endif</td>
             @endforeach
             <td class="saisie">@if ($pv)@foreach ($pv['remarques_generales'] as $ligne)<p>{!! nl2br(e($ligne)) !!}</p>@endforeach @endif</td>

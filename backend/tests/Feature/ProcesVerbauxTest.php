@@ -83,7 +83,8 @@ it('prints prefilled evaluation forms for the chosen passages, in one PDF', func
         ->not->toContain($passage->doctorant->matricule)
         ->toContain('Niveau : <strong>Doctorant en deuxième année (D2)</strong>')
         ->toContain('EAD 1 : <strong>'.e($this->equipe->nom).'</strong>')
-        ->not->toContain('Co-directeur');
+        ->not->toContain('Co-directeur')
+        ->and(substr_count($html, '<th class="ajourne">Ajourné(e)</th>'))->toBe(3);
 });
 
 it('prints the co-director of the thesis under the director', function (): void {

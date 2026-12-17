@@ -7,6 +7,7 @@ use App\Models\Inscription;
 use App\Models\ProcesVerbal;
 use App\Models\User;
 use App\Support\FichesResultat;
+use App\Support\GenerateurFichesEvaluation;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -145,4 +146,15 @@ it('lists the adjourned students apart', function (): void {
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.ajourne', true);
     $this->getJson(route('evaluations.index', ['admis' => 'non']))->assertOk()
         ->assertJsonCount(1, 'data')->assertJsonPath('data.0.ajourne', false);
+});
+
+it('takes « Ajourné(e) » as an opinion of the committee, with its follow-up', function (): void {
+    $this->actingAs($this->admin)->patchJson(route('proces-verbaux.champs', $this->pv), ['avis_rapport' => 'ajourne', 'avis_document' => 'ajourne', 'avis_comite' => 'ajourne'])->assertOk()
+        ->assertJsonPath('data.avis_comite_libelle', 'Ajourné(e)')->assertJsonPath('data.avis_rapport', 'ajourne')
+        ->assertJsonPath('data.rappels.0.type', 'ajournement');
+    $pv = $this->pv->fresh();
+
+    expect(ProcesVerbal::query()->avecSuites()->pluck('id')->all())->toBe([$pv->id])
+        ->and(FichesResultat::html(collect([$pv])))->toContain('Avis du comité de suivi : <strong>Ajourné(e)</strong>')
+        ->and(GenerateurFichesEvaluation::html(collect([$pv->load(['doctorant.equipeAccueil'])]), remarquesEcole: false))->toContain('<th class="ajourne">Ajourné(e)</th>');
 });

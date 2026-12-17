@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import type { AvisEvaluation } from '~/types'
 
-/** Les trois cases de la fiche d'évaluation : Validé, Non validé, Validé sous réserve. */
-defineProps<{ nom: string, libelle: string, requis?: boolean, erreur?: string }>()
+/** Les cases de la fiche d'évaluation : Validé, Non validé, Ajourné(e) (PV d'un doctorant : « ajourne »), Validé sous réserve. */
+const props = defineProps<{ nom: string, libelle: string, requis?: boolean, erreur?: string, ajourne?: boolean }>()
 const avis = defineModel<AvisEvaluation | null>({ default: null })
 
-const TEINTES = { valide: 'positif', non_valide: 'negatif', valide_sous_reserve: 'attention' } as const
-const options = AVIS_EVALUATION.map(a => ({ ...a, teinte: TEINTES[a.valeur] }))
+const TEINTES = { valide: 'positif', non_valide: 'negatif', ajourne: 'report', valide_sous_reserve: 'attention' } as const
+const options = computed(() => AVIS_EVALUATION.filter(a => props.ajourne || a.valeur !== 'ajourne').map(a => ({ ...a, teinte: TEINTES[a.valeur] })))
 </script>
 
 <template>

@@ -502,6 +502,7 @@ it('records the evaluation of the thesis project with the jury decision and writ
     $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOA Lalao'])->id, ['role' => 'jury']);
 
     $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'admis', 'avis_projet' => 'excellent'])->assertJsonValidationErrors('avis_projet');
+    $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), ['decision' => 'admis', 'avis_projet' => 'ajourne'])->assertJsonValidationErrors('avis_projet');
     $this->actingAs($this->admin)->putJson(route('passages.decision', $passage), [
         'decision' => 'admis',
         'avis_projet' => 'valide_sous_reserve',

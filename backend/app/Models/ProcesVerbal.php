@@ -188,13 +188,13 @@ class ProcesVerbal extends Model
     }
 
     /**
-     * Avis « non validé » ou « validé sous réserve », ou dérogation à déposer : la fiche prévoit une suite.
+     * Avis « non validé », « ajourné(e) » ou « validé sous réserve », ou dérogation à déposer : la fiche prévoit une suite.
      *
      * @param  Builder<ProcesVerbal>  $requete
      */
     public function scopeAvecSuites(Builder $requete): void
     {
-        $requete->where(fn (Builder $q) => $q->whereIn('avis_comite', [AvisEvaluation::NonValide, AvisEvaluation::ValideSousReserve])->orWhere('derogation_a_deposer', true));
+        $requete->where(fn (Builder $q) => $q->whereIn('avis_comite', [AvisEvaluation::NonValide, AvisEvaluation::Ajourne, AvisEvaluation::ValideSousReserve])->orWhere('derogation_a_deposer', true));
     }
 
     /**
@@ -276,6 +276,10 @@ class ProcesVerbal extends Model
                 'echeance' => $echeance->toDateString(),
                 'en_retard' => $echeance->isBefore(today()),
             ];
+        }
+
+        if ($this->avis_comite === AvisEvaluation::Ajourne) {
+            $rappels[] = ['type' => 'ajournement', 'message' => 'Présenter de nouveau le travail lors d\'une prochaine évaluation.', 'echeance' => null, 'en_retard' => false];
         }
 
         if ($this->avis_comite === AvisEvaluation::ValideSousReserve) {

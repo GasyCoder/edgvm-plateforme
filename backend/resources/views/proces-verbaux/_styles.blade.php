@@ -28,10 +28,16 @@
     .fiche-evaluation .grille .valide { width: 8%; white-space: nowrap; }
     .fiche-evaluation .grille .non-valide { width: 11%; white-space: nowrap; }
     .fiche-evaluation .grille .reserve { width: 17%; white-space: nowrap; }
+    .fiche-evaluation .grille .ajourne { width: 11%; white-space: nowrap; }
     .fiche-evaluation .grille .remarques { width: 34%; }
     .fiche-evaluation .grille .comite-valide { width: 9%; white-space: nowrap; }
     .fiche-evaluation .grille .remarques-generales { width: 35%; }
     .fiche-evaluation .grille .libre { width: 28%; }
+    /* Doctorant : une case « Ajourné(e) » de plus, prise sur les colonnes de texte */
+    .fiche-evaluation .grille.quatre .critere { width: 24%; }
+    .fiche-evaluation .grille.quatre .remarques { width: 29%; }
+    .fiche-evaluation .grille.quatre .remarques-generales { width: 30%; }
+    .fiche-evaluation .grille.quatre .libre { width: 22%; }
     .fiche-evaluation .grille .une-ligne { white-space: nowrap; }
     .fiche-evaluation .grille td.coche { text-align: center; vertical-align: middle; }
     .fiche-evaluation .saisie { font-family: 'Helvetica', sans-serif; font-size: 9.5pt; color: #14376b; }

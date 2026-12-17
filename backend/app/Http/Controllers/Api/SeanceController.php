@@ -724,7 +724,7 @@ class SeanceController extends Controller
         abort_unless($passage->doctorant->estCandidat(), 422, 'Ce candidat est déjà admis : la décision ne change plus.');
         $donnees = $request->validate([
             'decision' => ['nullable', Rule::enum(DecisionCandidature::class)],
-            'avis_projet' => ['nullable', Rule::enum(AvisEvaluation::class)],
+            'avis_projet' => ['nullable', Rule::enum(AvisEvaluation::class)->except(AvisEvaluation::Ajourne)],
             'remarques_projet' => ['nullable', 'string', 'max:2000'],
             'observation' => ['nullable', 'string', 'max:2000'],
         ], [

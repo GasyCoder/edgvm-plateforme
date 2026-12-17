@@ -25,7 +25,7 @@ class CompleterDecisionCandidatRequest extends FormRequest
     {
         return [
             'decision' => ['sometimes', 'nullable', Rule::enum(DecisionCandidature::class)],
-            'avis_projet' => ['sometimes', 'nullable', Rule::enum(AvisEvaluation::class)],
+            'avis_projet' => ['sometimes', 'nullable', Rule::enum(AvisEvaluation::class)->except(AvisEvaluation::Ajourne)],
             'remarques_projet' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'observation' => ['sometimes', 'nullable', 'string', 'max:2000'],
         ];
