@@ -3,7 +3,8 @@
 namespace App\Enums;
 
 /**
- * Deux versions de la fiche d'évaluation de l'École : projet de thèse (D1) et document de thèse (D2 et suivants).
+ * Deux versions de la fiche d'évaluation de l'état d'avancement : D1 (avec la formation doctorale de 90 crédits) et D2 et suivants.
+ * La valeur `projet_these` est gardée en base ; un D1 présente déjà l'état d'avancement de sa thèse, jamais un projet.
  */
 enum VersionFicheEvaluation: string
 {
@@ -13,8 +14,8 @@ enum VersionFicheEvaluation: string
     public function libelle(): string
     {
         return match ($this) {
-            self::ProjetThese => 'Projet de thèse (D1)',
-            self::These => 'Document de thèse (D2 et suivants)',
+            self::ProjetThese => "État d'avancement (D1)",
+            self::These => "État d'avancement (D2 et suivants)",
         };
     }
 
@@ -27,7 +28,7 @@ enum VersionFicheEvaluation: string
     {
         return match ($this) {
             self::ProjetThese => [
-                'tableau_rapport' => 'Évaluation du document de projet de thèse',
+                'tableau_rapport' => "Évaluation du rapport de l'état d'avancement",
                 'critere_rapport' => "Conformité du projet ou du rapport d'avancement",
                 'tableau_document' => 'Évaluation relative à la formation doctorale 90 crédits',
                 'regle_validation' => "La validation permet au doctorant de s'inscrire en 2ème année de thèse",

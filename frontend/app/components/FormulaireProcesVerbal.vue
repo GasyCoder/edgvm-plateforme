@@ -42,12 +42,12 @@ const seanceChoisie = ref(seances[0] ? String(seances[0].id) : HORS_SEANCE)
 const seance = computed(() => seances.find(s => String(s.id) === seanceChoisie.value) ?? null)
 
 const VERSIONS: { valeur: VersionFicheEvaluation, libelle: string }[] = [
-  { valeur: 'projet_these', libelle: 'Projet de thèse (D1)' },
-  { valeur: 'these', libelle: 'Thèse (D2 et suivants)' },
+  { valeur: 'projet_these', libelle: 'État d\'avancement (D1)' },
+  { valeur: 'these', libelle: 'État d\'avancement (D2 et suivants)' },
 ]
 const LIBELLES: Record<VersionFicheEvaluation, ProcesVerbal['libelles']> = {
   projet_these: {
-    tableau_rapport: 'Évaluation du document de projet de thèse',
+    tableau_rapport: 'Évaluation du rapport de l\'état d\'avancement',
     critere_rapport: 'Conformité du projet ou du rapport d\'avancement',
     tableau_document: 'Évaluation relative à la formation doctorale 90 crédits',
     regle_validation: '',

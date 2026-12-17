@@ -194,14 +194,14 @@ it('prints blank evaluation forms for the students ticked in the list, without c
         ->and(GenerateurFichesEvaluation::fiche($d1)['libelles']['tableau_document'])->toBe('Évaluation relative à la formation doctorale 90 crédits');
 });
 
-it('chooses the project version of the form for a first year student, the thesis version otherwise', function (string $niveau, bool $derogation, string $version, string $titre): void {
+it('chooses the first year version of the progress form for a D1 student, the later version otherwise', function (string $niveau, bool $derogation, string $version, string $titre): void {
     $passage = passagePv($this->equipe, $niveau, derogation: $derogation);
 
     $this->actingAs($this->admin)->getJson(route('passages.proces-verbal', $passage))
         ->assertOk()->assertJsonPath('data', null)->assertJsonPath('proposition.version', $version)->assertJsonPath('saisie_ouverte', true);
     expect(GenerateurFichesEvaluation::fiche($passage)['libelles']['tableau_rapport'])->toBe($titre);
 })->with([
-    'D1' => ['D1', false, 'projet_these', 'Évaluation du document de projet de thèse'],
+    'D1' => ['D1', false, 'projet_these', "Évaluation du rapport de l'état d'avancement"],
     'D2' => ['D2', false, 'these', 'Évaluation du document de thèse'],
     'dérogation' => ['D3', true, 'these', 'Évaluation du document de thèse'],
 ]);
