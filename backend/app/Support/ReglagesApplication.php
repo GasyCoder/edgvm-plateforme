@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Reglage;
-use Illuminate\Support\Str;
 
 /**
  * Réglages généraux de la plateforme, modifiables dans Paramètres > Application :
@@ -55,17 +54,23 @@ class ReglagesApplication
     }
 
     /**
-     * Lignes de l'École dans l'en-tête officiel des documents, en majuscules sans accents, le sigle seul en dessous :
-     * « ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION », puis « (EDGVM) » (modèle de l'École, demandé par l'utilisateur).
+     * Lignes de l'École dans l'en-tête officiel des documents, en majuscules accentuées, le sigle seul en dessous :
+     * « ÉCOLE DOCTORALE GÉNIE DU VIVANT ET MODÉLISATION », puis « (EDGVM) » (modèle de l'École, demandé par l'utilisateur).
      *
      * @return list<string>
      */
     public static function ecoleEnTete(): array
     {
-        $nom = mb_strtoupper(Str::ascii(self::texte('ecole.nom')));
+        $nom = mb_strtoupper(self::texte('ecole.nom'));
         $sigle = mb_strtoupper(trim(self::texte('ecole.sigle')));
 
         return $sigle === '' || str_contains($nom, "({$sigle})") ? [$nom] : [$nom, "({$sigle})"];
+    }
+
+    /** « UNIVERSITÉ DE MAHAJANGA » dans l'en-tête officiel, en majuscules accentuées (demandé par l'utilisateur). */
+    public static function universiteEnTete(): string
+    {
+        return mb_strtoupper(self::texte('ecole.universite'));
     }
 
     public static function directeur(string $cle): string

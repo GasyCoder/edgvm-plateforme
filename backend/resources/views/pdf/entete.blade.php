@@ -9,7 +9,7 @@
             <div class="pays">REPOBLIKAN'I MADAGASIKARA</div>
             <div class="devise">Fitiavana - Tanindrazana - Fandrosoana</div>
             <div class="etoiles">************************************</div>
-            <div class="universite">{{ mb_strtoupper(\Illuminate\Support\Str::ascii(\App\Support\ReglagesApplication::texte('ecole.universite'))) }}</div>
+            <div class="universite">{{ \App\Support\ReglagesApplication::universiteEnTete() }}</div>
             <div class="etoiles">************************************</div>
             @foreach (\App\Support\ReglagesApplication::ecoleEnTete() as $ligneEcole)<div class="ecole">{{ $ligneEcole }}</div>@endforeach
             <div class="etoiles">****************************************</div>

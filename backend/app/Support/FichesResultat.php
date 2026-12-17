@@ -612,7 +612,7 @@ class FichesResultat
             ['largeur' => 10, 'contenu' => $ligne("REPOBLIKAN'I MADAGASIKARA", 11)
                 .$ligne('Fitiavana - Tanindrazana - Fandrosoana', 7.5, gras: false, italique: true)
                 .$ligne(str_repeat('*', 36), 6, gras: false)
-                .$ligne(mb_strtoupper(Str::ascii($universite)), 11)
+                .$ligne(ReglagesApplication::universiteEnTete(), 11)
                 .$ligne(str_repeat('*', 36), 6, gras: false)
                 .implode('', array_map(fn (string $texte): string => $ligne($texte, 8.5), ReglagesApplication::ecoleEnTete()))
                 .$ligne(str_repeat('*', 40), 6, gras: false)],

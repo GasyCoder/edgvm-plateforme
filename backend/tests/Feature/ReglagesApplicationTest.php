@@ -106,10 +106,11 @@ it('prints the acronym under the name of the school in the header of the documen
     $this->actingAs(User::factory()->superAdmin()->create())->getJson(route('reglages-application.show'))->assertJsonPath('data.ecole_sigle', 'EDGVM');
     Reglage::definir('ecole.sigle', $sigle);
 
-    expect(ReglagesApplication::ecoleEnTete())->toBe($attendu);
+    expect(ReglagesApplication::ecoleEnTete())->toBe($attendu)
+        ->and(ReglagesApplication::universiteEnTete())->toBe('UNIVERSITÉ DE MAHAJANGA');
 })->with([
-    'par défaut' => ['EDGVM', ['ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION', '(EDGVM)']],
-    'sans sigle' => ['', ['ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION']],
+    'par défaut' => ['EDGVM', ['ÉCOLE DOCTORALE GÉNIE DU VIVANT ET MODÉLISATION', '(EDGVM)']],
+    'sans sigle' => ['', ['ÉCOLE DOCTORALE GÉNIE DU VIVANT ET MODÉLISATION']],
 ]);
 
 it('refuses a too long acronym', function (): void {
