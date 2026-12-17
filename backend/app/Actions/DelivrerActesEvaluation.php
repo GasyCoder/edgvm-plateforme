@@ -66,7 +66,9 @@ class DelivrerActesEvaluation
         /* Mêmes lignes, dans les mêmes mots, que la fiche exportée (FichesResultat) */
         return [
             'niveau_evalue' => GenerateurFichesEvaluation::niveauEnLettres(NiveauDoctorat::tryFrom((string) $pv->niveau), (bool) $pv->est_derogation) ?? (string) $pv->niveau,
-            'audition' => FichesResultat::audition($pv->evalue_le, $pv->passage),
+            'date_audition' => $pv->evalue_le->toDateString(),
+            'heure_audition' => $pv->passage?->debut->format('H:i'),
+            'modalite_audition' => $pv->passage ? FichesResultat::modaliteAudition($pv->passage) : null,
             ...array_combine(
                 array_map(fn (int $rang): string => 'examinateur_'.$rang, range(1, FichesResultat::EXAMINATEURS_MAX)),
                 array_map(fn (int $rang): ?string => $examinateurs[$rang] ?? null, range(0, FichesResultat::EXAMINATEURS_MAX - 1)),

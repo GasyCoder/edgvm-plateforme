@@ -253,7 +253,7 @@ it('delivers the candidature evaluation form with the admission letter, filled f
         ->toContain('<li>Examinateur 1 : Pr ASSOUMACOU Elia Béatrice</li>')->not->toMatch('#<li>Examinateur \d : </li>#')
         ->toContain('<p>Décision des examinateurs : <strong>Projet de recherche validé, Bon projet de thèse, ambitieux</strong></p>')
         ->toContain("<p>Décision du Conseil de l'École Doctorale : <strong>Admission</strong></p>")
-        ->toContain("et l'audition s'est déroulée en PRESENTIEL</p>")->not->toContain('<table class="champs">')
+        ->toContain("<p>Heure d'audition : ".$passage->debut->format('H\\hi')."</p>\n<p>L'audition s'est déroulée en PRESENTIEL</p>")->not->toContain('<table class="champs">')
         ->not->toContain('Avis du jury sur le projet :');
 });
 

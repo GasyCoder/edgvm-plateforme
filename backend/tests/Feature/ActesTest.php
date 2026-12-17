@@ -375,7 +375,7 @@ it('always says the evaluation sheets are joined to the file, and puts it back o
 
     expect($corps('fiche-evaluation-doctorant'))->toStartWith($mention)
         ->and($corps('fiche-evaluation-candidature'))->toStartWith($mention)
-        ->toContain("et l'audition s'est déroulée en {{modalite_audition}}</p>")->toContain('<strong>Examinateurs :</strong>');
+        ->toContain("<p>Heure d'audition : {{heure_audition}}</p>\n<p>L'audition s'est déroulée en {{modalite_audition}}</p>")->toContain('<strong>Examinateurs :</strong>');
 
     ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->update(['corps' => '<p>Texte revu par l\'École</p>']);
     $migration = require collect(glob(database_path('migrations/*remettre_mention_dossier_fiches_evaluation.php')))->sole();
@@ -412,14 +412,44 @@ it('puts the evaluation sheets in the layout of the school, without touching a t
     $this->seed(ModelesActesSeeder::class);
     $modele = fn (string $code): ModeleActe => ModeleActe::query()->where('code', $code)->sole();
     $migration = require collect(glob(database_path('migrations/*aligner_fiches_evaluation_sur_modele_ecole.php')))->sole();
+    $troisLignes = require collect(glob(database_path('migrations/*audition_sur_trois_lignes_fiches_evaluation.php')))->sole();
+    $troisLignes->down();
     $migration->down();
     ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->update(['corps' => '<p>Texte revu par l\'École</p>']);
 
     expect($modele('fiche-evaluation-doctorant')->corps)->toContain('<p>Séance : {{seance_evaluation}}</p>');
 
     $migration->up();
+    $troisLignes->up();
 
     expect($modele('fiche-evaluation-doctorant')->corps)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['corps'])
-        ->and(array_column($modele('fiche-evaluation-doctorant')->champs, 'cle'))->toContain('audition', 'examinateur_5')->not->toContain('seance_evaluation')
+        ->and($modele('fiche-evaluation-doctorant')->champs)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['champs'])
+        ->and(array_column($modele('fiche-evaluation-doctorant')->champs, 'cle'))->toContain('date_audition', 'examinateur_5')->not->toContain('seance_evaluation')
         ->and($modele('fiche-evaluation-candidature')->corps)->toBe('<p>Texte revu par l\'École</p>');
+});
+
+it('writes the date, the time and the mode of the hearing on three lines, without touching an edited line', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+    $modele = fn (string $code): ModeleActe => ModeleActe::query()->where('code', $code)->sole();
+    $migration = require collect(glob(database_path('migrations/*audition_sur_trois_lignes_fiches_evaluation.php')))->sole();
+    $seeder = ModelesActesSeeder::modeles();
+    $migration->down();
+    $migration->down();
+
+    expect($modele('fiche-evaluation-doctorant')->corps)->toContain("<p>Date d'audition : {{audition}}</p>")
+        ->and(array_column($modele('fiche-evaluation-doctorant')->champs, 'cle'))->toContain('audition')->not->toContain('heure_audition');
+    ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->update(['corps' => '<p>Texte revu par l\'École</p>']);
+
+    $migration->up();
+    $migration->up();
+
+    expect($modele('fiche-evaluation-doctorant')->corps)->toBe($seeder['fiche-evaluation-doctorant']['corps'])
+        ->and($modele('fiche-evaluation-doctorant')->champs)->toBe($seeder['fiche-evaluation-doctorant']['champs'])
+        ->and($modele('fiche-evaluation-candidature')->corps)->toBe('<p>Texte revu par l\'École</p>');
+
+    $valeurs = ['date_audition' => '16 décembre 2026', 'heure_audition' => '17h00', 'modalite_audition' => 'PRESENTIEL'];
+    expect(GabaritActe::remplir($seeder['fiche-evaluation-doctorant']['corps'], $valeurs))
+        ->toContain("<p>Date d'audition : 16 décembre 2026</p>\n<p>Heure d'audition : 17h00</p>\n<p>L'audition s'est déroulée en PRESENTIEL</p>")
+        ->and(GabaritActe::remplir($seeder['fiche-evaluation-doctorant']['corps'], ['date_audition' => '16 décembre 2026']))
+        ->toContain("<p>Date d'audition : 16 décembre 2026</p>")->not->toContain("Heure d'audition")->not->toContain("L'audition");
 });

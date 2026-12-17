@@ -87,7 +87,9 @@ HTML,
 <li>Nom du co-encadrant : <strong>{{co_encadrant}}</strong></li>
 </ul>
 <p>Équipe d'Accueil : {{equipe}}</p>
-<p>Date d'audition : {{date_audition}}, heure d'audition : {{heure_audition}} et l'audition s'est déroulée en {{modalite_audition}}</p>
+<p>Date d'audition : {{date_audition}}</p>
+<p>Heure d'audition : {{heure_audition}}</p>
+<p>L'audition s'est déroulée en {{modalite_audition}}</p>
 <p><strong>Examinateurs :</strong></p>
 <ul>
 <li>Examinateur 1 : {{examinateur_1}}</li>
@@ -139,7 +141,9 @@ HTML,
                 'ordre' => 6,
                 'champs' => [
                     ['cle' => 'niveau_evalue', 'libelle' => 'Niveau', 'type' => 'texte', 'obligatoire' => true],
-                    ['cle' => 'audition', 'libelle' => "Date d'audition (avec l'heure et la modalité)", 'type' => 'texte', 'obligatoire' => true],
+                    ['cle' => 'date_audition', 'libelle' => "Date d'audition", 'type' => 'date', 'obligatoire' => true],
+                    ['cle' => 'heure_audition', 'libelle' => "Heure d'audition", 'type' => 'heure', 'obligatoire' => false],
+                    ['cle' => 'modalite_audition', 'libelle' => "Modalité de l'audition", 'type' => 'choix', 'options' => ['PRESENTIEL', 'VISIOCONFÉRENCE'], 'obligatoire' => false],
                     ['cle' => 'examinateur_1', 'libelle' => 'Examinateur 1', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'examinateur_2', 'libelle' => 'Examinateur 2', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'examinateur_3', 'libelle' => 'Examinateur 3', 'type' => 'membre', 'obligatoire' => false],
@@ -161,7 +165,9 @@ HTML,
 <li>Nom du co-encadrant : <strong>{{co_encadrant}}</strong></li>
 </ul>
 <p>Équipe d'Accueil : {{equipe}}</p>
-<p>Date d'audition : {{audition}}</p>
+<p>Date d'audition : {{date_audition}}</p>
+<p>Heure d'audition : {{heure_audition}}</p>
+<p>L'audition s'est déroulée en {{modalite_audition}}</p>
 <p><strong>Examinateurs :</strong></p>
 <ul>
 <li>Examinateur 1 : {{examinateur_1}}</li>

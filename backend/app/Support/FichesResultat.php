@@ -231,7 +231,7 @@ class FichesResultat
 
     /**
      * Ce que la fiche affiche, dans l'ordre et la mise en forme du modèle de l'École (demandé par l'utilisateur) :
-     * encadrants et examinateurs en listes à puces ; date, heure et modalité de l'audition sur une même ligne ; valeurs en gras.
+     * encadrants et examinateurs en listes à puces ; date, heure et modalité de l'audition sur trois lignes ; valeurs en gras.
      * Les remarques réservées à l'École n'y figurent jamais.
      *
      * @param  Collection<int, MembreEquipe>  $membres
@@ -258,7 +258,7 @@ class FichesResultat
             filled($sujet) ? self::affiche('Titre de la thèse : «', $sujet, gras: true, suite: "\u{00A0}»") : self::affiche('Titre de la thèse :', '« '.self::A_COMPLETER.' »'),
             ...array_map(fn (string $libelle, string $nom): array => self::affiche($libelle, $nom, gras: true, puce: true), array_keys($encadrants), $encadrants),
             self::affiche("Équipe d'Accueil :", $doctorant->equipeAccueil->nom ?? self::A_COMPLETER),
-            self::affiche("Date d'audition :", $audition),
+            ...array_map(fn (string $libelle, string $valeur): array => self::affiche($libelle, $valeur), array_keys($audition), $audition),
             ...($examinateurs === [] ? [] : [
                 self::affiche('Examinateurs :', null, section: true),
                 ...array_map(fn (int $rang, string $nom): array => self::affiche('Examinateur '.($rang + 1).' :', $nom, puce: true), array_keys($examinateurs), $examinateurs),
@@ -288,12 +288,21 @@ class FichesResultat
      */
 
     /**
-     * « 16 décembre 2026, heure d'audition : 09h20 et l'audition s'est déroulée en PRESENTIEL » ; la date seule sans passage.
+     * Lignes de l'audition, une par ligne comme sur le modèle de l'École (demandé par l'utilisateur) :
+     * « Date d'audition : 16 décembre 2026 », « Heure d'audition : 17h00 », « L'audition s'est déroulée en PRESENTIEL » ;
+     * la date seule sans passage.
+     *
+     * @return array<string, string>
      */
-    public static function audition(CarbonInterface $date, ?Passage $passage): string
+    public static function audition(CarbonInterface $date, ?Passage $passage): array
     {
-        return GabaritActe::dateLongue($date).($passage === null ? '' : ", heure d'audition : ".$passage->debut->format('H\hi')
-            ." et l'audition s'est déroulée en ".self::modaliteAudition($passage));
+        return [
+            "Date d'audition :" => GabaritActe::dateLongue($date),
+            ...($passage === null ? [] : [
+                "Heure d'audition :" => $passage->debut->format('H\hi'),
+                "L'audition s'est déroulée en" => self::modaliteAudition($passage),
+            ]),
+        ];
     }
 
     /** « PRESENTIEL » ou « VISIOCONFÉRENCE », comme sur le modèle de l'École. */

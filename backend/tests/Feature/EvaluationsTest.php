@@ -473,7 +473,7 @@ it('exports the filled sheet of a student to Word, with the title of the school 
     $word = $reponse->streamedContent();
     expect(texteWord($word, 'word/header1.xml'))->toContain("REPOBLIKAN'I MADAGASIKARA")
         ->and(texteWord($word))->toContain("FICHE D'ÉVALUATION DU RAPPORT DE L'ÉTAT D'AVANCEMENT")->toContain('RABE & FILS')
-        ->toContain("Date d'audition : 14 décembre 2026, heure d'audition : 17h10 et l'audition s'est déroulée en PRESENTIEL")
+        ->toContain("Date d'audition : 14 décembre 2026Heure d'audition : 17h10L'audition s'est déroulée en PRESENTIEL")
         ->toContain('Examinateur 1 : Pr TSIMANGA Paul')->toContain('Examinateur 2 : Dr ANDRIA Hery')
         ->toContain('Avis du comité de suivi : Validé')->toContain('Remarques et recommandations : Bon travail')
         ->toContain("Décision du Conseil de l'École Doctorale : Admis en D2 pour l'année universitaire 2027-2028")
