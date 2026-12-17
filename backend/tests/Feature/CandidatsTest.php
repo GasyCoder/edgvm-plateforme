@@ -133,6 +133,7 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
         $courriel = $n->toMail($admis->user);
 
         return count($courriel->rawAttachments) === 1 && str_contains($n->toArray($admis->user)['message'], '700')
+            && str_starts_with($courriel->subject, "Admission en doctorat : lettre d'admission, ")
             && (string) $courriel->introLines[0] === 'À la suite de votre présentation du projet de thèse, l&#039;École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat <strong>a été retenue</strong>.<br><br>'
                 .'À ce titre, vous êtes autorisé(e) à vous inscrire en <strong>D1</strong>. Nous vous remercions de bien vouloir prendre immédiatement contact avec notre secrétariat principal afin de finaliser votre inscription.';
     });
@@ -248,8 +249,9 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'decision_conseil' => 'Admission',
             'modalite_audition' => 'PRESENTIEL',
         ]);
-    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => collect($n->toMail($admis->fresh()->user)->rawAttachments)
-        ->map(fn (array $piece): string => preg_replace('/-EDGVM.*$/', '', $piece['name']))->all() === ['lettre-admission', 'fiche-evaluation']);
+    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => str_starts_with($n->toMail($admis->fresh()->user)->subject, "Admission en doctorat : lettre d'admission et fiche d'évaluation, ")
+        && collect($n->toMail($admis->fresh()->user)->rawAttachments)
+            ->map(fn (array $piece): string => preg_replace('/-EDGVM.*$/', '', $piece['name']))->all() === ['lettre-admission', 'fiche-evaluation']);
 
     $lettre = GenerateurPdfActes::html(collect([$actes['admission-doctorat']]));
     expect($lettre)->not->toContain('<h1 class="titre">')->toMatch('/class="page[^"]* lettre"/')

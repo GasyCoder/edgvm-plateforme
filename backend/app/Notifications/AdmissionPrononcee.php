@@ -35,6 +35,20 @@ class AdmissionPrononcee extends NotificationPlateforme
         return 'Admission en doctorat';
     }
 
+    /**
+     * L'objet cite les pièces jointes (demandé par l'utilisateur) :
+     * « Admission en doctorat : lettre d'admission et fiche d'évaluation », suivi du nom de l'École.
+     */
+    protected function objetCourriel(): string
+    {
+        $pieces = array_filter([
+            $this->acte ? "lettre d'admission" : null,
+            $this->fiche ? "fiche d'évaluation" : null,
+        ]);
+
+        return $this->titre().($pieces === [] ? '' : ' : '.implode(' et ', $pieces));
+    }
+
     protected function message(): string
     {
         return 'Félicitations : le jury vous a déclaré admis(e). Vous êtes inscrit(e) en D1 (matricule '.$this->doctorant->matricule.')'
