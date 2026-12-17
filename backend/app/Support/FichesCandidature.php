@@ -3,11 +3,9 @@
 namespace App\Support;
 
 use App\Enums\AvisEvaluation;
-use App\Enums\RoleIntervenant;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Models\Doctorant;
-use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\Seance;
 use Illuminate\Support\Collection;
@@ -81,20 +79,5 @@ class FichesCandidature
         $lieu = Str::lower(Str::ascii((string) $seance?->lieu));
 
         return Str::contains($lieu, ['en ligne', 'visio', 'distance']) ? 'EN LIGNE' : 'PRESENTIEL';
-    }
-
-    /**
-     * Les examinateurs du passage, trois au plus, dans l'ordre d'affectation, nom précédé du grade :
-     * les membres du jury, ou à défaut les modérateurs (séances où le jury n'est pas saisi à part).
-     *
-     * @return Collection<int, string>
-     */
-    public static function examinateurs(Passage $passage): Collection
-    {
-        $membres = fn (RoleIntervenant $role) => $passage->intervenants()->wherePivot('role', $role->value)->orderBy('intervenants_passage.id')->get();
-        $jury = $membres(RoleIntervenant::Jury);
-
-        return ($jury->isNotEmpty() ? $jury : $membres(RoleIntervenant::Moderateur))
-            ->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre())->take(3)->values();
     }
 }

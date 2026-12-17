@@ -302,6 +302,7 @@ it('delivers in bulk a model that needs no registration, without lazy loading', 
         'doctorants' => collect($doctorants)->pluck('uuid')->all(),
         'champs' => [
             'date_audition' => '2026-11-20',
+            'heure_audition' => '09:00',
             'examinateur_1' => 'Pr RAKOTO Jean',
             'decision_examinateurs' => 'Favorable',
             'decision_conseil' => 'Admission',
@@ -315,10 +316,11 @@ it('fills the examiners of the evaluation sheet from the team members, or freely
     $fiche->update(['actif' => true]);
     $doctorant = doctorantInscrit($this->annee);
 
-    expect(collect($fiche->champs)->where('type', 'membre')->pluck('cle')->all())->toBe(['examinateur_1', 'examinateur_2', 'examinateur_3']);
+    expect(collect($fiche->champs)->where('type', 'membre')->pluck('cle')->all())->toBe(['examinateur_1', 'examinateur_2', 'examinateur_3', 'examinateur_4', 'examinateur_5']);
 
     $this->actingAs(superAdmin())->postJson(route('actes.store'), ['modele_acte_id' => $fiche->id, 'doctorant' => $doctorant->uuid, 'champs' => [
         'date_audition' => '2026-11-20',
+        'heure_audition' => '09:00',
         'examinateur_1' => 'Pr RAKOTO Jean',
         'examinateur_2' => 'Dr Personne Hors Liste',
         'decision_examinateurs' => 'Favorable',
@@ -373,7 +375,7 @@ it('always says the evaluation sheets are joined to the file, and puts it back o
 
     expect($corps('fiche-evaluation-doctorant'))->toStartWith($mention)
         ->and($corps('fiche-evaluation-candidature'))->toStartWith($mention)
-        ->toContain("<p>Modalité de l'audition : {{modalite_audition}}</p>")->not->toContain('<strong>Examinateurs :</strong>');
+        ->toContain("et l'audition s'est déroulée en {{modalite_audition}}</p>")->toContain('<strong>Examinateurs :</strong>');
 
     ModeleActe::query()->where('code', 'fiche-evaluation-doctorant')->update(['corps' => '<p>Texte revu par l\'École</p>']);
     $migration = require collect(glob(database_path('migrations/*remettre_mention_dossier_fiches_evaluation.php')))->sole();
@@ -394,3 +396,30 @@ it('keeps a loaded evaluation sheet on one page with its signature', function (s
 
     expect(preg_match_all('#/Type\s*/Page\b(?!s)#', GenerateurPdfActes::generer(collect([$acte]))))->toBe(1);
 })->with(['fiche-evaluation-doctorant', 'fiche-evaluation-candidature']);
+
+it('drops the empty bullets of an evaluation sheet, and the list or the heading left empty', function (): void {
+    $corps = '<p>Nom du directeur : {{directeur_these}}</p><ul><li><p>Nom du co-encadrant : <strong>{{co_encadrant}}</strong></p></li></ul>'
+        ."<p><strong>Examinateurs :</strong></p>\n<ul>\n<li>Examinateur 1 : {{examinateur_1}}</li>\n<li>Examinateur 2 : {{examinateur_2}}</li>\n</ul>\n"
+        .'<p>Remarques et recommandations : <strong>{{remarques_comite}}</strong></p><p>Décision : {{decision_comite}}</p>';
+    $remplir = fn (array $valeurs): string => GabaritActe::remplir($corps, ['directeur_these' => 'Pr RAKOTO', 'decision_comite' => '', ...$valeurs]);
+
+    expect($remplir(['examinateur_1' => 'Pr RABE Jean']))->toContain('<li>Examinateur 1 : Pr RABE Jean</li>')->not->toContain('Examinateur 2')
+        ->not->toContain('co-encadrant')->not->toContain('Remarques')->toContain('<p>Décision : </p>')
+        ->and($remplir([]))->not->toContain('Examinateurs')->not->toContain('<ul>')->toContain('Nom du directeur : Pr RAKOTO');
+});
+
+it('puts the evaluation sheets in the layout of the school, without touching a text the school edited', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+    $modele = fn (string $code): ModeleActe => ModeleActe::query()->where('code', $code)->sole();
+    $migration = require collect(glob(database_path('migrations/*aligner_fiches_evaluation_sur_modele_ecole.php')))->sole();
+    $migration->down();
+    ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->update(['corps' => '<p>Texte revu par l\'École</p>']);
+
+    expect($modele('fiche-evaluation-doctorant')->corps)->toContain('<p>Séance : {{seance_evaluation}}</p>');
+
+    $migration->up();
+
+    expect($modele('fiche-evaluation-doctorant')->corps)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['corps'])
+        ->and(array_column($modele('fiche-evaluation-doctorant')->champs, 'cle'))->toContain('audition', 'examinateur_5')->not->toContain('seance_evaluation')
+        ->and($modele('fiche-evaluation-candidature')->corps)->toBe('<p>Texte revu par l\'École</p>');
+});

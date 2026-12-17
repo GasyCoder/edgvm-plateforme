@@ -10,7 +10,7 @@ use App\Models\Inscription;
 use App\Models\ModeleActe;
 use App\Models\ProcesVerbal;
 use App\Models\User;
-use App\Support\FichesCandidature;
+use App\Support\FichesResultat;
 use App\Support\GenerateurFichesEvaluation;
 use Illuminate\Support\Collection;
 
@@ -36,7 +36,7 @@ class DelivrerActesEvaluation
         $evaluee = $pv->inscriptionEvaluee();
         $suivante = $pv->admis ? $pv->inscriptionSuivante() : null;
 
-        $fiche = $this->delivrer(self::MODELE_FICHE, $pv, $evaluee?->anneeUniversitaire, $this->champsFiche($pv, $suivante), $par);
+        $fiche = $this->delivrer(self::MODELE_FICHE, $pv, $evaluee?->anneeUniversitaire, $this->champsFiche($pv), $par);
 
         if ($suivante === null) {
             $this->annuler($this->existants(self::MODELE_LETTRE, $pv), $par);
@@ -59,33 +59,22 @@ class DelivrerActesEvaluation
      *
      * @return array<string, ?string>
      */
-    private function champsFiche(ProcesVerbal $pv, ?Inscription $suivante): array
+    private function champsFiche(ProcesVerbal $pv): array
     {
-        $rapport = collect([
-            $pv->avis_rapport?->libelle(),
-            $pv->articles_publies !== null ? $pv->articles_publies.' article'.($pv->articles_publies > 1 ? 's publiés' : ' publié') : null,
-            $pv->remarques_rapport,
-        ])->filter()->implode('. ');
+        $examinateurs = FichesResultat::examinateursFiche($pv->passage);
 
+        /* Mêmes lignes, dans les mêmes mots, que la fiche exportée (FichesResultat) */
         return [
             'niveau_evalue' => GenerateurFichesEvaluation::niveauEnLettres(NiveauDoctorat::tryFrom((string) $pv->niveau), (bool) $pv->est_derogation) ?? (string) $pv->niveau,
-            'seance_evaluation' => $this->seance($pv),
-            'date_evaluation' => $pv->evalue_le->toDateString(),
-            'examinateurs_comite' => $pv->passage ? FichesCandidature::examinateurs($pv->passage)->implode(', ') : null,
-            'evaluation_rapport' => $rapport !== '' ? $rapport : null,
-            'credits_accordes' => $pv->credits_accordes !== null ? $pv->credits_accordes.' sur '.ProcesVerbal::CREDITS_MAX : null,
+            'audition' => FichesResultat::audition($pv->evalue_le, $pv->passage),
+            ...array_combine(
+                array_map(fn (int $rang): string => 'examinateur_'.$rang, range(1, FichesResultat::EXAMINATEURS_MAX)),
+                array_map(fn (int $rang): ?string => $examinateurs[$rang] ?? null, range(0, FichesResultat::EXAMINATEURS_MAX - 1)),
+            ),
+            'evaluation_rapport' => FichesResultat::evaluationRapport($pv) ?: null,
             'avis_comite' => $pv->avis_comite->libelle(),
-            'remarques_comite' => collect([
-                $pv->remarques_generales,
-                $pv->observation_comite,
-                $pv->derogation_a_deposer ? 'Demande de dérogation à déposer.' : null,
-            ])->filter()->implode(' ') ?: null,
-            'decision_comite' => match (true) {
-                $suivante !== null => 'Admis en '.$suivante->niveau->value.' pour '.$suivante->anneeUniversitaire->libelle,
-                $pv->admis === true => 'Admis',
-                $pv->admis === false => 'Non admis',
-                default => $pv->avis_comite->libelle(),
-            },
+            'remarques_comite' => FichesResultat::remarquesComite($pv) ?: null,
+            'decision_comite' => FichesResultat::decisionConseil($pv) ?? $pv->avis_comite->libelle(),
         ];
     }
 
@@ -143,11 +132,6 @@ class DelivrerActesEvaluation
             'motif_annulation' => 'Évaluation modifiée : remplacé à l\'envoi du nouveau résultat.',
             'annule_par' => $par->id,
         ]));
-    }
-
-    private function seance(ProcesVerbal $pv): string
-    {
-        return $pv->passage?->seance?->intitule() ?? 'Comité de suivi de thèse';
     }
 
     /**

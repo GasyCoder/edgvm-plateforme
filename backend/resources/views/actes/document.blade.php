@@ -72,6 +72,24 @@
     .tres-dense .bloc-signature { margin-top: 5pt; }
     .tres-dense .fait { margin-bottom: 2pt; }
     .tres-dense .image-signature, .tres-dense .espace-signature { height: 5cm; }
+    /* Fiche au modèle de l'École (demandé par l'utilisateur) : paragraphes, encadrants et examinateurs en puces, comme la fiche exportée.
+       Placé après les règles « compact » et « dense » : ces réglages l'emportent pour ce modèle. */
+    .modele-ecole h1.titre { margin: 30pt 0 6pt; font-size: 15pt; line-height: 1.3; }
+    .modele-ecole .corps { line-height: 1.35; font-size: 12.5pt; }
+    .modele-ecole .corps p { margin: 0 0 8pt; }
+    .modele-ecole .corps ul { margin: -2pt 0 8pt; padding-left: 1.27cm; }
+    .modele-ecole .corps li { margin: 0; }
+    .modele-ecole .corps li p { margin: 0; }
+    .modele-ecole .bloc-signature { margin-top: 12pt; }
+    .modele-ecole.dense h1.titre { margin: 18pt 0 5pt; font-size: 14pt; }
+    .modele-ecole.dense .corps { font-size: 11.5pt; line-height: 1.25; }
+    .modele-ecole.dense .corps p { margin-bottom: 5pt; }
+    .modele-ecole.dense .corps ul { margin: -1pt 0 5pt; }
+    .modele-ecole.dense .bloc-signature { margin-top: 6pt; }
+    .modele-ecole.tres-dense h1.titre { margin: 8pt 0 4pt; font-size: 13.5pt; }
+    .modele-ecole.tres-dense .corps { font-size: 10.5pt; line-height: 1.2; }
+    .modele-ecole.tres-dense .corps p { margin-bottom: 3.5pt; }
+    .modele-ecole.tres-dense .corps ul { margin: 0 0 3.5pt; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
 </style>
@@ -79,10 +97,10 @@
 <body>
 @foreach ($pages as $page)
     @php($acte = $page['acte'])
-    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}{{ $page['fiche'] ? ' fiche' : '' }}{{ $page['densite'] ? ' '.$page['densite'] : '' }}">
+    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}{{ $page['fiche'] ? ' fiche' : '' }}{{ $page['modele_ecole'] ? ' modele-ecole' : '' }}{{ $page['densite'] ? ' '.$page['densite'] : '' }}">
         @include('pdf.entete', ['logo_gauche' => $page['logo_gauche'], 'logo_droite' => $page['logo_droite']])
 
-        <h1 class="titre">{{ $acte->titre }}</h1>
+        <h1 class="titre">{{ $page['titre'] }}</h1>
 
         <div class="corps">{!! $page['contenu'] !!}</div>
 

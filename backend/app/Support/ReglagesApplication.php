@@ -55,15 +55,17 @@ class ReglagesApplication
     }
 
     /**
-     * Ligne de l'École dans l'en-tête officiel des documents, en majuscules sans accents, suivie du sigle :
-     * « ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION (EDGVM) » (demandé par l'utilisateur).
+     * Lignes de l'École dans l'en-tête officiel des documents, en majuscules sans accents, le sigle seul en dessous :
+     * « ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION », puis « (EDGVM) » (modèle de l'École, demandé par l'utilisateur).
+     *
+     * @return list<string>
      */
-    public static function ecoleEnTete(): string
+    public static function ecoleEnTete(): array
     {
         $nom = mb_strtoupper(Str::ascii(self::texte('ecole.nom')));
         $sigle = mb_strtoupper(trim(self::texte('ecole.sigle')));
 
-        return $sigle === '' || str_contains($nom, "({$sigle})") ? $nom : "{$nom} ({$sigle})";
+        return $sigle === '' || str_contains($nom, "({$sigle})") ? [$nom] : [$nom, "({$sigle})"];
     }
 
     public static function directeur(string $cle): string

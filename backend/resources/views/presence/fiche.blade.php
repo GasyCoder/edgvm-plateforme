@@ -32,7 +32,7 @@
     .moment { text-align: center; font-size: 13pt; font-weight: bold; color: #14563f; line-height: 1.1; margin: 3pt 0 0; }
     .presence { width: 100%; table-layout: fixed; }
     .presence th { background: #14563f; color: #fff; text-align: left; font-size: 9.5pt; padding: 0 6pt; height: 0.7cm; border: 0.7pt solid #14563f; vertical-align: middle; }
-    .presence td { height: {{ $portrait ? ($moment ? 0.87 : 0.9) : 0.88 }}cm; padding: 0 6pt; border: 0.7pt solid #8d9992; vertical-align: middle; }
+    .presence td { height: {{ $portrait ? ($moment ? 0.85 : 0.88) : 0.85 }}cm; padding: 0 6pt; border: 0.7pt solid #8d9992; vertical-align: middle; }
     .presence .centre { text-align: center; padding: 0; }
     .pied { position: fixed; bottom: -0.65cm; left: 0; right: 0; border-top: 0.5pt solid #999; padding-top: 3pt; font-size: 7pt; color: #555; }
 </style>

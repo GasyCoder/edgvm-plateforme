@@ -17,6 +17,7 @@ use App\Models\Passage;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
 use App\Support\FichesCandidature;
+use App\Support\FichesResultat;
 use App\Support\NumeroMatricule;
 use Illuminate\Support\Facades\DB;
 
@@ -137,21 +138,23 @@ class AdmettreCandidat
     public static function champsFiche(Passage $passage): ?array
     {
         $passage->loadMissing('seance');
-        $jury = FichesCandidature::examinateurs($passage);
+        $jury = FichesResultat::examinateursFiche($passage);
 
-        if ($jury->isEmpty()) {
+        if ($jury === []) {
             return null;
         }
 
+        /* Mêmes lignes, dans les mêmes mots, que la fiche exportée (FichesResultat) */
         return [
             'date_audition' => $passage->debut->toDateString(),
             'heure_audition' => $passage->debut->format('H:i'),
-            'examinateur_1' => $jury[0],
-            'examinateur_2' => $jury[1] ?? null,
-            'examinateur_3' => $jury[2] ?? null,
+            ...array_combine(
+                array_map(fn (int $rang): string => 'examinateur_'.$rang, range(1, FichesResultat::EXAMINATEURS_MAX)),
+                array_map(fn (int $rang): ?string => $jury[$rang] ?? null, range(0, FichesResultat::EXAMINATEURS_MAX - 1)),
+            ),
             'decision_examinateurs' => FichesCandidature::decisionExaminateurs($passage),
             'decision_conseil' => 'Admission',
-            'modalite_audition' => FichesCandidature::modalite($passage->seance),
+            'modalite_audition' => FichesResultat::modaliteAudition($passage),
         ];
     }
 }

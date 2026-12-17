@@ -48,6 +48,7 @@ class FichierWord
             .'<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>'
             .'<Override PartName="/word/document.xml" ContentType="'.$types.'.document.main+xml"/>'
             .'<Override PartName="/word/styles.xml" ContentType="'.$types.'.styles+xml"/>'
+            .'<Override PartName="/word/numbering.xml" ContentType="'.$types.'.numbering+xml"/>'
             .'<Override PartName="/word/header1.xml" ContentType="'.$types.'.header+xml"/>'
             .implode('', array_map(fn (int $rang): string => '<Override PartName="/word/footer'.($rang + 1).'.xml" ContentType="'.$types.'.footer+xml"/>', array_keys($sections)))
             .'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
@@ -60,7 +61,13 @@ class FichierWord
         $archive->addFromString('word/_rels/document.xml.rels', self::relations([
             [$relations.'/styles', 'styles.xml'], [$relations.'/header', 'header1.xml'],
             ...array_map(fn (int $rang): array => [$relations.'/footer', 'footer'.($rang + 1).'.xml'], array_keys($sections)),
+            [$relations.'/numbering', 'numbering.xml'],
         ]));
+        /* Une seule liste à puces (numId 1), comme celle de Word : un retour à la ligne dans Word continue la liste */
+        $archive->addFromString('word/numbering.xml', self::DECLARATION.'<w:numbering '.self::ESPACES.'><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>'
+            .'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr>'
+            .'<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/></w:rPr></w:lvl></w:abstractNum>'
+            .'<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>');
         $archive->addFromString('word/styles.xml', self::DECLARATION.'<w:styles '.self::ESPACES.'><w:docDefaults>'
             .'<w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault>'
             .'<w:pPrDefault><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr></w:pPrDefault></w:docDefaults>'
@@ -120,15 +127,16 @@ class FichierWord
     }
 
     /**
-     * Un paragraphe. Espaces en points, retrait à gauche, ou marges des deux côtés, en centimètres.
+     * Un paragraphe. Espaces en points, retrait à gauche, ou marges des deux côtés, en centimètres ; puce : paragraphe de la liste à puces.
      *
      * @param  string  $contenu  morceaux de texte (voir morceau()) ou image
-     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, suspendu?: float, marges?: float, solidaire?: bool}  $options
+     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, suspendu?: float, marges?: float, solidaire?: bool, puce?: bool}  $options
      */
     public static function paragraphe(string $contenu, array $options = []): string
     {
         return '<w:p><w:pPr>'
             .(($options['solidaire'] ?? false) ? '<w:keepNext/>' : '')
+            .(($options['puce'] ?? false) ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : '')
             .'<w:spacing w:before="'.(int) round(($options['avant'] ?? 0) * 20).'" w:after="'.(int) round(($options['apres'] ?? 0) * 20).'" w:line="'.(int) round(($options['interligne'] ?? 1) * 240).'" w:lineRule="auto"/>'
             .(isset($options['retrait']) ? '<w:ind w:left="'.(int) round($options['retrait'] * 567).'"'.(isset($options['suspendu']) ? ' w:hanging="'.(int) round($options['suspendu'] * 567).'"' : '').'/>' : '')
             .(isset($options['marges']) ? '<w:ind w:left="'.(int) round($options['marges'] * 567).'" w:right="'.(int) round($options['marges'] * 567).'"/>' : '')

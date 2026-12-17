@@ -202,26 +202,36 @@ class GabaritActe
         return $valeurs;
     }
 
-    /** Encadrants facultatifs : sans eux, leur ligne entière est retirée de l'acte (« Co-Directeur : ») */
-    private const LIGNES_FACULTATIVES = ['co_directeur', 'co_encadrant'];
+    /**
+     * Lignes facultatives : sans valeur, leur paragraphe ou leur puce entière est retirée de l'acte (« Co-Directeur : »,
+     * « Examinateur 4 : », « Remarques et recommandations : »).
+     */
+    private const LIGNES_FACULTATIVES = [
+        'co_directeur', 'co_encadrant', 'remarques_comite',
+        'examinateur_1', 'examinateur_2', 'examinateur_3', 'examinateur_4', 'examinateur_5',
+    ];
 
     /**
      * Remplace les variables par leurs valeurs (échappées) ; une variable vide disparaît,
-     * et le paragraphe d'un co-directeur ou d'un co-encadrant absent avec elle.
+     * et le paragraphe ou la puce d'une ligne facultative vide avec elle (une liste vidée aussi).
      *
      * @param  array<string, string>  $valeurs
      */
     public static function remplir(string $texte, array $valeurs, bool $html = true): string
     {
         if ($html) {
-            $texte = (string) preg_replace_callback('#<p\b[^>]*>(?:(?!</p>).)*</p>\n?#is', function (array $paragraphe) use ($valeurs): string {
-                preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', $paragraphe[0], $trouves);
+            /* Une puce est prise en entier, avec son paragraphe intérieur (<li><p>...</p></li> de l'éditeur) */
+            $texte = (string) preg_replace_callback('#<(li|p)\b[^>]*>(?:(?!</\1>).)*</\1>\n?#is', function (array $ligne) use ($valeurs): string {
+                preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', $ligne[0], $trouves);
                 $variables = array_map('strtolower', $trouves[1]);
                 $absentes = $variables !== [] && array_diff($variables, self::LIGNES_FACULTATIVES) === []
                     && collect($variables)->every(fn (string $cle): bool => trim((string) ($valeurs[$cle] ?? '')) === '');
 
-                return $absentes ? '' : $paragraphe[0];
+                return $absentes ? '' : $ligne[0];
             }, $texte);
+            $texte = (string) preg_replace('#<(ul|ol)\b[^>]*>\s*</\1>\n?#i', '', $texte);
+            /* « Examinateurs : » sans examinateur (comité tenu hors séance) */
+            $texte = (string) preg_replace('#<p>\s*<strong>\s*Examinateurs\s*:\s*</strong>\s*</p>\n?(?!\s*<ul)#iu', '', $texte);
         }
 
         return preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', function (array $trouve) use ($valeurs, $html): string {

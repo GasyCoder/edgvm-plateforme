@@ -21,9 +21,10 @@
     .ecole { font-weight: bold; font-size: 8.6pt; }
     h1 { text-align: center; font-size: 15pt; text-decoration: underline; margin: 46pt 30pt 8pt; line-height: 1.3; }
     p { margin: 0 0 9pt; line-height: 1.35; }
+    ul { margin: -3pt 0 9pt; padding-left: 1.27cm; }
+    li { margin: 0; line-height: 1.35; }
     .mention { text-align: center; margin-bottom: 12pt; }
     .serree .mention { margin-bottom: 8pt; }
-    sub { font-size: 8.5pt; }
     .signature { width: 100%; margin-top: 22pt; page-break-inside: avoid; }
     .signature td { vertical-align: top; padding: 0 0 6pt; line-height: 1.35; }
     .signature .vide { width: 42%; }
@@ -31,10 +32,14 @@
     .place { height: 3.2cm; }
     .serree h1 { font-size: 14pt; margin: 40pt 30pt 5pt; }
     .serree p { font-size: 11.5pt; margin-bottom: 5.5pt; line-height: 1.25; }
+    .serree ul { margin: -1.5pt 0 5.5pt; }
+    .serree li { font-size: 11.5pt; line-height: 1.25; }
     .serree .signature { margin-top: 16pt; }
     .serree .place { height: 2.2cm; }
     .tres-serree h1 { margin-top: 24pt; }
     .tres-serree p { font-size: 11pt; margin-bottom: 4pt; line-height: 1.2; }
+    .tres-serree ul { margin: -1pt 0 4pt; }
+    .tres-serree li { font-size: 11pt; line-height: 1.2; }
     .tres-serree .mention { margin-bottom: 6pt; }
     .tres-serree .signature { margin-top: 5pt; }
     .pied { position: absolute; bottom: -0.75cm; left: 0; width: 100%; border-top: 0.6pt solid #999; font-family: 'Helvetica', sans-serif; font-size: 7.5pt; line-height: 1.35; color: #444; }
@@ -50,19 +55,11 @@
         <h1>{{ $fiche['titre'] }}</h1>
         <p class="mention">{{ $mention }}</p>
 
-        @foreach ($fiche['lignes'] as $ligne)
-            <p>
-                @if ($ligne['section'])
-                    <strong>{{ $ligne['libelle'] }}</strong>
-                @else
-                    {{ $ligne['libelle'] }}
-                @endif
-                @if ($ligne['valeur'] !== null && $ligne['gras'])
-                    <strong>{!! nl2br(e($ligne['valeur']), false) !!}@if ($ligne['indice'] !== null)<sub>{{ $ligne['indice'] }}</sub>@endif</strong>
-                @elseif ($ligne['valeur'] !== null)
-                    {!! nl2br(e($ligne['valeur']), false) !!}
-                @endif
-            </p>
+        {{-- Encadrants et examinateurs en listes à puces, comme le modèle de l'École --}}
+        @foreach ($fiche['lignes'] as $rang => $ligne)
+            @if ($ligne['puce'] && ! ($fiche['lignes'][$rang - 1]['puce'] ?? false))<ul>@endif
+            <{{ $ligne['puce'] ? 'li' : 'p' }}>@if ($ligne['section'])<strong>{{ $ligne['libelle'] }}</strong>@else{{ $ligne['libelle'] }}@endif{{ $ligne['valeur'] !== null ? $ligne['separateur'] : '' }}@if ($ligne['valeur'] !== null)@if ($ligne['gras'])<strong>{!! nl2br(e($ligne['valeur']), false) !!}</strong>@else{!! nl2br(e($ligne['valeur']), false) !!}@endif{{ $ligne['suite'] }}@endif</{{ $ligne['puce'] ? 'li' : 'p' }}>
+            @if ($ligne['puce'] && ! ($fiche['lignes'][$rang + 1]['puce'] ?? false))</ul>@endif
         @endforeach
 
         {{-- « Le Directeur, » commence sous « Mahajanga » (demandé par l'utilisateur) --}}

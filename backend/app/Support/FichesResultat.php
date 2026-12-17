@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\DecisionCandidature;
+use App\Enums\NiveauDoctorat;
 use App\Enums\RoleIntervenant;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
@@ -28,13 +29,16 @@ class FichesResultat
     /** Place de « Fait à » avant ce bord (cm, Times 12) */
     private const FAIT_A = 1.15;
 
+    /** Examinateurs nommés sur une fiche, au plus (cinq lignes sur le modèle d'acte) */
+    public const EXAMINATEURS_MAX = 5;
+
     /** Fiches exportées d'un coup, au plus */
     public const MAX = 300;
 
-    /** Titres des modèles de l'École, coupés comme eux (espace insécable) */
+    /** Titres des modèles de l'École, coupés comme eux : « ...DU RAPPORT DE / L'ÉTAT D'AVANCEMENT », « ...CANDIDATURE EN / DOCTORAT » */
     public const TITRE_DOCTORANT = "FICHE D'ÉVALUATION DU RAPPORT DE L'ÉTAT\u{00A0}D'AVANCEMENT";
 
-    public const TITRE_CANDIDAT = "FICHE D'EVALUATION POUR CANDIDATURE EN\u{00A0}DOCTORAT";
+    public const TITRE_CANDIDAT = "FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT";
 
     /** Toujours sous le titre, pour un doctorant comme pour un candidat (demandé par l'utilisateur) */
     public const MENTION = '(Cette fiche sera jointe au dossier du Doctorant)';
@@ -95,12 +99,13 @@ class FichesResultat
                     $fiche['tres_serree'] => 14, $fiche['serree'] => 28, default => 36
                 }, 'apres' => $fiche['serree'] ? 4 : 8, 'interligne' => 1.1, 'marges' => 1.5,
             ]).FichierWord::paragraphe(FichierWord::morceau(self::MENTION), ['alignement' => 'center', 'apres' => $fiche['serree'] ? 8 : 12]);
-            foreach ($fiche['lignes'] as $ligne) {
+            foreach ($fiche['lignes'] as $rang => $ligne) {
+                /* Une liste à puces est serrée : l'espace vient après sa dernière puce */
+                $listeContinue = $ligne['puce'] && ($fiche['lignes'][$rang + 1]['puce'] ?? false);
                 $corps .= FichierWord::paragraphe(
-                    FichierWord::morceau($ligne['libelle'].($ligne['valeur'] === null ? '' : ' '), ['gras' => $ligne['section']])
-                    .($ligne['valeur'] === null ? '' : FichierWord::morceau($ligne['valeur'], ['gras' => $ligne['gras']]))
-                    .($ligne['indice'] === null ? '' : FichierWord::morceau($ligne['indice'], ['gras' => true, 'indice' => true])),
-                    ['apres' => $apres, 'interligne' => $fiche['serree'] ? 1 : 1.15, 'solidaire' => $ligne['section']],
+                    FichierWord::morceau($ligne['libelle'].($ligne['valeur'] === null ? '' : $ligne['separateur']), ['gras' => $ligne['section']])
+                    .($ligne['valeur'] === null ? '' : FichierWord::morceau($ligne['valeur'], ['gras' => $ligne['gras']]).($ligne['suite'] === '' ? '' : FichierWord::morceau($ligne['suite']))),
+                    ['apres' => $listeContinue ? 0 : $apres, 'interligne' => $fiche['serree'] ? 1 : 1.15, 'solidaire' => $ligne['section'] || $listeContinue, 'puce' => $ligne['puce']],
                 );
             }
             /* « Fait à » dans le retrait suspendu, puis une tabulation : la date et « Le Directeur, » partent du même bord */
@@ -193,6 +198,8 @@ class FichesResultat
 
     /**
      * @param  Collection<int, MembreEquipe>  $membres
+     *                                                  Contenu signé par le QR code (empreinte) : ne pas le changer, sinon les fiches déjà imprimées se diraient modifiées.
+     *                                                  Ce que la fiche affiche vient de presentation().
      * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
      */
     private static function lignes(ProcesVerbal|Passage $source, Collection $membres): array
@@ -202,24 +209,175 @@ class FichesResultat
 
     /**
      * @param  Collection<int, ProcesVerbal|Passage>  $sources
-     * @return array<int, array{titre: string, lignes: array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>, adresse: string, serree: bool, tres_serree: bool}>
+     * @return array<int, array{titre: string, lignes: list<array{libelle: string, separateur: string, valeur: ?string, gras: bool, suite: string, puce: bool, section: bool}>, adresse: string, serree: bool, tres_serree: bool}>
      */
     private static function fiches(Collection $sources): array
     {
         $membres = MembreEquipe::query()->orderBy('id')->get();
 
         return $sources->map(function (ProcesVerbal|Passage $source) use ($membres): array {
-            $lignes = self::lignes($source, $membres);
+            $lignes = self::presentation($source, $membres);
             $place = array_sum(array_map(fn (array $ligne): int => (int) ceil(mb_strlen($ligne['libelle'].$ligne['valeur']) / self::PAR_LIGNE), $lignes));
 
             return [
                 'titre' => $source instanceof ProcesVerbal ? self::TITRE_DOCTORANT : self::TITRE_CANDIDAT,
                 'lignes' => $lignes,
-                'adresse' => self::adresseVerification($source, $lignes),
+                'adresse' => self::adresseVerification($source, self::lignes($source, $membres)),
                 'serree' => $place > self::LIGNES_AEREES,
                 'tres_serree' => $place > self::LIGNES_SERREES,
             ];
         })->values()->all();
+    }
+
+    /**
+     * Ce que la fiche affiche, dans l'ordre et la mise en forme du modèle de l'École (demandé par l'utilisateur) :
+     * encadrants et examinateurs en listes à puces ; date, heure et modalité de l'audition sur une même ligne ; valeurs en gras.
+     * Les remarques réservées à l'École n'y figurent jamais.
+     *
+     * @param  Collection<int, MembreEquipe>  $membres
+     * @return list<array{libelle: string, separateur: string, valeur: ?string, gras: bool, suite: string, puce: bool, section: bool}>
+     */
+    private static function presentation(ProcesVerbal|Passage $source, Collection $membres): array
+    {
+        $pv = $source instanceof ProcesVerbal ? $source : null;
+        $passage = $pv ? $pv->passage : $source;
+        $doctorant = $source->doctorant;
+        $sujet = $passage?->sujet ?: $doctorant->sujet_these;
+        $niveau = $pv ? GenerateurFichesEvaluation::niveauEnLettres(NiveauDoctorat::tryFrom((string) $pv->niveau), (bool) $pv->est_derogation) : null;
+        $encadrants = array_filter([
+            'Nom du directeur de thèse :' => DirecteurThese::nomOfficiel($doctorant->directeur_these, $membres) ?? self::A_COMPLETER,
+            'Nom du co-directeur :' => DirecteurThese::nomOfficiel($doctorant->co_directeur, $membres),
+            'Nom du co-encadrant :' => DirecteurThese::nomOfficiel($doctorant->co_encadrant, $membres),
+        ]);
+        $audition = self::audition($pv ? $pv->evalue_le : $source->debut, $passage);
+        $examinateurs = self::examinateursFiche($passage);
+
+        return array_values([
+            self::affiche(($pv ? 'Doctorant(e)' : 'Candidat(e)').' :', $doctorant->nomComplet(), gras: true),
+            ...($niveau ? [self::affiche('Niveau :', $niveau)] : []),
+            filled($sujet) ? self::affiche('Titre de la thèse : «', $sujet, gras: true, suite: "\u{00A0}»") : self::affiche('Titre de la thèse :', '« '.self::A_COMPLETER.' »'),
+            ...array_map(fn (string $libelle, string $nom): array => self::affiche($libelle, $nom, gras: true, puce: true), array_keys($encadrants), $encadrants),
+            self::affiche("Équipe d'Accueil :", $doctorant->equipeAccueil->nom ?? self::A_COMPLETER),
+            self::affiche("Date d'audition :", $audition),
+            ...($examinateurs === [] ? [] : [
+                self::affiche('Examinateurs :', null, section: true),
+                ...array_map(fn (int $rang, string $nom): array => self::affiche('Examinateur '.($rang + 1).' :', $nom, puce: true), array_keys($examinateurs), $examinateurs),
+            ]),
+            ...($pv ? self::resultatDoctorant($pv) : self::resultatCandidat($source)),
+        ]);
+    }
+
+    /**
+     * @return list<array{libelle: string, separateur: string, valeur: ?string, gras: bool, suite: string, puce: bool, section: bool}>
+     */
+    private static function resultatDoctorant(ProcesVerbal $pv): array
+    {
+        $remarques = self::remarquesComite($pv);
+
+        return [
+            self::affiche("Évaluation du rapport d'avancement :", self::evaluationRapport($pv) ?: self::A_COMPLETER, gras: true),
+            self::affiche('Avis du comité de suivi :', $pv->avis_comite?->libelle() ?? self::A_COMPLETER, gras: true),
+            ...($remarques === '' ? [] : [self::affiche('Remarques et recommandations :', $remarques, gras: true)]),
+            self::affiche("Décision du Conseil de l'École Doctorale :", self::decisionConseil($pv) ?? self::A_COMPLETER, gras: true),
+        ];
+    }
+
+    /*
+     * Lignes communes à la fiche exportée et à la fiche délivrée (acte, DelivrerActesEvaluation, AdmettreCandidat) :
+     * les deux disent la même chose dans les mêmes mots.
+     */
+
+    /**
+     * « 16 décembre 2026, heure d'audition : 09h20 et l'audition s'est déroulée en PRESENTIEL » ; la date seule sans passage.
+     */
+    public static function audition(CarbonInterface $date, ?Passage $passage): string
+    {
+        return GabaritActe::dateLongue($date).($passage === null ? '' : ", heure d'audition : ".$passage->debut->format('H\hi')
+            ." et l'audition s'est déroulée en ".self::modaliteAudition($passage));
+    }
+
+    /** « PRESENTIEL » ou « VISIOCONFÉRENCE », comme sur le modèle de l'École. */
+    public static function modaliteAudition(Passage $passage): string
+    {
+        return FichesCandidature::modalite($passage->seance) === 'PRESENTIEL' ? 'PRESENTIEL' : 'VISIOCONFÉRENCE';
+    }
+
+    /**
+     * Les examinateurs d'un passage : son jury (anciennes affectations), sinon ses modérateurs, dans l'ordre du programme, cinq au plus.
+     *
+     * @return list<string>
+     */
+    public static function examinateursFiche(?Passage $passage): array
+    {
+        return array_slice(self::nomsExaminateurs($passage), 0, self::EXAMINATEURS_MAX);
+    }
+
+    public static function evaluationRapport(ProcesVerbal $pv): string
+    {
+        return self::enchainer([$pv->avis_rapport?->libelle(), $pv->remarques_rapport], '. ');
+    }
+
+    /** Ce que le comité recommande au doctorant ; jamais les remarques réservées à l'École. */
+    public static function remarquesComite(ProcesVerbal $pv): string
+    {
+        return self::enchainer([$pv->remarques_generales, $pv->observation_comite, $pv->derogation_a_deposer ? 'Demande de dérogation à déposer' : null], '. ');
+    }
+
+    /**
+     * « Admis en D2 pour l'année universitaire 2026-2027 », « Non admis »... ; null si le comité n'a pas répondu à « Admis ».
+     */
+    public static function decisionConseil(ProcesVerbal $pv): ?string
+    {
+        $suivante = $pv->admis ? $pv->inscriptionSuivante() : null;
+
+        return match (true) {
+            $pv->admis === null => null,
+            $pv->admis === false => 'Non admis',
+            $suivante === null => 'Admis',
+            default => 'Admis en '.($suivante->est_derogation ? 'année de dérogation' : $suivante->niveau->value)." pour l'année universitaire ".$suivante->anneeUniversitaire->libelle,
+        };
+    }
+
+    /**
+     * @return list<array{libelle: string, separateur: string, valeur: ?string, gras: bool, suite: string, puce: bool, section: bool}>
+     */
+    private static function resultatCandidat(Passage $passage): array
+    {
+        return [
+            self::affiche('Décision des examinateurs :', self::avisCandidat($passage) ?: self::A_COMPLETER, gras: true),
+            self::affiche("Décision du Conseil de l'École Doctorale :", self::decisionConseilCandidat($passage), gras: true),
+        ];
+    }
+
+    /**
+     * Projet non évalué à part : « validé » ne se déduit que d'une admission.
+     */
+    private static function avisCandidat(Passage $passage): string
+    {
+        return $passage->avis_projet !== null || $passage->decision === DecisionCandidature::Admis
+            ? FichesCandidature::decisionExaminateurs($passage)
+            : self::enchainer([$passage->remarques_projet, $passage->decision_observation]);
+    }
+
+    private static function decisionConseilCandidat(Passage $passage): string
+    {
+        return match ($passage->decision) {
+            DecisionCandidature::Admis => 'Admission',
+            DecisionCandidature::Ajourne => 'Ajournement',
+            DecisionCandidature::NonAdmis => 'Refus',
+            default => self::A_COMPLETER,
+        };
+    }
+
+    /**
+     * @return array{libelle: string, separateur: string, valeur: ?string, gras: bool, suite: string, puce: bool, section: bool}
+     */
+    private static function affiche(string $libelle, ?string $valeur, bool $gras = false, string $suite = '', bool $puce = false, bool $section = false): array
+    {
+        return [
+            'libelle' => $libelle, 'separateur' => str_ends_with($libelle, '«') ? "\u{00A0}" : ' ', 'valeur' => $valeur,
+            'gras' => $gras, 'suite' => $suite, 'puce' => $puce, 'section' => $section,
+        ];
     }
 
     /**
@@ -249,10 +407,7 @@ class FichesResultat
      */
     private static function lignesCandidat(Passage $passage, Collection $membres): array
     {
-        /* Projet non évalué à part : « validé » ne se déduit que d'une admission */
-        $avis = $passage->avis_projet !== null || $passage->decision === DecisionCandidature::Admis
-            ? FichesCandidature::decisionExaminateurs($passage)
-            : self::enchainer([$passage->remarques_projet, $passage->decision_observation]);
+        $avis = self::avisCandidat($passage);
 
         return [
             ...self::identite('Candidat', $passage->doctorant, $passage->sujet, $membres),
@@ -260,12 +415,7 @@ class FichesResultat
             self::ligne("Heure d'audition :", $passage->debut->format('H\hi')),
             ...self::examinateurs($passage),
             self::ligne('Décision des examinateurs :', $avis ?: self::A_COMPLETER, gras: true),
-            self::ligne("Décision du Conseil de l'École Doctorale :", match ($passage->decision) {
-                DecisionCandidature::Admis => 'Admission',
-                DecisionCandidature::Ajourne => 'Ajournement',
-                DecisionCandidature::NonAdmis => 'Refus',
-                default => self::A_COMPLETER,
-            }, gras: true),
+            self::ligne("Décision du Conseil de l'École Doctorale :", self::decisionConseilCandidat($passage), gras: true),
             ...self::modalite($passage),
         ];
     }
@@ -299,12 +449,22 @@ class FichesResultat
      */
     private static function examinateurs(?Passage $passage): array
     {
-        $noms = $passage?->listeIntervenants([RoleIntervenant::Jury]) ?: $passage?->listeIntervenants([RoleIntervenant::Moderateur]) ?: [];
+        $noms = self::nomsExaminateurs($passage);
 
         return $noms === [] ? [] : [
             ['libelle' => 'Examinateurs :', 'valeur' => null, 'gras' => false, 'indice' => null, 'section' => true],
             ...array_map(fn (int $rang, string $nom): array => self::ligne('Examinateur '.($rang + 1).' :', $nom), array_keys($noms), $noms),
         ];
+    }
+
+    /**
+     * Le jury des anciennes affectations, sinon les modérateurs du passage, dans l'ordre du programme.
+     *
+     * @return list<string>
+     */
+    private static function nomsExaminateurs(?Passage $passage): array
+    {
+        return array_values($passage?->listeIntervenants([RoleIntervenant::Jury]) ?: $passage?->listeIntervenants([RoleIntervenant::Moderateur]) ?: []);
     }
 
     /**
@@ -445,7 +605,7 @@ class FichesResultat
                 .$ligne(str_repeat('*', 36), 6, gras: false)
                 .$ligne(mb_strtoupper(Str::ascii($universite)), 11)
                 .$ligne(str_repeat('*', 36), 6, gras: false)
-                .$ligne(ReglagesApplication::ecoleEnTete(), 8.5)
+                .implode('', array_map(fn (string $texte): string => $ligne($texte, 8.5), ReglagesApplication::ecoleEnTete()))
                 .$ligne(str_repeat('*', 40), 6, gras: false)],
             ['largeur' => 3, 'contenu' => FichierWord::paragraphe($logo('logo_droite', 2), ['alignement' => 'center'])],
         ]).FichierWord::paragraphe('');

@@ -249,11 +249,11 @@ it('delivers the candidature evaluation form with the admission letter, filled f
     $html = GenerateurPdfActes::html(collect([$fiche]));
     expect($html)->toContain(e("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT"))
         ->toContain('(Cette fiche sera jointe au dossier du Doctorant)')
-        ->toContain('<th>Candidat</th><td><strong>'.e($admis->nomComplet()).'</strong></td>')
-        ->toContain('<th>Examinateur 1</th><td>Pr ASSOUMACOU Elia Béatrice</td>')
-        ->toContain('<th>Décision des examinateurs</th><td><strong>Projet de recherche validé, Bon projet de thèse, ambitieux</strong></td>')
-        ->toContain("<th>Décision du Conseil de l'École Doctorale</th><td><strong>Admission</strong></td>")
-        ->toContain("<th>Modalité de l'audition</th><td>PRESENTIEL</td>")
+        ->toContain('<p>Candidat(e) : <strong>'.e($admis->nomComplet()).'</strong></p>')
+        ->toContain('<li>Examinateur 1 : Pr ASSOUMACOU Elia Béatrice</li>')->not->toMatch('#<li>Examinateur \d : </li>#')
+        ->toContain('<p>Décision des examinateurs : <strong>Projet de recherche validé, Bon projet de thèse, ambitieux</strong></p>')
+        ->toContain("<p>Décision du Conseil de l'École Doctorale : <strong>Admission</strong></p>")
+        ->toContain("et l'audition s'est déroulée en PRESENTIEL</p>")->not->toContain('<table class="champs">')
         ->not->toContain('Avis du jury sur le projet :');
 });
 

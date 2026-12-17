@@ -102,14 +102,14 @@ it('keeps search engines out unless indexing is allowed', function (): void {
     $this->get('/robots.txt')->assertOk()->assertSee('Disallow: /api/')->assertDontSee("Disallow: /\n", false);
 });
 
-it('prints the acronym after the name of the school in the header of the documents', function (?string $sigle, string $attendu): void {
+it('prints the acronym under the name of the school in the header of the documents', function (?string $sigle, array $attendu): void {
     $this->actingAs(User::factory()->superAdmin()->create())->getJson(route('reglages-application.show'))->assertJsonPath('data.ecole_sigle', 'EDGVM');
     Reglage::definir('ecole.sigle', $sigle);
 
     expect(ReglagesApplication::ecoleEnTete())->toBe($attendu);
 })->with([
-    'par défaut' => ['EDGVM', 'ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION (EDGVM)'],
-    'sans sigle' => ['', 'ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION'],
+    'par défaut' => ['EDGVM', ['ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION', '(EDGVM)']],
+    'sans sigle' => ['', ['ECOLE DOCTORALE GENIE DU VIVANT ET MODELISATION']],
 ]);
 
 it('refuses a too long acronym', function (): void {

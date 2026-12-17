@@ -16,6 +16,15 @@ class MiseEnFormeFiche
     /** Longueur maximale d'un libellé, pour ne pas prendre une phrase contenant « : » pour un champ */
     private const LIBELLE_MAX = 80;
 
+    /**
+     * Une fiche écrite comme le modèle de l'École (encadrants et examinateurs en listes à puces) garde ses paragraphes :
+     * le tableau ne sert qu'aux fiches d'avant, écrites ligne à ligne.
+     */
+    public static function suitLeModele(string $html): bool
+    {
+        return stripos($html, '<li') !== false;
+    }
+
     public static function tableau(string $html): string
     {
         $dom = new DOMDocument('1.0', 'UTF-8');

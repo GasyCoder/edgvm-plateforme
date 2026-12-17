@@ -67,30 +67,37 @@ HTML,
                 'ordre' => 3,
                 'champs' => [
                     ['cle' => 'date_audition', 'libelle' => "Date d'audition", 'type' => 'date', 'obligatoire' => true],
-                    ['cle' => 'heure_audition', 'libelle' => "Heure d'audition", 'type' => 'heure', 'obligatoire' => false],
+                    ['cle' => 'heure_audition', 'libelle' => "Heure d'audition", 'type' => 'heure', 'obligatoire' => true],
+                    ['cle' => 'modalite_audition', 'libelle' => "Modalité de l'audition", 'type' => 'choix', 'options' => ['PRESENTIEL', 'VISIOCONFÉRENCE'], 'obligatoire' => true],
                     ['cle' => 'examinateur_1', 'libelle' => 'Examinateur 1', 'type' => 'membre', 'obligatoire' => true],
                     ['cle' => 'examinateur_2', 'libelle' => 'Examinateur 2', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'examinateur_3', 'libelle' => 'Examinateur 3', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_4', 'libelle' => 'Examinateur 4', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_5', 'libelle' => 'Examinateur 5', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'decision_examinateurs', 'libelle' => 'Décision des examinateurs', 'type' => 'texte_long', 'obligatoire' => true],
                     ['cle' => 'decision_conseil', 'libelle' => "Décision du Conseil de l'École Doctorale", 'type' => 'choix', 'options' => ['Admission', 'Admission sous réserve', 'Ajournement', 'Refus'], 'obligatoire' => true],
-                    ['cle' => 'modalite_audition', 'libelle' => "Modalité de l'audition", 'type' => 'choix', 'options' => ['PRESENTIEL', 'EN LIGNE'], 'obligatoire' => true],
                 ],
                 'corps' => <<<'HTML'
 <p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>
-<p>Candidat : <strong>{{nom_complet}}</strong></p>
-<p>Titre de la thèse : {{sujet_these}}</p>
-<p>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></p>
-<p>Nom du co-directeur (éventuel) : <strong>{{co_directeur}}</strong></p>
-<p>Nom du co-encadrant (éventuel) : {{co_encadrant}}</p>
-<p>Équipe d'Accueil Doctorale : {{equipe}}</p>
-<p>Date d'audition : {{date_audition}}</p>
-<p>Heure d'audition : {{heure_audition}}</p>
-<p>Examinateur 1 : {{examinateur_1}}</p>
-<p>Examinateur 2 : {{examinateur_2}}</p>
-<p>Examinateur 3 : {{examinateur_3}}</p>
+<p>Candidat(e) : <strong>{{nom_complet}}</strong></p>
+<p>Titre de la thèse : «&nbsp;<strong>{{sujet_these}}</strong>&nbsp;»</p>
+<ul>
+<li>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></li>
+<li>Nom du co-directeur : <strong>{{co_directeur}}</strong></li>
+<li>Nom du co-encadrant : <strong>{{co_encadrant}}</strong></li>
+</ul>
+<p>Équipe d'Accueil : {{equipe}}</p>
+<p>Date d'audition : {{date_audition}}, heure d'audition : {{heure_audition}} et l'audition s'est déroulée en {{modalite_audition}}</p>
+<p><strong>Examinateurs :</strong></p>
+<ul>
+<li>Examinateur 1 : {{examinateur_1}}</li>
+<li>Examinateur 2 : {{examinateur_2}}</li>
+<li>Examinateur 3 : {{examinateur_3}}</li>
+<li>Examinateur 4 : {{examinateur_4}}</li>
+<li>Examinateur 5 : {{examinateur_5}}</li>
+</ul>
 <p>Décision des examinateurs : <strong>{{decision_examinateurs}}</strong></p>
 <p>Décision du Conseil de l'École Doctorale : <strong>{{decision_conseil}}</strong></p>
-<p>Modalité de l'audition : {{modalite_audition}}</p>
 HTML,
             ],
             [
@@ -132,31 +139,41 @@ HTML,
                 'ordre' => 6,
                 'champs' => [
                     ['cle' => 'niveau_evalue', 'libelle' => 'Niveau', 'type' => 'texte', 'obligatoire' => true],
-                    ['cle' => 'seance_evaluation', 'libelle' => 'Séance', 'type' => 'texte', 'obligatoire' => false],
-                    ['cle' => 'date_evaluation', 'libelle' => "Date de l'évaluation", 'type' => 'date', 'obligatoire' => true],
-                    ['cle' => 'examinateurs_comite', 'libelle' => 'Examinateurs', 'type' => 'texte_long', 'obligatoire' => false],
+                    ['cle' => 'audition', 'libelle' => "Date d'audition (avec l'heure et la modalité)", 'type' => 'texte', 'obligatoire' => true],
+                    ['cle' => 'examinateur_1', 'libelle' => 'Examinateur 1', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_2', 'libelle' => 'Examinateur 2', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_3', 'libelle' => 'Examinateur 3', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_4', 'libelle' => 'Examinateur 4', 'type' => 'membre', 'obligatoire' => false],
+                    ['cle' => 'examinateur_5', 'libelle' => 'Examinateur 5', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'evaluation_rapport', 'libelle' => "Évaluation du rapport d'avancement", 'type' => 'texte_long', 'obligatoire' => false],
-                    ['cle' => 'credits_accordes', 'libelle' => 'Crédits accordés', 'type' => 'texte', 'obligatoire' => false],
                     ['cle' => 'avis_comite', 'libelle' => 'Avis du comité de suivi', 'type' => 'choix', 'options' => ['Validé', 'Validé sous réserve', 'Non validé'], 'obligatoire' => true],
                     ['cle' => 'remarques_comite', 'libelle' => 'Remarques et recommandations', 'type' => 'texte_long', 'obligatoire' => false],
-                    ['cle' => 'decision_comite', 'libelle' => 'Décision', 'type' => 'texte', 'obligatoire' => true],
+                    ['cle' => 'decision_comite', 'libelle' => "Décision du Conseil de l'École Doctorale", 'type' => 'texte', 'obligatoire' => true],
                 ],
                 'corps' => <<<'HTML'
 <p style="text-align: center">(Cette fiche sera jointe au dossier du Doctorant)</p>
-<p>Doctorant : <strong>{{nom_complet}}</strong></p>
+<p>Doctorant(e) : <strong>{{nom_complet}}</strong></p>
 <p>Niveau : {{niveau_evalue}}</p>
-<p>Titre de la thèse : {{sujet_these}}</p>
-<p>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></p>
-<p>Nom du co-directeur (éventuel) : <strong>{{co_directeur}}</strong></p>
-<p>Équipe d'Accueil Doctorale : {{equipe}}</p>
-<p>Séance : {{seance_evaluation}}</p>
-<p>Date de l'évaluation : {{date_evaluation}}</p>
-<p>Examinateurs : {{examinateurs_comite}}</p>
-<p>Évaluation du rapport d'avancement : {{evaluation_rapport}}</p>
-<p>Crédits accordés : {{credits_accordes}}</p>
+<p>Titre de la thèse : «&nbsp;<strong>{{sujet_these}}</strong>&nbsp;»</p>
+<ul>
+<li>Nom du directeur de thèse : <strong>{{directeur_these}}</strong></li>
+<li>Nom du co-directeur : <strong>{{co_directeur}}</strong></li>
+<li>Nom du co-encadrant : <strong>{{co_encadrant}}</strong></li>
+</ul>
+<p>Équipe d'Accueil : {{equipe}}</p>
+<p>Date d'audition : {{audition}}</p>
+<p><strong>Examinateurs :</strong></p>
+<ul>
+<li>Examinateur 1 : {{examinateur_1}}</li>
+<li>Examinateur 2 : {{examinateur_2}}</li>
+<li>Examinateur 3 : {{examinateur_3}}</li>
+<li>Examinateur 4 : {{examinateur_4}}</li>
+<li>Examinateur 5 : {{examinateur_5}}</li>
+</ul>
+<p>Évaluation du rapport d'avancement : <strong>{{evaluation_rapport}}</strong></p>
 <p>Avis du comité de suivi : <strong>{{avis_comite}}</strong></p>
-<p>Remarques et recommandations : {{remarques_comite}}</p>
-<p>Décision : <strong>{{decision_comite}}</strong></p>
+<p>Remarques et recommandations : <strong>{{remarques_comite}}</strong></p>
+<p>Décision du Conseil de l'École Doctorale : <strong>{{decision_comite}}</strong></p>
 HTML,
             ],
             [

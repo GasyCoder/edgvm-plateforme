@@ -376,8 +376,9 @@ it('sends the student and the director a written evaluation sheet and, when admi
     $actes = Acte::query()->with('modele')->where('doctorant_id', $pv->doctorant_id)->get()->keyBy(fn (Acte $acte) => $acte->modele->code);
     expect($actes->keys()->sort()->values()->all())->toBe(['admission-niveau-superieur', 'fiche-evaluation-doctorant'])
         ->and($actes->every(fn (Acte $acte) => $acte->modele->inclure_signature && $acte->delivre_par === $this->admin->id))->toBeTrue()
-        ->and($actes['fiche-evaluation-doctorant']->contenu)->toContain('RABE')->toContain('Validé')->toContain('120 sur 150')
-        ->toContain('Bon travail de terrain.')->toContain('10 décembre 2026')->not->toContain('Note interne de la scolarité')
+        ->and($actes['fiche-evaluation-doctorant']->contenu)->toContain('RABE')->toContain('Avis du comité de suivi : <strong>Validé</strong>')
+        ->toContain("Décision du Conseil de l'École Doctorale : <strong>Admis en D2 pour l'année universitaire 2027-2028</strong>")
+        ->toContain('Bon travail de terrain')->toContain('10 décembre 2026')->not->toContain('Note interne de la scolarité')
         ->and($actes['admission-niveau-superieur']->contenu)->toContain('deuxième année')->toContain('2027-2028');
 
     Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class,
@@ -415,7 +416,7 @@ it('resends the same acts, and replaces them when the evaluation changed', funct
     expect($actes)->toHaveCount(2)
         ->and($actes[0]->annule_le)->not->toBeNull()
         ->and($actes[1]->annule_le)->toBeNull()
-        ->and($actes[1]->contenu)->toContain('Chapitre 3 à reprendre.');
+        ->and($actes[1]->contenu)->toContain('Chapitre 3 à reprendre');
 });
 
 it('replaces a sheet whose template changed since it was delivered', function (): void {
@@ -435,7 +436,7 @@ it('replaces a sheet whose template changed since it was delivered', function ()
 });
 
 /** Texte d'une partie d'un document Word téléchargé, sans les balises (le XML doit être valide). */
-function texteWord(string $contenu, string $partie = 'word/document.xml'): string
+function texteWord(string $contenu, string $partie = 'word/document.xml', bool $brut = false): string
 {
     $chemin = tempnam(sys_get_temp_dir(), 'essai');
     file_put_contents($chemin, $contenu);
@@ -445,6 +446,9 @@ function texteWord(string $contenu, string $partie = 'word/document.xml'): strin
     $archive->close();
     unlink($chemin);
     expect(simplexml_load_string($xml))->not->toBeFalse();
+    if ($brut) {
+        return $xml;
+    }
 
     return str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1));
 }
@@ -469,12 +473,14 @@ it('exports the filled sheet of a student to Word, with the title of the school 
     $word = $reponse->streamedContent();
     expect(texteWord($word, 'word/header1.xml'))->toContain("REPOBLIKAN'I MADAGASIKARA")
         ->and(texteWord($word))->toContain("FICHE D'ÉVALUATION DU RAPPORT DE L'ÉTAT D'AVANCEMENT")->toContain('RABE & FILS')
-        ->toContain("Date d'audition : 14 décembre 2026")->toContain("Heure d'audition : 17h10")
+        ->toContain("Date d'audition : 14 décembre 2026, heure d'audition : 17h10 et l'audition s'est déroulée en PRESENTIEL")
         ->toContain('Examinateur 1 : Pr TSIMANGA Paul')->toContain('Examinateur 2 : Dr ANDRIA Hery')
-        ->toContain("Observation des examinateurs : Pas d'article, 2 formations, validé. Bon travail")
-        ->toContain("Décision du Conseil de l'École Doctorale : Admis en D2")->toContain("L'audition s'est déroulée en PRESENTIEL")
+        ->toContain('Avis du comité de suivi : Validé')->toContain('Remarques et recommandations : Bon travail')
+        ->toContain("Décision du Conseil de l'École Doctorale : Admis en D2 pour l'année universitaire 2027-2028")
         ->not->toContain('Bon travail. Bon travail')->not->toContain('co-directeur')->not->toContain('Note interne')
-        ->and(texteWord($word))->toContain("D'AVANCEMENT(Cette fiche sera jointe au dossier du Doctorant)Doctorant : ");
+        ->and(texteWord($word))->toContain("D'AVANCEMENT(Cette fiche sera jointe au dossier du Doctorant)Doctorant(e) : ")
+        ->and(substr_count(texteWord($word, 'word/document.xml', brut: true), '<w:numId w:val="1"/>'))->toBe(3)
+        ->and(texteWord($word, 'word/numbering.xml', brut: true))->toContain('<w:numFmt w:val="bullet"/>');
 });
 
 it('leaves the decision to fill in when the committee did not answer, and says when a student is not admitted', function (): void {
@@ -515,7 +521,7 @@ it('exports the sheets of the decided candidates only, with the title and the de
     $ids = [$admis->id, $ajourne->id, $refuse->id, $aSaisir->id];
     $word = texteWord($this->actingAs($this->admin)->get(route('evaluations.export-candidats', ['format' => 'docx', 'ids' => $ids]))->assertOk()->streamedContent());
 
-    expect($word)->toContain("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT")->toContain('DOCTORAT(Cette fiche sera jointe au dossier du Doctorant)Candidat : BAKO')->toContain('PLANTES DU BOENY')
+    expect($word)->toContain("FICHE D'EVALUATION POUR CANDIDATURE EN DOCTORAT")->toContain('DOCTORAT(Cette fiche sera jointe au dossier du Doctorant)Candidat(e) : BAKO')->toContain('PLANTES DU BOENY')
         ->toContain('Décision des examinateurs : Projet de recherche validé, Bon projet de thèse, ambitieux')->toContain('École Doctorale : Admission')
         ->toContain('Décision des examinateurs : Méthode à préciser')->toContain('École Doctorale : Ajournement')->toContain('École Doctorale : Refus')
         ->not->toContain('ANDRY');
