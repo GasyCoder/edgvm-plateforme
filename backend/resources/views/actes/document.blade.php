@@ -37,10 +37,11 @@
     .bloc-signature .vide { width: 42%; }
     .bloc-signature .fait-a { width: 1%; white-space: nowrap; }
     .bloc-signature .contenu { text-align: left; }
-    .bloc-signature .cachet { text-align: center; }
+    /* Le cachet commence sous le « Le » de « Le Directeur, » et le touche (demandé par l'utilisateur) */
+    .bloc-signature .cachet { text-align: left; }
     .fait { margin-bottom: 6pt; }
     /* Signature et cachet à leur taille réelle sur le papier (cachet de 4 cm environ, demandé par l'utilisateur), quelle que soit la mise en page */
-    .image-signature { height: 4.2cm; margin: 2pt 0; }
+    .image-signature { height: 4.2cm; margin: -4pt 0 2pt; }
     .espace-signature { height: 5.8cm; }
     .fonction-signataire { font-weight: bold; }
     .nom-signataire { font-weight: bold; }
