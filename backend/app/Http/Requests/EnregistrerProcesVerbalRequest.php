@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\AvisEvaluation;
+use App\Enums\ModaliteAudition;
 use App\Enums\VersionFicheEvaluation;
 use App\Models\ProcesVerbal;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,6 +44,7 @@ class EnregistrerProcesVerbalRequest extends FormRequest
             'admis' => ['nullable', 'boolean'],
             'ajourne' => ['boolean'],
             'decision_texte' => ['nullable', 'string', 'max:255'],
+            'modalite_audition' => ['nullable', Rule::enum(ModaliteAudition::class)],
             'evalue_le' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
 
@@ -67,6 +69,7 @@ class EnregistrerProcesVerbalRequest extends FormRequest
         return [
             'avis_comite.required' => "Cochez l'avis du comité de suivi.",
             'admis.boolean' => 'Admis : oui ou non.',
+            'modalite_audition.enum' => 'Choisissez « PRESENTIEL » ou « VISIOCONFÉRENCE ».',
             'decision_texte.max' => 'La décision tient en 255 caractères au plus.',
             'credits_accordes.max' => 'Les crédits accordés ne dépassent pas '.ProcesVerbal::CREDITS_MAX.'.',
             'evalue_le.before_or_equal' => "La date de l'évaluation ne peut pas être dans le futur.",

@@ -1,9 +1,9 @@
 <script lang="ts">
-import type { AvisEvaluation, ProcesVerbal, VersionFicheEvaluation } from '~/types'
+import type { AvisEvaluation, ModaliteAudition, ProcesVerbal, VersionFicheEvaluation } from '~/types'
 
 /** Séance passée du doctorant encore sans PV */
-export interface SeancePv { id: number, intitule: string, date: string, version: VersionFicheEvaluation, niveau: string | null }
-export interface PropositionPv { version: VersionFicheEvaluation, niveau: string | null, evalue_le: string }
+export interface SeancePv { id: number, intitule: string, date: string, version: VersionFicheEvaluation, niveau: string | null, modalite_audition: ModaliteAudition }
+export interface PropositionPv { version: VersionFicheEvaluation, niveau: string | null, evalue_le: string, modalite_audition?: ModaliteAudition }
 </script>
 
 <script setup lang="ts">
@@ -78,6 +78,7 @@ const depuisPv = (d: ProcesVerbal) => ({
   admis: d.admis,
   ajourne: d.ajourne,
   decision_texte: d.decision_texte ?? '',
+  modalite_audition: d.modalite_audition as ModaliteAudition | null,
   evalue_le: d.evalue_le,
 })
 const proposition = props.depart.proposition
@@ -88,12 +89,13 @@ const ouverture: ReturnType<typeof depuisPv> = props.depart.pv
       avis_rapport: null, remarques_rapport: '', credits_accordes: '', articles_publies: '',
       avis_document: null, remarques_ecole: '', formations_suivies: '',
       avis_comite: null, remarques_generales: '', observation_comite: '', derogation_a_deposer: false, admis: null, ajourne: false, decision_texte: '',
+      modalite_audition: (seances[0]?.modalite_audition ?? proposition?.modalite_audition ?? null) as ModaliteAudition | null,
       evalue_le: seances[0]?.date ?? proposition?.evalue_le ?? '',
     }
 const formulaire = reactive({ ...ouverture })
 const libelles = computed(() => LIBELLES[formulaire.version])
 watch(seance, (choisie) => {
-  if (choisie) Object.assign(formulaire, { version: choisie.version, evalue_le: choisie.date })
+  if (choisie) Object.assign(formulaire, { version: choisie.version, evalue_le: choisie.date, modalite_audition: choisie.modalite_audition })
 })
 
 /* Niveau du doctorant pour ce PV : celui du PV enregistré, de la séance choisie, sinon de son inscription */
@@ -143,7 +145,7 @@ async function envoyer(champs: Record<string, unknown>) {
 
 const auto = useEnregistrementAuto({ actif: () => !!pv.value || !!formulaire.avis_comite, valeurs: corps, envoyer, delicats: ['evalue_le'] })
 /* Une case ou une liste s'enregistre au clic ; un texte, quand on quitte le champ ou après une pause */
-watch(() => [formulaire.version, formulaire.avis_rapport, formulaire.avis_document, formulaire.avis_comite, formulaire.derogation_a_deposer, formulaire.admis, formulaire.ajourne], () => { auto.enregistrer() })
+watch(() => [formulaire.version, formulaire.avis_rapport, formulaire.avis_document, formulaire.avis_comite, formulaire.derogation_a_deposer, formulaire.admis, formulaire.ajourne, formulaire.modalite_audition], () => { auto.enregistrer() })
 
 const avisManquant = ref(false)
 watch(() => formulaire.avis_comite, () => { avisManquant.value = false })
@@ -352,7 +354,7 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
           </SelectContent>
         </Select>
       </ChampFormulaire>
-      <ChampFormulaire libelle="Version de la fiche" pour="pv-version" :erreur="erreurs.version" class="gap-1! lg:w-56">
+      <ChampFormulaire libelle="Version de la fiche" pour="pv-version" :erreur="erreurs.version" class="gap-1! lg:w-54 xl:w-56">
         <Select v-model="formulaire.version">
           <SelectTrigger id="pv-version" class="h-11! w-full bg-white lg:h-10!"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -360,8 +362,17 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
           </SelectContent>
         </Select>
       </ChampFormulaire>
-      <ChampFormulaire libelle="Date de l'évaluation" pour="pv-date" :erreur="erreurs.evalue_le" requis class="gap-1! lg:w-44">
+      <ChampFormulaire libelle="Date de l'évaluation" pour="pv-date" :erreur="erreurs.evalue_le" requis class="gap-1! lg:w-40 xl:w-44">
         <Input id="pv-date" v-model="formulaire.evalue_le" type="date" :class="nombreChamp" :aria-invalid="!!erreurs.evalue_le" />
+      </ChampFormulaire>
+      <!-- « L'audition s'est déroulée en », imprimé sur la fiche ; proposé d'après le lieu de la séance -->
+      <ChampFormulaire libelle="Audition en" pour="pv-modalite" :erreur="erreurs.modalite_audition" class="gap-1! lg:w-38 xl:w-44">
+        <Select v-model="formulaire.modalite_audition">
+          <SelectTrigger id="pv-modalite" class="h-11! w-full bg-white lg:h-10!"><SelectValue placeholder="Non précisée" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem v-for="m in MODALITES_AUDITION" :key="m.valeur" :value="m.valeur">{{ m.court }}</SelectItem>
+          </SelectContent>
+        </Select>
       </ChampFormulaire>
     </div>
   </div>

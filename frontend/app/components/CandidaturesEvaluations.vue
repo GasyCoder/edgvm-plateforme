@@ -159,7 +159,7 @@ function apresChangement() {
 const evaluation = ref(false)
 const aDecider = ref<PassageADecider | null>(null)
 function modifier(c: Candidature) {
-  aDecider.value = { id: c.id, nom: c.doctorant.nom_complet, date: c.seance.date, decision: c.decision, avis_projet: c.avis_projet, remarques_projet: c.remarques_projet, observation: c.observation }
+  aDecider.value = { id: c.id, nom: c.doctorant.nom_complet, date: c.seance.date, decision: c.decision, avis_projet: c.avis_projet, remarques_projet: c.remarques_projet, modalite_audition: c.modalite_audition, observation: c.observation }
   evaluation.value = true
 }
 const enregistrement = ref(false)

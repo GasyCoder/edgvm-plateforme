@@ -54,6 +54,7 @@ class CandidatureResource extends JsonResource
             'decision_libelle' => $this->decision?->libelle(),
             'avis_projet' => $this->avis_projet?->value,
             'remarques_projet' => $this->remarques_projet,
+            'modalite_audition' => $this->modaliteAudition()->value,
             'observation' => $this->decision_observation,
             'decision_notifiee_le' => $this->decision_notifiee_le?->toIso8601String(),
             'etat' => $etat,

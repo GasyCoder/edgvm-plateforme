@@ -158,3 +158,14 @@ it('takes « Ajourné(e) » as an opinion of the committee, with its follow-up',
         ->and(FichesResultat::html(collect([$pv])))->toContain('Avis du comité de suivi : <strong>Ajourné(e)</strong>')
         ->and(GenerateurFichesEvaluation::html(collect([$pv->load(['doctorant.equipeAccueil'])]), remarquesEcole: false))->toContain('<th class="ajourne">Ajourné(e)</th>');
 });
+
+it('prints the mode of the hearing chosen in the report, even for a committee held outside a session', function (): void {
+    expect(FichesResultat::html(collect([$this->pv])))->not->toContain("L'audition s'est déroulée");
+
+    $this->actingAs($this->admin)->patchJson(route('proces-verbaux.champs', $this->pv), ['modalite_audition' => 'visioconference'])->assertOk()
+        ->assertJsonPath('data.modalite_audition', 'visioconference');
+    $this->patchJson(route('proces-verbaux.champs', $this->pv), ['modalite_audition' => 'zoom'])->assertJsonValidationErrors('modalite_audition');
+
+    expect(FichesResultat::html(collect([$this->pv->fresh()])))->toContain(e("L'audition s'est déroulée en"))->toContain('VISIOCONFÉRENCE')
+        ->not->toContain("Heure d'audition");
+});

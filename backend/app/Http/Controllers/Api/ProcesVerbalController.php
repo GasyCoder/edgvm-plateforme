@@ -96,7 +96,7 @@ class ProcesVerbalController extends Controller
     }
 
     /**
-     * PV du passage, ou null. Pour la scolarité, la proposition de départ d'un nouveau PV (version, niveau, date).
+     * PV du passage, ou null. Pour la scolarité, la proposition de départ d'un nouveau PV (version, niveau, date, modalité de l'audition).
      */
     public function show(Request $request, Passage $passage): JsonResponse
     {
@@ -111,6 +111,7 @@ class ProcesVerbalController extends Controller
                 'niveau' => $inscription?->niveau?->value,
                 'est_derogation' => (bool) $inscription?->est_derogation,
                 'evalue_le' => $passage->seance->date->toDateString(),
+                'modalite_audition' => $passage->modaliteAudition()->value,
             ];
         }
 
@@ -166,6 +167,7 @@ class ProcesVerbalController extends Controller
                 'date' => $passage->seance->date->toDateString(),
                 'version' => ProcesVerbal::versionPour(ProcesVerbal::inscriptionPour($passage))->value,
                 'niveau' => ProcesVerbal::inscriptionPour($passage)?->niveau?->value,
+                'modalite_audition' => $passage->modaliteAudition()->value,
             ]),
         ]);
     }

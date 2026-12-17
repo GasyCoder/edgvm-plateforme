@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\AvisEvaluation;
+use App\Enums\ModaliteAudition;
 use App\Enums\NiveauDoctorat;
 use App\Enums\StatutInscription;
 use App\Enums\StatutSeance;
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Storage;
     'passage_id', 'doctorant_id', 'version', 'niveau', 'est_derogation',
     'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies',
     'avis_document', 'remarques_ecole', 'formations_suivies',
-    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'ajourne', 'decision_texte', 'evalue_le', 'resultat_notifie_le', 'resultat_notifie_par', 'directeur_en_copie', 'resultat_a_renvoyer',
+    'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'ajourne', 'decision_texte', 'evalue_le', 'modalite_audition', 'resultat_notifie_le', 'resultat_notifie_par', 'directeur_en_copie', 'resultat_a_renvoyer',
     'fiche_signee_chemin', 'fiche_signee_nom', 'fiche_signee_type', 'fiche_signee_taille', 'saisi_par',
 ])]
 class ProcesVerbal extends Model
@@ -56,7 +57,7 @@ class ProcesVerbal extends Model
     /** Ce que le doctorant reçoit : un changement après l'envoi le remet « à notifier » */
     public const CHAMPS_RESULTAT = [
         'avis_rapport', 'remarques_rapport', 'credits_accordes', 'articles_publies', 'avis_document', 'formations_suivies',
-        'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'ajourne', 'decision_texte', 'evalue_le',
+        'avis_comite', 'remarques_generales', 'observation_comite', 'derogation_a_deposer', 'admis', 'ajourne', 'decision_texte', 'evalue_le', 'modalite_audition',
     ];
 
     protected static function booted(): void
@@ -95,6 +96,7 @@ class ProcesVerbal extends Model
             'est_derogation' => 'boolean',
             'admis' => 'boolean',
             'ajourne' => 'boolean',
+            'modalite_audition' => ModaliteAudition::class,
             'resultat_notifie_le' => 'datetime',
             'directeur_en_copie' => 'boolean',
             'resultat_a_renvoyer' => 'boolean',
@@ -353,6 +355,14 @@ class ProcesVerbal extends Model
             $suivante === null => 'Admis',
             default => 'Admis en '.($suivante->est_derogation ? 'année de dérogation' : $suivante->niveau->value)." pour l'année universitaire ".$suivante->anneeUniversitaire->libelle,
         };
+    }
+
+    /**
+     * Présentiel ou visioconférence : celle choisie dans le PV, sinon celle du passage ; null pour un comité hors séance sans choix.
+     */
+    public function modaliteAudition(): ?ModaliteAudition
+    {
+        return $this->modalite_audition ?? $this->passage?->modaliteAudition();
     }
 
     /** Résultat visible par le doctorant : notifié par l'École, et pas modifié depuis (il attend alors le nouvel envoi). */

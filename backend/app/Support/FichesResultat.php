@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\DecisionCandidature;
+use App\Enums\ModaliteAudition;
 use App\Enums\NiveauDoctorat;
 use App\Enums\RoleIntervenant;
 use App\Models\Doctorant;
@@ -249,7 +250,7 @@ class FichesResultat
             'Nom du co-directeur :' => DirecteurThese::nomOfficiel($doctorant->co_directeur, $membres),
             'Nom du co-encadrant :' => DirecteurThese::nomOfficiel($doctorant->co_encadrant, $membres),
         ]);
-        $audition = self::audition($pv ? $pv->evalue_le : $source->debut, $passage);
+        $audition = self::audition($pv ? $pv->evalue_le : $source->debut, $passage, $pv);
         $examinateurs = self::examinateursFiche($passage);
 
         return array_values([
@@ -294,21 +295,21 @@ class FichesResultat
      *
      * @return array<string, string>
      */
-    public static function audition(CarbonInterface $date, ?Passage $passage): array
+    public static function audition(CarbonInterface $date, ?Passage $passage, ?ProcesVerbal $pv = null): array
     {
-        return [
+        $modalite = $pv ? $pv->modaliteAudition() : $passage?->modaliteAudition();
+
+        return array_filter([
             "Date d'audition :" => GabaritActe::dateLongue($date),
-            ...($passage === null ? [] : [
-                "Heure d'audition :" => $passage->debut->format('H\hi'),
-                "L'audition s'est déroulée en" => self::modaliteAudition($passage),
-            ]),
-        ];
+            "Heure d'audition :" => $passage?->debut->format('H\hi'),
+            "L'audition s'est déroulée en" => $modalite?->libelle(),
+        ]);
     }
 
-    /** « PRESENTIEL » ou « VISIOCONFÉRENCE », comme sur le modèle de l'École. */
+    /** « PRESENTIEL » ou « VISIOCONFÉRENCE », comme sur le modèle de l'École : celle choisie dans l'évaluation, sinon d'après le lieu. */
     public static function modaliteAudition(Passage $passage): string
     {
-        return FichesCandidature::modalite($passage->seance) === 'PRESENTIEL' ? 'PRESENTIEL' : 'VISIOCONFÉRENCE';
+        return $passage->modaliteAudition()->libelle();
     }
 
     /**
@@ -399,7 +400,7 @@ class FichesResultat
             ...self::examinateurs($pv->passage),
             self::ligne('Observation des examinateurs :', self::observation($pv), gras: true),
             self::ligne("Décision du Conseil de l'École Doctorale :", $decision, gras: true, indice: $indice),
-            ...self::modalite($pv->passage),
+            ...self::modalite($pv->modaliteAudition()),
         ];
     }
 
@@ -418,7 +419,7 @@ class FichesResultat
             ...self::examinateurs($passage),
             self::ligne('Décision des examinateurs :', $avis ?: self::A_COMPLETER, gras: true),
             self::ligne("Décision du Conseil de l'École Doctorale :", self::decisionConseilCandidat($passage), gras: true),
-            ...self::modalite($passage),
+            ...self::modalite($passage->modaliteAudition()),
         ];
     }
 
@@ -519,14 +520,14 @@ class FichesResultat
     /**
      * @return array<int, array{libelle: string, valeur: ?string, gras: bool, indice: ?string, section: bool}>
      */
-    private static function modalite(?Passage $passage): array
+    private static function modalite(?ModaliteAudition $modalite): array
     {
-        if ($passage === null) {
+        if ($modalite === null) {
             return [];
         }
-        $modalite = FichesCandidature::modalite($passage->seance);
 
-        return [self::ligne("L'audition s'est déroulée ".($modalite === 'PRESENTIEL' ? 'en PRESENTIEL' : $modalite), null)];
+        /* Mots d'origine de l'empreinte : une fiche déjà imprimée reste « à jour » */
+        return [self::ligne("L'audition s'est déroulée ".($modalite === ModaliteAudition::Presentiel ? 'en PRESENTIEL' : 'EN LIGNE'), null)];
     }
 
     /**

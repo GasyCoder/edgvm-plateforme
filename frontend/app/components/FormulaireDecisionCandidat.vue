@@ -26,6 +26,7 @@ const api = useApi()
 const formulaire = reactive({
   avis_projet: (props.passage.avis_projet as AvisProjet | null) ?? null,
   remarques_projet: props.passage.remarques_projet ?? '',
+  modalite_audition: props.passage.modalite_audition,
   decision: (props.passage.decision as Decision | null) ?? null,
   observation: props.passage.observation ?? '',
 })
@@ -38,7 +39,7 @@ async function envoyer(champs: Record<string, unknown>) {
   decisionEnregistree.value = reponse.decision
 }
 const auto = useEnregistrementAuto({ actif: () => true, valeurs: () => ({ ...formulaire }), envoyer })
-watch(() => [formulaire.avis_projet, formulaire.decision], () => { auto.enregistrer() })
+watch(() => [formulaire.avis_projet, formulaire.decision, formulaire.modalite_audition], () => { auto.enregistrer() })
 const aCorriger = computed(() => Object.keys(auto.erreurs.value).length)
 
 const occupe = ref(false)
@@ -105,6 +106,7 @@ const zoneTexte = 'min-h-28 bg-white px-3.5 py-2 text-base leading-relaxed md:te
     <form id="form-evaluation-candidat" class="grid lg:grid-cols-2 lg:divide-x lg:divide-gray-200" novalidate @submit.prevent="terminer" @focusout="auto.enregistrer()">
       <section :class="section" aria-labelledby="candidat-titre-1">
         <h3 id="candidat-titre-1" :class="titre"><span :class="numero" aria-hidden="true">1</span>Évaluation du projet de thèse</h3>
+        <ChoixUnique v-model="formulaire.modalite_audition" nom="modalite-audition" libelle="L'audition s'est déroulée en" :options="MODALITES_AUDITION" requis :erreur="auto.erreurs.value.modalite_audition" />
         <ChoixAvis v-model="formulaire.avis_projet" nom="avis-projet" libelle="Pertinence, originalité et faisabilité du projet présenté" :erreur="auto.erreurs.value.avis_projet" />
         <ChampFormulaire libelle="Remarques et recommandations" pour="evaluation-remarques-projet" :erreur="auto.erreurs.value.remarques_projet" class="gap-1.5!">
           <Textarea id="evaluation-remarques-projet" v-model="formulaire.remarques_projet" rows="5" maxlength="2000" placeholder="Facultatif" :class="zoneTexte" />

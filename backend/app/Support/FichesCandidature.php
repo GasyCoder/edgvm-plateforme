@@ -7,9 +7,7 @@ use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Models\Doctorant;
 use App\Models\Passage;
-use App\Models\Seance;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 /**
  * Fiches d'évaluation à remettre au jury d'une présentation de projet, une par passage : la même fiche que pour
@@ -69,15 +67,5 @@ class FichesCandidature
             ->map(fn (?string $texte): string => rtrim(trim((string) $texte), ' .'))
             ->filter()
             ->implode(', ');
-    }
-
-    /**
-     * Modalité de l'audition d'après le lieu de la séance.
-     */
-    public static function modalite(?Seance $seance): string
-    {
-        $lieu = Str::lower(Str::ascii((string) $seance?->lieu));
-
-        return Str::contains($lieu, ['en ligne', 'visio', 'distance']) ? 'EN LIGNE' : 'PRESENTIEL';
     }
 }

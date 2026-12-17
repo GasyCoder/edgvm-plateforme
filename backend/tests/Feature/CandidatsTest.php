@@ -2,6 +2,7 @@
 
 use App\Actions\AdmettreCandidat;
 use App\Enums\AvisEvaluation;
+use App\Enums\ModaliteAudition;
 use App\Enums\NiveauDoctorat;
 use App\Models\Acte;
 use App\Models\Doctorant;
@@ -19,6 +20,7 @@ use App\Notifications\ConvocationPassage;
 use App\Notifications\DecisionCandidature;
 use App\Notifications\InvitationPlateforme;
 use App\Support\FichesCandidature;
+use App\Support\FichesResultat;
 use App\Support\GenerateurFichesEvaluation;
 use App\Support\GenerateurPdfActes;
 use App\Support\ProgrammeSeance;
@@ -849,6 +851,26 @@ it('saves the evaluation of a candidate field by field, the project opinion befo
     $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['decision' => 'ajourne'])->assertOk()->assertJsonPath('decision', 'ajourne');
     expect($passage->fresh())->avis_projet->value->toBe('valide_sous_reserve')->decision->value->toBe('ajourne')
         ->and($candidat->fresh()->decision_candidature->value)->toBe('ajourne');
+});
+
+it('keeps the mode of the hearing chosen in the evaluation of a candidate, proposed from the place of the session', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $seance = presentation();
+    $seance->update(['lieu' => 'En ligne (Google Meet)']);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', $seance), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $passage->intervenants()->attach(MembreEquipe::factory()->create()->id, ['role' => 'moderateur']);
+
+    expect($passage->fresh()->modaliteAudition())->toBe(ModaliteAudition::Visioconference)
+        ->and(FichesResultat::html(collect([$passage->fresh()])))->toContain('VISIOCONFÉRENCE');
+
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['modalite_audition' => 'a_distance'])->assertJsonValidationErrors('modalite_audition');
+    $this->patchJson(route('passages.decision.champs', $passage), ['modalite_audition' => 'presentiel'])->assertOk();
+
+    expect($passage->fresh())->modalite_audition->toBe(ModaliteAudition::Presentiel)->avis_projet->toBeNull()
+        ->and(FichesResultat::html(collect([$passage->fresh()])))->toContain('PRESENTIEL')->not->toContain('VISIOCONFÉRENCE')
+        ->and(AdmettreCandidat::champsFiche($passage->fresh())['modalite_audition'])->toBe('PRESENTIEL');
+    $this->getJson(route('evaluations.candidatures'))->assertOk()->assertJsonPath('data.0.modalite_audition', 'presentiel');
 });
 
 it('puts a modified evaluation of a candidate back to be announced, but not an unchanged one', function (): void {

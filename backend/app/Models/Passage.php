@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\AvisEvaluation;
 use App\Enums\DecisionCandidature;
 use App\Enums\MentionSoutenance;
+use App\Enums\ModaliteAudition;
 use App\Enums\RoleIntervenant;
 use App\Enums\StatutDoctorant;
 use App\Enums\StatutSeance;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Storage;
  * Passage d'un doctorant lors d'une séance : créneau, sujet présenté, modérateurs et jury.
  */
 #[Table('passages')]
-#[Fillable(['doctorant_id', 'cas_special', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'decision_observation', 'decision_notifiee_le', 'mention', 'pv_soutenance_chemin', 'pv_soutenance_nom', 'pv_soutenance_type', 'ordre', 'convoque_le', 'convocation_empreinte'])]
+#[Fillable(['doctorant_id', 'cas_special', 'debut', 'fin', 'sujet', 'specialite', 'decision', 'avis_projet', 'remarques_projet', 'modalite_audition', 'decision_observation', 'decision_notifiee_le', 'mention', 'pv_soutenance_chemin', 'pv_soutenance_nom', 'pv_soutenance_type', 'ordre', 'convoque_le', 'convocation_empreinte'])]
 class Passage extends Model
 {
     /** @use HasFactory<PassageFactory> */
@@ -312,6 +313,15 @@ class Passage extends Model
         };
     }
 
+    /** Présentiel ou visioconférence : celle choisie dans l'évaluation, sinon déduite du lieu de la séance. */
+    public function modaliteAudition(): ModaliteAudition
+    {
+        return $this->modalite_audition ?? ModaliteAudition::deduite($this->seance);
+    }
+
+    /**
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
@@ -322,6 +332,7 @@ class Passage extends Model
             'convoque_le' => 'datetime',
             'decision' => DecisionCandidature::class,
             'avis_projet' => AvisEvaluation::class,
+            'modalite_audition' => ModaliteAudition::class,
             'decision_notifiee_le' => 'datetime',
             'mention' => MentionSoutenance::class,
         ];

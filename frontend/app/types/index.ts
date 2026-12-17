@@ -425,7 +425,7 @@ export interface Candidature {
   decision: DecisionCandidature | null
   decision_libelle: string | null
   admis_le: string | null
-  presentations?: { passage_id: number, seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, avis_projet: AvisProjet | null, remarques_projet: string | null, observation: string | null, informe_le: string | null, renvoi?: 'decision' | 'admission' | null }[]
+  presentations?: { passage_id: number, seance_id: number, seance: string, date: string, decision: DecisionCandidature | null, decision_libelle: string | null, avis_projet: AvisProjet | null, remarques_projet: string | null, modalite_audition: ModaliteAudition, observation: string | null, informe_le: string | null, renvoi?: 'decision' | 'admission' | null }[]
 }
 
 export type TypeSeance = 'seminaire' | 'etat_avancement' | 'presentation_projet' | 'soutenance' | 'autre'
@@ -566,6 +566,8 @@ export interface ProcesVerbal {
   decision_texte: string | null
   /** « Admis en D2 pour l'année universitaire 2027-2028 », « Ajournée »... ou le texte libre */
   decision_conseil: string | null
+  /** Choisie, sinon celle du passage ; null pour un comité hors séance */
+  modalite_audition: ModaliteAudition | null
   evalue_le: string
   fiche_signee: { nom: string, taille: number, url: string } | null
   rappels: RappelProcesVerbal[]
@@ -725,6 +727,7 @@ export interface Candidature {
   decision_libelle: string | null
   avis_projet: AvisProjet | null
   remarques_projet: string | null
+  modalite_audition: ModaliteAudition
   observation: string | null
   decision_notifiee_le: string | null
   etat: 'decision_a_saisir' | 'a_admettre' | 'a_informer' | 'informe' | 'admis'
@@ -742,8 +745,12 @@ export interface PassageADecider {
   decision: string | null
   avis_projet: string | null
   remarques_projet: string | null
+  modalite_audition: ModaliteAudition
   observation: string | null
 }
+
+/** « L'audition s'est déroulée en PRESENTIEL » ou « en VISIOCONFÉRENCE » */
+export type ModaliteAudition = 'presentiel' | 'visioconference'
 
 /** Évaluation du projet de thèse d'un candidat (pertinence, originalité, faisabilité) */
 export type AvisProjet = 'valide' | 'non_valide' | 'valide_sous_reserve'

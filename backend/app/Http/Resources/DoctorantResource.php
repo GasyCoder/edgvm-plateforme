@@ -80,6 +80,7 @@ class DoctorantResource extends JsonResource
                         'decision_libelle' => $passage->decision?->libelle(),
                         'avis_projet' => $passage->avis_projet?->value,
                         'remarques_projet' => $passage->remarques_projet,
+                        'modalite_audition' => $passage->modaliteAudition()->value,
                         'observation' => $passage->decision_observation,
                         'informe_le' => $passage->decision_notifiee_le?->toIso8601String(),
                         /* E-mail que la scolarité peut renvoyer depuis la fiche : decision, admission ou null */
