@@ -165,6 +165,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::delete('/candidats/{doctorant}', [CandidatController::class, 'destroy'])->name('candidats.destroy');
     Route::post('/doctorants/{doctorant}/admettre', [CandidatController::class, 'admettre'])->name('candidats.admettre');
     Route::put('/passages/{passage}/decision', [SeanceController::class, 'decider'])->name('passages.decision');
+    Route::patch('/passages/{passage}/decision', [SeanceController::class, 'completerDecision'])->name('passages.decision.champs');
     Route::post('/passages/{passage}/informer', [CandidatController::class, 'informer'])->name('passages.informer');
     Route::get('/seances/meme-jour', [SeanceController::class, 'memeJour'])->name('seances.meme-jour');
     Route::apiResource('seances', SeanceController::class);

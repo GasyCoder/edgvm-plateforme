@@ -823,3 +823,44 @@ it('never takes an admitted candidate for a special case, even when the type of 
     expect($special->cas_special)->toBeFalse();
     $this->putJson(route('seances.update', $autre), [...$valeurs, 'date' => '2026-12-11', 'type' => 'presentation_projet'])->assertOk()->assertJsonPath('data.passages.0.cas_special', true);
 });
+
+it('saves the evaluation of a candidate field by field, the project opinion before the decision', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', presentation()), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['avis_projet' => 'valide_sous_reserve'])->assertOk()->assertJsonPath('decision', null);
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['remarques_projet' => 'Revoir la méthodologie.', 'observation' => '  '])->assertOk();
+    expect($passage->fresh())->avis_projet->value->toBe('valide_sous_reserve')->remarques_projet->toBe('Revoir la méthodologie.')->decision->toBeNull()->decision_observation->toBeNull();
+
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['decision' => 'ajourne'])->assertOk()->assertJsonPath('decision', 'ajourne');
+    expect($passage->fresh())->avis_projet->value->toBe('valide_sous_reserve')->decision->value->toBe('ajourne')
+        ->and($candidat->fresh()->decision_candidature->value)->toBe('ajourne');
+});
+
+it('puts a modified evaluation of a candidate back to be announced, but not an unchanged one', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', presentation()), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+    $passage->update(['decision' => 'ajourne', 'decision_notifiee_le' => now()]);
+
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['decision' => 'ajourne'])->assertOk();
+    expect($passage->fresh()->decision_notifiee_le)->not->toBeNull();
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['observation' => 'Corriger le titre.'])->assertOk();
+    expect($passage->fresh()->decision_notifiee_le)->toBeNull();
+});
+
+it('refuses the field by field evaluation of a candidate to the wrong role, for an admitted one, or with a wrong value', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $this->actingAs($this->admin)->postJson(route('seances.passages', presentation()), ['doctorants' => [$candidat->uuid]])->assertOk();
+    $passage = Passage::query()->where('doctorant_id', $candidat->id)->sole();
+
+    $this->actingAs(User::factory()->membreEad()->create())->patchJson(route('passages.decision.champs', $passage), ['decision' => 'admis'])->assertForbidden();
+    $this->actingAs(User::factory()->doctorant()->create())->patchJson(route('passages.decision.champs', $passage), ['decision' => 'admis'])->assertForbidden();
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['decision' => 'reçu', 'remarques_projet' => str_repeat('a', 2001)])
+        ->assertJsonValidationErrors(['decision', 'remarques_projet']);
+    expect($passage->fresh()->decision)->toBeNull();
+
+    $candidat->update(['statut' => 'actif']);
+    $this->actingAs($this->admin)->patchJson(route('passages.decision.champs', $passage), ['decision' => 'admis'])->assertUnprocessable();
+});

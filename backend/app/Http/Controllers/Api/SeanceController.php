@@ -11,6 +11,7 @@ use App\Enums\StatutDoctorant;
 use App\Enums\StatutSeance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AffecterIntervenantsRequest;
+use App\Http\Requests\CompleterDecisionCandidatRequest;
 use App\Http\Requests\DeplacerPassagesRequest;
 use App\Http\Requests\OrdreIntervenantsRequest;
 use App\Http\Requests\PauseSeanceRequest;
@@ -742,6 +743,31 @@ class SeanceController extends Controller
         $passage->doctorant->update(['decision_candidature' => $donnees['decision'] ?? null]);
 
         return response()->json(['data' => new SeanceResource($seance->refresh()->load(self::RELATIONS)), 'message' => 'Décision enregistrée.']);
+    }
+
+    /**
+     * Enregistrement automatique de l'évaluation d'un candidat, champ par champ : seuls les champs envoyés changent
+     * (l'avis sur le projet peut précéder la décision). Une évaluation modifiée est à annoncer de nouveau.
+     */
+    public function completerDecision(CompleterDecisionCandidatRequest $request, Passage $passage): JsonResponse
+    {
+        $passage->loadMissing(['seance', 'doctorant']);
+        abort_unless($passage->estCandidature(), 422, 'Les décisions se prennent lors des présentations de projet de thèse.');
+        abort_unless($passage->doctorant->estCandidat(), 422, 'Ce candidat est déjà admis : la décision ne change plus.');
+        $donnees = $request->validated();
+
+        $passage->fill(collect($donnees)->mapWithKeys(fn (?string $valeur, string $champ): array => [
+            $champ === 'observation' ? 'decision_observation' : $champ => is_string($valeur) && trim($valeur) === '' ? null : $valeur,
+        ])->all());
+        if ($passage->isDirty()) {
+            $passage->decision_notifiee_le = null;
+            $passage->save();
+        }
+        if (array_key_exists('decision', $donnees)) {
+            $passage->doctorant->update(['decision_candidature' => $passage->decision]);
+        }
+
+        return response()->json(['message' => 'Évaluation enregistrée.', 'decision' => $passage->decision?->value]);
     }
 
     /**
