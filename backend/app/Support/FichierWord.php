@@ -195,11 +195,12 @@ class FichierWord
 
     /**
      * Tableau à filets, sur toute sa largeur (centimètres) : une ligne d'en-tête grisée, répétée en haut de chaque page, puis les lignes,
-     * d'une hauteur minimale (centimètres) pour y écrire ou signer. Une ligne ne se coupe pas d'une page à l'autre.
+     * d'une hauteur minimale (centimètres) pour y écrire ou signer. Une ligne ne se coupe pas d'une page à l'autre ;
+     * une cellule « solidaire » reste sur la même page que ce qui suit le tableau (la signature après le total).
      *
      * @param  array<int, float>  $largeurs
-     * @param  array<int, array{texte: string, gras?: bool, alignement?: 'left'|'center'|'right', colonnes?: int}>  $entete
-     * @param  array<int, array<int, array{texte: string, gras?: bool, alignement?: 'left'|'center'|'right', colonnes?: int}>>  $lignes
+     * @param  array<int, array{texte: string, gras?: bool, alignement?: 'left'|'center'|'right', colonnes?: int, solidaire?: bool}>  $entete
+     * @param  array<int, array<int, array{texte: string, gras?: bool, alignement?: 'left'|'center'|'right', colonnes?: int, solidaire?: bool}>>  $lignes
      */
     public static function tableau(array $largeurs, array $entete, array $lignes, float $hauteur = 0.9, float $taille = 11): string
     {
@@ -214,7 +215,7 @@ class FichierWord
                 $colonne += $fusion;
                 $xml .= '<w:tc><w:tcPr><w:tcW w:w="'.$twips($largeur).'" w:type="dxa"/>'.($fusion > 1 ? '<w:gridSpan w:val="'.$fusion.'"/>' : '')
                     .($enTete ? '<w:shd w:val="clear" w:color="auto" w:fill="E7E9EE"/>' : '').'<w:vAlign w:val="center"/></w:tcPr>'
-                    .self::paragraphe(self::morceau($cellule['texte'], ['gras' => $enTete || ($cellule['gras'] ?? false), 'taille' => $taille]), ['alignement' => $cellule['alignement'] ?? ($enTete ? 'center' : 'left')])
+                    .self::paragraphe(self::morceau($cellule['texte'], ['gras' => $enTete || ($cellule['gras'] ?? false), 'taille' => $taille]), ['alignement' => $cellule['alignement'] ?? ($enTete ? 'center' : 'left'), 'solidaire' => $cellule['solidaire'] ?? false])
                     .'</w:tc>';
             }
 

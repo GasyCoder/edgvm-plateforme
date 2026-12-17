@@ -33,6 +33,9 @@ class IndemniteSeanceRequest extends FormRequest
             'montants.*' => ['integer', 'between:0,'.IndemnitesSeance::MONTANT_MAX],
             'retires' => ['nullable', 'array'],
             'retires.*' => ['integer'],
+            'jours' => ['nullable', 'array'],
+            'jours.*' => ['integer', 'between:1,'.IndemnitesSeance::JOURS_MAX],
+            'periode' => ['nullable', 'string', 'max:'.IndemnitesSeance::PERIODE_MAX],
         ];
     }
 
@@ -49,6 +52,8 @@ class IndemniteSeanceRequest extends FormRequest
             'montant.*' => 'Le montant doit être un nombre entier d\'ariary, entre 0 et '.number_format(IndemnitesSeance::MONTANT_MAX, 0, ',', ' ').' Ar.',
             'montants.*' => 'Chaque montant doit être un nombre entier d\'ariary, entre 0 et '.number_format(IndemnitesSeance::MONTANT_MAX, 0, ',', ' ').' Ar.',
             'retires.*' => 'La liste des personnes retirées n\'est pas reconnue.',
+            'jours.*' => 'Le nombre de jours doit être entre 1 et '.IndemnitesSeance::JOURS_MAX.'.',
+            'periode.*' => 'La période ne doit pas dépasser '.IndemnitesSeance::PERIODE_MAX.' caractères.',
         ];
     }
 
@@ -59,12 +64,19 @@ class IndemniteSeanceRequest extends FormRequest
             $montants[(int) $id] = (int) $montant;
         }
 
+        $jours = [];
+        foreach ((array) $this->input('jours', []) as $id => $nombre) {
+            $jours[(int) $id] = (int) $nombre;
+        }
+
         return new IndemnitesSeance(
             titre: $this->string('titre')->squish()->toString() ?: IndemnitesSeance::TITRE,
             seances: Seance::query()->whereKey($this->input('seances'))->get(),
             montant: $this->filled('montant') ? $this->integer('montant') : IndemnitesSeance::MONTANT,
             montants: $montants,
             retires: array_map('intval', (array) $this->input('retires', [])),
+            jours: $jours,
+            periode: $this->string('periode')->squish()->upper()->toString() ?: null,
         );
     }
 }

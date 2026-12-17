@@ -20,7 +20,7 @@ class IndemniteSeanceController extends Controller
     {
         $this->authorize('create', Doctorant::class);
 
-        return response()->json(['seances' => IndemnitesSeance::seancesProposees(), 'montant' => IndemnitesSeance::MONTANT]);
+        return response()->json(['seances' => IndemnitesSeance::seancesProposees(), 'montant' => IndemnitesSeance::MONTANT, 'titre' => IndemnitesSeance::TITRE]);
     }
 
     public function personnes(Request $request): JsonResponse
