@@ -54,7 +54,9 @@ class GenerateurPdfActes
                 'logo_gauche' => $image($signataire['logo_gauche'] ?? null, 'logo_gauche'),
                 'logo_droite' => $image($signataire['logo_droite'] ?? null, 'logo_droite'),
                 'signature' => ($signataire['signature'] ?? null) ? $image($signataire['signature'], 'signature') : null,
-                'qr' => $apercu ? null : CodeQr::image($acte->urlVerification()),
+                'qr' => $apercu || ! $acte->exists ? null : CodeQr::image($acte->urlVerification()),
+                /* Acte jamais enregistré (lettre d'admission exportée avant l'admission) : ni numéro ni QR code */
+                'a_signer' => ! $apercu && ! $acte->exists,
                 'date' => GabaritActe::dateLongue($acte->delivre_le),
                 'compact' => self::estLong($acte->contenu),
                 /* Une fiche (« FICHE D'EVALUATION... ») suit le modèle de l'École (paragraphes et puces), ou, écrite avant, se lit en tableau ;

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\AdmettreCandidat;
 use App\Enums\AvisEvaluation;
 use App\Enums\NiveauDoctorat;
 use App\Models\Acte;
@@ -20,6 +21,8 @@ use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
 use App\Support\FichesResultat;
+use App\Support\GenerateurPdfActes;
+use App\Support\LettresAdmission;
 use Database\Seeders\ModelesActesSeeder;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -591,6 +594,62 @@ it('keeps the export of the sheets for the school, and refuses an empty choice o
 
     $this->actingAs($this->admin)->getJson(route('evaluations.export-doctorants', ['format' => 'docx']))->assertUnprocessable()->assertJsonValidationErrors('ids');
     $this->get('/telechargements/evaluations/doctorants.csv?tous=1')->assertNotFound();
+});
+
+it('exports the admission letter of the admitted candidates only, in Word without signature nor code', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+    $admis = candidature($this->equipe, 'BAKO', 'admis');
+    $ajourne = candidature($this->equipe, 'CELA', 'ajourne');
+
+    $reponse = $this->actingAs($this->admin)->get(route('evaluations.export-lettres-admission', ['format' => 'docx', 'ids' => [$admis->id, $ajourne->id]]))->assertOk();
+    $word = texteWord($reponse->streamedContent());
+
+    expect($reponse->headers->get('Content-Disposition'))->toContain('lettre-admission-bako')
+        ->and($word)->toContain('Objet : Admission en 1ère année de Doctorat')->toContain('BAKO')->toContain("au titre de l'année universitaire {$this->annee->libelle}")
+        ->toContain('Le Directeur')->not->toContain('CELA')->not->toContain('LETTRE D\'ADMISSION')
+        ->and(substr_count(texteWord($reponse->streamedContent(), 'word/document.xml', brut: true), '<w:numId w:val="1"/>'))->toBe(8)
+        ->and(texteWord($reponse->streamedContent(), 'word/footer1.xml'))->not->toContain('vérifiable')
+        ->and(texteWord($reponse->streamedContent(), 'word/document.xml', brut: true))->toContain('<w:u w:val="single"/>');
+});
+
+it('gives back the delivered letter of an admitted candidate, and an unsigned letter without number before the admission', function (): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $admis = candidature($this->equipe, 'BAKO', 'admis');
+    $aAdmettre = candidature($this->equipe, 'CELA', 'admis');
+    $admis->doctorant->update(['decision_candidature' => 'admis']);
+    app(AdmettreCandidat::class)($admis->doctorant, $this->admin, $admis);
+    $acte = Acte::query()->where('doctorant_id', $admis->doctorant_id)->whereHas('modele', fn ($q) => $q->where('code', 'admission-doctorat'))->sole();
+
+    $lettres = LettresAdmission::actes(Passage::query()->with('doctorant')->whereKey([$admis->id, $aAdmettre->id])->orderBy('id')->get());
+
+    expect($lettres)->toHaveCount(2)
+        ->and($lettres[0]->is($acte))->toBeTrue()
+        ->and($lettres[1]->exists)->toBeFalse()
+        ->and($lettres[1]->signataire['signature'])->toBeNull()
+        ->and($lettres[1]->contenu)->toContain('CELA')
+        ->and(GenerateurPdfActes::html($lettres))->toContain('N° '.$acte->numero)->and(substr_count(GenerateurPdfActes::html($lettres), '<strong>N° '))->toBe(1);
+
+    $pdf = $this->actingAs($this->admin)->get(route('evaluations.export-lettres-admission', ['format' => 'pdf', 'tous' => 1, 'suivi' => 'envoyees']))->assertOk();
+    expect($pdf->getContent())->toStartWith('%PDF')->and($pdf->headers->get('Content-Disposition'))->toContain('filename="lettre-admission-bako');
+    $this->get(route('evaluations.export-lettres-admission', ['format' => 'pdf', 'tous' => 1, 'suivi' => 'a_traiter']))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+});
+
+it('keeps the admission letters for the school, and says when no candidate is admitted or the model is disabled', function (): void {
+    $this->seed(ModelesActesSeeder::class);
+    $admis = candidature($this->equipe, 'BAKO', 'admis');
+    $ajourne = candidature($this->equipe, 'CELA', 'ajourne');
+    $url = fn (array $ids): string => route('evaluations.export-lettres-admission', ['format' => 'pdf', 'ids' => $ids]);
+
+    foreach ([$admis->doctorant->user, User::factory()->membreEad($this->equipe)->create()] as $compte) {
+        $this->actingAs($compte)->get($url([$admis->id]))->assertForbidden();
+    }
+
+    $this->actingAs($this->admin)->getJson($url([$ajourne->id]))->assertNotFound();
+    $this->getJson(route('evaluations.export-lettres-admission', ['format' => 'docx']))->assertUnprocessable()->assertJsonValidationErrors('ids');
+
+    ModeleActe::query()->where('code', 'admission-doctorat')->update(['actif' => false]);
+    $this->getJson($url([$admis->id]))->assertUnprocessable();
 });
 
 it('prints on every exported sheet a verification code, the accreditation order and the website', function (): void {

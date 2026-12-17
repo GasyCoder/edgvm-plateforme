@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Actions\DelivrerActesEvaluation;
 use App\Actions\RenvoyerAdmission;
+use App\Enums\DecisionCandidature;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NotifierEvaluationsRequest;
 use App\Http\Requests\RenvoyerCandidaturesRequest;
@@ -20,6 +21,8 @@ use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
 use App\Support\FichesResultat;
 use App\Support\FichierWord;
+use App\Support\GenerateurPdfActes;
+use App\Support\LettresAdmission;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -129,6 +132,34 @@ class EvaluationController extends Controller
         $this->verifierNombre($requete);
 
         return $this->fichesResultat($requete->with(['doctorant.equipeAccueil', 'seance', 'intervenants'])->orderBy('debut')->orderBy('id')->get(), 'candidats', $format);
+    }
+
+    /**
+     * Lettres d'admission en première année des candidats admis : présentations choisies (`ids`) ou tout l'onglet (`tous`).
+     * Lettre délivrée si le candidat est déjà admis, sinon le modèle rempli, à signer (LettresAdmission).
+     */
+    public function exporterLettresAdmission(Request $request, string $format): Response|StreamedResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+        $this->verifierChoix($request);
+
+        $requete = ($request->boolean('tous') ? $this->candidaturesSuivies($request) : Passage::query()->candidatures()->whereKey($request->input('ids')))
+            ->where('decision', DecisionCandidature::Admis->value);
+        abort_if((clone $requete)->count() === 0, 404, 'Aucun candidat admis dans ce choix.');
+        abort_if((clone $requete)->count() > FichesResultat::MAX, 422, 'Plus de '.FichesResultat::MAX.' lettres : filtrez la liste avant d\'exporter.');
+
+        $passages = $requete->with(['doctorant.equipeAccueil', 'seance'])->orderBy('debut')->orderBy('id')->get();
+        $actes = LettresAdmission::actes($passages);
+        abort_if($actes->isEmpty(), 422, "Le modèle de la lettre d'admission est désactivé (Actes > Modèles).");
+        $nom = LettresAdmission::nomFichier($passages, $actes->count(), $format);
+
+        return $format === 'docx'
+            ? FichierWord::envoyer(LettresAdmission::word($actes), $nom)
+            : response(GenerateurPdfActes::generer($actes), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$nom.'"',
+                'Cache-Control' => 'private, no-store',
+            ]);
     }
 
     /**

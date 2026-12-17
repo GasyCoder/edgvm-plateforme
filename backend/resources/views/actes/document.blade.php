@@ -148,6 +148,10 @@
                     <td class="qr" style="width: 2.2cm"><img src="{{ $page['qr'] }}" alt=""></td>
                 @endif
                 <td>
+                    @if ($page['a_signer'])
+                        {{-- Lettre exportée avant l'admission : ni numéro ni vérification, la lettre officielle est délivrée à l'admission --}}
+                        @include('pdf.pied-ecole')
+                    @else
                     <strong>N° {{ $acte->numero }}</strong><br>
                     @if ($apercu)
                         Aperçu du modèle : sans valeur officielle.
@@ -155,6 +159,7 @@
                         Authenticité vérifiable en scannant le code ou sur {{ $acte->urlVerification() }}
                     @endif
                     <br>@include('pdf.pied-ecole')
+                    @endif
                 </td>
             </tr>
         </table>

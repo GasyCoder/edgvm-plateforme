@@ -25,10 +25,10 @@ use Illuminate\Support\Str;
 class FichesResultat
 {
     /** Bord gauche de « Mahajanga, le ... » et de « Le Directeur, » dans le Word (cm) */
-    private const RETRAIT_SIGNATURE = 8.4;
+    public const RETRAIT_SIGNATURE = 8.4;
 
     /** Place de « Fait à » avant ce bord (cm, Times 12) */
-    private const FAIT_A = 1.15;
+    public const FAIT_A = 1.15;
 
     /** Examinateurs nommés sur une fiche, au plus (cinq lignes sur le modèle d'acte) */
     public const EXAMINATEURS_MAX = 5;
@@ -560,23 +560,25 @@ class FichesResultat
 
     /**
      * Pied de page d'une fiche : QR code, École, arrêté d'habilitation et site web (comme la vue pdf.pied-ecole).
+     * Sans adresse (lettre d'admission modifiable), ni QR code ni mention de vérification.
      *
      * @return array{pied: string, images: array<int, array{extension: string, contenu: string}>}
      */
-    private static function piedWord(string $adresse): array
+    public static function piedWord(?string $adresse): array
     {
-        $qr = FichierWord::image(CodeQr::image($adresse));
+        $qr = $adresse === null ? null : FichierWord::image(CodeQr::image($adresse));
         $style = ['taille' => 7.5, 'police' => 'Arial'];
         $ligne = fn (string $contenu): string => FichierWord::paragraphe($contenu);
         $site = ReglagesApplication::texte('ecole.site');
 
+        $ecole = $ligne(FichierWord::morceau(ReglagesApplication::texte('ecole.nom').', '.ReglagesApplication::texte('ecole.universite'), [...$style, 'gras' => true]))
+            .$ligne(FichierWord::morceau(ReglagesApplication::texte('ecole.arrete'), $style))
+            .$ligne($site === '' ? '' : FichierWord::lien($site, FichierWord::morceau(preg_replace('#^https?://|/$#', '', $site), [...$style, 'souligne' => true])));
+
         return [
-            'pied' => FichierWord::bandeau([
+            'pied' => FichierWord::bandeau($adresse === null ? [['largeur' => 16.6, 'contenu' => $ecole]] : [
                 ['largeur' => 2.2, 'contenu' => FichierWord::paragraphe($qr ? FichierWord::dessin($qr, 1, 1.9) : '', ['avant' => 3])],
-                ['largeur' => 14.4, 'contenu' => $ligne(FichierWord::morceau(ReglagesApplication::texte('ecole.nom').', '.ReglagesApplication::texte('ecole.universite'), [...$style, 'gras' => true]))
-                    .$ligne(FichierWord::morceau(ReglagesApplication::texte('ecole.arrete'), $style))
-                    .$ligne($site === '' ? '' : FichierWord::lien($site, FichierWord::morceau(preg_replace('#^https?://|/$#', '', $site), [...$style, 'souligne' => true])))
-                    .$ligne(FichierWord::morceau('Fiche vérifiable en scannant le code.', $style))],
+                ['largeur' => 14.4, 'contenu' => $ecole.$ligne(FichierWord::morceau('Fiche vérifiable en scannant le code.', $style))],
             ], pied: true).FichierWord::paragraphe(''),
             'images' => $qr ? [$qr] : [],
         ];
@@ -587,7 +589,7 @@ class FichesResultat
      *
      * @return array{0: string, 1: array<int, array{extension: string, contenu: string}>}
      */
-    private static function enteteWord(): array
+    public static function enteteWord(): array
     {
         $images = [];
         $logo = function (string $cle, float $hauteur) use (&$images): string {

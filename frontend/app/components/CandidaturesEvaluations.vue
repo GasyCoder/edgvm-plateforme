@@ -90,6 +90,7 @@ const lotFiches = computed(() => [...new Set(choisies.value.filter(c => c.etat !
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${lotFiches.value.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`)
 /* Fiche remplie avec la décision : seulement pour une évaluation déjà saisie */
 const lotExport = computed(() => choisies.value.filter(c => c.decision).map(c => c.id))
+const lotLettres = computed(() => choisies.value.filter(c => c.decision === 'admis').map(c => c.id))
 const confirmationLot = ref(false)
 /* Annoncer la décision par e-mail : toujours confirmé, un e-mail parti ne se reprend pas */
 const aInformer = ref<Candidature[]>([])
@@ -199,7 +200,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         <Button v-if="lotFiches.length" size="sm" variant="outline" as-child>
           <a :href="lienFiches" target="_blank" rel="noopener"><Printer /> Fiches d'évaluation</a>
         </Button>
-        <MenuExportFiches v-if="lotExport.length" public="candidats" :ids="lotExport" :nombre="lotExport.length" />
+        <MenuExportFiches v-if="lotExport.length" public="candidats" :ids="lotExport" :nombre="lotExport.length" :lettres="lotLettres" />
         <Button v-if="lotAdmettre.length" size="sm" @click="confirmationLot = true"><UserCheck /> Admettre ({{ lotAdmettre.length }})</Button>
         <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderInformation(lotInformer)">
           <Mail /> Informer ({{ lotInformer.length }})
@@ -213,7 +214,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input v-model="recherche" type="search" placeholder="Nom ou numéro" class="pl-9" aria-label="Rechercher un candidat" />
         </div>
-        <MenuExportFiches v-if="suivi !== 'a_evaluer' && lignes.length" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="data?.meta.total" />
+        <MenuExportFiches v-if="suivi !== 'a_evaluer' && lignes.length" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="data?.meta.total" lettres="tous" />
       </div>
 
       <!-- Tableau : une ligne par présentation, en fiche quand la place manque -->
@@ -266,7 +267,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
                 <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                   <NuxtLink :to="`/candidats/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                 </Button>
-                <MenuExportFiches v-if="c.decision" public="candidats" :ids="[c.id]" :personne="c.doctorant.nom_complet" />
+                <MenuExportFiches v-if="c.decision" public="candidats" :ids="[c.id]" :personne="c.doctorant.nom_complet" :lettres="c.decision === 'admis' ? [c.id] : undefined" />
                 <template v-if="c.etat !== 'admis' && c.decision">
                   <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Modifier la décision de ${c.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(c)"><Pencil /></Button>
                   <Button variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer la décision de ${c.doctorant.nom_complet}`" title="Supprimer l'évaluation" @click="aEffacer = c"><Trash2 /></Button>
