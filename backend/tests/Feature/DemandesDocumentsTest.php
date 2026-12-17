@@ -140,6 +140,7 @@ it('refuses a request with a reason the student receives', function (): void {
 
 it('delivers a PDF request directly when the document needs nothing to type, otherwise sends to the student file', function (): void {
     Inscription::factory()->for($this->doctorant)->for($this->annee, 'anneeUniversitaire')->create();
+    $this->admission->update(['champs' => [['cle' => 'date_presentation', 'libelle' => 'Date de présentation', 'type' => 'date', 'obligatoire' => true]]]);
     $pdf = demander(['modele_acte_id' => $this->inscription->id, 'format' => 'pdf'])->json('data.id');
     $avecChamps = demander(['modele_acte_id' => $this->admission->id, 'format' => 'pdf'])->json('data.id');
     $papier = demander(['modele_acte_id' => $this->inscription->id, 'format' => 'papier'])->json('data.id');

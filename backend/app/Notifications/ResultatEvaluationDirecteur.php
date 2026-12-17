@@ -25,7 +25,7 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
 
     use Queueable, RespecteRythme;
 
-    public function __construct(public ProcesVerbal $pv, public string $directeur, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?Acte $lettre = null) {}
+    public function __construct(public ProcesVerbal $pv, public string $directeur, public ?string $messageScolarite = null, public ?Acte $fiche = null) {}
 
     /**
      * @return array<int, string>
@@ -60,14 +60,14 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
     {
         $courriel = Courriel::message('Résultat d\'évaluation de '.$this->pv->doctorant->nomComplet(), 'Bonjour '.$this->directeur.',')
             ->line(TableauCourriel::phrase(
-                'Pour information, voici le résultat de l\'évaluation du :date de :doctorant, dont vous dirigez la thèse. '.ResultatEvaluation::piecesJointes($this->fiche, $this->lettre, 'Sa'),
+                'Pour information, voici le résultat de l\'évaluation du :date de :doctorant, dont vous dirigez la thèse. '.ResultatEvaluation::piecesJointes($this->fiche, 'Sa'),
                 ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'doctorant' => $this->pv->doctorant->nomComplet()],
             ))
             ->line(TableauCourriel::details(array_filter(
                 [...$this->pv->detailsResultat(avecFrais: false), 'Message de la scolarité' => $this->messageScolarite],
                 fn (?string $valeur) => filled($valeur),
             )));
-        ResultatEvaluation::joindre($courriel, $this->pv, $this->fiche, $this->lettre);
+        ResultatEvaluation::joindre($courriel, $this->pv, $this->fiche);
 
         if ($notifiable instanceof User && $notifiable->actif) {
             $courriel->action('Voir sur la plateforme', Courriel::lien('/doctorants/'.$this->pv->doctorant->uuid));

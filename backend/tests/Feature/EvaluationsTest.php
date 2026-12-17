@@ -360,7 +360,7 @@ function piecesJointes(MailMessage $courriel): array
     return collect($courriel->rawAttachments)->pluck('name')->map(fn (string $nom) => Str::before($nom, '-EDGVM'))->sort()->values()->all();
 }
 
-it('sends the student and the director a written evaluation sheet and, when admitted to the next level, an admission letter, both signed', function (): void {
+it('sends the student and the director only the signed evaluation sheet, without an admission letter even when admitted to the next level', function (): void {
     Notification::fake();
     $this->seed(ModelesActesSeeder::class);
     MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOANANDRASANA Emilienne', 'email' => 'emilienne@exemple.mg']);
@@ -374,17 +374,17 @@ it('sends the student and the director a written evaluation sheet and, when admi
     $this->actingAs($this->admin)->postJson(route('evaluations.notifier'), ['ids' => [$pv->id], 'directeur_en_copie' => true])->assertOk();
 
     $actes = Acte::query()->with('modele')->where('doctorant_id', $pv->doctorant_id)->get()->keyBy(fn (Acte $acte) => $acte->modele->code);
-    expect($actes->keys()->sort()->values()->all())->toBe(['admission-niveau-superieur', 'fiche-evaluation-doctorant'])
+    expect($actes->keys()->all())->toBe(['fiche-evaluation-doctorant'])
         ->and($actes->every(fn (Acte $acte) => $acte->modele->inclure_signature && $acte->delivre_par === $this->admin->id))->toBeTrue()
         ->and($actes['fiche-evaluation-doctorant']->contenu)->toContain('RABE')->toContain('Avis du comité de suivi : <strong>Validé</strong>')
         ->toContain("Décision du Conseil de l'École Doctorale : <strong>Admis en D2 pour l'année universitaire 2027-2028</strong>")
-        ->toContain('Bon travail de terrain')->toContain('10 décembre 2026')->not->toContain('Note interne de la scolarité')
-        ->and($actes['admission-niveau-superieur']->contenu)->toContain('deuxième année')->toContain('2027-2028');
+        ->toContain('Bon travail de terrain')->toContain('10 décembre 2026')->not->toContain('Note interne de la scolarité');
 
     Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class,
-        fn (ResultatEvaluation $n) => piecesJointes($n->toMail($pv->doctorant->user)) === ['fiche-evaluation', 'lettre-admission']);
+        fn (ResultatEvaluation $n) => piecesJointes($n->toMail($pv->doctorant->user)) === ['fiche-evaluation']);
+    expect(ResultatEvaluation::piecesJointes($actes['fiche-evaluation-doctorant'], 'Votre'))->toBe("Votre fiche d'évaluation, signée, est jointe à cet e-mail.");
     Notification::assertSentOnDemand(ResultatEvaluationDirecteur::class,
-        fn (ResultatEvaluationDirecteur $n) => piecesJointes($n->toMail(new AnonymousNotifiable)) === ['fiche-evaluation', 'lettre-admission']);
+        fn (ResultatEvaluationDirecteur $n) => piecesJointes($n->toMail(new AnonymousNotifiable)) === ['fiche-evaluation']);
 });
 
 it('sends only the evaluation sheet to a student who is not admitted', function (): void {

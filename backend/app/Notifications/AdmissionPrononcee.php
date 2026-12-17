@@ -14,7 +14,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\HtmlString;
 
 /**
- * Au candidat admis : il devient doctorant. L'attestation d'admission et la fiche d'évaluation sont jointes ;
+ * Au candidat admis : il devient doctorant. La lettre d'admission et la fiche d'évaluation de candidature sont jointes ;
  * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
  * sur la plateforme, menu « Documents », pour garder un e-mail léger.
  */
@@ -60,7 +60,7 @@ class AdmissionPrononcee extends NotificationPlateforme
             'Équipe d\'accueil' => $this->doctorant->equipeAccueil ? $this->doctorant->equipeAccueil->sigle.', '.$this->doctorant->equipeAccueil->nom : null,
             'Sujet de thèse' => $this->doctorant->sujet_these,
             'Directeur de thèse' => $this->doctorant->directeur_these,
-            'Attestation d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
+            'Lettre d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
             'Fiche d\'évaluation' => $this->fiche ? 'N° '.$this->fiche->numero.' (jointe à cet e-mail)' : null,
             'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
             'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
@@ -76,7 +76,7 @@ class AdmissionPrononcee extends NotificationPlateforme
         });
 
         if ($this->acte) {
-            $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'attestation-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
+            $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'lettre-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
         }
 
         if ($this->fiche) {

@@ -10,7 +10,7 @@ import type { Evaluation, Pagine, ProcesVerbal } from '~/types'
 
 /*
  * Trois publics bien séparés :
- * - Doctorants : résultats des PV d'évaluation (cloche et e-mail, fiche d'évaluation et lettre d'admission signées, directeur en copie), suites prévues par la fiche ;
+ * - Doctorants : résultats des PV d'évaluation (cloche et e-mail, fiche d'évaluation signée, directeur en copie), suites prévues par la fiche ;
  * - Candidats : décisions du jury sur les projets de thèse (évaluation, admission ou information) ;
  * - Soutenances : mention, remarques et PV signé du jury, à saisir une fois la thèse soutenue.
  * Un résultat ou une décision déjà envoyé se renvoie à tout moment.

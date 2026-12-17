@@ -90,6 +90,16 @@
     .modele-ecole.tres-dense .corps { font-size: 10.5pt; line-height: 1.2; }
     .modele-ecole.tres-dense .corps p { margin-bottom: 3.5pt; }
     .modele-ecole.tres-dense .corps ul { margin: 0 0 3.5pt; }
+    /* Lettre de l'École (lettre d'admission) : pas de titre, destinataire centré, texte justifié et resserré pour tenir sur une page
+       avec la signature et le cachet. Placé après les règles « compact ». */
+    .lettre .corps { margin-top: 12pt; font-size: 11.5pt; line-height: 1.3; }
+    .lettre .corps p { margin: 0 0 4pt; }
+    .lettre .corps p:first-child { margin-bottom: 10pt; }
+    .lettre .corps ul { margin: 0 0 4pt; padding-left: 0.9cm; }
+    .lettre .corps li { margin: 0; }
+    .lettre .bloc-signature { margin-top: 6pt; font-size: 11.5pt; }
+    .lettre .fait { margin-bottom: 3pt; }
+    .lettre .image-signature, .lettre .espace-signature { height: 4.4cm; }
     .filigrane { position: absolute; top: 11cm; left: 0; width: 100%; text-align: center; font-family: 'Helvetica', sans-serif; font-size: 72pt; font-weight: bold; color: #c62828; opacity: 0.18; transform: rotate(-28deg); }
     .filigrane.apercu { color: #14563f; }
 </style>
@@ -97,10 +107,12 @@
 <body>
 @foreach ($pages as $page)
     @php($acte = $page['acte'])
-    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}{{ $page['fiche'] ? ' fiche' : '' }}{{ $page['modele_ecole'] ? ' modele-ecole' : '' }}{{ $page['densite'] ? ' '.$page['densite'] : '' }}">
+    <div class="page{{ $loop->last ? ' derniere' : '' }}{{ $page['compact'] ? ' compact' : '' }}{{ $page['fiche'] ? ' fiche' : '' }}{{ $page['lettre'] ? ' lettre' : '' }}{{ $page['modele_ecole'] ? ' modele-ecole' : '' }}{{ $page['densite'] ? ' '.$page['densite'] : '' }}">
         @include('pdf.entete', ['logo_gauche' => $page['logo_gauche'], 'logo_droite' => $page['logo_droite']])
 
-        <h1 class="titre">{{ $page['titre'] }}</h1>
+        @unless ($page['lettre'])
+            <h1 class="titre">{{ $page['titre'] }}</h1>
+        @endunless
 
         <div class="corps">{!! $page['contenu'] !!}</div>
 

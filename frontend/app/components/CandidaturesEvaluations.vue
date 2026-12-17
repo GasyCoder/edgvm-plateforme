@@ -338,7 +338,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </AlertDialogHeader>
         <ul class="grid list-disc gap-1 ps-5 text-sm text-slate-600">
           <li v-if="aRenvoyer.some(c => c.renvoi === 'decision')">ajourné ou non admis : la décision du jury, l'évaluation du projet et les remarques ;</li>
-          <li v-if="aRenvoyer.some(c => c.renvoi === 'admission')">admis : l'attestation d'admission, la fiche d'évaluation et les documents de l'École, avec un nouveau lien d'accès s'il ne s'est jamais connecté.</li>
+          <li v-if="aRenvoyer.some(c => c.renvoi === 'admission')">admis : la lettre d'admission, la fiche d'évaluation et les documents de l'École, avec un nouveau lien d'accès s'il ne s'est jamais connecté.</li>
         </ul>
         <ul v-if="aRenvoyer.length > 1" class="max-h-40 overflow-y-auto text-sm text-slate-600">
           <li v-for="c in aRenvoyer" :key="c.id">{{ c.doctorant.nom_complet }} <span class="text-xs text-slate-400">({{ c.renvoi === 'admission' ? 'admission' : c.decision_libelle?.toLowerCase() }})</span></li>
@@ -354,7 +354,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Admettre {{ lotAdmettre.length }} candidat{{ lotAdmettre.length > 1 ? 's' : '' }} ?</AlertDialogTitle>
-          <AlertDialogDescription>Chacun reçoit son matricule, est inscrit en D1 avec ses droits, reçoit son attestation d'admission, sa fiche d'évaluation et son accès à la plateforme.</AlertDialogDescription>
+          <AlertDialogDescription>Chacun reçoit son matricule, est inscrit en D1 avec ses droits, reçoit sa lettre d'admission, sa fiche d'évaluation et son accès à la plateforme.</AlertDialogDescription>
         </AlertDialogHeader>
         <ul class="max-h-48 overflow-y-auto text-sm text-slate-600">
           <li v-for="c in lotAdmettre" :key="c.id">{{ c.doctorant.nom_complet }}</li>
@@ -376,7 +376,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         <ul class="grid list-disc gap-1 ps-5 text-sm text-slate-600">
           <li>il devient doctorant et reçoit son matricule ;</li>
           <li>il est inscrit en D1 pour l'année en cours, avec ses droits d'inscription ;</li>
-          <li>l'attestation d'admission et la fiche d'évaluation sont délivrées ;</li>
+          <li>la lettre d'admission et la fiche d'évaluation sont délivrées ;</li>
           <li>il reçoit un e-mail avec ces documents et son lien d'accès à la plateforme.</li>
         </ul>
         <AvertissementDirecteurs v-if="confirmation && aAdmettre" :candidats="[aAdmettre.doctorant.id]" />

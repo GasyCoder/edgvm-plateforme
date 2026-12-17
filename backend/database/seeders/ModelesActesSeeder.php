@@ -11,6 +11,31 @@ use Illuminate\Database\Seeder;
  */
 class ModelesActesSeeder extends Seeder
 {
+    /**
+     * Lettre d'admission en D1, à l'identique de la lettre de l'École (demandé par l'utilisateur), avec la date limite
+     * des inscriptions écrite dans le texte : à changer dans Actes > Modèles pour une nouvelle campagne.
+     */
+    public const LETTRE_ADMISSION = <<<'HTML'
+<p style="text-align: center">Le Directeur de l'École Doctorale Génie du Vivant et Modélisation<br>À<br>{{madame_monsieur}} {{nom_complet}}</p>
+<p style="text-align: justify"><strong><u>Objet</u></strong>&nbsp;: Admission en 1ère année de Doctorat, École Doctorale Génie du Vivant et Modélisation (EDGVM)</p>
+<p>{{madame_monsieur}},</p>
+<p style="text-align: justify">Nous avons le plaisir de vous informer que votre candidature a été retenue pour une admission en première année de Doctorat au sein de l'École Doctorale Génie du Vivant et Modélisation au titre de l'année universitaire {{annee_universitaire}}.</p>
+<p style="text-align: justify">Afin de finaliser votre admission, nous vous invitons à procéder à votre inscription définitive auprès de la scolarité de l'École Doctorale. Les inscriptions sont ouvertes dès à présent et se clôtureront impérativement le vendredi 15 janvier 2027 à 16h00.</p>
+<p style="text-align: justify">Votre dossier d'inscription définitive devra comporter les pièces suivantes&nbsp;:</p>
+<ul>
+<li>Le formulaire d'inscription administrative dûment rempli et signé&nbsp;;</li>
+<li>La charte des thèses signée par le doctorant, le directeur de thèse et le directeur de l'École Doctorale&nbsp;;</li>
+<li>Une copie légalisée du diplôme de Master (ou d'un diplôme équivalent) ainsi que les relevés de notes correspondants&nbsp;;</li>
+<li>Une copie de la Carte Nationale d'Identité (ou du passeport) en cours de validité&nbsp;;</li>
+<li>Un extrait d'acte de naissance récent (datant de moins de trois mois)&nbsp;;</li>
+<li>Deux (02) photos d'identité récentes&nbsp;;</li>
+<li>Une lettre d'engagement dûment signée&nbsp;;</li>
+<li>Le justificatif d'acquittement des droits d'inscription.</li>
+</ul>
+<p style="text-align: justify">NB&nbsp;: Tout dossier incomplet ou déposé après la date limite du 15 janvier 2027 à 16h00 ne pourra être pris en compte, entraînant l'annulation du bénéfice de l'admission.</p>
+<p style="text-align: justify">Une attestation d'inscription vous sera délivrée dès la fin du processus de votre admission. L'École Doctorale Génie du Vivant et Modélisation vous adresse ses chaleureuses félicitations, vous souhaite la bienvenue et une belle réussite pour votre projet de thèse.</p>
+HTML;
+
     public function run(): void
     {
         foreach (self::modeles() as $modele) {
@@ -44,19 +69,14 @@ HTML,
             ],
             [
                 'code' => 'admission-doctorat',
-                'nom' => 'Admission en doctorat',
-                'titre' => 'ADMISSION EN DOCTORAT',
+                'nom' => "Lettre d'admission en doctorat",
+                'titre' => "LETTRE D'ADMISSION EN PREMIÈRE ANNÉE DE DOCTORAT",
                 'exige_inscription' => false,
+                /* Délivrée au candidat admis (AdmettreCandidat), jointe à l'e-mail avec la fiche d'évaluation de candidature.
+                   Une lettre (titre « LETTRE ») n'imprime pas son titre : elle suit la lettre de l'École. */
                 'ordre' => 2,
-                'champs' => [
-                    ['cle' => 'date_presentation', 'libelle' => 'Date de présentation du projet de thèse', 'type' => 'date', 'obligatoire' => true],
-                ],
-                'corps' => <<<'HTML'
-<p style="text-align: justify"><strong>{{civilite}} {{nom_complet}}</strong>, à la suite de votre présentation du projet de thèse en date du {{date_presentation}}, l'École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat a été retenue et vous êtes bien {{admis}} au sein de notre École Doctorale pour suivre une formation doctorale de trois ans qui se déroulera de {{annee_debut}} à {{annee_fin}}.</p>
-<p style="text-align: justify">À ce titre, vous êtes autorisés à vous inscrire en D1 et invités à régler vos droits d'inscription. Nous vous remercions de bien vouloir prendre contact avec notre secrétariat principal le plus rapidement possible afin de procéder à votre inscription.</p>
-<p style="text-align: justify">Une attestation d'inscription vous sera délivrée dès la fin du processus de votre admission.</p>
-<p style="text-align: justify">L'École Doctorale Génie du Vivant et Modélisation vous souhaite la bienvenue et une belle réussite pour votre projet de thèse.</p>
-HTML,
+                'champs' => [],
+                'corps' => self::LETTRE_ADMISSION,
             ],
             [
                 'code' => 'fiche-evaluation-candidature',

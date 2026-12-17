@@ -104,6 +104,10 @@ it('refuses a certificate without a validated registration or with an undecided 
 it('requires the extra fields of the template', function (): void {
     $doctorant = Doctorant::factory()->create();
     $admin = superAdmin();
+    $this->admission->update([
+        'champs' => [['cle' => 'date_presentation', 'libelle' => 'Date de présentation', 'type' => 'date', 'obligatoire' => true]],
+        'corps' => '<p>Présentation en date du {{date_presentation}}.</p>',
+    ]);
 
     $this->actingAs($admin)->postJson(route('actes.store'), ['modele_acte_id' => $this->admission->id, 'doctorant' => $doctorant->uuid])
         ->assertUnprocessable()->assertJsonValidationErrors('champs.date_presentation');
@@ -452,4 +456,36 @@ it('writes the date, the time and the mode of the hearing on three lines, withou
         ->toContain("<p>Date d'audition : 16 décembre 2026</p>\n<p>Heure d'audition : 17h00</p>\n<p>L'audition s'est déroulée en PRESENTIEL</p>")
         ->and(GabaritActe::remplir($seeder['fiche-evaluation-doctorant']['corps'], ['date_audition' => '16 décembre 2026']))
         ->toContain("<p>Date d'audition : 16 décembre 2026</p>")->not->toContain("Heure d'audition")->not->toContain("L'audition");
+});
+
+it('turns the untouched admission certificate into the admission letter of the school, and back', function (): void {
+    $modele = fn (): ModeleActe => ModeleActe::query()->where('code', 'admission-doctorat')->sole();
+    $migration = require collect(glob(database_path('migrations/*lettre_admission_candidats_modele_ecole.php')))->sole();
+
+    expect($modele()->corps)->toBe(ModelesActesSeeder::LETTRE_ADMISSION);
+    $migration->down();
+    expect($modele())->titre->toBe('ADMISSION EN DOCTORAT')->and(array_column($modele()->champs, 'cle'))->toBe(['date_presentation']);
+
+    $migration->up();
+    expect($modele())->titre->toBe("LETTRE D'ADMISSION EN PREMIÈRE ANNÉE DE DOCTORAT")->champs->toBe([])
+        ->and($modele()->corps)->toBe(ModelesActesSeeder::LETTRE_ADMISSION);
+
+    $modele()->update(['corps' => '<p>Lettre revue par l\'École</p>']);
+    $migration->down();
+    expect($modele()->corps)->toBe('<p>Lettre revue par l\'École</p>');
+});
+
+it('addresses the admission letter to Monsieur or Madame', function (string $genre, string $appel): void {
+    $doctorant = Doctorant::factory()->create(['genre' => $genre]);
+
+    expect(GabaritActe::valeurs($doctorant, null, $this->annee, $this->admission, [], 'EDGVM/2026/000001', now(), 'Mahajanga')['madame_monsieur'])->toBe($appel);
+})->with([['F', 'Madame'], ['M', 'Monsieur']]);
+
+it('keeps the admission letter on one page with its signature, even for a long name', function (): void {
+    $doctorant = Doctorant::factory()->create(['nom' => 'ANDRIAMANDIMBIMANANA', 'prenoms' => 'Tsisarotiny Velonjara Klaindenis Andrianirina', 'genre' => 'M']);
+    $valeurs = GabaritActe::valeurs($doctorant, null, $this->annee, $this->admission, [], 'EDGVM/2026/000001', now(), 'Mahajanga');
+    $acte = new Acte(['numero' => 'EDGVM/2026/000001', 'code_verification' => 'abc', 'titre' => $this->admission->titre, 'contenu' => GabaritActe::remplir($this->admission->corps, $valeurs), 'signataire' => [], 'delivre_le' => now()]);
+
+    expect(preg_match_all('#/Type\s*/Page\b(?!s)#', GenerateurPdfActes::generer(collect([$acte]))))->toBe(1)
+        ->and($acte->contenu)->toContain('<br>À<br>Monsieur ANDRIAMANDIMBIMANANA')->toContain('<p>Monsieur,</p>');
 });

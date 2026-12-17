@@ -450,7 +450,7 @@ const recapitulatif = computed(() => [
           <!-- 4. Inscription et suivi -->
           <div v-else-if="courante === 3" class="grid gap-5">
             <p v-if="candidat" class="rounded-md bg-sun-50 px-4 py-3 text-sm text-sun-700">
-              Candidat : pas d'inscription ni de frais pour l'instant. Il présente son projet de thèse lors d'une séance ; s'il est admis par le jury, il est inscrit en D1 et reçoit son attestation d'admission.
+              Candidat : pas d'inscription ni de frais pour l'instant. Il présente son projet de thèse lors d'une séance ; s'il est admis par le jury, il est inscrit en D1 et reçoit sa lettre d'admission.
             </p>
             <ChampFormulaire v-else-if="modification" libelle="Statut du dossier" pour="statut" :erreur="erreurs.statut" requis class="sm:max-w-xs">
               <Select v-model="formulaire.statut">

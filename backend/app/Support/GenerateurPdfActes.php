@@ -42,6 +42,8 @@ class GenerateurPdfActes
         $pages = $actes->map(function (Acte $acte) use (&$images, $apercu): array {
             $fiche = str_starts_with(mb_strtoupper(trim((string) $acte->titre)), 'FICHE');
             $modeleEcole = $fiche && MiseEnFormeFiche::suitLeModele($acte->contenu);
+            /* Une lettre (« LETTRE D'ADMISSION... ») suit la lettre de l'École : destinataire et objet en tête, pas de titre imprimé */
+            $lettre = str_starts_with(mb_strtoupper(trim((string) $acte->titre)), 'LETTRE');
             $signataire = $acte->signataire;
             $image = function (?string $chemin, string $cle) use (&$images): ?string {
                 return $images[$cle.'|'.$chemin] ??= ReglagesActes::dataUri($chemin, $cle);
@@ -58,6 +60,7 @@ class GenerateurPdfActes
                 /* Une fiche (« FICHE D'EVALUATION... ») suit le modèle de l'École (paragraphes et puces), ou, écrite avant, se lit en tableau ;
                    une lettre ou une attestation reste en paragraphes. */
                 'fiche' => $fiche,
+                'lettre' => $lettre,
                 'modele_ecole' => $modeleEcole,
                 'densite' => $fiche ? self::densite($acte->contenu, $modeleEcole) : null,
                 'contenu' => $fiche && ! $modeleEcole ? MiseEnFormeFiche::tableau($acte->contenu) : $acte->contenu,

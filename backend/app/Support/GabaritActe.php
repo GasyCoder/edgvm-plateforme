@@ -25,6 +25,7 @@ class GabaritActe
      */
     public const VARIABLES = [
         'civilite' => ['Civilité (Mr ou Mme)', 'Mr'],
+        'madame_monsieur' => ['« Monsieur » ou « Madame »', 'Monsieur'],
         'nom_complet' => ['Nom et prénoms', 'RAKOTO Jean Marie'],
         'nom' => ['Nom', 'RAKOTO'],
         'prenoms' => ['Prénoms', 'Jean Marie'],
@@ -88,6 +89,11 @@ class GabaritActe
                 'F' => 'Mme',
                 'M' => 'Mr',
                 default => '',
+            },
+            'madame_monsieur' => match ($doctorant->genre) {
+                'F' => 'Madame',
+                'M' => 'Monsieur',
+                default => 'Madame, Monsieur',
             },
             'nom_complet' => $doctorant->nomComplet(),
             'nom' => mb_strtoupper($doctorant->nom),

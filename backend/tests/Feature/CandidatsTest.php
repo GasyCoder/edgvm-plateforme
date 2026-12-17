@@ -123,7 +123,10 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
         ->and($inscription->annee_universitaire_id)->toBe($this->annee->id)
         ->and((int) $admis->frais()->sum('montant'))->toBe(700_000);
     $acte = Acte::query()->where('doctorant_id', $admis->id)->sole();
-    expect($acte->modele->code)->toBe('admission-doctorat')->and($acte->donnees['date_presentation'])->toBe('2026-12-10');
+    expect($acte->modele->code)->toBe('admission-doctorat')->and($acte->titre)->toBe("LETTRE D'ADMISSION EN PREMIÈRE ANNÉE DE DOCTORAT")
+        ->and($acte->contenu)->toContain('<br>À<br>Madame, Monsieur '.e($admis->nomComplet()).'</p>')
+        ->toContain("au titre de l'année universitaire {$this->annee->libelle}")->toContain('<li>Deux (02) photos')
+        ->and($acte->donnees)->toBeNull();
 
     Notification::assertSentTo($admis->user, InvitationPlateforme::class);
     Notification::assertSentTo($admis->user, AdmissionPrononcee::class, function (AdmissionPrononcee $n) use ($admis): bool {
@@ -243,7 +246,12 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'decision_conseil' => 'Admission',
             'modalite_audition' => 'PRESENTIEL',
         ]);
-    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => count($n->toMail($admis->fresh()->user)->rawAttachments) === 2);
+    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => collect($n->toMail($admis->fresh()->user)->rawAttachments)
+        ->map(fn (array $piece): string => preg_replace('/-EDGVM.*$/', '', $piece['name']))->all() === ['lettre-admission', 'fiche-evaluation']);
+
+    $lettre = GenerateurPdfActes::html(collect([$actes['admission-doctorat']]));
+    expect($lettre)->not->toContain('<h1 class="titre">')->toMatch('/class="page[^"]* lettre"/')
+        ->toContain("<strong><u>Objet</u></strong>\u{00A0}: Admission en 1ère année de Doctorat");
 
     $fiche = $actes['fiche-evaluation-candidature'];
     $html = GenerateurPdfActes::html(collect([$fiche]));

@@ -6,7 +6,6 @@ use App\Enums\NiveauDoctorat;
 use App\Exceptions\ActeImpossible;
 use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
-use App\Models\Inscription;
 use App\Models\ModeleActe;
 use App\Models\ProcesVerbal;
 use App\Models\User;
@@ -15,43 +14,22 @@ use App\Support\GenerateurFichesEvaluation;
 use Illuminate\Support\Collection;
 
 /**
- * À l'envoi du résultat d'une évaluation : fiche d'évaluation rédigée et, si le doctorant est admis au niveau suivant
- * (inscription de l'année suivante présente), lettre d'admission ; tous deux signés par le directeur de l'École.
- * Un nouvel envoi reprend les mêmes actes ; si l'évaluation a changé, ils sont annulés et remplacés.
+ * À l'envoi du résultat d'une évaluation : fiche d'évaluation rédigée, signée par le directeur de l'École.
+ * Un doctorant (D1, D2, D3) ne reçoit pas de lettre d'admission, la fiche suffit (demandé par l'utilisateur) :
+ * la lettre d'admission est réservée aux candidats (AdmettreCandidat).
+ * Un nouvel envoi reprend la même fiche ; si l'évaluation a changé, elle est annulée et remplacée.
  */
 class DelivrerActesEvaluation
 {
     public const MODELE_FICHE = 'fiche-evaluation-doctorant';
 
-    public const MODELE_LETTRE = 'admission-niveau-superieur';
-
     public function __construct(private DelivrerActe $delivrerActe) {}
 
-    /**
-     * @return array{fiche: ?Acte, lettre: ?Acte}
-     */
-    public function __invoke(ProcesVerbal $pv, User $par): array
+    public function __invoke(ProcesVerbal $pv, User $par): ?Acte
     {
         $pv->loadMissing(['doctorant.equipeAccueil', 'passage.seance']);
-        $evaluee = $pv->inscriptionEvaluee();
-        $suivante = $pv->admis ? $pv->inscriptionSuivante() : null;
 
-        $fiche = $this->delivrer(self::MODELE_FICHE, $pv, $evaluee?->anneeUniversitaire, $this->champsFiche($pv), $par);
-
-        if ($suivante === null) {
-            $this->annuler($this->existants(self::MODELE_LETTRE, $pv), $par);
-
-            return ['fiche' => $fiche, 'lettre' => null];
-        }
-
-        $lettre = $this->delivrer(self::MODELE_LETTRE, $pv, $suivante->anneeUniversitaire, [
-            'passage_evaluation' => $pv->passage?->seance ? 'la séance « '.$pv->passage->seance->intitule().' »' : 'la réunion du comité de suivi de thèse',
-            'date_evaluation' => $pv->evalue_le->toDateString(),
-            'niveau_admis' => self::niveauEnLettres($suivante),
-            'annee_admission' => $suivante->anneeUniversitaire->libelle,
-        ], $par);
-
-        return ['fiche' => $fiche, 'lettre' => $lettre];
+        return $this->delivrer(self::MODELE_FICHE, $pv, $pv->inscriptionEvaluee()?->anneeUniversitaire, $this->champsFiche($pv), $par);
     }
 
     /**
@@ -134,23 +112,5 @@ class DelivrerActesEvaluation
             'motif_annulation' => 'Évaluation modifiée : remplacé à l\'envoi du nouveau résultat.',
             'annule_par' => $par->id,
         ]));
-    }
-
-    /**
-     * « deuxième année de doctorat (D2) », ou l'année de dérogation.
-     */
-    private static function niveauEnLettres(Inscription $inscription): string
-    {
-        if ($inscription->est_derogation) {
-            return 'année de dérogation ('.$inscription->niveau->value.')';
-        }
-
-        $annee = match ($inscription->niveau) {
-            NiveauDoctorat::D1 => 'première',
-            NiveauDoctorat::D2 => 'deuxième',
-            NiveauDoctorat::D3 => 'troisième',
-        };
-
-        return "{$annee} année de doctorat ({$inscription->niveau->value})";
     }
 }

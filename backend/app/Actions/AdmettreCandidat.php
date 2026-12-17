@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Le candidat admis par le jury devient doctorant, en une seule opération :
  * statut actif et vrai matricule, inscription en D1 pour l'année en cours avec ses droits d'inscription,
- * attestation d'admission délivrée, compte activé avec lien d'accès, notification (e-mail avec l'attestation).
+ * lettre d'admission et fiche d'évaluation de candidature délivrées, compte activé avec lien d'accès,
+ * notification (e-mail avec la lettre et la fiche en pièces jointes).
  */
 class AdmettreCandidat
 {
@@ -86,9 +87,10 @@ class AdmettreCandidat
             $modele = ModeleActe::query()->where('code', self::MODELE_ADMISSION)->where('actif', true)->first();
             if ($modele) {
                 try {
-                    $acte = ($this->delivrerActe)($modele, $doctorant->refresh(), $annee, [
-                        'date_presentation' => ($passage?->debut ?? now())->toDateString(),
-                    ], $par);
+                    /* La date de présentation ne sert qu'à l'ancienne attestation, si l'École l'a gardée */
+                    $acte = ($this->delivrerActe)($modele, $doctorant->refresh(), $annee, in_array('date_presentation', array_column($modele->champs ?? [], 'cle'), true)
+                        ? ['date_presentation' => ($passage?->debut ?? now())->toDateString()]
+                        : [], $par);
                 } catch (ActeImpossible) {
                     $acte = null;
                 }

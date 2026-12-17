@@ -12,7 +12,7 @@ use App\Notifications\AdmissionPrononcee;
 use App\Support\GabaritActe;
 
 /**
- * Renvoie l'e-mail d'admission à un candidat devenu doctorant : attestation d'admission et fiche d'évaluation
+ * Renvoie l'e-mail d'admission à un candidat devenu doctorant : lettre d'admission et fiche d'évaluation
  * valides, documents de l'École, droits d'inscription restant à payer.
  * La fiche d'évaluation qui n'avait pas pu être délivrée à l'admission (examinateurs saisis après) l'est au renvoi ;
  * un acte périmé (modèle, examinateurs, signature ou cachet changés depuis) est annulé et remplacé par un acte à jour.

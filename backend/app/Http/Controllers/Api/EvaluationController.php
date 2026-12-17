@@ -211,7 +211,7 @@ class EvaluationController extends Controller
     }
 
     /**
-     * Envoie le résultat à chaque doctorant choisi (cloche et e-mail, fiche d'évaluation et lettre d'admission signées)
+     * Envoie le résultat à chaque doctorant choisi (cloche et e-mail, fiche d'évaluation signée)
      * et, si demandé, au directeur en copie.
      * Un directeur saisi dans le dialogue rejoint le répertoire des membres d'équipe.
      */
@@ -222,13 +222,13 @@ class EvaluationController extends Controller
         $directeurs = 0;
 
         foreach ($request->pvs() as $pv) {
-            ['fiche' => $fiche, 'lettre' => $lettre] = $delivrerActes($pv, $request->user());
-            $pv->doctorant->user?->notify(new ResultatEvaluation($pv, $message, $fiche, $lettre));
+            $fiche = $delivrerActes($pv, $request->user());
+            $pv->doctorant->user?->notify(new ResultatEvaluation($pv, $message, $fiche));
 
             $email = $copie && filled($pv->doctorant->directeur_these) ? $request->emailDirecteur($pv->doctorant->directeur_these) : null;
             if ($email !== null) {
                 $this->retenirDirecteur($pv->doctorant->directeur_these, $email, $pv->doctorant->equipe_accueil_id);
-                $notification = new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message, $fiche, $lettre);
+                $notification = new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message, $fiche);
                 ($compte = User::query()->where('email', $email)->first())
                     ? $compte->notify($notification)
                     : Notification::route('mail', $email)->notify($notification);
