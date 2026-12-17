@@ -45,7 +45,7 @@ const tuiles = computed<Tuile[]>(() => {
       cle: 'dossier',
       titre: 'Mon dossier',
       vers: '/mon-dossier',
-      resume: [e.doctorant.niveau ?? e.doctorant.statut_libelle, e.doctorant.annee].filter(Boolean).join(', '),
+      resume: [e.doctorant.niveau ?? e.doctorant.statut_libelle, e.doctorant.annee, e.doctorant.resultat_en_cours && 'résultats en cours'].filter(Boolean).join(', '),
       detail: 'Thèse, inscriptions, pièces',
     },
     {
@@ -135,7 +135,7 @@ watch(espace, async (valeur) => {
 
       <template v-if="espace">
         <NuxtLink to="/mon-dossier" class="accueil-identite rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-brand-500" aria-label="Ouvrir mon dossier">
-          <AppCartePass class="carte-lien" :nom="espace.doctorant.nom_complet" :matricule="espace.doctorant.matricule" :photo-url="utilisateur?.photo_url" :niveau="espace.doctorant.niveau" :reperes="reperes" />
+          <AppCartePass class="carte-lien" :nom="espace.doctorant.nom_complet" :matricule="espace.doctorant.matricule" :photo-url="utilisateur?.photo_url" :niveau="espace.doctorant.niveau" :resultat-en-cours="espace.doctorant.resultat_en_cours" :reperes="reperes" />
         </NuxtLink>
 
         <AppGroupe class="accueil-suivi" titre="À suivre">
@@ -144,7 +144,7 @@ watch(espace, async (valeur) => {
             <span class="block truncate text-[0.95rem] font-medium leading-snug text-slate-800">{{ espace.seances.prochaine.intitule }}</span>
             <span class="mt-0.5 block truncate text-[0.8rem] text-slate-500">{{ formaterDelai(espace.seances.prochaine.date) }}, {{ espace.seances.prochaine.heure }}{{ espace.seances.prochaine.lieu ? `, ${espace.seances.prochaine.lieu}` : '' }}</span>
           </AppLigne>
-          <AppLigne v-if="espace.evaluation_en_attente" vers="/mon-dossier" :icone="Clock" teinte="attention" titre="Évaluation : résultat en attente" detail="L'École vous préviendra" />
+          <AppLigne v-if="espace.evaluation_en_attente" vers="/mon-dossier" :icone="Clock" teinte="attention" titre="Évaluation : résultats en cours" detail="L'École vous préviendra de votre résultat" />
           <AppLigne v-if="espace.demandes_en_cours" vers="/actes?onglet=demandes" :icone="Inbox" teinte="attention" :titre="`${pluriel(espace.demandes_en_cours, 'demande')} en cours`" detail="Vous serez prévenu quand c'est prêt" />
           <AppLigne v-if="espace.versements_en_cours" vers="/paiements" :icone="ReceiptText" teinte="attention" :titre="`${pluriel(espace.versements_en_cours, 'reçu')} en vérification`" detail="La scolarité vérifie votre versement" />
           <AppLigne v-if="rienASuivre" :icone="CheckCheck" teinte="positif" titre="Tout est en ordre" detail="Aucun retard, aucune séance prévue" />

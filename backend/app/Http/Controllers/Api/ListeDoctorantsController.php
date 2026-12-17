@@ -48,6 +48,12 @@ class ListeDoctorantsController extends Controller
             default => DoctorantController::requeteFiltree($request),
         };
 
-        return ListeDoctorants::pour($personnes->with(ListeDoctorants::RELATIONS)->get(), $request->validated('titre'), $ordre);
+        /* Niveau choisi avec « Nouveau » ou « Ancien » (cartes de la page Doctorants) : le titre le dit */
+        $titre = $request->validated('titre');
+        if (blank($titre) && ! $request->filled('ids') && ! $request->candidats() && $request->filled('niveau') && in_array($request->input('parcours'), ['nouveau', 'ancien'], true)) {
+            $titre = ListeDoctorants::titreNiveau((string) $request->input('niveau'), (string) $request->input('parcours'));
+        }
+
+        return ListeDoctorants::pour($personnes->with(ListeDoctorants::RELATIONS)->get(), $titre, $ordre);
     }
 }

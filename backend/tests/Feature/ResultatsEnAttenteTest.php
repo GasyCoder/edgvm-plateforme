@@ -15,6 +15,7 @@ use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\RappelPaiement;
 use App\Support\JetonApiPublique;
+use App\Support\ListeDoctorants;
 use App\Support\ResultatsEnAttente;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -135,6 +136,41 @@ it('evaluates and prints the student at the level he was evaluated for while the
     expect(ProcesVerbal::inscriptionPour($passage)?->niveau)->toBe(NiveauDoctorat::D1)
         ->and(Doctorant::query()->niveauCourant('D1')->whereKey($this->doctorant->id)->exists())->toBeTrue()
         ->and(Doctorant::query()->niveauCourant('D2')->whereKey($this->doctorant->id)->exists())->toBeFalse();
+});
+
+it('marks every student evaluated without a sent result as « Résultats en cours », admitted or not', function (): void {
+    Notification::fake();
+    $refuse = Doctorant::factory()->dansEquipe($this->equipe)->create();
+    Inscription::factory()->for($refuse)->for($this->passee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+    $passage = Passage::factory()->for($this->seance)->for($refuse)->entre('2026-12-10 09:00', '2026-12-10 09:30')->create();
+    ProcesVerbal::factory()->pour($passage)->create(['niveau' => 'D1', 'est_derogation' => false, 'admis' => false, 'evalue_le' => '2026-12-10']);
+
+    foreach ([$this->doctorant, $refuse] as $evalue) {
+        $this->actingAs($evalue->user)->getJson(route('mon-espace'))->assertJsonPath('data.doctorant.resultat_en_cours', true)->assertJsonPath('data.doctorant.niveau', 'D1');
+        $this->getJson(route('doctorants.show', $evalue))->assertJsonPath('data.resultat_en_cours', true)->assertJsonPath('data.derniere_inscription.niveau', 'D1');
+    }
+    $this->actingAs($this->admin)->getJson(route('doctorants.index', ['niveau' => 'D1']))->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.resultat_en_cours', true)->assertJsonPath('data.1.resultat_en_cours', true);
+
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$this->pv->id], 'directeur_en_copie' => false])->assertOk();
+    $this->actingAs($this->doctorant->user)->getJson(route('mon-espace'))->assertJsonPath('data.doctorant.resultat_en_cours', false)->assertJsonPath('data.doctorant.niveau', 'D2');
+    $this->actingAs($refuse->user)->getJson(route('mon-espace'))->assertJsonPath('data.doctorant.resultat_en_cours', true);
+});
+
+it('keeps new and former students of a level apart in the list of their level', function (): void {
+    $nouveau = Doctorant::factory()->dansEquipe($this->equipe)->create(['nom' => 'NOUVEAU', 'visible_annuaire' => true]);
+    Inscription::factory()->for($nouveau)->for($this->annee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+    $ancien = Doctorant::factory()->dansEquipe($this->equipe)->create(['nom' => 'ANCIEN', 'visible_annuaire' => true]);
+    Inscription::factory()->for($ancien)->for($this->passee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+
+    $this->actingAs($nouveau->user)->getJson(route('documents-niveau.index'))
+        ->assertJsonPath('data.liste.nombre', 1)->assertJsonPath('data.liste.titre', "Liste des doctorants en première année ({$this->annee->libelle})");
+    $this->actingAs($ancien->user)->getJson(route('documents-niveau.index'))
+        ->assertJsonPath('data.liste.nombre', 2)->assertJsonPath('data.liste.titre', 'Liste des doctorants en première année, résultats en cours');
+    $this->actingAs($this->doctorant->user)->get(route('documents-niveau.liste'))->assertOk();
+
+    $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'pdf', 'niveau' => 'D1', 'parcours' => 'ancien']))->assertOk();
+    expect(ListeDoctorants::titreNiveau('D2', 'ancien'))->toBe('Liste des doctorants en deuxième année, résultats en cours');
 });
 
 it('puts a result corrected after its sending back on hold', function (): void {

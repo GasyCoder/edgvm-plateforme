@@ -218,6 +218,36 @@ class Doctorant extends Model
         return $courante !== null && ! $courante->estEnAttenteDeResultat() ? $courante : $this->loadMissing('derniereInscription')->derniereInscription;
     }
 
+    /** « nouveau » s'il est inscrit cette année (résultat annoncé), sinon « ancien » : comme `scopeParcours`. */
+    public function parcoursActuel(): string
+    {
+        $courante = $this->loadMissing('inscriptionCourante')->inscriptionCourante;
+
+        return $courante !== null && $courante->statut !== StatutInscription::Annulee && ! $courante->estEnAttenteDeResultat() ? 'nouveau' : 'ancien';
+    }
+
+    /**
+     * Évalué, résultat pas encore envoyé par l'École (ou corrigé depuis l'envoi) : « Résultats en cours », admis ou non,
+     * sans rien dévoiler. Lu dans `evaluation_en_attente` quand la requête l'a chargé (`scopeAvecEvaluationEnAttente`).
+     */
+    public function evaluationEnAttente(): bool
+    {
+        if (array_key_exists('evaluation_en_attente', $this->attributes)) {
+            return (bool) $this->attributes['evaluation_en_attente'];
+        }
+
+        return $this->procesVerbaux()->reorder()->where(fn (Builder $pv) => $pv->whereNull('resultat_notifie_le')->orWhere('resultat_a_renvoyer', true))->exists();
+    }
+
+    /**
+     * @param  Builder<Doctorant>  $query
+     */
+    public function scopeAvecEvaluationEnAttente(Builder $query): void
+    {
+        $query->withExists(['procesVerbaux as evaluation_en_attente' => fn (Builder $pv) => $pv->reorder()
+            ->where(fn (Builder $q) => $q->whereNull('resultat_notifie_le')->orWhere('resultat_a_renvoyer', true))]);
+    }
+
     /** Admis au niveau supérieur, résultat pas encore envoyé : l'inscription de l'année existe mais ne compte pas encore. */
     public function resultatEnCours(): bool
     {

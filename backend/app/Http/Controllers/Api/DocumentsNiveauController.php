@@ -28,7 +28,7 @@ class DocumentsNiveauController extends Controller
 
         return response()->json(['data' => [
             'niveau' => $niveau,
-            'liste' => $nombre > 0 ? ['titre' => ListeDoctorants::titreNiveau($doctorant->niveauConnu()), 'nombre' => $nombre, 'url' => '/telechargements/liste-de-mon-niveau.pdf'] : null,
+            'liste' => $nombre > 0 ? ['titre' => ListeDoctorants::titreNiveau($doctorant->niveauConnu(), $doctorant->parcoursActuel()), 'nombre' => $nombre, 'url' => '/telechargements/liste-de-mon-niveau.pdf'] : null,
             'programmes' => $seances->map(function (Seance $seance) use ($doctorant): array {
                 $mien = $seance->passages->firstWhere('doctorant_id', $doctorant->id);
 
@@ -55,7 +55,7 @@ class DocumentsNiveauController extends Controller
         $doctorant = $this->doctorant($request);
         abort_if($doctorant->niveauFiltre() === null, 404, 'Aucune inscription connue.');
 
-        $liste = ListeDoctorants::pour($this->memeNiveau($doctorant)->with(ListeDoctorants::RELATIONS)->get(), ListeDoctorants::titreNiveau($doctorant->niveauConnu()));
+        $liste = ListeDoctorants::pour($this->memeNiveau($doctorant)->with(ListeDoctorants::RELATIONS)->get(), ListeDoctorants::titreNiveau($doctorant->niveauConnu(), $doctorant->parcoursActuel()));
         abort_if($liste->lignes()->isEmpty(), 404, 'Aucune personne dans cette liste.');
         @set_time_limit(180);
 
@@ -75,13 +75,14 @@ class DocumentsNiveauController extends Controller
     }
 
     /**
-     * Doctorants actifs du même niveau, sans ceux qui ont demandé à ne pas figurer dans l'annuaire.
+     * Doctorants actifs du même niveau et du même parcours (nouveaux ou anciens), sans ceux qui ont demandé à ne pas figurer dans l'annuaire.
      *
      * @return Builder<Doctorant>
      */
     private function memeNiveau(Doctorant $doctorant): Builder
     {
-        return Doctorant::query()->duNiveauDe($doctorant)
+        /* Nouveaux et anciens du même niveau ne se mélangent pas : un nouveau D2 ne voit que les nouveaux D2 */
+        return Doctorant::query()->duNiveauDe($doctorant)->parcours($doctorant->parcoursActuel())
             ->where(fn (Builder $q) => $q->where('visible_annuaire', true)->orWhere('doctorants.id', $doctorant->id));
     }
 }

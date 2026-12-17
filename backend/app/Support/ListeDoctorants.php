@@ -255,10 +255,19 @@ class ListeDoctorants
         return self::genreDe($lignes) === 'd' && $niveaux->count() === 1 && isset(self::NIVEAUX[$niveaux->first()]) ? $niveaux->first() : null;
     }
 
-    /** « Liste des doctorants en première année », même si tous sont retardataires : ce signalement reste à l'École. */
-    public static function titreNiveau(string $niveau): string
+    /**
+     * « Liste des doctorants en première année », même si tous sont retardataires : ce signalement reste à l'École.
+     * Nouveaux et anciens d'un même niveau séparés (`Doctorant::parcours`) : « (2026-2027) » ou « , résultats en cours ».
+     */
+    public static function titreNiveau(string $niveau, ?string $parcours = null): string
     {
-        return trim('Liste des doctorants '.(self::NIVEAUX[$niveau] ?? ''));
+        $titre = trim('Liste des doctorants '.(self::NIVEAUX[$niveau] ?? ''));
+
+        return match ($parcours) {
+            'nouveau' => ($annee = AnneeUniversitaire::courante()) ? "{$titre} ({$annee->libelle})" : $titre,
+            'ancien' => "{$titre}, résultats en cours",
+            default => $titre,
+        };
     }
 
     /**

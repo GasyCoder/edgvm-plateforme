@@ -54,6 +54,8 @@ class MonEspaceController extends Controller
                 'sujet_these' => $doctorant->sujet_these,
                 'niveau' => $inscription ? ($inscription->est_derogation ? 'Dérogation' : $inscription->niveau->value) : null,
                 'annee' => $inscription?->anneeUniversitaire?->libelle,
+                /* Évalué, résultat pas encore envoyé : « Résultats en cours », admis ou non */
+                'resultat_en_cours' => $evaluation !== null && ! $evaluation->resultatAnnonce(),
             ],
             'paiements' => SituationFinanciere::pour($doctorant),
             'seances' => [

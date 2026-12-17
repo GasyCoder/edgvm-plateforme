@@ -48,6 +48,7 @@ class DoctorantController extends Controller
         return SituationFinanciere::avecTotaux(Doctorant::query())
             ->visiblesPour($request->user())
             ->with(['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire'])
+            ->avecEvaluationEnAttente()
             ->recherche($request->string('recherche')->trim()->toString())
             ->when($request->integer('equipe'), fn ($requete, int $equipe) => $requete->where('equipe_accueil_id', $equipe))
             ->when(

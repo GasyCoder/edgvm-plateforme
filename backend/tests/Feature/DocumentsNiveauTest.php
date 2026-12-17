@@ -84,7 +84,7 @@ it('lists only the active students of the same level who agreed to appear in the
 
     $this->actingAs($this->moi->user)->getJson(route('documents-niveau.index'))->assertOk()
         ->assertJsonPath('data.liste.nombre', 2)
-        ->assertJsonPath('data.liste.titre', 'Liste des doctorants en première année');
+        ->assertJsonPath('data.liste.titre', 'Liste des doctorants en première année ('.AnneeUniversitaire::courante()->libelle.')');
 
     $reponse = $this->get(route('documents-niveau.liste'))->assertOk();
     expect($reponse->getContent())->toStartWith('%PDF')

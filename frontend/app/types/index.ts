@@ -63,7 +63,7 @@ export interface Utilisateur {
 
 /** Résumé de l'accueil du doctorant (« /api/mon-espace ») : une ligne par tuile. */
 export interface MonEspace {
-  doctorant: { id: string, nom_complet: string, matricule: string, statut: string, statut_libelle: string, equipe: string | null, sujet_these: string | null, niveau: string | null, annee: string | null }
+  doctorant: { id: string, nom_complet: string, matricule: string, statut: string, statut_libelle: string, equipe: string | null, sujet_these: string | null, niveau: string | null, annee: string | null, /** Évalué, résultat pas encore envoyé */ resultat_en_cours?: boolean }
   paiements: { du: number, paye: number, reste: number, en_retard: number, statut: 'rien_a_payer' | 'solde' | 'en_retard' | 'partiel' | 'a_venir', statut_libelle: string }
   seances: { a_venir: number, prochaine: { id: number, intitule: string, date: string, heure: string, lieu: string | null, mon_passage: boolean } | null }
   actes: { valides: number, dernier: { titre: string, delivre_le: string } | null }
