@@ -20,6 +20,7 @@ use App\Notifications\DecisionCandidature;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
+use App\Support\EnvoiResultats;
 use App\Support\FichesResultat;
 use App\Support\GenerateurPdfActes;
 use App\Support\LettresAdmission;
@@ -163,6 +164,35 @@ it('sends the result to the student, in the bell and by e-mail, and marks the re
         ->resultat_notifie_par->toBe($this->admin->id)
         ->directeur_en_copie->toBeFalse()
         ->resultat_a_renvoyer->toBeFalse();
+});
+
+it('refuses to send any result while the school has locked the sending during the evaluations', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+
+    $this->actingAs($this->admin)->putJson(route('evaluations.envoi'), ['bloque' => true])
+        ->assertOk()->assertJsonPath('data.bloque', true)->assertJsonPath('data.par', $this->admin->name);
+    $this->getJson(route('evaluations.index'))->assertOk()->assertJsonPath('envoi.bloque', true);
+
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertStatus(423)->assertJsonPath('message', EnvoiResultats::MESSAGE);
+    Notification::assertNothingSent();
+    expect($pv->fresh()->resultat_notifie_le)->toBeNull()
+        ->and(Acte::query()->count())->toBe(0);
+
+    $this->putJson(route('evaluations.envoi'), ['bloque' => false])->assertOk()->assertJsonPath('data.bloque', false)->assertJsonPath('data.le', null);
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertOk();
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class);
+});
+
+it('lets only the school lock or unlock the sending of the results', function (): void {
+    $membre = User::factory()->membreEad($this->equipe)->create();
+    $doctorant = pvEvalue($this->equipe, 'RABE')->doctorant->user;
+
+    foreach ([$membre, $doctorant] as $utilisateur) {
+        $this->actingAs($utilisateur)->putJson(route('evaluations.envoi'), ['bloque' => true])->assertForbidden();
+    }
+    $this->actingAs($this->admin)->putJson(route('evaluations.envoi'), [])->assertUnprocessable()->assertJsonValidationErrors('bloque');
+    expect(EnvoiResultats::estBloque())->toBeFalse();
 });
 
 it('sends the e-mail of the result to another address typed by the school only, without the bell of the student', function (): void {

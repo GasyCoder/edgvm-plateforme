@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Award, BellRing, Clock, ClipboardList, FileText, FolderOpen, GraduationCap, Loader2, MailCheck, Pencil, Search, Send, TriangleAlert, UserRound, X } from '@lucide/vue'
+import { Award, BellRing, Clock, ClipboardList, FileText, FolderOpen, GraduationCap, Loader2, Lock, LockOpen, MailCheck, Pencil, Search, Send, TriangleAlert, UserRound, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -46,7 +47,7 @@ const pourCandidatures = computed(() => filtres.value.onglet === 'candidatures')
 const pourSoutenances = computed(() => filtres.value.onglet === 'soutenances')
 /* Ces deux publics ont leur propre liste : la liste des PV ne suit plus l'adresse */
 const horsPv = computed(() => pourCandidatures.value || pourSoutenances.value)
-const { data, status, refresh } = useDonnees('evaluations', () => api<Pagine<Evaluation> & { compteurs: Record<string, number> }>('/api/evaluations', {
+const { data, status, refresh } = useDonnees('evaluations', () => api<Pagine<Evaluation> & { compteurs: Record<string, number>, envoi?: EtatEnvoi }>('/api/evaluations', {
   query: {
     onglet: horsPv.value ? 'a_notifier' : filtres.value.onglet,
     recherche: !horsPv.value && filtres.value.recherche ? filtres.value.recherche : undefined,
@@ -57,6 +58,27 @@ const { data, status, refresh } = useDonnees('evaluations', () => api<Pagine<Eva
     page: horsPv.value ? 1 : filtres.value.page,
   },
 }), { watch: [() => horsPv.value ? 'autres' : JSON.stringify(route.query)] })
+
+/* Verrou de l'envoi des résultats : posé pendant les évaluations, personne ne peut notifier (refusé aussi par l'API) */
+interface EtatEnvoi { bloque: boolean, le: string | null, par: string | null }
+const envoiBloque = computed(() => data.value?.envoi?.bloque === true)
+const reglageEnvoi = ref(false)
+const confirmationEnvoi = ref(false)
+async function reglerEnvoi(bloque: boolean) {
+  reglageEnvoi.value = true
+  try {
+    const reponse = await api<{ data: EtatEnvoi, message: string }>('/api/evaluations/envoi', { method: 'PUT', body: { bloque } })
+    toast.success(reponse.message)
+    if (data.value) data.value = { ...data.value, envoi: reponse.data }
+    refresh()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+  finally {
+    reglageEnvoi.value = false
+  }
+}
 
 const PAR_DEFAUT: Record<string, string> = { onglet: 'a_notifier', equipe: 'toutes', niveau: 'tous', avis: 'tous', admis: 'tous' }
 function filtrer(valeurs: Record<string, string | number | undefined>) {
@@ -121,6 +143,10 @@ const dejaEnvoyes = computed(() => lignes.value.filter(e => selection.value.incl
 const envoi = ref(false)
 const aEnvoyer = ref<number[]>([])
 function notifier(ids: number[]) {
+  if (envoiBloque.value) {
+    toast.error('Envoi des résultats bloqué : les évaluations sont en cours.')
+    return
+  }
   aEnvoyer.value = ids
   envoi.value = true
 }
@@ -181,7 +207,13 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
 
 <template>
   <div>
-    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats des doctorants, décisions sur les candidats et soutenances de thèse." />
+    <EnTetePage icone="evaluations" titre="Évaluations" description="Résultats des doctorants, décisions sur les candidats et soutenances de thèse.">
+      <template v-if="data && !envoiBloque" #actions>
+        <Button variant="outline" :disabled="reglageEnvoi" title="Pendant les évaluations : personne ne pourra notifier les résultats" @click="reglerEnvoi(true)">
+          <Loader2 v-if="reglageEnvoi" class="animate-spin" /><Lock v-else /> Bloquer l'envoi des résultats
+        </Button>
+      </template>
+    </EnTetePage>
 
     <!-- Public : doctorants, candidats ou soutenances, avec ce qui reste à traiter -->
     <div class="mb-5 grid grid-cols-3 gap-2 sm:gap-3" role="group" aria-label="Public">
@@ -216,10 +248,22 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
       <section class="carte-app @container/liste overflow-hidden">
         <OngletsCompteurs v-model="ongletDoctorants" :options="ONGLETS" :compteurs="data?.compteurs" libelle="Résultats des doctorants" />
 
+        <div v-if="envoiBloque" class="bord-gauche etat-attention flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-gray-200 bg-sun-50 px-4 py-3 sm:px-5" role="status">
+          <Lock class="size-5 flex-none text-sun-800" aria-hidden="true" />
+          <div class="min-w-0 flex-1 text-sm">
+            <p class="font-semibold text-slate-800">Envoi des résultats bloqué : évaluations en cours</p>
+            <p class="text-slate-600">
+              Personne ne peut notifier ni renvoyer un résultat. Saisie, modification et export des fiches restent possibles.
+              <template v-if="data?.envoi?.le"> Bloqué le {{ formaterDate(data.envoi.le) }}<template v-if="data.envoi.par"> par {{ data.envoi.par }}</template>.</template>
+            </p>
+          </div>
+          <Button size="sm" variant="outline" :disabled="reglageEnvoi" @click="confirmationEnvoi = true"><LockOpen /> Autoriser l'envoi</Button>
+        </div>
+
         <!-- Sélection, ou filtres -->
         <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
           <span class="me-1 text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
-          <Button size="sm" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} ({{ selection.length }})</Button>
+          <Button size="sm" :disabled="envoiBloque" :title="envoiBloque ? 'Envoi bloqué : évaluations en cours' : undefined" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} ({{ selection.length }})</Button>
           <MenuExportFiches public="doctorants" :ids="selection" :nombre="selection.length" />
           <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
         </div>
@@ -320,7 +364,7 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
                   <Button size="sm" variant="outline" :disabled="ouverture !== null" :aria-label="`Modifier l'évaluation de ${e.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(e)">
                     <Loader2 v-if="ouverture === e.id" class="animate-spin" /><Pencil v-else /> Modifier
                   </Button>
-                  <Button size="sm" :variant="e.notifie_le && !e.a_renvoyer ? 'outline' : 'default'" @click="notifier([e.id])">
+                  <Button size="sm" :variant="e.notifie_le && !e.a_renvoyer ? 'outline' : 'default'" :disabled="envoiBloque" :title="envoiBloque ? 'Envoi bloqué : évaluations en cours' : undefined" @click="notifier([e.id])">
                     <Send /> {{ e.notifie_le && !e.a_renvoyer ? 'Renvoyer' : 'Notifier' }}
                   </Button>
                 </div>
@@ -357,5 +401,18 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
 
     <DialogueProcesVerbal v-model:open="correction" :doctorant="doctorantCorrige" :proces-verbal="pvCorrige" @enregistre="apresCorrection" />
     <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" @envoye="apresEnvoi" />
+
+    <AlertDialog v-model:open="confirmationEnvoi">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Autoriser l'envoi des résultats ?</AlertDialogTitle>
+          <AlertDialogDescription>Les évaluations doivent être terminées. Ensuite, « Notifier » enverra à chaque doctorant choisi sa fiche d'évaluation signée, par e-mail et dans la cloche.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Garder bloqué</AlertDialogCancel>
+          <AlertDialogAction @click="reglerEnvoi(false)">Autoriser l'envoi</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

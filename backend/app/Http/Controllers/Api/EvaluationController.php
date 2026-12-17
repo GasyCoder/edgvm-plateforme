@@ -7,6 +7,7 @@ use App\Actions\RenvoyerAdmission;
 use App\Enums\DecisionCandidature;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NotifierEvaluationsRequest;
+use App\Http\Requests\ReglerEnvoiResultatsRequest;
 use App\Http\Requests\RenvoyerCandidaturesRequest;
 use App\Http\Resources\CandidatureResource;
 use App\Http\Resources\EvaluationResource;
@@ -19,6 +20,7 @@ use App\Models\User;
 use App\Notifications\ResultatEvaluation;
 use App\Notifications\ResultatEvaluationDirecteur;
 use App\Support\DirecteurThese;
+use App\Support\EnvoiResultats;
 use App\Support\FichesResultat;
 use App\Support\FichierWord;
 use App\Support\GenerateurPdfActes;
@@ -57,7 +59,21 @@ class EvaluationController extends Controller
             'suites' => (clone $filtree)->avecSuites()->count(),
             'candidatures' => Passage::query()->candidaturesASuivre()->count(),
             'soutenances' => Passage::query()->soutenancesAEvaluer()->count(),
-        ]])->response();
+        ], 'envoi' => EnvoiResultats::etat()])->response();
+    }
+
+    /**
+     * Bloque l'envoi des résultats pendant les évaluations, ou l'autorise de nouveau.
+     */
+    public function reglerEnvoi(ReglerEnvoiResultatsRequest $request): JsonResponse
+    {
+        $bloque = $request->boolean('bloque');
+        EnvoiResultats::regler($bloque, $request->user());
+
+        return response()->json([
+            'data' => EnvoiResultats::etat(),
+            'message' => $bloque ? 'Envoi des résultats bloqué : personne ne peut notifier.' : 'Envoi des résultats autorisé.',
+        ]);
     }
 
     /**
@@ -248,6 +264,7 @@ class EvaluationController extends Controller
      */
     public function notifier(NotifierEvaluationsRequest $request, DelivrerActesEvaluation $delivrerActes): JsonResponse
     {
+        abort_if(EnvoiResultats::estBloque(), 423, EnvoiResultats::MESSAGE);
         $copie = $request->boolean('directeur_en_copie');
         $message = filled($request->validated('message')) ? trim($request->validated('message')) : null;
         $directeurs = 0;

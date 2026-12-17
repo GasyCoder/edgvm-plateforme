@@ -226,6 +226,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/evaluations/candidatures', [EvaluationController::class, 'candidatures'])->name('evaluations.candidatures');
     Route::post('/evaluations/candidatures/renvoyer', [EvaluationController::class, 'renvoyerCandidatures'])->name('evaluations.candidatures.renvoyer');
     Route::get('/evaluations/destinataires', [EvaluationController::class, 'destinataires'])->name('evaluations.destinataires');
+    Route::put('/evaluations/envoi', [EvaluationController::class, 'reglerEnvoi'])->name('evaluations.envoi');
     Route::post('/evaluations/notifier', [EvaluationController::class, 'notifier'])->name('evaluations.notifier');
     Route::get('/reglages-matricule', [ReglagesMatriculeController::class, 'show'])->name('reglages-matricule.show');
     Route::post('/reglages-matricule', [ReglagesMatriculeController::class, 'update'])->name('reglages-matricule.update');
