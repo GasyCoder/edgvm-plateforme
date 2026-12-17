@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\FichePresenceController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
+use App\Http\Controllers\Api\IndemniteSeanceController;
 use App\Http\Controllers\Api\ListeDoctorantsController;
 use App\Http\Controllers\Api\PaiementController;
 use App\Http\Controllers\Api\PhotoDoctorantController;
@@ -48,6 +49,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');
     Route::get('/liste-imprimable.{format}', ListeDoctorantsController::class)->whereIn('format', ['pdf', 'xlsx'])->name('listes.telecharger');
     Route::get('/fiche-de-presence.pdf', FichePresenceController::class)->name('presence.pdf');
+    Route::get('/indemnites-seance.docx', [IndemniteSeanceController::class, 'exporter'])->name('indemnites-seance.word');
     Route::get('/liste-de-mon-niveau.pdf', [DocumentsNiveauController::class, 'liste'])->name('documents-niveau.liste');
     Route::get('/directeurs-de-these.{format}', [EncadrementController::class, 'exporter'])->whereIn('format', ['pdf', 'xlsx'])->name('encadrements.export');
     Route::get('/candidats.{format}', [CandidatController::class, 'exporter'])->whereIn('format', ['xlsx', 'csv'])->name('candidats.export');

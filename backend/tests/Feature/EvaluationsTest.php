@@ -488,24 +488,6 @@ it('replaces a sheet whose template changed since it was delivered', function ()
         ->and($actes[1]->contenu)->toContain('Fiche revue');
 });
 
-/** Texte d'une partie d'un document Word téléchargé, sans les balises (le XML doit être valide). */
-function texteWord(string $contenu, string $partie = 'word/document.xml', bool $brut = false): string
-{
-    $chemin = tempnam(sys_get_temp_dir(), 'essai');
-    file_put_contents($chemin, $contenu);
-    $archive = new ZipArchive;
-    $archive->open($chemin);
-    $xml = (string) $archive->getFromName($partie);
-    $archive->close();
-    unlink($chemin);
-    expect(simplexml_load_string($xml))->not->toBeFalse();
-    if ($brut) {
-        return $xml;
-    }
-
-    return str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1));
-}
-
 it('exports the filled sheet of a student to Word, with the title of the school and the result of the report', function (): void {
     $pv = pvEvalue($this->equipe, 'RABE & FILS', 'D1', [
         'admis' => true, 'articles_publies' => 0, 'formations_suivies' => 2, 'credits_accordes' => null,

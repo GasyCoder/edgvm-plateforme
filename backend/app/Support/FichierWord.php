@@ -194,6 +194,41 @@ class FichierWord
     }
 
     /**
+     * Tableau à filets, sur toute sa largeur (centimètres) : une ligne d'en-tête grisée, répétée en haut de chaque page, puis les lignes,
+     * d'une hauteur minimale (centimètres) pour y écrire ou signer. Une ligne ne se coupe pas d'une page à l'autre.
+     *
+     * @param  array<int, float>  $largeurs
+     * @param  array<int, array{texte: string, gras?: bool, alignement?: 'left'|'center'|'right', colonnes?: int}>  $entete
+     * @param  array<int, array<int, array{texte: string, gras?: bool, alignement?: 'left'|'center'|'right', colonnes?: int}>>  $lignes
+     */
+    public static function tableau(array $largeurs, array $entete, array $lignes, float $hauteur = 0.9, float $taille = 11): string
+    {
+        $twips = fn (float $cm): int => (int) round($cm * 567);
+        $filet = fn (string $cote): string => '<w:'.$cote.' w:val="single" w:sz="6" w:space="0" w:color="000000"/>';
+        $ligne = function (array $cellules, bool $enTete) use ($largeurs, $twips, $hauteur, $taille): string {
+            $xml = '<w:tr><w:trPr><w:cantSplit/>'.($enTete ? '<w:tblHeader/>' : '').'<w:trHeight w:val="'.$twips($enTete ? 0.75 : $hauteur).'" w:hRule="atLeast"/></w:trPr>';
+            $colonne = 0;
+            foreach ($cellules as $cellule) {
+                $fusion = max(1, $cellule['colonnes'] ?? 1);
+                $largeur = array_sum(array_slice($largeurs, $colonne, $fusion));
+                $colonne += $fusion;
+                $xml .= '<w:tc><w:tcPr><w:tcW w:w="'.$twips($largeur).'" w:type="dxa"/>'.($fusion > 1 ? '<w:gridSpan w:val="'.$fusion.'"/>' : '')
+                    .($enTete ? '<w:shd w:val="clear" w:color="auto" w:fill="E7E9EE"/>' : '').'<w:vAlign w:val="center"/></w:tcPr>'
+                    .self::paragraphe(self::morceau($cellule['texte'], ['gras' => $enTete || ($cellule['gras'] ?? false), 'taille' => $taille]), ['alignement' => $cellule['alignement'] ?? ($enTete ? 'center' : 'left')])
+                    .'</w:tc>';
+            }
+
+            return $xml.'</w:tr>';
+        };
+
+        return '<w:tbl><w:tblPr><w:tblW w:w="'.$twips(array_sum($largeurs)).'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>'
+            .implode('', array_map($filet, ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'])).'</w:tblBorders><w:tblLayout w:type="fixed"/>'
+            .'<w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+            .'<w:tblGrid>'.implode('', array_map(fn (float $cm): string => '<w:gridCol w:w="'.$twips($cm).'"/>', $largeurs)).'</w:tblGrid>'
+            .$ligne($entete, true).implode('', array_map(fn (array $cellules): string => $ligne($cellules, false), $lignes)).'</w:tbl>';
+    }
+
+    /**
      * Image dans le texte, à la hauteur voulue (centimètres), proportions gardées.
      *
      * @param  array{extension: string, contenu: string}  $image

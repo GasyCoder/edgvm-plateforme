@@ -12,6 +12,7 @@ const ECRANS: Record<Role, Record<string, string[]>> = {
     '/equipes': ['/api/equipes'],
     '/membres-equipe': ['/api/membres-equipe?page=1'],
     '/encadrants': ['/api/encadrements'],
+    '/indemnites-seance': ['/api/indemnites-seance'],
     '/seances': ['/api/seances?periode=a_venir'],
     '/messages': ['/api/diffusions?onglet=envoyes&page=1'],
     '/evaluations': ['/api/evaluations?onglet=a_notifier&page=1', '/api/evaluations/compte'],

@@ -54,3 +54,21 @@ function feuilleExcel(string $contenu): string
 
     return html_entity_decode($feuille, ENT_QUOTES | ENT_XML1);
 }
+
+/** Texte d'une partie d'un document Word téléchargé, sans les balises (le XML doit être valide). */
+function texteWord(string $contenu, string $partie = 'word/document.xml', bool $brut = false): string
+{
+    $chemin = tempnam(sys_get_temp_dir(), 'essai');
+    file_put_contents($chemin, $contenu);
+    $archive = new ZipArchive;
+    $archive->open($chemin);
+    $xml = (string) $archive->getFromName($partie);
+    $archive->close();
+    unlink($chemin);
+    expect(simplexml_load_string($xml))->not->toBeFalse();
+    if ($brut) {
+        return $xml;
+    }
+
+    return str_replace("\u{00A0}", ' ', html_entity_decode(strip_tags($xml), ENT_QUOTES | ENT_XML1));
+}

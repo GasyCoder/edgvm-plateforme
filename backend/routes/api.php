@@ -24,6 +24,7 @@ use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\FraisController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
+use App\Http\Controllers\Api\IndemniteSeanceController;
 use App\Http\Controllers\Api\InscriptionController;
 use App\Http\Controllers\Api\LienTelechargementController;
 use App\Http\Controllers\Api\LotController;
@@ -155,6 +156,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/modeles-actes/apercu', [ModeleActeController::class, 'apercu'])->name('modeles-actes.apercu');
     Route::apiResource('modeles-actes', ModeleActeController::class)->parameters(['modeles-actes' => 'modele']);
     Route::get('/encadrements', [EncadrementController::class, 'index'])->name('encadrements.index');
+    Route::get('/indemnites-seance', [IndemniteSeanceController::class, 'index'])->name('indemnites-seance.index');
+    Route::get('/indemnites-seance/personnes', [IndemniteSeanceController::class, 'personnes'])->name('indemnites-seance.personnes');
     Route::get('/encadrements/verifier', [EncadrementController::class, 'verifier'])->name('encadrements.verifier');
     Route::put('/encadrements/reglages', [EncadrementController::class, 'reglages'])->name('encadrements.reglages');
     Route::get('/candidats', [CandidatController::class, 'index'])->name('candidats.index');

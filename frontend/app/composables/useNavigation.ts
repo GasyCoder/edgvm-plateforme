@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarRange, House, ClipboardCheck, ClipboardPen, Mail, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, UserRoundCheck, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
+import { BanknoteArrowUp, CalendarDays, CalendarRange, House, ClipboardCheck, ClipboardPen, Mail, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, UserRoundCheck, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { NomIcone } from '~/components/app/Icone.vue'
 import type { Role } from '~/types'
@@ -37,6 +37,7 @@ const LIENS: LienNavigation[] = [
   { libelle: 'Fiches de présence', court: 'Présence', vers: '/fiches-presence', icone: ClipboardPen, roles: ['super_admin'], section: 'Communication' },
   { libelle: 'Mes séances', court: 'Séances', vers: '/seances', icone: CalendarDays, image: 'seances', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Paiements', vers: '/paiements', icone: Wallet, roles: ['super_admin'], section: 'Finances', enBas: true, badge: 'versements' },
+  { libelle: 'Indemnités de séance', court: 'Indemnités', vers: '/indemnites-seance', icone: BanknoteArrowUp, roles: ['super_admin'], section: 'Finances' },
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
   { libelle: 'Demandes', vers: '/demandes', icone: Inbox, roles: ['super_admin'], section: 'Actes administratifs', badge: 'demandes' },
   { libelle: "Modèles d'actes", court: 'Modèles', vers: '/actes/modeles', icone: FilePen, roles: ['super_admin'], section: 'Actes administratifs' },
