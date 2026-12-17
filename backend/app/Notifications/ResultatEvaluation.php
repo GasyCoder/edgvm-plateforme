@@ -8,20 +8,21 @@ use App\Models\Inscription;
 use App\Models\ProcesVerbal;
 use App\Models\User;
 use App\Support\Courriel;
+use App\Support\FichesResultat;
 use App\Support\GabaritActe;
-use App\Support\GenerateurFichesEvaluation;
 use App\Support\GenerateurPdfActes;
 use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\HtmlString;
 
 /**
  * Au doctorant : le résultat de son évaluation (avis du comité, admission, inscription suivante, suites),
- * dans la cloche et par e-mail, avec la fiche d'évaluation rédigée, signée par le directeur de l'École (pas de lettre d'admission). Sans fiche (modèle désactivé), la grille du PV est jointe (sans les remarques réservées à l'École).
- * Admis au niveau suivant (D2 ou D3, hors dérogation) : l'e-mail est la notification d'admission de l'École (demandé par l'utilisateur),
- * avec la date limite des réinscriptions (Paramètres > Application).
+ * dans la cloche et par e-mail, avec la fiche d'évaluation rédigée, signée par le directeur de l'École (pas de lettre d'admission).
+ * Sans fiche délivrée (modèle désactivé, inscription non validée), la fiche exportée au modèle de l'École est jointe, non signée.
+ * L'e-mail est toujours une notification de l'École (demandé par l'utilisateur, plus de « Résultat de votre évaluation ») :
+ * admis au niveau suivant (D2 ou D3, hors dérogation), notification d'admission avec la date limite des réinscriptions (Paramètres > Application) ;
+ * sinon, notification de la décision du Conseil de l'École Doctorale.
  */
 class ResultatEvaluation extends NotificationPlateforme
 {
@@ -42,50 +43,41 @@ class ResultatEvaluation extends NotificationPlateforme
         return 'Évaluation du '.GabaritActe::dateLongue($this->pv->evalue_le).'. '.$this->pv->phraseResultat();
     }
 
-    protected function introductionCourriel(): HtmlString
-    {
-        return TableauCourriel::phrase(
-            'Le comité de suivi a rendu son avis sur votre évaluation du :date. '.self::piecesJointes($this->fiche, 'Votre'),
-            ['date' => GabaritActe::dateLongue($this->pv->evalue_le)],
-        );
-    }
-
-    /**
-     * @return array<string, ?string>
-     */
-    protected function detailsCourriel(): array
-    {
-        return [...$this->pv->detailsResultat(), 'Message de la scolarité' => $this->messageScolarite];
-    }
-
     public function toMail(User $notifiable): MailMessage
     {
-        $niveau = $this->niveauAdmis();
-        if ($niveau === null) {
-            return self::joindre(parent::toMail($notifiable), $this->pv, $this->fiche);
-        }
-
         $appel = match ($this->pv->doctorant->genre) {
             'F' => 'Madame',
             'M' => 'Monsieur',
             default => 'Madame, Monsieur',
         };
-        $limite = ReglagesApplication::texte('inscription.date_limite');
         $sigle = ReglagesApplication::texte('ecole.sigle');
         $ecole = ReglagesApplication::texte('ecole.nom').($sigle !== '' ? " ({$sigle})" : '');
-
-        $courriel = Courriel::message("Notification d'admission en {$niveau}", $appel.',', "Admission en {$niveau}")
-            ->line(TableauCourriel::phrase("Nous avons le plaisir de vous informer que votre admission en {$niveau} au sein de l'{$ecole} :valide.", ['valide' => 'est validée']))
-            ->line('Les démarches de réinscription administrative sont d\'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier de réinscription auprès de la scolarité'
-                .($limite !== '' ? ' avant la date limite fixée au '.GabaritActe::dateLongue(CarbonImmutable::parse($limite)) : '').'.');
-
-        /* Les faits utiles sous le texte de l'École : inscription, frais à régler, message de la scolarité */
         $resultat = $this->pv->detailsResultat();
-        $details = array_filter([
-            'Inscription' => $resultat['Inscription'] ?? null,
-            'Frais à régler' => $resultat['Frais à régler'] ?? null,
-            'Message de la scolarité' => $this->messageScolarite,
-        ], fn (?string $valeur): bool => filled($valeur));
+
+        $niveau = $this->niveauAdmis();
+        if ($niveau !== null) {
+            $limite = ReglagesApplication::texte('inscription.date_limite');
+            $courriel = Courriel::message("Notification d'admission en {$niveau}", $appel.',', "Admission en {$niveau}")
+                ->line(TableauCourriel::phrase("Nous avons le plaisir de vous informer que votre admission en {$niveau} au sein de l'{$ecole} :valide.", ['valide' => 'est validée']))
+                ->line('Les démarches de réinscription administrative sont d\'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier de réinscription auprès de la scolarité'
+                    .($limite !== '' ? ' avant la date limite fixée au '.GabaritActe::dateLongue(CarbonImmutable::parse($limite)) : '').'.');
+            $details = ['Inscription' => $resultat['Inscription'] ?? null, 'Frais à régler' => $resultat['Frais à régler'] ?? null];
+        } else {
+            /* Pas d'admission au niveau suivant (non admis, ajourné, dérogation...) : même notification de l'École, avec la décision */
+            $decision = $this->pv->decisionConseil();
+            $courriel = Courriel::message("Notification de la décision du Conseil de l'École Doctorale", $appel.',', 'Décision du Conseil')
+                ->line(TableauCourriel::phrase(
+                    $decision !== null
+                        ? "Nous vous informons qu'à la suite de votre évaluation du :date, la décision du Conseil de l'{$ecole} est la suivante : :decision."
+                        : "Nous vous informons qu'à la suite de votre évaluation du :date, l'avis du comité de suivi est le suivant : :decision.",
+                    ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'decision' => $decision ?? $this->pv->avis_comite->libelle()],
+                ))
+                ->line(self::piecesJointes($this->fiche, 'Votre').' Elle reprend les remarques et recommandations du comité de suivi.');
+            $details = ['À faire' => $resultat['À faire'] ?? null];
+        }
+
+        /* Les faits utiles sous le texte de l'École, puis le message de la scolarité */
+        $details = array_filter([...$details, 'Message de la scolarité' => $this->messageScolarite], fn (?string $valeur): bool => filled($valeur));
         if ($details !== []) {
             $courriel->line(TableauCourriel::details($details));
         }
@@ -115,12 +107,12 @@ class ResultatEvaluation extends NotificationPlateforme
     }
 
     /**
-     * Joint la fiche d'évaluation signée ; sans fiche, la grille du PV.
+     * Joint la fiche d'évaluation signée ; sans fiche délivrée, la même fiche au modèle de l'École, non signée (jamais les remarques réservées à l'École).
      */
     public static function joindre(MailMessage $courriel, ProcesVerbal $pv, ?Acte $fiche): MailMessage
     {
         if ($fiche === null) {
-            return $courriel->attachData(GenerateurFichesEvaluation::pdf((new self($pv))->htmlPv()), 'pv-evaluation-'.$pv->evalue_le->toDateString().'.pdf', ['mime' => 'application/pdf']);
+            return $courriel->attachData(FichesResultat::pdf(collect([$pv])), 'fiche-evaluation-'.$pv->evalue_le->toDateString().'.pdf', ['mime' => 'application/pdf']);
         }
 
         return $courriel->attachData(GenerateurPdfActes::generer(collect([$fiche])), 'fiche-evaluation-'.str_replace('/', '-', $fiche->numero).'.pdf', ['mime' => 'application/pdf']);
@@ -132,13 +124,8 @@ class ResultatEvaluation extends NotificationPlateforme
     public static function piecesJointes(?Acte $fiche, string $possessif): string
     {
         return $fiche === null
-            ? 'Le procès-verbal est joint à cet e-mail.'
+            ? "{$possessif} fiche d'évaluation est jointe à cet e-mail."
             : "{$possessif} fiche d'évaluation, signée, est jointe à cet e-mail.";
-    }
-
-    public function htmlPv(): string
-    {
-        return GenerateurFichesEvaluation::html(collect([$this->pv->loadMissing(['doctorant.equipeAccueil', 'passage.seance', 'passage.intervenants'])]), remarquesEcole: false);
     }
 
     protected function lien(): string
