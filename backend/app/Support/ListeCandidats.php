@@ -11,14 +11,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Liste des candidats d'Évaluations > Candidats (demandée par l'utilisateur) : N°, nom et prénom(s), université ou diplôme,
- * par ordre alphabétique, en A4 portrait, avec l'en-tête de l'École, un QR code (`ListeDoctorants::adresseSignee`) et la signature.
- * Référence du dossier (« D001/26 ») en colonne dès qu'un candidat en a une ; jamais de matricule, de coordonnées ni de décision du jury.
+ * Liste des candidats d'Évaluations > Candidats (demandée par l'utilisateur) : N°, référence du dossier et nom et prénom(s),
+ * par ordre alphabétique, sans université ni diplôme (retirés à la demande de l'utilisateur), en A4 portrait, avec l'en-tête de l'École, un QR code (`ListeDoctorants::adresseSignee`) et la signature.
+ * Colonne « Réf. dossier » (« D001/26 ») dès qu'un candidat en a une ; jamais de matricule, de coordonnées ni de décision du jury.
  */
 class ListeCandidats
 {
     /**
-     * @param  Collection<int, array{numero: int, nom: string, reference: ?string, diplome: string, universite: string}>  $lignes
+     * @param  Collection<int, array{numero: int, nom: string, reference: ?string}>  $lignes
      */
     private function __construct(private readonly Collection $lignes, private readonly string $titre) {}
 
@@ -33,7 +33,7 @@ class ListeCandidats
         $passages = $passages->toBase();
         $tousAdmis = $passages->isNotEmpty() && $passages->every(fn (Passage $passage): bool => $passage->decision === DecisionCandidature::Admis);
         $lignes = $passages->pluck('doctorant')->unique('id')
-            ->map(fn (Doctorant $doctorant): array => ['nom' => $doctorant->nomComplet(), 'reference' => $doctorant->reference_dossier, ...self::diplome($doctorant)])
+            ->map(fn (Doctorant $doctorant): array => ['nom' => $doctorant->nomComplet(), 'reference' => $doctorant->reference_dossier])
             ->sortBy(fn (array $ligne): string => Str::lower(Str::ascii($ligne['nom'])), SORT_NATURAL)
             ->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]);
 
@@ -41,23 +41,7 @@ class ListeCandidats
     }
 
     /**
-     * Diplôme et université du dossier ; à défaut, la ligne « Diplôme : » des observations (candidatures importées).
-     *
-     * @return array{diplome: string, universite: string}
-     */
-    public static function diplome(Doctorant $doctorant): array
-    {
-        $diplome = trim((string) $doctorant->diplome);
-        $universite = trim((string) $doctorant->universite_diplome);
-        if ($diplome === '' && $universite === '' && preg_match('/^\s*Dipl[oô]me\s*:\s*(.+)$/miu', (string) $doctorant->observation, $morceaux)) {
-            $diplome = trim($morceaux[1]);
-        }
-
-        return ['diplome' => $diplome, 'universite' => $universite];
-    }
-
-    /**
-     * @return Collection<int, array{numero: int, nom: string, reference: ?string, diplome: string, universite: string}>
+     * @return Collection<int, array{numero: int, nom: string, reference: ?string}>
      */
     public function lignes(): Collection
     {

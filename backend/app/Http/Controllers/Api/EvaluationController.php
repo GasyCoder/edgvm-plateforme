@@ -152,7 +152,7 @@ class EvaluationController extends Controller
     }
 
     /**
-     * Liste des candidats en PDF (N°, nom et prénom(s), université ou diplôme), par ordre alphabétique :
+     * Liste des candidats en PDF (N°, référence du dossier, nom et prénom(s)), par ordre alphabétique :
      * présentations choisies (`ids`) ou tout l'onglet (`tous`) (ListeCandidats).
      */
     public function exporterListeCandidats(Request $request): Response

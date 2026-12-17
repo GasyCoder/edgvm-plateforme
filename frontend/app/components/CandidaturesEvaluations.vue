@@ -88,7 +88,7 @@ const lotAdmettre = computed(() => choisies.value.filter(c => c.etat === 'a_adme
 const lotInformer = computed(() => choisies.value.filter(c => c.etat === 'a_informer'))
 const lotFiches = computed(() => [...new Set(choisies.value.filter(c => c.etat !== 'admis').map(c => c.doctorant.id))])
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${lotFiches.value.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`)
-/* Liste des candidats en PDF (N°, nom, université ou diplôme, ordre alphabétique) : la sélection, ou tout l'onglet affiché */
+/* Liste des candidats en PDF (N°, référence du dossier, nom, ordre alphabétique) : la sélection, ou tout l'onglet affiché */
 function lienListe(ids?: number[]) {
   const query = new URLSearchParams()
   if (ids) ids.forEach(id => query.append('ids[]', String(id)))
@@ -213,7 +213,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </Button>
         <MenuExportFiches v-if="lotExport.length" public="candidats" :ids="lotExport" :nombre="lotExport.length" :lettres="lotLettres" />
         <Button size="sm" variant="outline" as-child>
-          <a :href="lienListe(selection)" target="_blank" rel="noopener" title="N°, nom et prénom(s), université ou diplôme, par ordre alphabétique"><ListOrdered /> Liste (PDF)</a>
+          <a :href="lienListe(selection)" target="_blank" rel="noopener" title="N°, référence du dossier, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste (PDF)</a>
         </Button>
         <Button v-if="lotAdmettre.length" size="sm" @click="confirmationLot = true"><UserCheck /> Admettre ({{ lotAdmettre.length }})</Button>
         <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderInformation(lotInformer)">
@@ -230,7 +230,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </div>
         <MenuExportFiches v-if="suivi !== 'a_evaluer' && lignes.length" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="data?.meta.total" lettres="tous" />
         <Button v-if="lignes.length" variant="outline" as-child>
-          <a :href="lienListe()" target="_blank" rel="noopener" title="N°, nom et prénom(s), université ou diplôme, par ordre alphabétique"><ListOrdered /> Liste des candidats (PDF)</a>
+          <a :href="lienListe()" target="_blank" rel="noopener" title="N°, référence du dossier, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste des candidats (PDF)</a>
         </Button>
       </div>
 

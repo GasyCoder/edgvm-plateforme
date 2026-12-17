@@ -58,10 +58,9 @@
 <table class="liste">
     <thead>
         <tr>
-            <th class="centre" style="width: 7%">N°</th>
-            @if ($references)<th class="centre" style="width: 13%">Réf. dossier</th>@endif
-            <th style="width: {{ $references ? 40 : 42 }}%">Nom et prénom(s)</th>
-            <th>Université ou diplôme</th>
+            <th class="centre" style="width: 9%">N°</th>
+            @if ($references)<th class="centre" style="width: 20%">Réf. dossier</th>@endif
+            <th>Nom et prénom(s)</th>
         </tr>
     </thead>
     <tbody>
@@ -70,7 +69,6 @@
                 <td class="centre">{{ $ligne['numero'] }}</td>
                 @if ($references)<td class="centre">{{ $ligne['reference'] }}</td>@endif
                 <td><strong>{{ $ligne['nom'] }}</strong></td>
-                <td>{{ $ligne['diplome'] }}@if ($ligne['diplome'] !== '' && $ligne['universite'] !== '')<br>@endif{{ $ligne['universite'] }}</td>
             </tr>
         @endforeach
     </tbody>
