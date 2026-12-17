@@ -68,6 +68,7 @@ it('exports the payment statement to Word, with the title, the period, the unit 
         ->and($texte)->toContain("ETAT DE PAIEMENT DE DEPENSE D'INDEMNITE DES ENSEIGNANTS ET DES PAT DURANT LA JOURNEE PORTE OUVERTE DE L'EDGVMDU 16 AU 17 DÉCEMBRE 2026")
         ->toContain('N°Nom du bénéficiairePU en AriaryMontantCIN + Émargement')
         ->toContain('1ANDRY Paul100 000100 000 Ar2BEZARA Luc100 000100 000 Ar3RAKOTO Jean100 000200 000 ArTotal400 000 Ar')
+        ->toContain('Arrêté le présent état à la somme de : QUATRE CENT MILLE ARIARY (400 000 Ar).Fait à')
         ->toContain('Le Directeur')
         ->and(substr_count(texteWord($reponse->streamedContent(), brut: true), '<w:tblHeader/>'))->toBe(1);
 });
@@ -81,6 +82,16 @@ it('writes the period of the sessions in words', function (string $debut, string
     'same month' => ['2026-12-17', '2026-12-16', 'DU 16 AU 17 DÉCEMBRE 2026'],
     'two months' => ['2026-11-30', '2026-12-01', 'DU 30 NOVEMBRE AU 1ER DÉCEMBRE 2026'],
     'two years' => ['2026-12-31', '2027-01-02', 'DU 31 DÉCEMBRE 2026 AU 2 JANVIER 2027'],
+]);
+
+it('writes the total in words', function (int $montant, string $lettres): void {
+    expect(IndemnitesSeance::sommeEnLettres($montant))->toBe($lettres);
+})->with([
+    [3_000_000, "trois millions d'Ariary"],
+    [1_600_000, 'un million six cent mille Ariary'],
+    [280_000, 'deux cent quatre-vingt mille Ariary'],
+    [100_000, 'cent mille Ariary'],
+    [2_000_000_000, "deux milliards d'Ariary"],
 ]);
 
 it('takes the title, the period, the common unit price, the price and the days changed for one person and the persons removed', function (): void {

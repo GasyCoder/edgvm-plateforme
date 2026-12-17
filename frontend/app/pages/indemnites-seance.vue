@@ -232,7 +232,7 @@ const lien = computed(() => {
           <div class="flex items-center justify-between gap-x-3 border-t border-gray-300 bg-gray-50 px-5 py-3 font-semibold text-slate-800 sm:px-6 @2xl/liste:grid @2xl/liste:grid-cols-[2rem_minmax(0,1fr)_8.5rem_4.75rem_7.5rem_2.25rem]">
             <span class="hidden @2xl/liste:block" /><span class="@2xl/liste:col-span-3">Total ({{ retenues.length }} personne{{ retenues.length > 1 ? 's' : '' }})</span><span class="text-right tabular-nums">{{ formaterMontant(total) }}</span><span class="hidden @2xl/liste:block" />
           </div>
-          <p class="px-5 py-3 text-xs text-slate-500 sm:px-6">Montant = PU x jours où la personne intervient parmi les séances choisies. Le Word reprend l'en-tête de l'École, le titre, la période, une ligne par personne avec une case pour la CIN et l'émargement, le total et la signature du directeur.</p>
+          <p class="px-5 py-3 text-xs text-slate-500 sm:px-6">Montant = PU x jours où la personne intervient parmi les séances choisies. Le Word reprend l'en-tête de l'École, le titre, la période, une ligne par personne avec une case pour la CIN et l'émargement, le total, « Arrêté le présent état à la somme de » (en lettres) et la signature du directeur.</p>
         </div>
       </section>
     </div>

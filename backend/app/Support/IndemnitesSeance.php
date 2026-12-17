@@ -145,6 +145,22 @@ class IndemnitesSeance
     }
 
     /**
+     * « trois millions d'Ariary », « un million six cent mille Ariary » ; null sans l'extension intl.
+     */
+    public static function sommeEnLettres(int $montant): ?string
+    {
+        if (! class_exists(\NumberFormatter::class)) {
+            return null;
+        }
+        $mots = (string) (new \NumberFormatter('fr', \NumberFormatter::SPELLOUT))->format($montant);
+        if ($mots === '') {
+            return null;
+        }
+
+        return $mots.(preg_match('/(millions?|milliards?)$/u', $mots) === 1 ? " d'Ariary" : ' Ariary');
+    }
+
+    /**
      * Ligne sous le titre : celle saisie, sinon les dates des séances (« DU 16 AU 17 DÉCEMBRE 2026 », « LE 16 DÉCEMBRE 2026 »).
      */
     public function periode(): string
@@ -199,6 +215,12 @@ class IndemnitesSeance
                 ['texte' => '', 'solidaire' => true],
             ],
         ], hauteur: self::hauteurLigne($lignes->count()));
+
+        /* Total en lettres, sur la même page que la signature */
+        $total = (int) $lignes->sum('montant');
+        $corps .= FichierWord::paragraphe(FichierWord::morceau("Arrêté le présent état à la somme de\u{00A0}: ")
+            .FichierWord::morceau(mb_strtoupper(self::sommeEnLettres($total) ?? '').(self::sommeEnLettres($total) ? ' ' : '').'('.self::montantEcrit($total).')', ['gras' => true]).FichierWord::morceau('.'),
+            ['avant' => 12, 'interligne' => 1.15, 'solidaire' => true]);
 
         /* « Fait à » dans le retrait suspendu, comme les fiches d'évaluation */
         $corps .= FichierWord::paragraphe(FichierWord::morceau('Fait à').FichierWord::tabulation().FichierWord::morceau(ReglagesActes::texte('ville').', le '.GabaritActe::dateLongue(now())),
