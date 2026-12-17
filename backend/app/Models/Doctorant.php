@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'user_id', 'matricule', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
+    'user_id', 'matricule', 'reference_dossier', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
     'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
 ])]
 class Doctorant extends Model
@@ -62,6 +62,23 @@ class Doctorant extends Model
     protected function sujetThese(): Attribute
     {
         return Attribute::set(fn (?string $sujet): ?string => $sujet === null ? null : mb_strtoupper($sujet));
+    }
+
+    /**
+     * Référence du dossier écrite comme la scolarité la note : « D 022 / 26 » devient « D022/26 ».
+     *
+     * @return Attribute<?string, ?string>
+     */
+    protected function referenceDossier(): Attribute
+    {
+        return Attribute::set(fn (?string $reference): ?string => self::normaliserReference($reference));
+    }
+
+    public static function normaliserReference(?string $reference): ?string
+    {
+        $reference = mb_strtoupper(preg_replace('/\s+/u', '', (string) $reference));
+
+        return $reference === '' ? null : $reference;
     }
 
     /**
@@ -433,6 +450,7 @@ class Doctorant extends Model
             $sous->where('nom', 'like', "%{$terme}%")
                 ->orWhere('prenoms', 'like', "%{$terme}%")
                 ->orWhere('matricule', 'like', "%{$terme}%")
+                ->orWhere('reference_dossier', 'like', '%'.Doctorant::normaliserReference($terme).'%')
                 ->orWhereHas('user', fn (Builder $compte) => $compte->where('email', 'like', "%{$terme}%"));
         });
     }

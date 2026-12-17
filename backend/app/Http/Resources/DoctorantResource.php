@@ -33,6 +33,7 @@ class DoctorantResource extends JsonResource
         return [
             'id' => $this->uuid,
             'matricule' => $this->matricule,
+            'reference_dossier' => $this->when($user->estSuperAdmin(), $this->reference_dossier),
             'nom' => $this->nom,
             'prenoms' => $this->prenoms,
             'nom_complet' => $this->nomComplet(),

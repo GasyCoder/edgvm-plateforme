@@ -815,20 +815,23 @@ it('prints the list of the candidates in alphabetical order, with their universi
     $zoe = candidature($this->equipe, 'ZOE', 'admis');
     $zoe->doctorant->update(['prenoms' => 'Lina', 'diplome' => 'Master II en Biologie', 'universite_diplome' => 'Université de Mahajanga']);
     $andry = candidature($this->equipe, 'ANDRY', null);
-    $andry->doctorant->update(['prenoms' => 'Hery', 'observation' => "N° de dossier : D001/26\nDiplôme : Master II (RH) Université de Toliara\nAutre téléphone : 0320000000"]);
+    $andry->doctorant->update(['prenoms' => 'Hery', 'reference_dossier' => 'd 001 / 26', 'observation' => "N° de dossier : D001/26\nDiplôme : Master II (RH) Université de Toliara\nAutre téléphone : 0320000000"]);
     $bako = candidature($this->equipe, 'BAKO', 'ajourne');
     candidature($this->equipe, 'RABE', 'admis', ['decision_notifiee_le' => now()], statut: 'actif');
 
     $liste = ListeCandidats::pour(Passage::query()->whereKey([$zoe->id, $andry->id, $bako->id])->with('doctorant')->get());
     expect($liste->titre())->toBe('Liste des candidats au doctorat')
         ->and($liste->lignes()->all())->toBe([
-            ['numero' => 1, 'nom' => 'ANDRY Hery', 'diplome' => 'Master II (RH) Université de Toliara', 'universite' => ''],
-            ['numero' => 2, 'nom' => $bako->doctorant->nomComplet(), 'diplome' => '', 'universite' => ''],
-            ['numero' => 3, 'nom' => 'ZOE Lina', 'diplome' => 'Master II en Biologie', 'universite' => 'Université de Mahajanga'],
+            ['numero' => 1, 'nom' => 'ANDRY Hery', 'reference' => 'D001/26', 'diplome' => 'Master II (RH) Université de Toliara', 'universite' => ''],
+            ['numero' => 2, 'nom' => $bako->doctorant->nomComplet(), 'reference' => null, 'diplome' => '', 'universite' => ''],
+            ['numero' => 3, 'nom' => 'ZOE Lina', 'reference' => null, 'diplome' => 'Master II en Biologie', 'universite' => 'Université de Mahajanga'],
         ])
         ->and($liste->html())->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('Université ou diplôme')->toContain('Master II en Biologie<br>Université de Mahajanga')
+        ->toContain('Réf. dossier')->toContain('D001/26')
         ->not->toContain('Ajourn')->not->toContain($zoe->doctorant->matricule)
-        ->and(ListeCandidats::pour(Passage::query()->whereKey([$zoe->id])->with('doctorant')->get())->titre())->toBe('Liste des candidats admis au doctorat');
+        ->and(ListeCandidats::pour(Passage::query()->whereKey([$zoe->id])->with('doctorant')->get()))
+        ->titre()->toBe('Liste des candidats admis au doctorat')
+        ->html()->not->toContain('Réf. dossier');
 
     $this->actingAs($this->admin)->get(route('evaluations.export-liste-candidats', ['ids' => [$zoe->id, $andry->id]]))
         ->assertOk()->assertHeader('Content-Type', 'application/pdf');

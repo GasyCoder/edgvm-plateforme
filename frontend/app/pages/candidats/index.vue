@@ -289,7 +289,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
                   <span v-else class="flex size-9 flex-none items-center justify-center rounded-full text-sm font-semibold text-white sm:size-10" :class="couleurAvatar(d.nom_complet)">{{ initiales(d.nom_complet) }}</span>
                   <span class="min-w-0">
                     <span class="block max-w-[8rem] truncate text-sm font-semibold text-slate-700 group-hover:text-brand-700 sm:max-w-xs">{{ d.nom_complet }}</span>
-                    <span class="block text-xs text-slate-400">{{ d.matricule }}<template v-if="d.candidature?.depose_le">, déposée le {{ formaterDate(d.candidature.depose_le) }}</template></span>
+                    <span class="block text-xs text-slate-400">{{ d.matricule }}<template v-if="d.reference_dossier">, dossier {{ d.reference_dossier }}</template><template v-if="d.candidature?.depose_le">, déposée le {{ formaterDate(d.candidature.depose_le) }}</template></span>
                   </span>
                 </NuxtLink>
               </td>

@@ -79,7 +79,7 @@ const encadrement = computed(() => ([
               <span class="rounded px-2 py-0.5 text-xs font-semibold" :class="etat.classe" role="status">{{ etat.libelle }}</span>
             </div>
             <p class="mt-1 text-sm text-slate-500">
-              Candidat<template v-if="doctorant.matricule">, n° {{ doctorant.matricule }}</template><template v-if="doctorant.equipe">, {{ doctorant.equipe.sigle }}</template>
+              Candidat<template v-if="doctorant.matricule">, n° {{ doctorant.matricule }}</template><template v-if="doctorant.reference_dossier">, dossier {{ doctorant.reference_dossier }}</template><template v-if="doctorant.equipe">, {{ doctorant.equipe.sigle }}</template>
             </p>
           </div>
         </div>

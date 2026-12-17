@@ -59,7 +59,8 @@
     <thead>
         <tr>
             <th class="centre" style="width: 7%">N°</th>
-            <th style="width: 42%">Nom et prénom(s)</th>
+            @if ($references)<th class="centre" style="width: 13%">Réf. dossier</th>@endif
+            <th style="width: {{ $references ? 40 : 42 }}%">Nom et prénom(s)</th>
             <th>Université ou diplôme</th>
         </tr>
     </thead>
@@ -67,6 +68,7 @@
         @foreach ($lignes as $ligne)
             <tr>
                 <td class="centre">{{ $ligne['numero'] }}</td>
+                @if ($references)<td class="centre">{{ $ligne['reference'] }}</td>@endif
                 <td><strong>{{ $ligne['nom'] }}</strong></td>
                 <td>{{ $ligne['diplome'] }}@if ($ligne['diplome'] !== '' && $ligne['universite'] !== '')<br>@endif{{ $ligne['universite'] }}</td>
             </tr>

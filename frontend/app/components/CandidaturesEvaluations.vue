@@ -255,7 +255,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
               <Checkbox class="mt-0.5 @4xl/liste:mt-0" :model-value="selection.includes(c.id)" :aria-label="`Sélectionner ${c.doctorant.nom_complet}`" @update:model-value="coche => basculer(c.id, coche)" />
               <div class="min-w-0">
                 <NuxtLink :to="`/candidats/${c.doctorant.id}`" class="font-semibold text-slate-800 hover:text-brand-700 hover:underline">{{ c.doctorant.nom_complet }}</NuxtLink>
-                <p class="text-xs text-slate-500">{{ [c.doctorant.equipe, c.doctorant.matricule].filter(Boolean).join(' · ') }}</p>
+                <p class="text-xs text-slate-500">{{ [c.doctorant.equipe, c.doctorant.matricule, c.doctorant.reference_dossier && `dossier ${c.doctorant.reference_dossier}`].filter(Boolean).join(' · ') }}</p>
                 <p v-if="c.doctorant.sujet_these" class="mt-0.5 line-clamp-2 text-xs text-slate-600" :title="c.doctorant.sujet_these">{{ c.doctorant.sujet_these }}</p>
               </div>
               <div class="col-start-2 min-w-0 text-sm @4xl/liste:col-start-auto">

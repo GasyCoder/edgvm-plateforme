@@ -70,6 +70,7 @@ const identite = computed(() => {
   if (!d) return []
   return [
     ['Matricule', d.matricule],
+    ['Référence du dossier', d.reference_dossier ?? ''],
     ['Genre', d.genre === 'F' ? 'Féminin' : d.genre === 'M' ? 'Masculin' : ''],
     ['Date de naissance', [formaterDate(d.date_naissance), d.lieu_naissance].filter(Boolean).join(' à ')],
     ['Nationalité', d.nationalite],

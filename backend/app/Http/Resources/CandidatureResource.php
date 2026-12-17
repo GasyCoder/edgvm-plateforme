@@ -41,6 +41,7 @@ class CandidatureResource extends JsonResource
                 'id' => $this->doctorant->uuid,
                 'nom_complet' => $this->doctorant->nomComplet(),
                 'matricule' => $this->doctorant->matricule,
+                'reference_dossier' => $this->doctorant->reference_dossier,
                 'equipe' => $this->doctorant->equipeAccueil?->sigle,
                 'sujet_these' => $this->doctorant->sujet_these,
             ],

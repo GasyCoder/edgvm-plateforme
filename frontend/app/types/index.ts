@@ -129,6 +129,8 @@ export interface Inscription {
 export interface Doctorant {
   id: string
   matricule: string
+  /** Référence du dossier de candidature (« D001/26 »), administration seulement */
+  reference_dossier?: string | null
   nom: string
   prenoms: string | null
   nom_complet: string
@@ -723,7 +725,7 @@ export interface Candidature {
   id: number
   debut: string
   seance: { id: number, titre: string, date: string }
-  doctorant: { id: string, nom_complet: string, matricule: string | null, equipe: string | null, sujet_these: string | null }
+  doctorant: { id: string, nom_complet: string, matricule: string | null, reference_dossier: string | null, equipe: string | null, sujet_these: string | null }
   jury: string[]
   decision: 'admis' | 'ajourne' | 'non_admis' | null
   decision_libelle: string | null

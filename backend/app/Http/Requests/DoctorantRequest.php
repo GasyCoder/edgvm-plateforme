@@ -29,6 +29,7 @@ class DoctorantRequest extends FormRequest
             'telephone' => Telephone::normaliser($this->input('telephone')),
             'email' => is_string($this->input('email')) ? mb_strtolower(trim($this->input('email'))) : $this->input('email'),
             'nom' => is_string($this->input('nom')) ? trim($this->input('nom')) : $this->input('nom'),
+            'reference_dossier' => is_string($this->input('reference_dossier')) ? Doctorant::normaliserReference($this->input('reference_dossier')) : $this->input('reference_dossier'),
         ];
 
         $this->merge($this->estPartielle() ? array_filter($valeurs, fn (string $champ): bool => $this->exists($champ), ARRAY_FILTER_USE_KEY) : $valeurs);
@@ -63,7 +64,7 @@ class DoctorantRequest extends FormRequest
         'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse'],
         'contact' => ['email', 'telephone', 'envoyer_invitation'],
         'these' => ['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'],
-        'inscription' => ['inscription', 'matricule', 'statut', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
+        'inscription' => ['inscription', 'matricule', 'reference_dossier', 'statut', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
     ];
 
     /**
@@ -107,6 +108,7 @@ class DoctorantRequest extends FormRequest
             'email' => ['required', 'email', 'max:190', Rule::unique('users', 'email')->ignore($doctorant?->user_id)],
             'telephone' => ['nullable', 'string', 'regex:'.Telephone::FORMAT],
             'matricule' => [$creation ? 'nullable' : 'filled', 'string', 'max:30', Rule::unique('doctorants', 'matricule')->ignore($doctorant?->id)],
+            'reference_dossier' => ['nullable', 'string', 'max:20', Rule::unique('doctorants', 'reference_dossier')->ignore($doctorant?->id)],
             'equipe_accueil_id' => ['required', 'integer', Rule::exists('equipes_accueil', 'id')],
             'sujet_these' => ['nullable', 'string', 'max:500'],
             'directeur_these' => ['nullable', 'string', 'max:190'],
@@ -144,6 +146,7 @@ class DoctorantRequest extends FormRequest
         return [
             'email.unique' => 'Cette adresse e-mail est déjà utilisée par un autre compte.',
             'matricule.unique' => 'Ce matricule est déjà attribué.',
+            'reference_dossier.unique' => 'Cette référence est déjà celle d\'un autre dossier.',
             'telephone.regex' => 'Numéro de téléphone non reconnu. Exemple : 034 12 345 67.',
             'date_naissance.before' => 'La date de naissance semble incorrecte.',
             'equipe_accueil_id.required' => "Choisissez l'équipe d'accueil.",
@@ -186,6 +189,7 @@ class DoctorantRequest extends FormRequest
             'bac_annee' => "année d'obtention du bac",
             'bac_serie' => 'série du bac',
             'diplome' => 'diplôme',
+            'reference_dossier' => 'référence du dossier',
             'universite_diplome' => 'université de délivrance',
             'taux_bourse' => 'taux de bourse',
             'bourse_demandee_le' => 'date de la demande de bourse',

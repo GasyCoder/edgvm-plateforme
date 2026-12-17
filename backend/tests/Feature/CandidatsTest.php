@@ -69,6 +69,25 @@ it('registers a candidate without registration, fees, access or real student id,
     $this->actingAs($this->admin)->getJson(route('candidats.compteurs'))->assertJsonPath('tous', 1)->assertJsonPath('en_attente', 1)->assertJsonPath('admis', 0);
 });
 
+it('keeps the file reference of a candidate, unique and searchable, for the school only', function (): void {
+    $candidat = nouveauCandidat($this->equipe);
+    $autre = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
+
+    $this->actingAs($this->admin)->patchJson(route('doctorants.update', $candidat), ['reference_dossier' => ' d 022 / 26 '])->assertOk();
+    expect($candidat->fresh()->reference_dossier)->toBe('D022/26');
+
+    $this->actingAs($this->admin)->patchJson(route('doctorants.update', $autre), ['reference_dossier' => 'D022/26'])
+        ->assertUnprocessable()->assertJsonValidationErrors(['reference_dossier' => 'Cette référence est déjà celle d\'un autre dossier.']);
+    $this->actingAs($this->admin)->patchJson(route('doctorants.update', $autre), ['reference_dossier' => str_repeat('D', 21)])->assertJsonValidationErrors('reference_dossier');
+
+    $this->actingAs($this->admin)->getJson(route('candidats.index', ['recherche' => 'd022/26']))->assertJsonCount(1, 'data')->assertJsonPath('data.0.reference_dossier', 'D022/26');
+    $this->actingAs($this->admin)->getJson(route('doctorants.show', $candidat))->assertJsonPath('data.reference_dossier', 'D022/26');
+
+    $candidat->update(['statut' => 'actif']);
+    $candidat->user->update(['actif' => true]);
+    $this->actingAs($candidat->user)->getJson(route('doctorants.show', $candidat))->assertOk()->assertJsonMissingPath('data.reference_dossier');
+});
+
 it('keeps a candidate off the public site, with the subject in capitals, until the admission', function (): void {
     $id = $this->actingAs($this->admin)->postJson(route('doctorants.store'), [
         'nom' => 'Soa', 'prenoms' => 'Lala', 'email' => 'soa@exemple.mg', 'equipe_accueil_id' => $this->equipe->id,
@@ -204,7 +223,7 @@ it('exports the candidates with the list filters, in Excel or CSV, for the schoo
     $ajourne->update(['decision_candidature' => 'ajourne']);
 
     $csv = $this->actingAs($this->admin)->get(route('candidats.export', ['format' => 'csv']))->assertOk()->streamedContent();
-    expect($csv)->toContain('Numéro;Nom;Prénoms')->toContain('RABE')->toContain('ZAFY')->toContain('Ajourné')->toContain('En attente');
+    expect($csv)->toContain('Numéro;"Réf. dossier";Nom;Prénoms')->toContain('RABE')->toContain('ZAFY')->toContain('Ajourné')->toContain('En attente');
 
     $filtre = $this->actingAs($this->admin)->get(route('candidats.export', ['format' => 'csv', 'etat' => 'ajourne']))->streamedContent();
     expect($filtre)->toContain('ZAFY')->not->toContain('RABE');

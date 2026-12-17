@@ -95,7 +95,7 @@ class CandidatController extends Controller
             ->orderByDesc('candidature_le')->orderBy('nom')
             ->get();
 
-        $entetes = ['Numéro', 'Nom', 'Prénoms', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Nationalité', 'Diplôme', 'Université de délivrance', 'E-mail', 'Téléphone',
+        $entetes = ['Numéro', 'Réf. dossier', 'Nom', 'Prénoms', 'Genre', 'Date de naissance', 'Lieu de naissance', 'Nationalité', 'Diplôme', 'Université de délivrance', 'E-mail', 'Téléphone',
             'EAD visée', 'Projet de thèse', 'Directeur pressenti', 'Boursier', 'Candidature déposée le', 'État', 'Dernière présentation', 'Observation du jury'];
 
         $lignes = $candidats->map(function (Doctorant $candidat): array {
@@ -103,6 +103,7 @@ class CandidatController extends Controller
 
             return [
                 $candidat->matricule,
+                $candidat->reference_dossier,
                 mb_strtoupper($candidat->nom),
                 $candidat->prenoms,
                 $candidat->genre,

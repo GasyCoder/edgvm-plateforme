@@ -43,7 +43,7 @@ const vide = () => ({
   taux_bourse: '' as string | number, bourse_demandee_le: '', bourse_reference: '',
   equipe_accueil_id: null as number | null, sujet_these: '', directeur_these: '', co_directeur: '', co_encadrant: '',
   inscrire: true, inscription: { annee_universitaire_id: null as number | null, niveau: 'D1' },
-  matricule: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, est_retardataire: false, visible_annuaire: true, observation: '',
+  matricule: '', reference_dossier: '', statut: 'actif' as Doctorant['statut'], est_boursier: false, est_retardataire: false, visible_annuaire: true, observation: '',
 })
 const depuisDossier = (d: Doctorant) => ({
   ...vide(),
@@ -53,7 +53,7 @@ const depuisDossier = (d: Doctorant) => ({
   bac_annee: d.bac_annee ?? '', bac_serie: d.bac_serie ?? '', diplome: d.diplome ?? '', universite_diplome: d.universite_diplome ?? '',
   taux_bourse: d.taux_bourse ?? '', bourse_demandee_le: d.bourse_demandee_le ?? '', bourse_reference: d.bourse_reference ?? '',
   equipe_accueil_id: d.equipe?.id ?? null, sujet_these: d.sujet_these ?? '', directeur_these: d.directeur_these ?? '', co_directeur: d.co_directeur ?? '', co_encadrant: d.co_encadrant ?? '',
-  inscrire: false, matricule: d.matricule, statut: d.statut, est_boursier: d.est_boursier, est_retardataire: d.est_retardataire ?? false, visible_annuaire: d.visible_annuaire, observation: d.observation ?? '',
+  inscrire: false, matricule: d.matricule, reference_dossier: d.reference_dossier ?? '', statut: d.statut, est_boursier: d.est_boursier, est_retardataire: d.est_retardataire ?? false, visible_annuaire: d.visible_annuaire, observation: d.observation ?? '',
 })
 /* Brouillon de session seulement à la création */
 const brouillon = useSessionStorage(props.candidat ? 'edgvm-nouveau-candidat' : 'edgvm-nouveau-doctorant', vide(), { mergeDefaults: true })
@@ -107,7 +107,7 @@ const auto = useEnregistrementAuto({
   actif: () => modification.value,
   valeurs: corps,
   envoyer: champs => api(`/api/doctorants/${props.doctorant!.id}`, { method: 'PATCH', body: champs, keepalive: true }),
-  delicats: ['email', 'telephone', 'matricule'],
+  delicats: ['email', 'telephone', 'matricule', 'reference_dossier'],
 })
 const erreurs = computed(() => modification.value ? auto.erreurs.value : erreursCreation.value)
 const aCorriger = computed(() => Object.keys(auto.erreurs.value))
@@ -146,7 +146,7 @@ const etapeDuChamp = (champ: string) => {
   const racine = champ.split('.')[0]!
   if (['email', 'telephone', 'envoyer_invitation'].includes(racine)) return 1
   if (['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'].includes(racine)) return 2
-  if (['inscription', 'matricule', 'statut', 'est_boursier', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'].includes(racine)) return 3
+  if (['inscription', 'matricule', 'reference_dossier', 'statut', 'est_boursier', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'].includes(racine)) return 3
   return 0
 }
 
@@ -260,6 +260,7 @@ const recapitulatif = computed(() => [
     ['Inscription', modification.value || candidat.value ? '' : formulaire.inscrire ? `${anneeChoisie.value?.libelle ?? ''}, ${formulaire.inscription.niveau} (droits selon les tarifs)` : 'Pas pour le moment'],
     ['Statut', modification.value && !candidat.value ? STATUTS.find(([v]) => v === formulaire.statut)?.[1] ?? '' : ''],
     ['Matricule', candidat.value ? (formulaire.matricule || 'Numéro provisoire, matricule à l\'admission') : (formulaire.matricule || 'Attribué automatiquement')],
+    ['Référence du dossier', formulaire.reference_dossier],
     ['Bourse', formulaire.est_boursier
       ? ['Boursier', formulaire.taux_bourse !== '' && `${formulaire.taux_bourse} %`, formulaire.bourse_reference && `réf. ${formulaire.bourse_reference}`].filter(Boolean).join(', ')
       : 'Non boursier'],
@@ -491,6 +492,9 @@ const recapitulatif = computed(() => [
             <div class="grid gap-4 sm:grid-cols-2">
               <ChampFormulaire v-if="!candidat" libelle="Matricule" pour="matricule" :erreur="erreurs.matricule" :aide="modification ? 'Modifiable si besoin ; il doit rester unique.' : `Laisser vide pour un numéro automatique${prochainMatricule ? ` (${prochainMatricule})` : ''}.`">
                 <Input id="matricule" v-model="formulaire.matricule" :aria-invalid="!!erreurs.matricule" />
+              </ChampFormulaire>
+              <ChampFormulaire libelle="Référence du dossier" pour="reference-dossier" :erreur="erreurs.reference_dossier" aide="Numéro du dossier de candidature, par exemple D001/26.">
+                <Input id="reference-dossier" v-model="formulaire.reference_dossier" maxlength="20" placeholder="D001/26" :aria-invalid="!!erreurs.reference_dossier" />
               </ChampFormulaire>
               <div class="flex items-start justify-between gap-4 rounded-md border p-4">
                 <div>

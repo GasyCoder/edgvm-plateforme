@@ -13,12 +13,12 @@ use Illuminate\Support\Str;
 /**
  * Liste des candidats d'Évaluations > Candidats (demandée par l'utilisateur) : N°, nom et prénom(s), université ou diplôme,
  * par ordre alphabétique, en A4 portrait, avec l'en-tête de l'École, un QR code (`ListeDoctorants::adresseSignee`) et la signature.
- * Jamais de matricule, de coordonnées ni de décision du jury.
+ * Référence du dossier (« D001/26 ») en colonne dès qu'un candidat en a une ; jamais de matricule, de coordonnées ni de décision du jury.
  */
 class ListeCandidats
 {
     /**
-     * @param  Collection<int, array{numero: int, nom: string, diplome: string, universite: string}>  $lignes
+     * @param  Collection<int, array{numero: int, nom: string, reference: ?string, diplome: string, universite: string}>  $lignes
      */
     private function __construct(private readonly Collection $lignes, private readonly string $titre) {}
 
@@ -33,7 +33,7 @@ class ListeCandidats
         $passages = $passages->toBase();
         $tousAdmis = $passages->isNotEmpty() && $passages->every(fn (Passage $passage): bool => $passage->decision === DecisionCandidature::Admis);
         $lignes = $passages->pluck('doctorant')->unique('id')
-            ->map(fn (Doctorant $doctorant): array => ['nom' => $doctorant->nomComplet(), ...self::diplome($doctorant)])
+            ->map(fn (Doctorant $doctorant): array => ['nom' => $doctorant->nomComplet(), 'reference' => $doctorant->reference_dossier, ...self::diplome($doctorant)])
             ->sortBy(fn (array $ligne): string => Str::lower(Str::ascii($ligne['nom'])), SORT_NATURAL)
             ->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]);
 
@@ -57,7 +57,7 @@ class ListeCandidats
     }
 
     /**
-     * @return Collection<int, array{numero: int, nom: string, diplome: string, universite: string}>
+     * @return Collection<int, array{numero: int, nom: string, reference: ?string, diplome: string, universite: string}>
      */
     public function lignes(): Collection
     {
@@ -83,6 +83,7 @@ class ListeCandidats
             'titre' => Str::upper($this->titre),
             'precisions' => ($annee ? "Année universitaire {$annee} : " : '').$nombre.' candidat'.($nombre > 1 ? 's' : '').' au '.GabaritActe::dateLongue(now()),
             'lignes' => $this->lignes,
+            'references' => $this->lignes->contains(fn (array $ligne): bool => filled($ligne['reference'])),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'qr' => CodeQr::image(ListeDoctorants::adresseSignee($this->titre, $nombre, 'c')),
