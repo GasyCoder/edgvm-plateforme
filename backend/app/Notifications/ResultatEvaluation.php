@@ -22,7 +22,8 @@ use Illuminate\Notifications\Messages\MailMessage;
  * Sans fiche délivrée (modèle désactivé, inscription non validée), la fiche exportée au modèle de l'École est jointe, non signée.
  * L'e-mail est toujours une notification de l'École (demandé par l'utilisateur, plus de « Résultat de votre évaluation ») :
  * admis au niveau suivant (D2 ou D3, hors dérogation), notification d'admission avec la date limite des réinscriptions (Paramètres > Application) ;
- * sinon, notification de la décision du Conseil de l'École Doctorale.
+ * sinon, notification de la décision du Conseil de l'École Doctorale ; sans décision saisie, ou avec une dérogation (la décision n'est
+ * jamais annoncée, demandé par l'utilisateur), notification de l'avis du comité de suivi de thèse.
  * Envoyé à une autre adresse (`adresse`, saisie par la scolarité, demandé par l'utilisateur) : l'e-mail part à cette adresse seulement,
  * sans cloche sur le compte du doctorant.
  * Essai (`essai`) : à la scolarité seule, objet « Essai : », fiche marquée « APERÇU » ; rien n'est enregistré.
@@ -79,17 +80,19 @@ class ResultatEvaluation extends NotificationPlateforme
                 ->line('Veuillez consulter sur notre plateforme, dans le menu « Documents », toutes les pièces à fournir pour votre réinscription.');
             $details = ['Inscription' => $resultat['Inscription'] ?? null, 'Frais à régler' => $resultat['Frais à régler'] ?? null];
         } else {
-            /* Pas d'admission au niveau suivant (non admis, ajourné, dérogation...) : même notification de l'École, avec la décision */
-            $decision = $this->pv->decisionConseil();
-            $courriel = Courriel::message("Notification de la décision du Conseil de l'École Doctorale", $salutation, 'Décision du Conseil')
-                ->line(TableauCourriel::phrase(
-                    $decision !== null
-                        ? "Nous vous informons qu'à la suite de votre évaluation du :date, la décision du Conseil de l'{$ecole} est la suivante : :decision."
-                        : "Nous vous informons qu'à la suite de votre évaluation du :date, l'avis du comité de suivi est le suivant : :decision.",
-                    ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'decision' => $decision ?? $this->pv->avis_comite->libelle()],
-                ))
-                ->line(self::piecesJointes($this->fiche, 'Votre').' Elle reprend les remarques et recommandations du comité de suivi.');
-            $details = ['À faire' => $resultat['À faire'] ?? null];
+            /* Pas d'admission au niveau suivant : la décision du Conseil, ou l'avis du comité seul (dérogation, décision pas encore saisie) */
+            $decision = $this->pv->decisionSurFiche();
+            $evaluation = "Au terme de l'évaluation de vos travaux de recherche doctorale, tenue le :date,";
+            $courriel = $decision !== null
+                ? Courriel::message("Notification de la décision du Conseil de l'École Doctorale", $salutation, 'Décision du Conseil')
+                    ->line(TableauCourriel::phrase("{$evaluation} nous portons à votre connaissance la décision rendue par le Conseil de l'{$ecole} : :decision.", ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'decision' => $decision]))
+                : Courriel::message("Notification de l'avis du comité de suivi de thèse", $salutation, 'Avis du comité de suivi de thèse')
+                    ->line(TableauCourriel::phrase("{$evaluation} nous portons à votre connaissance l'avis émis par le comité de suivi de thèse de l'{$ecole} : :avis.", ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'avis' => $this->pv->avis_comite->libelle()]));
+            if ($this->pv->concerneDerogation()) {
+                $courriel->line('La poursuite de vos travaux relève de la procédure de dérogation. La scolarité de l\'École demeure à votre disposition pour toute précision relative à cette procédure.');
+            }
+            $courriel->line(self::piecesJointes($this->fiche, 'Votre').' Elle consigne les observations et les recommandations du comité, dont nous vous invitons à prendre connaissance avec attention.');
+            $details = ['Suites à donner' => $resultat['Suites à donner'] ?? null];
         }
 
         /* Les faits utiles sous le texte de l'École, puis le message de la scolarité */

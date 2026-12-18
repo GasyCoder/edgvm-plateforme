@@ -58,15 +58,16 @@ class ResultatEvaluationDirecteur extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        $courriel = Courriel::message('Résultat d\'évaluation de '.$this->pv->doctorant->nomComplet(), 'Bonjour '.$this->directeur.',')
+        $courriel = Courriel::message('Résultat d\'évaluation de '.$this->pv->doctorant->nomComplet(), $this->directeur.',')
             ->line(TableauCourriel::phrase(
-                'Pour information, voici le résultat de l\'évaluation du :date de :doctorant, dont vous dirigez la thèse. '.ResultatEvaluation::piecesJointes($this->fiche, 'Sa'),
+                'Dans le cadre du suivi de la thèse de :doctorant, placée sous votre direction, nous portons à votre connaissance le résultat de l\'évaluation tenue le :date. '.ResultatEvaluation::piecesJointes($this->fiche, 'Sa'),
                 ['date' => GabaritActe::dateLongue($this->pv->evalue_le), 'doctorant' => $this->pv->doctorant->nomComplet()],
             ))
             ->line(TableauCourriel::details(array_filter(
                 [...$this->pv->detailsResultat(avecFrais: false), 'Message de la scolarité' => $this->messageScolarite],
                 fn (?string $valeur) => filled($valeur),
-            )));
+            )))
+            ->line("Nous vous remercions de l'attention portée à ces travaux et vous prions d'agréer, {$this->directeur}, l'expression de notre considération distinguée.");
         ResultatEvaluation::joindre($courriel, $this->pv, $this->fiche);
 
         if ($notifiable instanceof User && $notifiable->actif) {

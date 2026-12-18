@@ -313,23 +313,24 @@ class ProcesVerbal extends Model
     }
 
     /**
-     * Résultat tel qu'il est annoncé au doctorant (et à son directeur) : avis, admission, inscription suivante, suites.
+     * Résultat tel qu'il est annoncé au doctorant (et à son directeur) : avis, admission, inscription suivante, suites ;
+     * ni décision ni inscription avec une dérogation, comme sur la fiche.
      *
      * @return array<string, ?string>
      */
     public function detailsResultat(bool $avecFrais = true): array
     {
-        $suivante = $this->admis ? $this->inscriptionSuivante() : null;
+        $suivante = $this->admis && ! $this->concerneDerogation() ? $this->inscriptionSuivante() : null;
         $frais = $suivante?->frais->whereNull('annule_le')->sum(fn (FraisDoctorant $f) => $f->montant - $f->montant_paye) ?? 0;
 
         return [
             'Évaluation' => GabaritActe::dateLongue($this->evalue_le).($this->passage?->seance ? ', '.$this->passage->seance->intitule() : ''),
             'Avis du comité de suivi' => $this->avis_comite->libelle(),
             'Crédits accordés' => $this->credits_accordes !== null ? $this->credits_accordes.' sur '.self::CREDITS_MAX : null,
-            'Décision du Conseil' => $this->decisionConseil(),
+            'Décision du Conseil' => $this->decisionSurFiche(),
             'Inscription' => $suivante ? "{$suivante->niveau->value} pour {$suivante->anneeUniversitaire->libelle} ({$suivante->statut->libelle()})" : null,
             'Frais à régler' => $avecFrais && $frais > 0 ? number_format($frais, 0, ',', "\u{00A0}")."\u{00A0}Ar, auprès de la scolarité" : null,
-            'À faire' => collect($this->rappels())->pluck('message')->implode(' ') ?: null,
+            'Suites à donner' => collect($this->rappels())->pluck('message')->implode(' ') ?: null,
         ];
     }
 
@@ -338,11 +339,11 @@ class ProcesVerbal extends Model
      */
     public function phraseResultat(): string
     {
-        $suivante = $this->admis ? $this->inscriptionSuivante() : null;
+        $suivante = $this->admis && ! $this->concerneDerogation() ? $this->inscriptionSuivante() : null;
 
         return collect([
             'Avis du comité : '.$this->avis_comite->libelle().'.',
-            $this->decisionConseil() === null ? null : 'Décision du Conseil : '.$this->decisionConseil().'.',
+            $this->decisionSurFiche() === null ? null : 'Décision du Conseil : '.$this->decisionSurFiche().'.',
             $suivante ? "Inscrit en {$suivante->niveau->value} pour {$suivante->anneeUniversitaire->libelle}." : null,
             ...collect($this->rappels())->pluck('message')->all(),
         ])->filter()->implode(' ');

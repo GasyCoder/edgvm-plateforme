@@ -290,15 +290,17 @@ it('writes the committee opinion, the admission and the follow-ups, and attaches
     $donnees = $notification->toArray($pv->doctorant->user);
     $courriel = $notification->toMail($pv->doctorant->user);
 
-    expect($donnees['message'])->toContain('Validé sous réserve')->toContain('Décision du Conseil : Non admis')->toContain('Déposer la demande de dérogation')
+    expect($donnees['message'])->toContain('Validé sous réserve')->not->toContain('Décision du Conseil')->not->toContain('Non admis')->toContain('Déposer la demande de dérogation')
         ->and(collect($courriel->introLines)->map(fn ($ligne) => (string) $ligne)->implode(' '))->toContain('Passez à la scolarité.')
-        ->and($courriel->subject)->toBe("Notification de la décision du Conseil de l'École Doctorale, EDGVM")
+        ->and($courriel->subject)->toBe("Notification de l'avis du comité de suivi de thèse, EDGVM")
         ->and($courriel->rawAttachments[0]['name'])->toBe('fiche-evaluation-2026-12-10.pdf')
         ->and(FichesResultat::html(collect([$pv])))->not->toContain('Note interne de la scolarité')
-        ->and((string) $courriel->render())->toContain('la décision du Conseil de l')->toContain('>Non admis</strong>')
+        ->and((string) $courriel->render())->toContain('>Validé sous réserve</strong>')->toContain('procédure de dérogation')->toContain('Suites à donner')
+        ->not->toContain('décision')->not->toContain('Non admis')
         ->toContain("Votre fiche d'évaluation est jointe")->toContain('Déposer la demande de dérogation')->not->toContain('Résultat de votre évaluation');
     expect((string) (new ResultatEvaluationDirecteur($pv, 'Professeur Tit RASOANANDRASANA Emilienne'))->toMail(new AnonymousNotifiable)->render())
-        ->toContain('Bonjour Professeur Tit RASOANANDRASANA Emilienne')->toContain('dont vous dirigez la thèse')->not->toContain('Frais à régler');
+        ->toContain('Professeur Tit RASOANANDRASANA Emilienne,')->toContain('placée sous votre direction')->toContain('considération distinguée')
+        ->not->toContain('Frais à régler')->not->toContain('Décision du Conseil')->not->toContain('Non admis');
 });
 
 it('tells an admitted student the enrolment of the next year and the fees to pay', function (): void {
@@ -561,13 +563,13 @@ it('notifies the decision of the council in the words of the school to a student
     expect($courriel->subject)->toBe("Notification de la décision du Conseil de l'École Doctorale, EDGVM")
         ->and($courriel->greeting)->toBe('Madame '.$pv->doctorant->nomComplet().',')
         ->and(collect($courriel->introLines)->implode(' '))->not->toContain('pièces à fournir')
-        ->and((string) $courriel->introLines[0])->toContain('à la suite de votre évaluation du')->toContain('<strong>Ajournée</strong>')
-        ->and((string) $courriel->render())->toContain('Nouvelle présentation en mars.')->toContain('salutations distinguées')->not->toContain('Résultat de votre évaluation')
+        ->and((string) $courriel->introLines[0])->toContain('la décision rendue par le Conseil de l')->toContain('<strong>Ajournée</strong>')
+        ->and((string) $courriel->render())->toContain('Nouvelle présentation en mars.')->toContain('salutations distinguées')->not->toContain('Résultat de votre évaluation')->not->toContain('dérogation')
         ->and($courriel->rawAttachments[0]['name'])->toStartWith('fiche-evaluation-');
 
     $pv->update(['ajourne' => false, 'admis' => null]);
     expect((string) (new ResultatEvaluation($pv->fresh()))->toMail($pv->doctorant->user)->introLines[0])
-        ->toContain('l&#039;avis du comité de suivi est le suivant')->toContain('<strong>Non validé</strong>');
+        ->toContain('l&#039;avis émis par le comité de suivi de thèse')->toContain('<strong>Non validé</strong>');
 });
 
 it('resends the same acts, and replaces them when the evaluation changed', function (): void {
