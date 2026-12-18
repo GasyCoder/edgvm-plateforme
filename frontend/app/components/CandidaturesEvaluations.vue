@@ -48,8 +48,8 @@ function choisirSuivi(valeur: Suivi) {
 }
 const suiviModele = computed({ get: () => suivi.value, set: (v: Suivi) => choisirSuivi(v) })
 const videActuel = computed(() => SUIVIS.find(o => o.valeur === suivi.value) ?? SUIVIS[0])
-/* Colonnes du tableau quand la carte est assez large (sinon chaque ligne devient une fiche) */
-const COLONNES = '@4xl/liste:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,1.05fr)_auto]'
+/* Colonnes du tableau quand la carte est assez large (sinon chaque ligne devient une fiche) ; actions à largeur fixe pour que les titres restent au-dessus de leurs colonnes */
+const COLONNES = '@4xl/liste:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_13.5rem] @6xl/liste:grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.85fr)_minmax(0,0.7fr)_20.5rem]'
 
 const enCours = ref<number | null>(null)
 const aAdmettre = ref<Candidature | null>(null)
@@ -297,14 +297,14 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
                   <template v-else>{{ c.etat_libelle }}<template v-if="c.etat === 'informe' && c.decision_notifiee_le"> le {{ formaterDate(c.decision_notifiee_le) }}</template></template>
                 </span>
               </p>
-              <div class="col-start-2 flex items-center gap-1 @4xl/liste:col-start-auto @4xl/liste:justify-end">
+              <div class="col-start-2 flex flex-wrap items-center gap-1 @4xl/liste:col-start-auto @4xl/liste:justify-end">
                 <Button variant="ghost" size="icon-sm" class="text-slate-500" as-child>
                   <NuxtLink :to="`/candidats/${c.doctorant.id}`" :aria-label="`Dossier de ${c.doctorant.nom_complet}`" title="Dossier"><FolderOpen /></NuxtLink>
                 </Button>
                 <MenuExportFiches v-if="c.decision" public="candidats" :ids="[c.id]" :personne="c.doctorant.nom_complet" :lettres="c.decision === 'admis' ? [c.id] : undefined" />
                 <template v-if="c.etat !== 'admis' && c.decision">
-                  <Button variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Modifier la décision de ${c.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(c)"><Pencil /></Button>
                   <Button variant="ghost" size="icon-sm" class="text-slate-500 hover:text-destructive" :aria-label="`Supprimer la décision de ${c.doctorant.nom_complet}`" title="Supprimer l'évaluation" @click="aEffacer = c"><Trash2 /></Button>
+                  <Button variant="outline" size="sm" :aria-label="`Modifier l'évaluation de ${c.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(c)"><Pencil /> Modifier</Button>
                 </template>
                 <Button v-if="c.etat === 'decision_a_saisir'" size="sm" :aria-label="`Saisir l'évaluation de ${c.doctorant.nom_complet}`" @click="modifier(c)"><Plus /> Saisir l'évaluation</Button>
                 <Button v-else-if="c.etat === 'a_admettre'" size="sm" :disabled="enCours !== null" @click="demanderAdmission(c)"><UserCheck /> Admettre</Button>
