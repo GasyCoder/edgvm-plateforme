@@ -636,6 +636,30 @@ it('exports the filled sheet of a student to Word, with the title of the school 
         ->and(texteWord($word, 'word/numbering.xml', brut: true))->toContain('<w:numFmt w:val="bullet"/>');
 });
 
+it('never prints the decision of the council on the sheet of a student with an exemption, granted or requested', function (string $niveau, array $champs, bool $imprimee): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $pv = pvEvalue($this->equipe, 'ANDRY', $niveau, ['admis' => false, 'remarques_generales' => 'Bon travail.', 'observation_comite' => null, ...$champs]);
+    $ligne = "Décision du Conseil de l'École Doctorale";
+
+    $word = texteWord($this->actingAs($this->admin)->get(route('evaluations.export-doctorants', ['format' => 'docx', 'ids' => [$pv->id]]))->assertOk()->streamedContent());
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertOk();
+    $acte = Acte::query()->where('doctorant_id', $pv->doctorant_id)->sole();
+
+    expect(str_contains($word, $ligne))->toBe($imprimee)
+        ->and(str_contains($acte->contenu, $ligne))->toBe($imprimee)
+        ->and($acte->contenu)->toContain('Avis du comité de suivi')
+        ->and($pv->fresh()->decisionConseil())->not->toBeNull();
+})->with([
+    'already in exemption' => ['D3', ['est_derogation' => true], false],
+    'request ticked' => ['D3', ['derogation_a_deposer' => true], false],
+    'exemption decided by the council' => ['D3', ['admis' => null, 'decision_texte' => 'Dérogation acceptée'], false],
+    'request written in the remarks' => ['D3', ['remarques_generales' => "Derogation à demander,\nChangement de thème"], false],
+    'request written in the observation' => ['D3', ['observation_comite' => 'Demande de dérogation'], false],
+    'no exemption needed' => ['D3', ['remarques_generales' => 'Pas de dérogation.'], true],
+    'D2 without exemption' => ['D2', [], true],
+]);
+
 it('leaves the decision to fill in when the committee did not answer, and says when a student is not admitted', function (): void {
     $sansReponse = pvEvalue($this->equipe, 'ANDRY', 'D3', ['admis' => null, 'avis_comite' => AvisEvaluation::Valide]);
     $refuse = pvEvalue($this->equipe, 'BAKO', 'D2', ['admis' => false, 'avis_comite' => AvisEvaluation::NonValide]);

@@ -442,6 +442,7 @@ const numero = 'flex size-6 flex-none items-center justify-center rounded-full b
             </div>
           </div>
           <p v-if="!concerneDerogation" class="-mt-1 text-xs leading-snug text-slate-500 lg:[@media(max-height:42rem)]:hidden">« Admis » inscrit un D1 ou un D2 au niveau supérieur l'année suivante, avec ses frais, à la fermeture de cette fenêtre.</p>
+          <p v-else-if="formulaire.derogation_a_deposer || pv?.decision_imprimee === false" class="-mt-1 text-xs leading-snug text-slate-500 lg:[@media(max-height:42rem)]:hidden">Dérogation : la décision n'est pas imprimée sur la fiche.</p>
         </section>
 
         <section class="flex flex-none flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 sm:px-6 lg:py-3 lg:[@media(max-height:42rem)]:py-2!" aria-labelledby="pv-titre-4">

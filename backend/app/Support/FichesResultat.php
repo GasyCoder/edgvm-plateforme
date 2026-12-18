@@ -279,7 +279,7 @@ class FichesResultat
             self::affiche("Évaluation du rapport d'avancement :", self::evaluationRapport($pv) ?: self::A_COMPLETER, gras: true),
             self::affiche('Avis du comité de suivi :', $pv->avis_comite?->libelle() ?? self::A_COMPLETER, gras: true),
             ...($remarques === '' ? [] : [self::affiche('Remarques et recommandations :', $remarques, gras: true)]),
-            self::affiche("Décision du Conseil de l'École Doctorale :", self::decisionConseil($pv) ?? self::A_COMPLETER, gras: true),
+            ...($pv->concerneDerogation() ? [] : [self::affiche("Décision du Conseil de l'École Doctorale :", $pv->decisionSurFiche() ?? self::A_COMPLETER, gras: true)]),
         ];
     }
 
@@ -331,14 +331,6 @@ class FichesResultat
     public static function remarquesComite(ProcesVerbal $pv): string
     {
         return self::enchainer([$pv->remarques_generales, $pv->observation_comite, $pv->derogation_a_deposer ? 'Demande de dérogation à déposer' : null], '. ');
-    }
-
-    /**
-     * « Admis en D2 pour l'année universitaire 2026-2027 », « Non admis »... ; null si le comité n'a pas répondu à « Admis ».
-     */
-    public static function decisionConseil(ProcesVerbal $pv): ?string
-    {
-        return $pv->decisionConseil();
     }
 
     /**

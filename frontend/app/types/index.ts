@@ -572,6 +572,8 @@ export interface ProcesVerbal {
   decision_texte: string | null
   /** « Admis en D2 pour l'année universitaire 2027-2028 », « Ajournée »... ou le texte libre */
   decision_conseil: string | null
+  /** Faux avec une dérogation ou une demande de dérogation : la fiche n'imprime pas la décision */
+  decision_imprimee: boolean
   /** Choisie, sinon celle du passage ; null pour un comité hors séance */
   modalite_audition: ModaliteAudition | null
   evalue_le: string

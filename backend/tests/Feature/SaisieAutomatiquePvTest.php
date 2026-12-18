@@ -129,7 +129,7 @@ it('prints the decision written by hand instead of the ticked box', function ():
         ->assertJsonPath('data.decision_conseil', 'Nouvelle présentation en mars 2027');
     $pv = $this->pv->fresh();
 
-    expect(FichesResultat::decisionConseil($pv))->toBe('Nouvelle présentation en mars 2027')
+    expect($pv->decisionSurFiche())->toBe('Nouvelle présentation en mars 2027')
         ->and($pv->phraseResultat())->toContain('Décision du Conseil : Nouvelle présentation en mars 2027.')
         ->and(FichesResultat::html(collect([$pv])))->toContain(e('Nouvelle présentation en mars 2027'));
 

@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * PV d'évaluation d'un passage (séminaire doctoral, état d'avancement) : recopie par la scolarité
@@ -371,6 +372,28 @@ class ProcesVerbal extends Model
             $suivante === null => 'Admis',
             default => 'Admis en '.($suivante->est_derogation ? 'année de dérogation' : $suivante->niveau->value)." pour l'année universitaire ".$suivante->anneeUniversitaire->libelle,
         };
+    }
+
+    /**
+     * Dérogation en cours, cochée, décidée par le Conseil ou demandée dans les remarques d'un D3 (« Dérogation obligatoire »).
+     */
+    public function concerneDerogation(): bool
+    {
+        if ($this->est_derogation || $this->derogation_a_deposer) {
+            return true;
+        }
+
+        $remarques = $this->niveau === NiveauDoctorat::D3->value ? "{$this->remarques_generales} {$this->observation_comite}" : '';
+
+        return preg_match('/(?<!pas de |pas de demande de |sans |sans demande de |aucune |aucune demande de )derogation/', Str::lower(Str::ascii("{$this->decisionConseil()} {$remarques}"))) === 1;
+    }
+
+    /**
+     * Décision imprimée sur la fiche d'évaluation : jamais avec une dérogation ou une demande de dérogation (demandé par l'utilisateur).
+     */
+    public function decisionSurFiche(): ?string
+    {
+        return $this->concerneDerogation() ? null : $this->decisionConseil();
     }
 
     /**

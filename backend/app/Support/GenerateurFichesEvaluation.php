@@ -116,7 +116,7 @@ class GenerateurFichesEvaluation
     /**
      * Ce que la scolarité a saisi, placé dans les cases de la fiche comme le comité l'aurait écrit à la main.
      *
-     * @return array{avis_rapport: ?string, avis_document: ?string, avis_comite: string, credits: ?int, remarques_rapport: array<int, string>, formations: ?string, remarques_ecole: ?string, remarques_generales: array<int, string>, observation: ?string, admis: ?bool, decision: ?string, date: array{0: string, 1: string, 2: string}}
+     * @return array{avis_rapport: ?string, avis_document: ?string, avis_comite: string, credits: ?int, remarques_rapport: array<int, string>, formations: ?string, remarques_ecole: ?string, remarques_generales: array<int, string>, observation: ?string, sans_decision: bool, admis: ?bool, decision: ?string, date: array{0: string, 1: string, 2: string}}
      */
     private static function valeurs(ProcesVerbal $pv, bool $remarquesEcole): array
     {
@@ -138,6 +138,7 @@ class GenerateurFichesEvaluation
                 $pv->derogation_a_deposer ? 'Demande de dérogation à déposer.' : null,
             ])),
             'observation' => $pv->observation_comite,
+            'sans_decision' => $pv->concerneDerogation(),
             'admis' => $pv->ajourne ? null : $pv->admis,
             'decision' => $pv->decision_texte ?: ($pv->ajourne ? $pv->decisionConseil() : null),
             'date' => [$pv->evalue_le->format('d'), $pv->evalue_le->format('m'), $pv->evalue_le->format('Y')],

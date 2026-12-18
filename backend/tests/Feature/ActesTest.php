@@ -408,7 +408,7 @@ it('drops the empty bullets of an evaluation sheet, and the list or the heading 
     $remplir = fn (array $valeurs): string => GabaritActe::remplir($corps, ['directeur_these' => 'Pr RAKOTO', 'decision_comite' => '', ...$valeurs]);
 
     expect($remplir(['examinateur_1' => 'Pr RABE Jean']))->toContain('<li>Examinateur 1 : Pr RABE Jean</li>')->not->toContain('Examinateur 2')
-        ->not->toContain('co-encadrant')->not->toContain('Remarques')->toContain('<p>Décision : </p>')
+        ->not->toContain('co-encadrant')->not->toContain('Remarques')->not->toContain('Décision')
         ->and($remplir([]))->not->toContain('Examinateurs')->not->toContain('<ul>')->toContain('Nom du directeur : Pr RAKOTO');
 });
 

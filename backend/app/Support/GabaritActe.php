@@ -210,10 +210,10 @@ class GabaritActe
 
     /**
      * Lignes facultatives : sans valeur, leur paragraphe ou leur puce entière est retirée de l'acte (« Co-Directeur : »,
-     * « Examinateur 4 : », « Remarques et recommandations : », heure et modalité d'un comité tenu hors séance).
+     * « Examinateur 4 : », « Remarques et recommandations : », décision d'un doctorant en dérogation, heure et modalité d'un comité tenu hors séance).
      */
     private const LIGNES_FACULTATIVES = [
-        'co_directeur', 'co_encadrant', 'remarques_comite', 'heure_audition', 'modalite_audition',
+        'co_directeur', 'co_encadrant', 'remarques_comite', 'decision_comite', 'heure_audition', 'modalite_audition',
         'examinateur_1', 'examinateur_2', 'examinateur_3', 'examinateur_4', 'examinateur_5',
     ];
 

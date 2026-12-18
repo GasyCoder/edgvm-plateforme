@@ -70,7 +70,7 @@ class DelivrerActesEvaluation
             'evaluation_rapport' => FichesResultat::evaluationRapport($pv) ?: null,
             'avis_comite' => $pv->avis_comite->libelle(),
             'remarques_comite' => FichesResultat::remarquesComite($pv) ?: null,
-            'decision_comite' => FichesResultat::decisionConseil($pv) ?? $pv->avis_comite->libelle(),
+            'decision_comite' => $pv->concerneDerogation() ? null : ($pv->decisionSurFiche() ?? $pv->avis_comite->libelle()),
         ];
     }
 

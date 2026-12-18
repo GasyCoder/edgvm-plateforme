@@ -60,6 +60,7 @@ class ProcesVerbalResource extends JsonResource
             'ajourne' => (bool) $this->ajourne,
             'decision_texte' => $this->decision_texte,
             'decision_conseil' => $this->decisionConseil(),
+            'decision_imprimee' => ! $this->concerneDerogation(),
             'modalite_audition' => $this->modaliteAudition()?->value,
             'fiche_signee' => $this->aFicheSignee() ? [
                 'nom' => $this->fiche_signee_nom,
