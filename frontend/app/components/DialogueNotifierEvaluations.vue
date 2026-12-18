@@ -21,7 +21,6 @@ const emit = defineEmits<{ envoye: [] }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 
 const api = useApi()
-const { utilisateur } = useAuth()
 const chargement = ref(false)
 const occupe = ref(false)
 const destinataires = ref<DestinataireEvaluation[]>([])
@@ -38,7 +37,7 @@ watch(ouvert, async (valeur) => {
   message.value = ''
   erreurs.value = {}
   Object.keys(emails).forEach(cle => delete emails[cle])
-  adresseEssai.value = adresseRetenue() ?? utilisateur.value?.email ?? ''
+  relireAdresse()
   chargement.value = true
   try {
     const reponse = await api<{ data: DestinataireEvaluation[] }>('/api/evaluations/destinataires', { query: { 'ids[]': props.ids } })
@@ -67,13 +66,8 @@ const envoiDe = (d: DestinataireEvaluation): 'compte' | 'autre' | 'cloche' => {
 const sansEmail = computed(() => destinataires.value.filter(d => envoiDe(d) === 'cloche').length)
 
 /* Essai à sa propre adresse, retenue sur cet appareil ; pour plusieurs évaluations, celle du premier doctorant */
-const CLE_ESSAI = 'edgvm-adresse-essai'
-const adresseEssai = ref('')
+const { adresse: adresseEssai, relire: relireAdresse, retenir: retenirAdresse } = useAdresseEssai()
 const essaiEnCours = ref(false)
-function adresseRetenue(): string | null {
-  try { return localStorage.getItem(CLE_ESSAI) }
-  catch { return null }
-}
 async function essayer() {
   const premier = destinataires.value[0]
   if (!premier || essaiEnCours.value) return
@@ -82,8 +76,7 @@ async function essayer() {
   const adresse = adresseEssai.value.trim()
   try {
     const reponse = await api<{ message: string }>('/api/evaluations/essai', { method: 'POST', body: { id: premier.id, adresse, message: message.value.trim() || null } })
-    try { localStorage.setItem(CLE_ESSAI, adresse) }
-    catch { /* stockage refusé : l'adresse sera à réécrire */ }
+    retenirAdresse()
     toast.success(reponse.message)
   }
   catch (e) {

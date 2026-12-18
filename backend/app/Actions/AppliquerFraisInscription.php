@@ -49,4 +49,17 @@ class AppliquerFraisInscription
 
         return $crees;
     }
+
+    /**
+     * Total que donnerait cette inscription, sans rien créer (essai de l'e-mail d'admission).
+     */
+    public function prevoir(Inscription $inscription): int
+    {
+        return (int) TypeFrais::query()->where('actif', true)->where('obligatoire', true)->get()->sum(function (TypeFrais $type) use ($inscription): int {
+            $dejaAjoutes = $inscription->doctorant->frais()->where('type_frais_id', $type->id)
+                ->where('annee_universitaire_id', $inscription->annee_universitaire_id)->whereNull('inscription_id')->whereNull('annule_le');
+
+            return (clone $dejaAjoutes)->exists() ? (int) $dejaAjoutes->sum('montant') : max(0, $type->montantPour($inscription));
+        });
+    }
 }

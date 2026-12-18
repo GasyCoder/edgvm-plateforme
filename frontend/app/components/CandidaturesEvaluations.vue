@@ -395,6 +395,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
           <li v-for="c in lotAdmettre" :key="c.id">{{ c.doctorant.nom_complet }}</li>
         </ul>
         <AvertissementDirecteurs v-if="confirmationLot" :candidats="lotAdmettre.map(c => c.doctorant.id)" />
+        <EssaiAdmission v-if="confirmationLot && lotAdmettre[0]" :doctorant="lotAdmettre[0].doctorant.id" :nom="lotAdmettre[0].doctorant.nom_complet" :plusieurs="lotAdmettre.length > 1" :occupe="envoiLot !== null" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="envoiLot !== null">Annuler</AlertDialogCancel>
           <Button :disabled="envoiLot !== null" @click="agirLot('admettre')"><Loader2 v-if="envoiLot === 'admettre'" class="animate-spin" /><UserCheck v-else /> Admettre</Button>
@@ -415,6 +416,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
           <li>il reçoit un e-mail avec la lettre, la liste signée des candidats admis et son lien d'accès à la plateforme.</li>
         </ul>
         <AvertissementDirecteurs v-if="confirmation && aAdmettre" :candidats="[aAdmettre.doctorant.id]" />
+        <EssaiAdmission v-if="confirmation && aAdmettre" :doctorant="aAdmettre.doctorant.id" :nom="aAdmettre.doctorant.nom_complet" :occupe="enCours !== null" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="enCours !== null">Annuler</AlertDialogCancel>
           <Button :disabled="enCours !== null" @click="admettre"><Loader2 v-if="enCours !== null" class="animate-spin" /><UserCheck v-else /> Admettre</Button>

@@ -64,8 +64,16 @@ class DelivrerActe
      */
     public function apercu(ModeleActe $modele, Doctorant $doctorant, ?AnneeUniversitaire $annee, array $champs): Acte
     {
-        $inscription = $this->verifier($modele, $doctorant, $annee);
+        return $this->apercuSansControle($modele, $doctorant, $annee, $this->verifier($modele, $doctorant, $annee), $champs);
+    }
 
+    /**
+     * Aperçu d'un acte pas encore délivrable, pour une inscription prévue : essai de l'admission d'un candidat (EssayerAdmission).
+     *
+     * @param  array<string, mixed>  $champs
+     */
+    public function apercuSansControle(ModeleActe $modele, Doctorant $doctorant, ?AnneeUniversitaire $annee, ?Inscription $inscription, array $champs): Acte
+    {
         return new Acte([...$this->rediger($modele, $doctorant, $annee, $inscription, $champs, 'EDGVM/APERÇU', now()), 'code_verification' => 'apercu']);
     }
 

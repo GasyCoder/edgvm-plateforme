@@ -354,6 +354,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <li v-for="d in aAdmettre" :key="d.id">{{ d.nom_complet }}</li>
         </ul>
         <AvertissementDirecteurs v-if="confirmationAdmission" :candidats="aAdmettre.map(d => d.id)" />
+        <EssaiAdmission v-if="confirmationAdmission && aAdmettre[0]" :doctorant="aAdmettre[0].id" :nom="aAdmettre[0].nom_complet" :plusieurs="aAdmettre.length > 1" :occupe="envoi !== null" />
         <AlertDialogFooter>
           <AlertDialogCancel :disabled="envoi !== null">Annuler</AlertDialogCancel>
           <Button :disabled="envoi !== null" @click="agir('admettre')"><Loader2 v-if="envoi === 'admettre'" class="animate-spin" /><UserCheck v-else /> Admettre</Button>

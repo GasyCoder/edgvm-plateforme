@@ -311,6 +311,60 @@ it('keeps the candidature evaluation form at the school: the student neither see
     $this->get("/telechargements/actes/{$fiche->id}.pdf")->assertOk();
 });
 
+it('sends a trial of the admission e-mail to the school only, identical to the real one, and records nothing', function (): void {
+    $passage = candidatDecide($this->equipe, 'Rabe', 'admis', presentation());
+    $candidat = $passage->doctorant;
+    $etat = fn (): array => [$candidat->fresh()->getAttributes(), $candidat->user->fresh()->getAttributes(), $passage->fresh()->getAttributes(), Acte::query()->count(), Inscription::query()->count(), $candidat->frais()->count(), $candidat->user->notifications()->count()];
+    $avant = $etat();
+    Notification::fake();
+
+    $this->actingAs($this->admin)->postJson(route('candidats.essai-admission', $candidat), ['adresse' => ' Scolarite@Exemple.mg '])
+        ->assertOk()->assertJsonPath('message', "Essai envoyé à scolarite@exemple.mg seulement, pas à {$candidat->nomComplet()}.");
+
+    $essai = null;
+    Notification::assertCount(1);
+    Notification::assertSentOnDemand(AdmissionPrononcee::class, function (AdmissionPrononcee $n, array $canaux, $destinataire) use (&$essai): bool {
+        $essai = $n->toMail($destinataire);
+
+        return $destinataire->routes['mail'] === 'scolarite@exemple.mg' && $canaux === ['mail'];
+    });
+    expect($etat())->toEqual($avant)
+        ->and($essai->subject)->toStartWith("Essai : Admission en doctorat : lettre d'admission et liste des candidats admis")
+        ->and((string) $essai->introLines[0])->toContain('Ceci est un essai')->toContain('pas encore admis')
+        ->and($essai->rawAttachments)->toHaveCount(2)
+        ->and($essai->rawAttachments[0]['name'])->toBe('lettre-admission-essai.pdf')
+        ->and($essai->rawAttachments[0]['data'])->toStartWith('%PDF');
+
+    /* Le vrai envoi, ensuite : même texte, même matricule, mêmes droits, premier numéro d'acte de l'année */
+    $this->postJson(route('candidats.admettre', $candidat))->assertOk();
+    expect(Acte::query()->where('doctorant_id', $candidat->id)->sole()->numero)->toEndWith('/000001');
+    Notification::assertSentTo($candidat->user, AdmissionPrononcee::class, function (AdmissionPrononcee $n) use ($candidat, $essai): bool {
+        $vrai = $n->toMail($candidat->user->fresh());
+        $texte = fn (array $lignes): array => array_map(fn ($ligne): string => preg_replace('/(N° EDGVM\S+|Numérotée à l&#0?39;admission)/', 'N', (string) $ligne), $lignes);
+        expect($texte(array_slice($essai->introLines, 1)))->toBe($texte($vrai->introLines))
+            ->and($essai->outroLines)->toEqual($vrai->outroLines)
+            ->and($essai->rawAttachments[1])->toEqual($vrai->rawAttachments[1]);
+
+        return ! $n->essai;
+    });
+});
+
+it('refuses a trial of the admission sent to the candidate, for someone not admitted, or asked by someone else', function (): void {
+    $seance = presentation();
+    $admis = candidatDecide($this->equipe, 'Rabe', 'admis', $seance)->doctorant;
+    $ajourne = candidatDecide($this->equipe, 'Zafy', 'ajourne', $seance)->doctorant;
+    Notification::fake();
+
+    $this->actingAs($this->admin);
+    $this->postJson(route('candidats.essai-admission', $admis), ['adresse' => 'RABE@exemple.mg'])->assertJsonValidationErrors(['adresse' => "C'est l'adresse du candidat"]);
+    $this->postJson(route('candidats.essai-admission', $admis), ['adresse' => 'pas une adresse'])->assertJsonValidationErrors('adresse');
+    $this->postJson(route('candidats.essai-admission', $ajourne), ['adresse' => 'scolarite@exemple.mg'])->assertUnprocessable()->assertJsonPath('message', fn (string $m): bool => str_contains($m, "n'a pas déclaré"));
+    foreach ([User::factory()->membreEad($this->equipe)->create(), Doctorant::factory()->dansEquipe($this->equipe)->create()->user] as $utilisateur) {
+        $this->actingAs($utilisateur)->postJson(route('candidats.essai-admission', $admis), ['adresse' => 'scolarite@exemple.mg'])->assertForbidden();
+    }
+    Notification::assertNothingSent();
+});
+
 it('prints blank candidacy evaluation sheets for the jury of a project presentation', function (): void {
     $candidat = nouveauCandidat($this->equipe);
     $autre = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');

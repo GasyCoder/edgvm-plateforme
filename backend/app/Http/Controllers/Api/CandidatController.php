@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Actions\AdmettreCandidat;
+use App\Actions\EssayerAdmission;
 use App\Actions\SupprimerCandidat;
 use App\Enums\DecisionCandidature;
 use App\Enums\StatutDoctorant;
 use App\Exceptions\AdmissionImpossible;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\EssaiAdmissionRequest;
 use App\Http\Resources\CandidatureResource;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
@@ -22,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Candidats à l'École : liste par état (en attente, ajournés, non admis, admis), compteurs, admission.
@@ -150,6 +153,23 @@ class CandidatController extends Controller
                 .($resultat['acte'] ? ", attestation n° {$resultat['acte']->numero} délivrée" : '').'.',
             'acte' => $resultat['acte'] ? ['id' => $resultat['acte']->id, 'numero' => $resultat['acte']->numero] : null,
         ]);
+    }
+
+    /**
+     * Essai de l'e-mail d'admission, à l'adresse de la scolarité seulement : rien n'est enregistré, le candidat ne reçoit rien.
+     */
+    public function essaiAdmission(EssaiAdmissionRequest $request, Doctorant $doctorant, EssayerAdmission $essayer): JsonResponse
+    {
+        try {
+            $essayer($doctorant, $request->adresse());
+        } catch (AdmissionImpossible $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        } catch (Throwable $exception) {
+            report($exception);
+            abort(503, 'L\'essai n\'a pas pu partir. Réessayez dans quelques minutes.');
+        }
+
+        return response()->json(['message' => "Essai envoyé à {$request->adresse()} seulement, pas à {$doctorant->nomComplet()}."]);
     }
 
     /**

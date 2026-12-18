@@ -46,19 +46,7 @@ class AdmettreCandidat
      */
     public function __invoke(Doctorant $doctorant, User $par, ?Passage $passage = null): array
     {
-        if (! $doctorant->estCandidat()) {
-            throw new AdmissionImpossible("{$doctorant->nomComplet()} n'est pas candidat.");
-        }
-
-        if ($doctorant->decision_candidature !== DecisionCandidature::Admis) {
-            throw new AdmissionImpossible("Le jury n'a pas déclaré {$doctorant->nomComplet()} admis.");
-        }
-
-        $annee = AnneeUniversitaire::courante();
-        if (! $annee) {
-            throw new AdmissionImpossible("Aucune année universitaire en cours : impossible d'inscrire en D1.");
-        }
-
+        $annee = self::verifier($doctorant);
         $passage ??= $doctorant->passages()->with('seance')->where('decision', DecisionCandidature::Admis->value)->latest('debut')->first();
 
         $resultat = DB::transaction(function () use ($doctorant, $par, $annee, $passage): array {
@@ -87,10 +75,7 @@ class AdmettreCandidat
             $modele = ModeleActe::query()->where('code', self::MODELE_ADMISSION)->where('actif', true)->first();
             if ($modele) {
                 try {
-                    /* La date de présentation ne sert qu'à l'ancienne attestation, si l'École l'a gardée */
-                    $acte = ($this->delivrerActe)($modele, $doctorant->refresh(), $annee, in_array('date_presentation', array_column($modele->champs ?? [], 'cle'), true)
-                        ? ['date_presentation' => ($passage?->debut ?? now())->toDateString()]
-                        : [], $par);
+                    $acte = ($this->delivrerActe)($modele, $doctorant->refresh(), $annee, self::champsLettre($modele, $passage), $par);
                 } catch (ActeImpossible) {
                     $acte = null;
                 }
@@ -109,6 +94,37 @@ class AdmettreCandidat
         $doctorant->user->notify(new AdmissionPrononcee($resultat['doctorant'], $resultat['acte'], $resultat['droits']));
 
         return $resultat;
+    }
+
+    /**
+     * Le candidat peut être admis : donne l'année où l'inscrire.
+     *
+     * @throws AdmissionImpossible
+     */
+    public static function verifier(Doctorant $doctorant): AnneeUniversitaire
+    {
+        if (! $doctorant->estCandidat()) {
+            throw new AdmissionImpossible("{$doctorant->nomComplet()} n'est pas candidat.");
+        }
+
+        if ($doctorant->decision_candidature !== DecisionCandidature::Admis) {
+            throw new AdmissionImpossible("Le jury n'a pas déclaré {$doctorant->nomComplet()} admis.");
+        }
+
+        return AnneeUniversitaire::courante()
+            ?? throw new AdmissionImpossible("Aucune année universitaire en cours : impossible d'inscrire en D1.");
+    }
+
+    /**
+     * Champs de la lettre d'admission : la date de présentation ne sert qu'à l'ancienne attestation, si l'École l'a gardée.
+     *
+     * @return array<string, string>
+     */
+    public static function champsLettre(ModeleActe $modele, ?Passage $passage): array
+    {
+        return in_array('date_presentation', array_column($modele->champs ?? [], 'cle'), true)
+            ? ['date_presentation' => ($passage?->debut ?? now())->toDateString()]
+            : [];
     }
 
     /**

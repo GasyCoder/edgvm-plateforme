@@ -19,6 +19,7 @@ use Illuminate\Support\HtmlString;
  * et la liste signée des candidats admis de l'année ; jamais la fiche d'évaluation, qui reste à l'École (ModeleActe::RESERVES_ECOLE) ;
  * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
  * sur la plateforme, menu « Documents », pour garder un e-mail léger.
+ * Essai (`essai`, EssayerAdmission) : à la scolarité seule, objet « Essai : », lettre marquée « APERÇU » ; rien n'est enregistré.
  */
 class AdmissionPrononcee extends NotificationPlateforme
 {
@@ -32,7 +33,17 @@ class AdmissionPrononcee extends NotificationPlateforme
 
     private ListeCandidats|false|null $liste = null;
 
-    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public bool $avecInvitation = true, public ?string $lienEnvoyeLe = null) {}
+    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public bool $avecInvitation = true, public ?string $lienEnvoyeLe = null, public bool $essai = false) {}
+
+    /**
+     * Essai : l'e-mail seul, à l'adresse de la scolarité.
+     *
+     * @return array<int, string>
+     */
+    public function via(object $notifiable): array
+    {
+        return $notifiable instanceof User ? parent::via($notifiable) : ['mail'];
+    }
 
     protected function titre(): string
     {
@@ -92,23 +103,28 @@ class AdmissionPrononcee extends NotificationPlateforme
             'Équipe d\'accueil' => $this->doctorant->equipeAccueil ? $this->doctorant->equipeAccueil->sigle.', '.$this->doctorant->equipeAccueil->nom : null,
             'Sujet de thèse' => $this->doctorant->sujet_these,
             'Directeur de thèse' => $this->doctorant->directeur_these,
-            'Lettre d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
+            'Lettre d\'admission' => $this->acte ? ($this->essai ? 'Numérotée à l\'admission' : 'N° '.$this->acte->numero).' (jointe à cet e-mail)' : null,
             'Liste des candidats admis' => $this->liste() ? 'Signée par la direction (jointe à cet e-mail)' : null,
             'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
             'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
         ];
     }
 
-    public function toMail(User $notifiable): MailMessage
+    public function toMail(object $notifiable): MailMessage
     {
-        $courriel = parent::toMail($notifiable)->line(match (true) {
+        $courriel = parent::toMail($notifiable instanceof User ? $notifiable : $this->doctorant->user)->line(match (true) {
             $this->avecInvitation => 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
             $this->lienEnvoyeLe !== null => 'Pour accéder à la plateforme, choisissez votre mot de passe avec le lien reçu par e-mail le '.$this->lienEnvoyeLe.' (« Votre accès à la plateforme ») : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
             default => 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
         });
 
+        if ($this->essai) {
+            $courriel->subject('Essai : '.$courriel->subject);
+            array_unshift($courriel->introLines, TableauCourriel::phrase(':essai, envoyé à vous seulement : le candidat ne l\'a pas reçu et n\'est pas encore admis. Voici l\'e-mail tel qu\'il lui sera envoyé.', ['essai' => 'Ceci est un essai']));
+        }
+
         if ($this->acte) {
-            $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'lettre-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
+            $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte]), apercu: $this->essai), 'lettre-admission-'.($this->essai ? 'essai' : str_replace('/', '-', $this->acte->numero)).'.pdf', ['mime' => 'application/pdf']);
         }
 
         if ($liste = $this->liste()) {
