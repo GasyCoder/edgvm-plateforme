@@ -153,8 +153,8 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
     Notification::assertSentTo($admis->user, AdmissionPrononcee::class, function (AdmissionPrononcee $n) use ($admis): bool {
         $courriel = $n->toMail($admis->user);
 
-        return count($courriel->rawAttachments) === 1 && str_contains($n->toArray($admis->user)['message'], '700')
-            && str_starts_with($courriel->subject, "Admission en doctorat : lettre d'admission, ")
+        return array_map(fn (array $p): string => preg_replace('/-(EDGVM|\d{4}-).*$/', '', $p['name']), $courriel->rawAttachments) === ['lettre-admission', 'liste-des-candidats-admis'] && str_contains($n->toArray($admis->user)['message'], '700')
+            && str_starts_with($courriel->subject, "Admission en doctorat : lettre d'admission et liste des candidats admis, ")
             && (string) $courriel->introLines[0] === 'À la suite de votre présentation du projet de thèse, l&#039;École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat <strong>a été retenue</strong>.<br><br>'
                 .'À ce titre, vous êtes autorisé(e) à vous inscrire en <strong>D1</strong>. Nous vous remercions de bien vouloir prendre immédiatement contact avec notre secrétariat principal afin de finaliser votre inscription.';
     });
@@ -270,9 +270,9 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'decision_conseil' => 'Admission',
             'modalite_audition' => 'PRESENTIEL',
         ]);
-    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => str_starts_with($n->toMail($admis->fresh()->user)->subject, "Admission en doctorat : lettre d'admission et fiche d'évaluation, ")
+    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => str_starts_with($n->toMail($admis->fresh()->user)->subject, "Admission en doctorat : lettre d'admission et liste des candidats admis, ")
         && collect($n->toMail($admis->fresh()->user)->rawAttachments)
-            ->map(fn (array $piece): string => preg_replace('/-EDGVM.*$/', '', $piece['name']))->all() === ['lettre-admission', 'fiche-evaluation']);
+            ->map(fn (array $piece): string => preg_replace('/-(EDGVM|\d{4}-).*$/', '', $piece['name']))->all() === ['lettre-admission', 'liste-des-candidats-admis']);
 
     $lettre = GenerateurPdfActes::html(collect([$actes['admission-doctorat']]));
     expect($lettre)->not->toContain('<h1 class="titre">')->toMatch('/class="page[^"]* lettre"/')
@@ -671,7 +671,7 @@ it('resends the admission e-mail with its letter, and a new access link only whe
         $courriel = $n->toMail($doctorant->user);
 
         return $n->acte?->modele->code === 'admission-doctorat'
-            && count($courriel->rawAttachments) === 1
+            && count($courriel->rawAttachments) === 2
             && str_contains($n->toArray($doctorant->user)['message'], '700')
             && str_contains(implode(' ', $courriel->outroLines), 'reçu par e-mail le 11 décembre 2026');
     });
@@ -713,7 +713,6 @@ it('replaces an out-of-date letter or sheet when resending, and keeps up-to-date
         ->and($fiches->last()->annule_le)->toBeNull()
         ->and($fiches->last()->contenu)->toContain('Nouvelle présentation')
         ->and($tous->first()->annule_le)->toBeNull();
-    Notification::assertSentTo($passage->doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche?->is($fiches->last()) === true);
 });
 
 it('refuses to resend what was never sent, and keeps resending to the school', function (): void {
@@ -758,7 +757,6 @@ it('takes the moderators as examiners on the evaluation sheet when the jury is e
 
     $fiche = Acte::query()->where('doctorant_id', $passage->doctorant_id)->whereHas('modele', fn ($q) => $q->where('code', 'fiche-evaluation-candidature'))->sole();
     expect($fiche->donnees['examinateur_1'])->toBe('Professeur Titulaire RANDRIANARIVELO Hery');
-    Notification::assertSentTo($passage->doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche?->is($fiche) === true);
 });
 
 it('delivers the missing evaluation sheet when the admission e-mail is resent', function (): void {
@@ -775,7 +773,7 @@ it('delivers the missing evaluation sheet when the admission e-mail is resent', 
 
     expect($fiches())->toBe(1);
     $doctorant = $passage->doctorant->refresh();
-    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => $n->fiche !== null && count($n->toMail($doctorant->user)->rawAttachments) === 2);
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => collect($n->toMail($doctorant->user)->rawAttachments)->every(fn (array $p): bool => ! str_contains($p['name'], 'fiche')));
 });
 
 /** Un doctorant D2 ajouté à une présentation de projet de thèse, après un candidat. */

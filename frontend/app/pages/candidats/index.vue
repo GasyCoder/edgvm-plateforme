@@ -347,7 +347,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
         <AlertDialogHeader>
           <AlertDialogTitle>Admettre {{ aAdmettre.length }} candidat{{ aAdmettre.length > 1 ? 's' : '' }} ?</AlertDialogTitle>
           <AlertDialogDescription>
-            Chacun reçoit son matricule, est inscrit en D1 avec ses droits, reçoit sa lettre d'admission, sa fiche d'évaluation et son accès à la plateforme.
+            Chacun reçoit son matricule, est inscrit en D1 avec ses droits, et reçoit par e-mail sa lettre d'admission, la liste signée des candidats admis et son accès à la plateforme.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul class="max-h-48 overflow-y-auto text-sm text-slate-600">

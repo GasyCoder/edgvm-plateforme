@@ -12,9 +12,9 @@ use App\Notifications\AdmissionPrononcee;
 use App\Support\GabaritActe;
 
 /**
- * Renvoie l'e-mail d'admission à un candidat devenu doctorant : lettre d'admission et fiche d'évaluation
- * valides, documents de l'École, droits d'inscription restant à payer.
- * La fiche d'évaluation qui n'avait pas pu être délivrée à l'admission (examinateurs saisis après) l'est au renvoi ;
+ * Renvoie l'e-mail d'admission à un candidat devenu doctorant : lettre d'admission
+ * valide, liste signée des candidats admis, documents de l'École, droits d'inscription restant à payer.
+ * La fiche d'évaluation n'est pas jointe, mais reste à jour dans le dossier : celle qui n'avait pas pu être délivrée à l'admission (examinateurs saisis après) l'est au renvoi ;
  * un acte périmé (modèle, examinateurs, signature ou cachet changés depuis) est annulé et remplacé par un acte à jour.
  * Nouveau lien d'accès seulement s'il ne s'est jamais connecté et que le lien déjà envoyé a expiré.
  */
@@ -52,7 +52,9 @@ class RenvoyerAdmission
         $champsFiche = AdmettreCandidat::champsFiche($passage);
         if ($annee !== null && ($fiche === null || $fiche->estPerime() || ($champsFiche !== null && $fiche->donnees != $champsFiche))) {
             $nouvelle = $this->admettre->delivrerFiche($doctorant, $annee, $passage, $par);
-            $fiche = $nouvelle && $fiche ? $this->remplacer($fiche, $nouvelle, $par) : ($nouvelle ?? $fiche);
+            if ($nouvelle && $fiche) {
+                $this->remplacer($fiche, $nouvelle, $par);
+            }
         }
 
         $inscriptionId = $acte?->inscription_id ?? $doctorant->inscriptions()->orderBy('id')->value('id');
@@ -72,7 +74,7 @@ class RenvoyerAdmission
         }
 
         $doctorant->user->notify(new AdmissionPrononcee(
-            $doctorant, $acte, (int) $reste, $fiche,
+            $doctorant, $acte, (int) $reste,
             avecInvitation: $jamaisConnecte && $lienEnvoyeLe === null,
             lienEnvoyeLe: $lienEnvoyeLe ? GabaritActe::dateLongue($lienEnvoyeLe) : null,
         ));

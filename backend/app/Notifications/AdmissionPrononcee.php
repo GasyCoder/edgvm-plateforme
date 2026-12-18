@@ -8,13 +8,15 @@ use App\Models\Doctorant;
 use App\Models\DocumentEcole;
 use App\Models\User;
 use App\Support\GenerateurPdfActes;
+use App\Support\ListeCandidats;
 use App\Support\TableauCourriel;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\HtmlString;
 
 /**
- * Au candidat admis : il devient doctorant. La lettre d'admission et la fiche d'évaluation de candidature sont jointes ;
+ * Au candidat admis : il devient doctorant. Deux pièces jointes (demandées par l'utilisateur) : la lettre d'admission
+ * et la liste signée des candidats admis de l'année ; jamais la fiche d'évaluation, qui reste dans « Mes actes » ;
  * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
  * sur la plateforme, menu « Documents », pour garder un e-mail léger.
  */
@@ -28,7 +30,9 @@ class AdmissionPrononcee extends NotificationPlateforme
     /** @var Collection<int, DocumentEcole>|null */
     private ?Collection $documentsCites = null;
 
-    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public ?Acte $fiche = null, public bool $avecInvitation = true, public ?string $lienEnvoyeLe = null) {}
+    private ListeCandidats|false|null $liste = null;
+
+    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public bool $avecInvitation = true, public ?string $lienEnvoyeLe = null) {}
 
     protected function titre(): string
     {
@@ -37,13 +41,13 @@ class AdmissionPrononcee extends NotificationPlateforme
 
     /**
      * L'objet cite les pièces jointes (demandé par l'utilisateur) :
-     * « Admission en doctorat : lettre d'admission et fiche d'évaluation », suivi du nom de l'École.
+     * « Admission en doctorat : lettre d'admission et liste des candidats admis », suivi du nom de l'École.
      */
     protected function objetCourriel(): string
     {
         $pieces = array_filter([
             $this->acte ? "lettre d'admission" : null,
-            $this->fiche ? "fiche d'évaluation" : null,
+            $this->liste() ? 'liste des candidats admis' : null,
         ]);
 
         return $this->titre().($pieces === [] ? '' : ' : '.implode(' et ', $pieces));
@@ -89,7 +93,7 @@ class AdmissionPrononcee extends NotificationPlateforme
             'Sujet de thèse' => $this->doctorant->sujet_these,
             'Directeur de thèse' => $this->doctorant->directeur_these,
             'Lettre d\'admission' => $this->acte ? 'N° '.$this->acte->numero.' (jointe à cet e-mail)' : null,
-            'Fiche d\'évaluation' => $this->fiche ? 'N° '.$this->fiche->numero.' (jointe à cet e-mail)' : null,
+            'Liste des candidats admis' => $this->liste() ? 'Signée par la direction (jointe à cet e-mail)' : null,
             'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
             'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
         ];
@@ -107,11 +111,19 @@ class AdmissionPrononcee extends NotificationPlateforme
             $courriel->attachData(GenerateurPdfActes::generer(collect([$this->acte])), 'lettre-admission-'.str_replace('/', '-', $this->acte->numero).'.pdf', ['mime' => 'application/pdf']);
         }
 
-        if ($this->fiche) {
-            $courriel->attachData(GenerateurPdfActes::generer(collect([$this->fiche])), 'fiche-evaluation-'.str_replace('/', '-', $this->fiche->numero).'.pdf', ['mime' => 'application/pdf']);
+        if ($liste = $this->liste()) {
+            $courriel->attachData($liste->pdfEnMemoire(), $liste->nomFichier(), ['mime' => 'application/pdf']);
         }
 
         return $courriel;
+    }
+
+    /** Liste des candidats admis de l'année, telle qu'elle est au moment de l'envoi. */
+    private function liste(): ?ListeCandidats
+    {
+        $this->liste ??= ListeCandidats::admisDeLAnnee($this->doctorant) ?? false;
+
+        return $this->liste ?: null;
     }
 
     /**

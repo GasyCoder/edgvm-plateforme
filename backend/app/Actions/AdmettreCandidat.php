@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  * Le candidat admis par le jury devient doctorant, en une seule opération :
  * statut actif et vrai matricule, inscription en D1 pour l'année en cours avec ses droits d'inscription,
  * lettre d'admission et fiche d'évaluation de candidature délivrées, compte activé avec lien d'accès,
- * notification (e-mail avec la lettre et la fiche en pièces jointes).
+ * notification (e-mail avec la lettre et la liste signée des candidats admis en pièces jointes).
  */
 class AdmettreCandidat
 {
@@ -40,7 +40,7 @@ class AdmettreCandidat
     ) {}
 
     /**
-     * @return array{doctorant: Doctorant, acte: ?Acte, droits: int}
+     * @return array{doctorant: Doctorant, acte: ?Acte, fiche: ?Acte, droits: int}
      *
      * @throws AdmissionImpossible
      */
@@ -106,7 +106,7 @@ class AdmettreCandidat
         });
 
         ($this->envoyerInvitation)($doctorant->user);
-        $doctorant->user->notify(new AdmissionPrononcee($resultat['doctorant'], $resultat['acte'], $resultat['droits'], $resultat['fiche']));
+        $doctorant->user->notify(new AdmissionPrononcee($resultat['doctorant'], $resultat['acte'], $resultat['droits']));
 
         return $resultat;
     }

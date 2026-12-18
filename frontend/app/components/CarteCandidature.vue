@@ -180,7 +180,7 @@ async function admettre() {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Renvoyer l'e-mail à {{ doctorant.nom_complet }} ?</AlertDialogTitle>
-          <AlertDialogDescription v-if="aRenvoyer?.renvoi === 'admission'">L'e-mail d'admission repart avec la lettre d'admission, la fiche d'évaluation et les documents de l'École, et un nouveau lien d'accès s'il ne s'est jamais connecté.</AlertDialogDescription>
+          <AlertDialogDescription v-if="aRenvoyer?.renvoi === 'admission'">L'e-mail d'admission repart avec la lettre d'admission et la liste signée des candidats admis, et un nouveau lien d'accès s'il ne s'est jamais connecté.</AlertDialogDescription>
           <AlertDialogDescription v-else>La décision du jury « {{ aRenvoyer?.decision_libelle }} » repart avec l'évaluation du projet et les remarques.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -199,8 +199,8 @@ async function admettre() {
         <ul class="grid list-disc gap-1 ps-5 text-sm text-slate-600">
           <li>il devient doctorant et reçoit son matricule ;</li>
           <li>il est inscrit en D1 pour l'année en cours, avec ses droits d'inscription ;</li>
-          <li>la lettre d'admission est délivrée ;</li>
-          <li>il reçoit un e-mail avec l'attestation et son lien d'accès à la plateforme.</li>
+          <li>la lettre d'admission et la fiche d'évaluation sont délivrées ;</li>
+          <li>il reçoit un e-mail avec la lettre, la liste signée des candidats admis et son lien d'accès à la plateforme.</li>
         </ul>
         <AvertissementDirecteurs v-if="confirmation" :candidats="[doctorant.id]" />
         <AlertDialogFooter>

@@ -26,9 +26,11 @@ use App\Support\GenerateurPdfActes;
 use App\Support\LettresAdmission;
 use App\Support\ListeCandidats;
 use Database\Seeders\ModelesActesSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 beforeEach(function (): void {
@@ -859,7 +861,7 @@ it('rejects a forged code and a sheet whose evaluation was deleted', function ()
     $this->get($adresse)->assertNotFound()->assertDontSee('RABE');
 });
 
-it('prints the list of the candidates in alphabetical order, with their file reference and without university or diploma', function (): void {
+it('prints the list of the candidates in alphabetical order, without file reference, university or diploma', function (): void {
     $zoe = candidature($this->equipe, 'ZOE', 'admis');
     $zoe->doctorant->update(['prenoms' => 'Lina', 'diplome' => 'Master II en Biologie', 'universite_diplome' => 'Université de Mahajanga']);
     $andry = candidature($this->equipe, 'ANDRY', null);
@@ -870,20 +872,53 @@ it('prints the list of the candidates in alphabetical order, with their file ref
     $liste = ListeCandidats::pour(Passage::query()->whereKey([$zoe->id, $andry->id, $bako->id])->with('doctorant')->get());
     expect($liste->titre())->toBe('Liste des candidats au doctorat')
         ->and($liste->lignes()->all())->toBe([
-            ['numero' => 1, 'nom' => 'ANDRY Hery', 'reference' => 'D001/26'],
-            ['numero' => 2, 'nom' => $bako->doctorant->nomComplet(), 'reference' => null],
-            ['numero' => 3, 'nom' => 'ZOE Lina', 'reference' => null],
+            ['numero' => 1, 'nom' => 'ANDRY Hery'],
+            ['numero' => 2, 'nom' => $bako->doctorant->nomComplet()],
+            ['numero' => 3, 'nom' => 'ZOE Lina'],
         ])
         ->and($liste->html())->toContain('LISTE DES CANDIDATS AU DOCTORAT')->not->toContain('Université ou diplôme')->not->toContain('Master II')
-        ->toContain('Réf. dossier')->toContain('D001/26')
+        ->toContain('Arrêté la présente liste au nombre de trois (3) candidats.')->not->toContain('Réf. dossier')->not->toContain('D001/26')
         ->not->toContain('Ajourn')->not->toContain($zoe->doctorant->matricule)
         ->and(ListeCandidats::pour(Passage::query()->whereKey([$zoe->id])->with('doctorant')->get()))
-        ->titre()->toBe('Liste des candidats admis au doctorat')
-        ->html()->not->toContain('Réf. dossier');
+        ->titre()->toBe("Liste des candidats autorisés à s'inscrire en première année de thèse (D1)")
+        ->html()->toContain('au nombre de un (1) candidat.');
 
     $this->actingAs($this->admin)->get(route('evaluations.export-liste-candidats', ['ids' => [$zoe->id, $andry->id]]))
         ->assertOk()->assertHeader('Content-Type', 'application/pdf');
     $this->get(route('evaluations.export-liste-candidats', ['tous' => 1, 'suivi' => 'a_traiter']))->assertOk();
+});
+
+it('signs the list of the admitted candidates only, and keeps forty names on one page', function (): void {
+    Storage::fake('local');
+    Storage::disk('local')->put('reglages/signature.png', UploadedFile::fake()->image('signature.png', 600, 400)->getContent());
+    Reglage::query()->updateOrCreate(['cle' => 'actes.signature'], ['valeur' => 'reglages/signature.png']);
+    $admis = candidature($this->equipe, 'ZOE', 'admis');
+    $ajourne = candidature($this->equipe, 'BAKO', 'ajourne');
+    $liste = fn (array $ids): ListeCandidats => ListeCandidats::pour(Passage::query()->whereKey($ids)->with('doctorant')->get());
+
+    expect($liste([$admis->id])->html())->toContain('class="image"')
+        ->and($liste([$admis->id, $ajourne->id])->html())->not->toContain('class="image"')->toContain('class="place"');
+
+    $quarante = collect(range(1, 40))->map(function (int $rang): Passage {
+        $doctorant = (new Doctorant)->forceFill(['id' => $rang, 'nom' => 'RAKOTONDRAMANANTSOA', 'prenoms' => "Jean Baptiste {$rang}"]);
+
+        return (new Passage)->forceFill(['decision' => 'admis'])->setRelation('doctorant', $doctorant);
+    });
+    expect(preg_match_all('#/Type /Page\b#', ListeCandidats::pour($quarante)->pdf()))->toBe(1);
+});
+
+it('builds one list of the admitted candidates of the year, the same for each of them', function (): void {
+    $annee = AnneeUniversitaire::courante();
+    $zoe = candidature($this->equipe, 'ZOE', 'admis', seance: ['annee_universitaire_id' => $annee->id]);
+    $rabe = candidature($this->equipe, 'RABE', 'admis', seance: ['annee_universitaire_id' => $annee->id], statut: 'actif');
+    $bako = candidature($this->equipe, 'BAKO', 'ajourne', seance: ['annee_universitaire_id' => $annee->id]);
+    $ancien = candidature($this->equipe, 'ANCIEN', 'admis', seance: ['annee_universitaire_id' => AnneeUniversitaire::factory()->create()->id]);
+    $noms = fn (Passage $passage): ?array => ListeCandidats::admisDeLAnnee($passage->doctorant)?->lignes()->pluck('nom')->all();
+
+    expect($noms($zoe))->toBe([$rabe->doctorant->nomComplet(), $zoe->doctorant->nomComplet()])
+        ->and($noms($rabe))->toBe($noms($zoe))
+        ->and($noms($bako))->toBeNull()
+        ->and($noms($ancien))->toBeNull();
 });
 
 it('keeps the list of the candidates for the school, and refuses an empty choice', function (): void {
