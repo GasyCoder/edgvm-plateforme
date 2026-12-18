@@ -417,6 +417,8 @@ it('puts the evaluation sheets in the layout of the school, without touching a t
     $modele = fn (string $code): ModeleActe => ModeleActe::query()->where('code', $code)->sole();
     $migration = require collect(glob(database_path('migrations/*aligner_fiches_evaluation_sur_modele_ecole.php')))->sole();
     $troisLignes = require collect(glob(database_path('migrations/*audition_sur_trois_lignes_fiches_evaluation.php')))->sole();
+    $document = require collect(glob(database_path('migrations/*ajouter_document_these_aux_fiches_evaluation.php')))->sole();
+    $document->down();
     $troisLignes->down();
     $migration->down();
     ModeleActe::query()->where('code', 'fiche-evaluation-candidature')->update(['corps' => '<p>Texte revu par l\'École</p>']);
@@ -426,6 +428,9 @@ it('puts the evaluation sheets in the layout of the school, without touching a t
     $migration->up();
     $troisLignes->up();
     (require collect(glob(database_path('migrations/*ajouter_ajourne_aux_avis_fiche_evaluation.php')))->sole())->up();
+    expect($modele('fiche-evaluation-doctorant')->corps)->not->toContain('{{evaluation_document}}');
+    $document->up();
+    $document->up();
 
     expect($modele('fiche-evaluation-doctorant')->corps)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['corps'])
         ->and($modele('fiche-evaluation-doctorant')->champs)->toBe(ModelesActesSeeder::modeles()['fiche-evaluation-doctorant']['champs'])

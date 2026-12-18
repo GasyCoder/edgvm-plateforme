@@ -36,8 +36,8 @@
     .serree li { font-size: 11.5pt; line-height: 1.25; }
     .serree .signature { margin-top: 16pt; }
     .serree .place { height: 2.2cm; }
-    .tres-serree h1 { margin-top: 24pt; }
-    .tres-serree p { font-size: 11pt; margin-bottom: 4pt; line-height: 1.2; }
+    .tres-serree h1 { margin-top: 14pt; }
+    .tres-serree p { font-size: 11pt; margin-bottom: 3.5pt; line-height: 1.17; }
     .tres-serree ul { margin: -1pt 0 4pt; }
     .tres-serree li { font-size: 11pt; line-height: 1.2; }
     .tres-serree .mention { margin-bottom: 6pt; }

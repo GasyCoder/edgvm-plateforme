@@ -68,6 +68,7 @@ class DelivrerActesEvaluation
                 array_map(fn (int $rang): ?string => $examinateurs[$rang] ?? null, range(0, FichesResultat::EXAMINATEURS_MAX - 1)),
             ),
             'evaluation_rapport' => FichesResultat::evaluationRapport($pv) ?: null,
+            'evaluation_document' => FichesResultat::evaluationDocument($pv) ?: null,
             'avis_comite' => $pv->avis_comite->libelle(),
             'remarques_comite' => FichesResultat::remarquesComite($pv) ?: null,
             'decision_comite' => $pv->concerneDerogation() ? null : ($pv->decisionSurFiche() ?? $pv->avis_comite->libelle()),

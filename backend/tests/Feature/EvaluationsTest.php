@@ -638,6 +638,28 @@ it('exports the filled sheet of a student to Word, with the title of the school 
         ->and(texteWord($word, 'word/numbering.xml', brut: true))->toContain('<w:numFmt w:val="bullet"/>');
 });
 
+it('prints the opinion on the thesis document and the trainings on the sheet, never the remarks reserved to the school', function (array $champs, ?string $attendu): void {
+    Notification::fake();
+    $this->seed(ModelesActesSeeder::class);
+    $pv = pvEvalue($this->equipe, 'ANDRY', 'D3', ['remarques_ecole' => 'Partie chimique en décembre', ...$champs]);
+    $ligne = 'Évaluation du document de la thèse : ';
+
+    $word = texteWord($this->actingAs($this->admin)->get(route('evaluations.export-doctorants', ['format' => 'docx', 'ids' => [$pv->id]]))->assertOk()->streamedContent());
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertOk();
+    $acte = strip_tags(Acte::query()->where('doctorant_id', $pv->doctorant_id)->sole()->contenu);
+
+    foreach ([$word, $acte] as $fiche) {
+        expect($fiche)->toContain($attendu === null ? "Évaluation du rapport d'avancement" : $ligne.$attendu)->not->toContain('Partie chimique en décembre');
+        expect(str_contains($fiche, $ligne))->toBe($attendu !== null);
+    }
+})->with([
+    'opinion and trainings' => [['avis_document' => AvisEvaluation::Valide, 'formations_suivies' => 2], 'Validé. 2 formations suivies'],
+    'no training' => [['avis_document' => AvisEvaluation::NonValide, 'formations_suivies' => 0], 'Non validé. Aucune formation suivie'],
+    'opinion only' => [['avis_document' => AvisEvaluation::ValideSousReserve, 'formations_suivies' => null], 'Validé sous réserve'],
+    'nothing filled in' => [['avis_document' => null, 'formations_suivies' => null], null],
+    'thesis project of a D1' => [['version' => 'projet_these', 'avis_document' => AvisEvaluation::Valide, 'formations_suivies' => 2], null],
+]);
+
 it('never prints the decision of the council on the sheet of a student with an exemption, granted or requested', function (string $niveau, array $champs, bool $imprimee): void {
     Notification::fake();
     $this->seed(ModelesActesSeeder::class);

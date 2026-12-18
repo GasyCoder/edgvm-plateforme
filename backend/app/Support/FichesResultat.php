@@ -6,6 +6,7 @@ use App\Enums\DecisionCandidature;
 use App\Enums\ModaliteAudition;
 use App\Enums\NiveauDoctorat;
 use App\Enums\RoleIntervenant;
+use App\Enums\VersionFicheEvaluation;
 use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
@@ -274,9 +275,11 @@ class FichesResultat
     private static function resultatDoctorant(ProcesVerbal $pv): array
     {
         $remarques = self::remarquesComite($pv);
+        $document = self::evaluationDocument($pv);
 
         return [
             self::affiche("Évaluation du rapport d'avancement :", self::evaluationRapport($pv) ?: self::A_COMPLETER, gras: true),
+            ...($document === '' ? [] : [self::affiche('Évaluation du document de la thèse :', $document, gras: true)]),
             self::affiche('Avis du comité de suivi :', $pv->avis_comite?->libelle() ?? self::A_COMPLETER, gras: true),
             ...($remarques === '' ? [] : [self::affiche('Remarques et recommandations :', $remarques, gras: true)]),
             ...($pv->concerneDerogation() ? [] : [self::affiche("Décision du Conseil de l'École Doctorale :", $pv->decisionSurFiche() ?? self::A_COMPLETER, gras: true)]),
@@ -325,6 +328,23 @@ class FichesResultat
     public static function evaluationRapport(ProcesVerbal $pv): string
     {
         return self::enchainer([$pv->avis_rapport?->libelle(), $pv->remarques_rapport], '. ');
+    }
+
+    /**
+     * « Validé. 2 formations suivies » (demandé par l'utilisateur) ; vide si rien n'est saisi, ou pour un projet de thèse (D1).
+     * Les remarques réservées à l'École, dans la même partie du PV, n'y figurent jamais.
+     */
+    public static function evaluationDocument(ProcesVerbal $pv): string
+    {
+        if ($pv->version !== VersionFicheEvaluation::These) {
+            return '';
+        }
+
+        return self::enchainer([$pv->avis_document?->libelle(), match (true) {
+            $pv->formations_suivies === null => null,
+            $pv->formations_suivies === 0 => 'Aucune formation suivie',
+            default => $pv->formations_suivies.' formation'.($pv->formations_suivies > 1 ? 's suivies' : ' suivie'),
+        }], '. ');
     }
 
     /** Ce que le comité recommande au doctorant ; jamais les remarques réservées à l'École. */

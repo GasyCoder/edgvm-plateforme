@@ -170,6 +170,7 @@ HTML,
                     ['cle' => 'examinateur_4', 'libelle' => 'Examinateur 4', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'examinateur_5', 'libelle' => 'Examinateur 5', 'type' => 'membre', 'obligatoire' => false],
                     ['cle' => 'evaluation_rapport', 'libelle' => "Évaluation du rapport d'avancement", 'type' => 'texte_long', 'obligatoire' => false],
+                    ['cle' => 'evaluation_document', 'libelle' => 'Évaluation du document de la thèse', 'type' => 'texte_long', 'obligatoire' => false],
                     ['cle' => 'avis_comite', 'libelle' => 'Avis du comité de suivi', 'type' => 'choix', 'options' => ['Validé', 'Validé sous réserve', 'Non validé', 'Ajourné(e)'], 'obligatoire' => true],
                     ['cle' => 'remarques_comite', 'libelle' => 'Remarques et recommandations', 'type' => 'texte_long', 'obligatoire' => false],
                     ['cle' => 'decision_comite', 'libelle' => "Décision du Conseil de l'École Doctorale", 'type' => 'texte', 'obligatoire' => true],
@@ -197,6 +198,7 @@ HTML,
 <li>Examinateur 5 : {{examinateur_5}}</li>
 </ul>
 <p>Évaluation du rapport d'avancement : <strong>{{evaluation_rapport}}</strong></p>
+<p>Évaluation du document de la thèse : <strong>{{evaluation_document}}</strong></p>
 <p>Avis du comité de suivi : <strong>{{avis_comite}}</strong></p>
 <p>Remarques et recommandations : <strong>{{remarques_comite}}</strong></p>
 <p>Décision du Conseil de l'École Doctorale : <strong>{{decision_comite}}</strong></p>
