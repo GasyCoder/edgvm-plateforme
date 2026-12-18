@@ -16,7 +16,7 @@ use Illuminate\Support\HtmlString;
 
 /**
  * Au candidat admis : il devient doctorant. Deux pièces jointes (demandées par l'utilisateur) : la lettre d'admission
- * et la liste signée des candidats admis de l'année ; jamais la fiche d'évaluation, qui reste dans « Mes actes » ;
+ * et la liste signée des candidats admis de l'année ; jamais la fiche d'évaluation, qui reste à l'École (ModeleActe::RESERVES_ECOLE) ;
  * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
  * sur la plateforme, menu « Documents », pour garder un e-mail léger.
  */

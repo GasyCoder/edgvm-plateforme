@@ -290,6 +290,27 @@ it('delivers the candidature evaluation form with the admission letter, filled f
         ->not->toContain('Avis du jury sur le projet :');
 });
 
+it('keeps the candidature evaluation form at the school: the student neither sees, downloads nor requests it', function (): void {
+    $passage = candidatDecide($this->equipe, 'Rabe', 'admis', presentation());
+    $passage->intervenants()->attach(MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RASOA Lalao'])->id, ['role' => 'jury']);
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre', $passage->doctorant->uuid))->assertOk();
+    $actes = Acte::query()->where('doctorant_id', $passage->doctorant_id)->with('modele')->get()->keyBy(fn (Acte $a) => $a->modele->code);
+    [$lettre, $fiche] = [$actes['admission-doctorat'], $actes['fiche-evaluation-candidature']];
+    $doctorant = $passage->doctorant->fresh()->user;
+
+    $this->actingAs($doctorant)->getJson(route('actes.index'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $lettre->id);
+    $this->get("/telechargements/actes/{$lettre->id}.pdf")->assertOk();
+    $this->get("/telechargements/actes/{$fiche->id}.pdf")->assertForbidden();
+    $this->get('/telechargements/actes.pdf?ids[]='.$fiche->id)->assertNotFound();
+    expect($this->getJson('/api/mon-espace')->assertOk()->json('data.actes'))->toMatchArray(['valides' => 1]);
+    $this->getJson('/api/demandes-documents/catalogue')->assertOk()
+        ->assertJsonFragment(['code' => 'admission-doctorat'])->assertJsonMissing(['code' => 'fiche-evaluation-candidature']);
+    $this->postJson('/api/demandes-documents', ['modele_acte_id' => $fiche->modele_acte_id, 'format' => 'papier'])->assertJsonValidationErrors('modele_acte_id');
+
+    $this->actingAs($this->admin)->getJson(route('actes.index'))->assertJsonCount(2, 'data');
+    $this->get("/telechargements/actes/{$fiche->id}.pdf")->assertOk();
+});
+
 it('prints blank candidacy evaluation sheets for the jury of a project presentation', function (): void {
     $candidat = nouveauCandidat($this->equipe);
     $autre = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');

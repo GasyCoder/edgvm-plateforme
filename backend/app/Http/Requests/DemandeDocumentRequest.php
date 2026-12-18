@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\FormatDemande;
 use App\Models\Acte;
 use App\Models\DemandeDocument;
+use App\Models\ModeleActe;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -26,7 +27,7 @@ class DemandeDocumentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'modele_acte_id' => ['nullable', 'integer', Rule::exists('modeles_actes', 'id')->where('actif', true)],
+            'modele_acte_id' => ['nullable', 'integer', Rule::exists('modeles_actes', 'id')->where('actif', true), Rule::notIn(ModeleActe::query()->whereIn('code', ModeleActe::RESERVES_ECOLE)->pluck('id'))],
             'libelle_libre' => ['required_without:modele_acte_id', 'nullable', 'string', 'max:190'],
             'format' => ['required', Rule::enum(FormatDemande::class)],
             'exemplaires' => ['nullable', 'integer', 'min:1', 'max:'.DemandeDocument::EXEMPLAIRES_MAX],
@@ -78,6 +79,7 @@ class DemandeDocumentRequest extends FormRequest
     {
         return [
             'modele_acte_id.exists' => 'Document inconnu.',
+            'modele_acte_id.not_in' => 'Document inconnu.',
             'libelle_libre.required_without' => 'Choisissez un document ou indiquez lequel.',
             'format.required' => 'Choisissez la version souhaitée.',
             'exemplaires.max' => 'Cinq exemplaires au plus.',

@@ -7,7 +7,7 @@ use App\Models\User;
 
 /**
  * Seule l'administration délivre et annule. Chacun consulte les actes des doctorants qu'il voit ;
- * un doctorant télécharge ses actes valides.
+ * un doctorant télécharge ses actes valides, sauf ceux réservés à l'École (ModeleActe::RESERVES_ECOLE).
  */
 class ActePolicy
 {
@@ -18,7 +18,7 @@ class ActePolicy
 
     public function view(User $user, Acte $acte): bool
     {
-        if ($user->estDoctorant() && $acte->estAnnule()) {
+        if ($user->estDoctorant() && ($acte->estAnnule() || $acte->loadMissing('modele')->modele->estReserveEcole())) {
             return false;
         }
 

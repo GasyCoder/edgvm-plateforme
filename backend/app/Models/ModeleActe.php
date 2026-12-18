@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Actions\AdmettreCandidat;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -29,6 +31,27 @@ class ModeleActe extends Model
             'inclure_signature' => 'boolean',
             'actif' => 'boolean',
         ];
+    }
+
+    /**
+     * Modèles gardés par l'École (demandé par l'utilisateur) : la fiche d'évaluation de candidature est délivrée au dossier,
+     * mais le doctorant ne la voit pas, ne la télécharge pas et ne peut pas la demander.
+     */
+    public const RESERVES_ECOLE = [AdmettreCandidat::MODELE_FICHE];
+
+    public function estReserveEcole(): bool
+    {
+        return in_array($this->code, self::RESERVES_ECOLE, true);
+    }
+
+    /**
+     * Modèles qu'un doctorant peut voir et demander.
+     *
+     * @param  Builder<ModeleActe>  $query
+     */
+    public function scopePourDoctorants(Builder $query): void
+    {
+        $query->where(fn (Builder $q) => $q->whereNull('code')->orWhereNotIn('code', self::RESERVES_ECOLE));
     }
 
     /**

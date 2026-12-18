@@ -109,7 +109,7 @@ class Acte extends Model
     }
 
     /**
-     * Actes des doctorants qu'un utilisateur peut voir (un doctorant ne voit que ses actes valides).
+     * Actes des doctorants qu'un utilisateur peut voir (un doctorant ne voit que ses actes valides, sans ceux réservés à l'École).
      *
      * @param  Builder<Acte>  $query
      */
@@ -118,7 +118,7 @@ class Acte extends Model
         $query->whereHas('doctorant', fn (Builder $doctorant) => $doctorant->visiblesPour($user));
 
         if ($user->estDoctorant()) {
-            $query->whereNull('annule_le');
+            $query->whereNull('annule_le')->whereHas('modele', fn (Builder $modele) => $modele->pourDoctorants());
         }
     }
 

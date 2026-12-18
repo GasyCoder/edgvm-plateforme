@@ -30,14 +30,14 @@ class DemandeDocumentController extends Controller
     public const ONGLETS = ['en_attente' => [StatutDemande::EnAttente], 'pretes' => [StatutDemande::Prete], 'traitees' => [StatutDemande::Delivree, StatutDemande::Remise, StatutDemande::Refusee, StatutDemande::Annulee]];
 
     /**
-     * Documents que le doctorant peut demander : modèles d'actes actifs, avec l'acte valide s'il l'a déjà.
+     * Documents que le doctorant peut demander : modèles d'actes actifs, sans ceux réservés à l'École, avec l'acte valide s'il l'a déjà.
      */
     public function catalogue(Request $request): JsonResponse
     {
         $this->authorize('create', DemandeDocument::class);
         $actes = Acte::query()->where('doctorant_id', $request->user()->doctorant->id)->whereNull('annule_le')->latest('delivre_le')->get()->unique('modele_acte_id')->keyBy('modele_acte_id');
 
-        return response()->json(['data' => ModeleActe::query()->where('actif', true)->orderBy('ordre')->orderBy('nom')->get()->map(fn (ModeleActe $modele): array => [
+        return response()->json(['data' => ModeleActe::query()->where('actif', true)->pourDoctorants()->orderBy('ordre')->orderBy('nom')->get()->map(fn (ModeleActe $modele): array => [
             'id' => $modele->id,
             'code' => $modele->code,
             'nom' => $modele->nom,
