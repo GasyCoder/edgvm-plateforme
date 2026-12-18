@@ -195,6 +195,8 @@ export interface Doctorant {
   derniere_inscription?: Inscription | null
   /** Admis au niveau supérieur, résultat pas encore envoyé : il reste à son niveau d'avant jusqu'à l'envoi */
   resultat_en_cours?: boolean
+  /** Évalué cette année (liste de l'École) : sinon « pas encore évalué » */
+  evalue_cette_annee?: boolean
   inscriptions?: Inscription[]
   prochaine_inscription?: { niveau: Niveau, est_derogation: boolean, type: string }
   paiement?: SituationPaiement

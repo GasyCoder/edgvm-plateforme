@@ -33,11 +33,14 @@ const filtres = computed(() => ({
   par_page: (route.query.par_page as string) || '20',
 }))
 
+const PARCOURS = ['nouveau', 'ancien', 'en_cours', 'non_evalue', 'a_reinscrire'] as const
+type Parcours = typeof PARCOURS[number]
+
 const parametresApi = computed(() => ({
   recherche: filtres.value.recherche || undefined,
   equipe: filtres.value.equipe !== 'toutes' ? filtres.value.equipe : undefined,
   niveau: filtres.value.niveau !== 'tous' ? filtres.value.niveau : undefined,
-  parcours: filtres.value.niveau !== 'tous' && ['nouveau', 'ancien'].includes(filtres.value.parcours) ? filtres.value.parcours : undefined,
+  parcours: filtres.value.niveau !== 'tous' && PARCOURS.includes(filtres.value.parcours as Parcours) ? filtres.value.parcours : undefined,
   statut: filtres.value.statut !== 'tous' ? filtres.value.statut : undefined,
   sans_inscription: filtres.value.sans_inscription ? 1 : undefined,
   paiement: filtres.value.paiement !== 'tous' ? filtres.value.paiement : undefined,
@@ -53,7 +56,7 @@ const { data, status, refresh } = useDonnees(
 
 /* Cartes compteurs : doctorants par niveau (le dernier connu tant que la réinscription manque), avec tous les filtres de la liste sauf le niveau. */
 type NiveauCarte = 'D1' | 'D2' | 'D3' | 'derogation'
-interface Compteurs { total: number, niveaux: Record<NiveauCarte, number>, parcours?: Record<NiveauCarte, { nouveaux: number, anciens: number }>, inscrits: number, boursiers: number, retardataires?: number }
+interface Compteurs { total: number, niveaux: Record<NiveauCarte, number>, parcours?: Record<NiveauCarte, { nouveaux: number, anciens: number, en_cours: number, non_evalues: number, a_reinscrire: number }>, inscrits: number, boursiers: number, retardataires?: number }
 const { data: compteurs, refresh: actualiserCompteurs } = useDonnees(
   'doctorants-compteurs',
   () => api<Compteurs>('/api/doctorants/compteurs', { query: parametresApi.value }),
@@ -71,8 +74,23 @@ const CARTES = [
 const niveauActif = computed(() => ['D1', 'D2', 'D3', 'derogation'].includes(filtres.value.niveau) ? filtres.value.niveau : 'tous')
 const choisirNiveau = (cle: string) => filtrer({ niveau: cle === 'tous' || niveauActif.value === cle ? undefined : cle, parcours: undefined })
 /* Nouveaux : inscrits cette année ; anciens : encore au niveau de l'an dernier (pas réinscrits, ou résultat d'évaluation pas encore envoyé : ils passent au niveau supérieur dès l'envoi) */
-const parcoursActif = computed(() => niveauActif.value !== 'tous' && ['nouveau', 'ancien'].includes(filtres.value.parcours) ? filtres.value.parcours : null)
-const choisirParcours = (cle: string, parcours: 'nouveau' | 'ancien') => filtrer({ niveau: cle, parcours: niveauActif.value === cle && parcoursActif.value === parcours ? undefined : parcours })
+const parcoursActif = computed(() => niveauActif.value !== 'tous' && PARCOURS.includes(filtres.value.parcours as Parcours) ? filtres.value.parcours : null)
+const choisirParcours = (cle: string, parcours: Parcours) => filtrer({ niveau: cle, parcours: niveauActif.value === cle && parcoursActif.value === parcours ? undefined : parcours })
+/* Détail des anciens : seulement les groupes qui ont quelqu'un */
+function partiesDe(cle: NiveauCarte): { cle: Parcours, libelle: string, nombre: number, aide: string, detail?: boolean }[] {
+  const n = compteurs.value?.parcours?.[cle]
+  if (!n) return []
+  const details = [
+    { cle: 'en_cours' as const, libelle: 'Résultats en cours', nombre: n.en_cours, aide: 'Évalués, résultat pas encore envoyé', detail: true },
+    { cle: 'non_evalue' as const, libelle: 'Pas encore évalués', nombre: n.non_evalues, aide: 'Aucune évaluation saisie cette année', detail: true },
+    { cle: 'a_reinscrire' as const, libelle: 'À réinscrire', nombre: n.a_reinscrire, aide: 'Résultat envoyé, pas d\'inscription cette année (ajourné, non admis)', detail: true },
+  ]
+  return [
+    { cle: 'nouveau', libelle: 'Nouveau', nombre: n.nouveaux, aide: 'Inscrits cette année à ce niveau' },
+    { cle: 'ancien', libelle: 'Ancien', nombre: n.anciens, aide: 'Encore à leur niveau de l\'an dernier' },
+    ...details.filter(d => d.nombre > 0),
+  ]
+}
 const inscritsCetteAnnee = computed(() => compteurs.value?.inscrits ?? 0)
 
 function filtrer(valeurs: Record<string, string | number | undefined>) {
@@ -303,18 +321,19 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
             <span class="inline-block rounded px-1.5 py-0.5 text-xs font-bold" :class="carte.cle === 'derogation' ? 'bg-sun-100 text-sun-800' : 'bg-brand-50 text-brand-800'"><template v-if="carte.cle === 'derogation'"><span class="sm:hidden" aria-hidden="true">Dérog.</span><span class="max-sm:sr-only">Dérogation</span></template><template v-else>{{ carte.libelle }}</template></span>
             <span class="mt-1 block text-xl sm:text-2xl font-bold tabular-nums text-slate-800">{{ compteurs.niveaux[carte.cle] }}</span>
           </button>
-          <!-- Nouveaux (inscrits cette année) et anciens (niveau de l'an dernier, résultat pas encore envoyé ou pas réinscrits) : un clic filtre -->
-          <div v-if="compteurs.parcours" class="mt-1 hidden flex-col items-start text-xs sm:flex">
+          <!-- Nouveaux (inscrits cette année), anciens (encore au niveau de l'an dernier) et leur détail : un clic filtre -->
+          <div v-if="compteurs.parcours" class="mt-1 hidden flex-col items-start gap-y-0.5 text-xs sm:flex">
             <button
-              v-for="partie in ([['nouveau', 'Nouveau', compteurs.parcours[carte.cle].nouveaux], ['ancien', 'Ancien (résultats en cours)', compteurs.parcours[carte.cle].anciens]] as const)"
-              :key="partie[0]"
+              v-for="partie in partiesDe(carte.cle)"
+              :key="partie.cle"
               type="button"
               class="rounded text-start hover:text-brand-700 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              :class="niveauActif === carte.cle && parcoursActif === partie[0] ? 'font-semibold text-brand-800' : 'text-slate-500'"
-              :aria-pressed="niveauActif === carte.cle && parcoursActif === partie[0]"
-              @click="choisirParcours(carte.cle, partie[0])"
+              :class="[niveauActif === carte.cle && parcoursActif === partie.cle ? 'font-semibold text-brand-800' : 'text-slate-500', partie.detail ? 'ms-3' : '']"
+              :aria-pressed="niveauActif === carte.cle && parcoursActif === partie.cle"
+              :title="partie.aide"
+              @click="choisirParcours(carte.cle, partie.cle)"
             >
-              {{ partie[1] }} : <span class="font-semibold tabular-nums text-slate-700">{{ partie[2] }}</span>
+              {{ partie.libelle }} : <span class="font-semibold tabular-nums text-slate-700">{{ partie.nombre }}</span>
             </button>
           </div>
           <span v-else class="hidden text-xs text-slate-500 sm:block">{{ carte.aide }}</span>
@@ -458,12 +477,12 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
               <!-- Fiche : équipe, niveau, paiement et statut sur une ligne -->
               <p class="col-span-2 col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 ps-12 text-sm @4xl/liste:hidden">
                 <span v-if="doctorant.equipe" class="font-medium text-slate-600">{{ doctorant.equipe.sigle }}</span>
-                <BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" :resultat-en-cours="doctorant.resultat_en_cours" />
+                <BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" :resultat-en-cours="doctorant.resultat_en_cours" :evalue="doctorant.evalue_cette_annee" />
                 <BadgePaiement :statut="doctorant.paiement?.statut" :libelle="doctorant.paiement?.statut_libelle" />
                 <span v-if="doctorant.statut !== 'actif'" class="inline-flex items-center gap-1.5 text-slate-600"><span class="size-1.5 rounded-full" :class="PASTILLE_STATUT[doctorant.statut]" />{{ doctorant.statut_libelle }}</span>
               </p>
               <p class="hidden text-sm font-medium text-slate-600 @4xl/liste:block" :title="doctorant.equipe?.nom">{{ doctorant.equipe?.sigle }}</p>
-              <div class="hidden @4xl/liste:block"><BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" :resultat-en-cours="doctorant.resultat_en_cours" /></div>
+              <div class="hidden @4xl/liste:block"><BadgeNiveau :inscription="doctorant.inscription_courante" :derniere="doctorant.derniere_inscription" :resultat-en-cours="doctorant.resultat_en_cours" :evalue="doctorant.evalue_cette_annee" /></div>
               <div class="hidden @4xl/liste:block"><BadgePaiement :statut="doctorant.paiement?.statut" :libelle="doctorant.paiement?.statut_libelle" /></div>
               <div class="hidden @4xl/liste:block"><StatutDoctorant :statut="doctorant.statut" :libelle="doctorant.statut_libelle" /></div>
               <div class="col-start-3 row-start-1 flex w-[4.5rem] items-start justify-end gap-0.5 @4xl/liste:col-start-auto @4xl/liste:row-start-auto @4xl/liste:items-center">

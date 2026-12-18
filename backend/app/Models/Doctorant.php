@@ -469,19 +469,47 @@ class Doctorant extends Model
 
     /**
      * « nouveau » : inscrit cette année (résultat annoncé) ; « ancien » : encore à son niveau de l'an dernier, pas réinscrit
-     * ou résultat d'évaluation pas encore envoyé (il bascule dans « nouveau » au niveau supérieur dès l'envoi).
+     * ou résultat d'évaluation pas encore envoyé (il bascule dans « nouveau » au niveau supérieur dès l'envoi). Les anciens se partagent en
+     * « en_cours » (évalué, résultat pas envoyé), « non_evalue » (pas encore évalué cette année) et « a_reinscrire » (résultat envoyé,
+     * sans inscription cette année : ajourné, non admis).
      *
      * @param  Builder<Doctorant>  $query
      */
     public function scopeParcours(Builder $query, ?string $parcours): void
     {
         $inscrit = fn (Builder $courante) => $courante->where('inscriptions.statut', '!=', StatutInscription::Annulee->value)->annoncees();
+        $enAttente = fn (Builder $pv) => $pv->where(fn (Builder $q) => $q->whereNull('resultat_notifie_le')->orWhere('resultat_a_renvoyer', true));
 
         match ($parcours) {
             'nouveau' => $query->whereHas('inscriptionCourante', $inscrit),
             'ancien' => $query->whereDoesntHave('inscriptionCourante', $inscrit),
+            /* Les anciens, selon leur évaluation de l'année : trois groupes qui ne se recouvrent pas */
+            'en_cours' => $query->parcours('ancien')->whereHas('procesVerbaux', $enAttente),
+            'non_evalue' => $query->parcours('ancien')->whereDoesntHave('procesVerbaux', $enAttente)->whereDoesntHave('procesVerbaux', self::evalueCetteAnnee(...)),
+            'a_reinscrire' => $query->parcours('ancien')->whereDoesntHave('procesVerbaux', $enAttente)->whereHas('procesVerbaux', self::evalueCetteAnnee(...)),
             default => null,
         };
+    }
+
+    /**
+     * PV de l'année universitaire en cours : une évaluation d'une année passée ne compte plus.
+     *
+     * @param  Builder<ProcesVerbal>  $pv
+     */
+    private static function evalueCetteAnnee(Builder $pv): void
+    {
+        $debut = AnneeUniversitaire::courante()?->debut;
+        $pv->when($debut, fn (Builder $q) => $q->whereDate('evalue_le', '>=', $debut));
+    }
+
+    /**
+     * Charge `evalue_cette_annee`, pour distinguer « pas encore évalué » de « à réinscrire » dans la liste.
+     *
+     * @param  Builder<Doctorant>  $query
+     */
+    public function scopeAvecEvaluationDeLAnnee(Builder $query): void
+    {
+        $query->withExists(['procesVerbaux as evalue_cette_annee' => fn (Builder $pv) => self::evalueCetteAnnee($pv->reorder())]);
     }
 
     /**

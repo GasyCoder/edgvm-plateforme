@@ -514,7 +514,7 @@ it('saves the report but explains why the admitted student could not be enrolled
 
     $this->actingAs($this->admin)->putJson(route('passages.proces-verbal.enregistrer', $passage), saisiePv(['admis' => true]))
         ->assertOk()
-        ->assertJsonPath('message', 'PV mis à jour. Déjà inscrit en D1 pour 2027-2028 : inscription laissée telle quelle.');
+        ->assertJsonPath('message', 'PV mis à jour. Attention : admis en D2, mais déjà inscrit en D1 pour 2027-2028. Corrigez son inscription depuis sa fiche.');
 
     expect($passage->doctorant->inscriptions()->count())->toBe(2);
 });

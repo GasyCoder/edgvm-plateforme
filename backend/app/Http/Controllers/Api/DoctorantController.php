@@ -49,6 +49,7 @@ class DoctorantController extends Controller
             ->visiblesPour($request->user())
             ->with(['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire'])
             ->avecEvaluationEnAttente()
+            ->avecEvaluationDeLAnnee()
             ->recherche($request->string('recherche')->trim()->toString())
             ->when($request->integer('equipe'), fn ($requete, int $equipe) => $requete->where('equipe_accueil_id', $equipe))
             ->when(
@@ -72,9 +73,10 @@ class DoctorantController extends Controller
      * avec tous les filtres de la liste sauf le niveau, pour que les cartes restent comparables quand on en choisit une.
      *
      * Chaque niveau se partage en « nouveaux » (inscrits cette année, résultat annoncé) et « anciens » (encore au niveau de l'an dernier :
-     * pas réinscrits, ou résultat d'évaluation pas encore envoyé ; ils passent au niveau supérieur dès l'envoi).
+     * pas réinscrits, ou résultat d'évaluation pas encore envoyé ; ils passent au niveau supérieur dès l'envoi). Les anciens sont
+     * détaillés : résultats en cours, pas encore évalués, résultat envoyé mais à réinscrire.
      *
-     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, parcours: array<string, array{nouveaux: int, anciens: int}>, inscrits: int, boursiers: int, retardataires?: int}
+     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, parcours: array<string, array{nouveaux: int, anciens: int, en_cours: int, non_evalues: int, a_reinscrire: int}>, inscrits: int, boursiers: int, retardataires?: int}
      */
     public function compteurs(Request $request): array
     {
@@ -83,10 +85,12 @@ class DoctorantController extends Controller
         $base = self::requeteFiltree($request, avecFiltreNiveau: false);
         $compter = fn (callable $filtre): int => tap($base->clone(), $filtre)->count();
 
-        $parcours = collect(['D1', 'D2', 'D3', 'derogation'])->mapWithKeys(fn (string $niveau) => [$niveau => [
-            'nouveaux' => $compter(fn (Builder $q) => $q->niveauCourant($niveau)->parcours('nouveau')),
-            'anciens' => $compter(fn (Builder $q) => $q->niveauCourant($niveau)->parcours('ancien')),
-        ]]);
+        $parcours = collect(['D1', 'D2', 'D3', 'derogation'])->mapWithKeys(function (string $niveau) use ($compter): array {
+            $nombre = fn (string $parcours): int => $compter(fn (Builder $q) => $q->niveauCourant($niveau)->parcours($parcours));
+            $anciens = ['en_cours' => $nombre('en_cours'), 'non_evalues' => $nombre('non_evalue'), 'a_reinscrire' => $nombre('a_reinscrire')];
+
+            return [$niveau => ['nouveaux' => $nombre('nouveau'), 'anciens' => array_sum($anciens), ...$anciens]];
+        });
 
         return [
             'total' => $base->clone()->count(),

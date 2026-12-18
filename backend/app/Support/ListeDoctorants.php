@@ -25,6 +25,9 @@ class ListeDoctorants
 
     public const TITRE_MAX = 100;
 
+    /** Groupes d'un niveau : nouveaux, anciens et détail des anciens (`Doctorant::parcours`) */
+    public const array PARCOURS = ['nouveau', 'ancien', 'en_cours', 'non_evalue', 'a_reinscrire'];
+
     /** Niveau écrit une fois dans le titre quand toute la liste a le même, au lieu d'une colonne qui se répète */
     private const NIVEAUX = ['D1' => 'en première année', 'D2' => 'en deuxième année', 'D3' => 'en troisième année', 'Dérogation' => 'en dérogation'];
 
@@ -257,7 +260,8 @@ class ListeDoctorants
 
     /**
      * « Liste des doctorants en première année », même si tous sont retardataires : ce signalement reste à l'École.
-     * Nouveaux et anciens d'un même niveau séparés (`Doctorant::parcours`) : « (2026-2027) » ou « , résultats en cours ».
+     * Nouveaux et anciens d'un même niveau séparés (`Doctorant::parcours`) : « (2026-2027) » ou « , anciens »,
+     * ou le détail choisi parmi les anciens (« , résultats en cours »...).
      */
     public static function titreNiveau(string $niveau, ?string $parcours = null): string
     {
@@ -265,7 +269,10 @@ class ListeDoctorants
 
         return match ($parcours) {
             'nouveau' => ($annee = AnneeUniversitaire::courante()) ? "{$titre} ({$annee->libelle})" : $titre,
-            'ancien' => "{$titre}, résultats en cours",
+            'ancien' => "{$titre}, anciens",
+            'en_cours' => "{$titre}, résultats en cours",
+            'non_evalue' => "{$titre}, pas encore évalués",
+            'a_reinscrire' => "{$titre}, à réinscrire",
             default => $titre,
         };
     }

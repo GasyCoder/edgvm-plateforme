@@ -108,8 +108,8 @@ it('counts the student at his previous level until the result is sent, then move
 
     $this->actingAs($this->admin)->getJson(route('doctorants.compteurs'))->assertOk()
         ->assertJsonPath('niveaux.D1', 1)->assertJsonPath('niveaux.D2', 1)
-        ->assertJsonPath('parcours.D1', ['nouveaux' => 0, 'anciens' => 1])
-        ->assertJsonPath('parcours.D2', ['nouveaux' => 1, 'anciens' => 0])
+        ->assertJsonPath('parcours.D1', ['nouveaux' => 0, 'anciens' => 1, 'en_cours' => 1, 'non_evalues' => 0, 'a_reinscrire' => 0])
+        ->assertJsonPath('parcours.D2', ['nouveaux' => 1, 'anciens' => 0, 'en_cours' => 0, 'non_evalues' => 0, 'a_reinscrire' => 0])
         ->assertJsonPath('inscrits', 1);
     $this->getJson(route('doctorants.index', ['niveau' => 'D1', 'parcours' => 'ancien']))->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.resultat_en_cours', true)
@@ -124,7 +124,7 @@ it('counts the student at his previous level until the result is sent, then move
 
     $this->getJson(route('doctorants.compteurs'))
         ->assertJsonPath('niveaux.D1', 0)->assertJsonPath('niveaux.D2', 2)
-        ->assertJsonPath('parcours.D2', ['nouveaux' => 2, 'anciens' => 0])
+        ->assertJsonPath('parcours.D2', ['nouveaux' => 2, 'anciens' => 0, 'en_cours' => 0, 'non_evalues' => 0, 'a_reinscrire' => 0])
         ->assertJsonPath('inscrits', 2);
     $this->getJson(route('doctorants.index', ['niveau' => 'D2', 'parcours' => 'nouveau']))->assertJsonCount(2, 'data')->assertJsonPath('data.0.resultat_en_cours', false);
     expect($this->doctorant->fresh()->niveauConnu())->toBe('D2');
@@ -166,11 +166,36 @@ it('keeps new and former students of a level apart in the list of their level', 
     $this->actingAs($nouveau->user)->getJson(route('documents-niveau.index'))
         ->assertJsonPath('data.liste.nombre', 1)->assertJsonPath('data.liste.titre', "Liste des doctorants en première année ({$this->annee->libelle})");
     $this->actingAs($ancien->user)->getJson(route('documents-niveau.index'))
-        ->assertJsonPath('data.liste.nombre', 2)->assertJsonPath('data.liste.titre', 'Liste des doctorants en première année, résultats en cours');
+        ->assertJsonPath('data.liste.nombre', 2)->assertJsonPath('data.liste.titre', 'Liste des doctorants en première année, anciens');
     $this->actingAs($this->doctorant->user)->get(route('documents-niveau.liste'))->assertOk();
 
     $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'pdf', 'niveau' => 'D1', 'parcours' => 'ancien']))->assertOk();
-    expect(ListeDoctorants::titreNiveau('D2', 'ancien'))->toBe('Liste des doctorants en deuxième année, résultats en cours');
+    expect(ListeDoctorants::titreNiveau('D2', 'ancien'))->toBe('Liste des doctorants en deuxième année, anciens')
+        ->and(ListeDoctorants::titreNiveau('D2', 'en_cours'))->toBe('Liste des doctorants en deuxième année, résultats en cours');
+});
+
+it('splits former students by their evaluation of the year: pending result, not evaluated, result sent', function (): void {
+    $ancien = function (string $nom, ?array $pv): Doctorant {
+        $doctorant = Doctorant::factory()->dansEquipe($this->equipe)->create(['nom' => $nom]);
+        Inscription::factory()->for($doctorant)->for($this->passee, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+        if ($pv !== null) {
+            $passage = Passage::factory()->for($this->seance)->for($doctorant)->create();
+            ProcesVerbal::factory()->pour($passage)->create(['niveau' => 'D1', 'est_derogation' => false, 'admis' => false, 'evalue_le' => '2026-12-10', ...$pv]);
+        }
+
+        return $doctorant;
+    };
+    $ancien('JAMAIS', null);
+    $ancien('AVANT', ['evalue_le' => '2026-03-10', 'resultat_notifie_le' => '2026-03-12 08:00']);
+    $ancien('AJOURNE', ['ajourne' => true, 'resultat_notifie_le' => '2026-12-12 08:00']);
+
+    $this->actingAs($this->admin)->getJson(route('doctorants.compteurs'))->assertOk()
+        ->assertJsonPath('parcours.D1', ['nouveaux' => 0, 'anciens' => 4, 'en_cours' => 1, 'non_evalues' => 2, 'a_reinscrire' => 1]);
+    $noms = fn (string $parcours): array => $this->getJson(route('doctorants.index', ['niveau' => 'D1', 'parcours' => $parcours]))->assertOk()->json('data.*.nom');
+    expect($noms('en_cours'))->toBe([$this->doctorant->nom])->and($noms('non_evalue'))->toBe(['AVANT', 'JAMAIS'])->and($noms('a_reinscrire'))->toBe(['AJOURNE']);
+    $this->getJson(route('doctorants.index', ['niveau' => 'D1', 'parcours' => 'non_evalue']))->assertJsonPath('data.0.evalue_cette_annee', false);
+    $this->getJson(route('doctorants.index', ['niveau' => 'D1', 'parcours' => 'a_reinscrire']))->assertJsonPath('data.0.evalue_cette_annee', true);
+    $this->get(route('listes.telecharger', ['format' => 'pdf', 'niveau' => 'D1', 'parcours' => 'non_evalue']))->assertOk();
 });
 
 it('puts a result corrected after its sending back on hold', function (): void {

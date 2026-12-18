@@ -51,6 +51,10 @@ class AdmettreNiveauSuperieur
 
         $existante = $pv->doctorant->inscriptions()->where('annee_universitaire_id', $anneeSuivante->id)->first();
         if ($existante !== null) {
+            if ($existante->niveau !== $suivant || $existante->est_derogation) {
+                return "Attention : admis en {$suivant->value}, mais déjà inscrit en {$existante->niveauAffiche()} pour {$anneeSuivante->libelle}. Corrigez son inscription depuis sa fiche.";
+            }
+
             return "Déjà inscrit en {$existante->niveau->value} pour {$anneeSuivante->libelle} : inscription laissée telle quelle.";
         }
 
