@@ -235,11 +235,11 @@ const enTete = 'border-b border-gray-200 px-5 py-4'
       <!-- Réinscriptions -->
       <section :class="section" aria-labelledby="titre-reinscriptions">
         <div :class="enTete">
-          <h2 id="titre-reinscriptions" class="font-bold text-slate-700">Réinscriptions</h2>
-          <p class="text-sm text-slate-400">Rappelée dans l'e-mail d'admission en D2 ou en D3. Sans date, l'e-mail n'en cite pas.</p>
+          <h2 id="titre-reinscriptions" class="font-bold text-slate-700">Inscriptions et réinscriptions</h2>
+          <p class="text-sm text-slate-400">Rappelée dans l'e-mail d'admission en D1, D2 ou D3. Sans date, l'e-mail n'en cite pas.</p>
         </div>
         <div class="grid gap-4 p-5 sm:grid-cols-2">
-          <ChampFormulaire libelle="Date limite des réinscriptions" pour="inscription-date-limite" :erreur="erreurs.inscription_date_limite">
+          <ChampFormulaire libelle="Date limite des inscriptions et réinscriptions" pour="inscription-date-limite" :erreur="erreurs.inscription_date_limite">
             <Input id="inscription-date-limite" v-model="formulaire.inscription_date_limite" type="date" />
           </ChampFormulaire>
         </div>

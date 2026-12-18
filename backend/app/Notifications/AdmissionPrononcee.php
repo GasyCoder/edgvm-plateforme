@@ -3,19 +3,22 @@
 namespace App\Notifications;
 
 use App\Models\Acte;
-use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\DocumentEcole;
 use App\Models\User;
+use App\Support\Courriel;
+use App\Support\GabaritActe;
 use App\Support\GenerateurPdfActes;
 use App\Support\ListeCandidats;
+use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Support\HtmlString;
 
 /**
- * Au candidat admis : il devient doctorant. Deux pièces jointes (demandées par l'utilisateur) : la lettre d'admission
+ * Au candidat admis : il devient doctorant. E-mail « Notification d'admission en première année de doctorat (D1) », dans les mêmes formes
+ * que pour un admis en D2 ou D3 (ResultatEvaluation). Deux pièces jointes (demandées par l'utilisateur) : la lettre d'admission
  * et la liste signée des candidats admis de l'année ; jamais la fiche d'évaluation, qui reste à l'École (ModeleActe::RESERVES_ECOLE) ;
  * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
  * sur la plateforme, menu « Documents », pour garder un e-mail léger.
@@ -50,20 +53,6 @@ class AdmissionPrononcee extends NotificationPlateforme
         return 'Admission en doctorat';
     }
 
-    /**
-     * L'objet cite les pièces jointes (demandé par l'utilisateur) :
-     * « Admission en doctorat : lettre d'admission et liste des candidats admis », suivi du nom de l'École.
-     */
-    protected function objetCourriel(): string
-    {
-        $pieces = array_filter([
-            $this->acte ? "lettre d'admission" : null,
-            $this->liste() ? 'liste des candidats admis' : null,
-        ]);
-
-        return $this->titre().($pieces === [] ? '' : ' : '.implode(' et ', $pieces));
-    }
-
     protected function message(): string
     {
         return 'Félicitations : le jury vous a déclaré admis(e). Vous êtes inscrit(e) en D1 (matricule '.$this->doctorant->matricule.')'
@@ -71,52 +60,36 @@ class AdmissionPrononcee extends NotificationPlateforme
     }
 
     /**
-     * Texte de l'École (demandé par l'utilisateur), en deux paragraphes ; « autorisé » ou « autorisée » selon le dossier.
+     * Texte de l'École (demandé par l'utilisateur, ne pas le réécrire), puis les faits utiles en encadré.
+     * Date limite : Paramètres > Application, comme pour les réinscriptions.
      */
-    protected function introductionCourriel(): HtmlString
-    {
-        $autorise = match ($this->doctorant->genre) {
-            'F' => 'autorisée',
-            'M' => 'autorisé',
-            default => 'autorisé(e)',
-        };
-
-        return new HtmlString(
-            TableauCourriel::phrase("À la suite de votre présentation du projet de thèse, l'École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat :retenue.", [
-                'retenue' => 'a été retenue',
-            ])
-            .'<br><br>'
-            .TableauCourriel::phrase("À ce titre, vous êtes {$autorise} à vous inscrire en :niveau. Nous vous remercions de bien vouloir prendre immédiatement contact avec notre secrétariat principal afin de finaliser votre inscription.", [
-                'niveau' => 'D1',
-            ]),
-        );
-    }
-
-    /**
-     * @return array<string, ?string>
-     */
-    protected function detailsCourriel(): array
-    {
-        return [
-            'Matricule' => $this->doctorant->matricule,
-            'Année universitaire' => AnneeUniversitaire::courante()?->libelle,
-            'Équipe d\'accueil' => $this->doctorant->equipeAccueil ? $this->doctorant->equipeAccueil->sigle.', '.$this->doctorant->equipeAccueil->nom : null,
-            'Sujet de thèse' => $this->doctorant->sujet_these,
-            'Directeur de thèse' => $this->doctorant->directeur_these,
-            'Lettre d\'admission' => $this->acte ? ($this->essai ? 'Numérotée à l\'admission' : 'N° '.$this->acte->numero).' (jointe à cet e-mail)' : null,
-            'Liste des candidats admis' => $this->liste() ? 'Signée par la direction (jointe à cet e-mail)' : null,
-            'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
-            'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
-        ];
-    }
-
     public function toMail(object $notifiable): MailMessage
     {
-        $courriel = parent::toMail($notifiable instanceof User ? $notifiable : $this->doctorant->user)->line(match (true) {
-            $this->avecInvitation => 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
-            $this->lienEnvoyeLe !== null => 'Pour accéder à la plateforme, choisissez votre mot de passe avec le lien reçu par e-mail le '.$this->lienEnvoyeLe.' (« Votre accès à la plateforme ») : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
-            default => 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
-        });
+        $compte = $notifiable instanceof User ? $notifiable : $this->doctorant->user;
+        $appel = match ($this->doctorant->genre) {
+            'F' => 'Madame',
+            'M' => 'Monsieur',
+            default => 'Madame, Monsieur',
+        };
+        $sigle = ReglagesApplication::texte('ecole.sigle');
+        $ecole = ReglagesApplication::texte('ecole.nom').($sigle !== '' ? " ({$sigle})" : '');
+        $limite = ReglagesApplication::texte('inscription.date_limite');
+
+        $courriel = Courriel::message("Notification d'admission en première année de doctorat (D1)", $appel.' '.$this->doctorant->nomComplet().',', 'Admission en première année de doctorat (D1)')
+            ->line(TableauCourriel::phrase("Nous avons le plaisir de vous informer que votre admission en première année de doctorat (D1) au sein de l'{$ecole} :valide.", ['valide' => 'est validée']))
+            ->line('Les démarches d\'inscription administrative sont d\'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier d\'inscription auprès de la scolarité'
+                .($limite !== '' ? ' avant la date limite fixée au '.GabaritActe::dateLongue(CarbonImmutable::parse($limite)) : '').'.')
+            ->line(TableauCourriel::details(array_filter($this->detailsCourriel(), fn (?string $valeur): bool => filled($valeur))))
+            ->line(match (true) {
+                $this->avecInvitation => 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
+                $this->lienEnvoyeLe !== null => 'Pour accéder à la plateforme, choisissez votre mot de passe avec le lien reçu par e-mail le '.$this->lienEnvoyeLe.' (« Votre accès à la plateforme ») : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
+                default => 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
+            })
+            ->line("Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, {$appel}, l'expression de nos salutations distinguées.");
+
+        if ($compte->actif) {
+            $courriel->action('Voir sur la plateforme', Courriel::lien($this->lien()));
+        }
 
         if ($this->essai) {
             $courriel->subject('Essai : '.$courriel->subject);
@@ -132,6 +105,20 @@ class AdmissionPrononcee extends NotificationPlateforme
         }
 
         return $courriel;
+    }
+
+    /**
+     * @return array<string, ?string>
+     */
+    protected function detailsCourriel(): array
+    {
+        return [
+            'Matricule' => $this->doctorant->matricule,
+            'Lettre d\'admission' => $this->acte ? ($this->essai ? 'Numérotée à l\'admission' : 'N° '.$this->acte->numero).' (jointe à cet e-mail)' : null,
+            'Liste des candidats admis' => $this->liste() ? 'Signée par la direction (jointe à cet e-mail)' : null,
+            'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
+            'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
+        ];
     }
 
     /** Liste des candidats admis de l'année, telle qu'elle est au moment de l'envoi. */

@@ -12,6 +12,7 @@ use App\Models\MembreEquipe;
 use App\Models\ModeleActe;
 use App\Models\Passage;
 use App\Models\PieceJointe;
+use App\Models\Reglage;
 use App\Models\Seance;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
@@ -122,6 +123,7 @@ it('offers the candidates for a thesis project presentation, and keeps them out 
 });
 
 it('admits the candidates declared admitted: student id, D1 with fees, admission letter, access and notification', function (): void {
+    Reglage::definir('inscription.date_limite', '2027-01-15');
     $admis = nouveauCandidat($this->equipe, 'Rabe', 'rabe@exemple.mg');
     $ajourne = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');
     $seance = presentation();
@@ -154,9 +156,11 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
         $courriel = $n->toMail($admis->user);
 
         return array_map(fn (array $p): string => preg_replace('/-(EDGVM|\d{4}-).*$/', '', $p['name']), $courriel->rawAttachments) === ['lettre-admission', 'liste-des-candidats-admis'] && str_contains($n->toArray($admis->user)['message'], '700')
-            && str_starts_with($courriel->subject, "Admission en doctorat : lettre d'admission et liste des candidats admis, ")
-            && (string) $courriel->introLines[0] === 'À la suite de votre présentation du projet de thèse, l&#039;École Doctorale Génie du Vivant et Modélisation a le plaisir de vous informer que votre candidature en doctorat <strong>a été retenue</strong>.<br><br>'
-                .'À ce titre, vous êtes autorisé(e) à vous inscrire en <strong>D1</strong>. Nous vous remercions de bien vouloir prendre immédiatement contact avec notre secrétariat principal afin de finaliser votre inscription.';
+            && str_starts_with($courriel->subject, "Notification d'admission en première année de doctorat (D1), ")
+            && $courriel->greeting === 'Madame, Monsieur '.$admis->nomComplet().','
+            && (string) $courriel->introLines[0] === 'Nous avons le plaisir de vous informer que votre admission en première année de doctorat (D1) au sein de l&#039;École Doctorale Génie du Vivant et Modélisation (EDGVM) <strong>est validée</strong>.'
+            && $courriel->introLines[1] === "Les démarches d'inscription administrative sont d'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier d'inscription auprès de la scolarité avant la date limite fixée au 15 janvier 2027."
+            && end($courriel->introLines) === "Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.";
     });
     expect($ajourne->fresh()->statut->value)->toBe('candidat');
 
@@ -270,7 +274,7 @@ it('delivers the candidature evaluation form with the admission letter, filled f
             'decision_conseil' => 'Admission',
             'modalite_audition' => 'PRESENTIEL',
         ]);
-    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => str_starts_with($n->toMail($admis->fresh()->user)->subject, "Admission en doctorat : lettre d'admission et liste des candidats admis, ")
+    Notification::assertSentTo($admis->fresh()->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n) => str_starts_with($n->toMail($admis->fresh()->user)->subject, "Notification d'admission en première année de doctorat (D1), ")
         && collect($n->toMail($admis->fresh()->user)->rawAttachments)
             ->map(fn (array $piece): string => preg_replace('/-(EDGVM|\d{4}-).*$/', '', $piece['name']))->all() === ['lettre-admission', 'liste-des-candidats-admis']);
 
@@ -329,7 +333,7 @@ it('sends a trial of the admission e-mail to the school only, identical to the r
         return $destinataire->routes['mail'] === 'scolarite@exemple.mg' && $canaux === ['mail'];
     });
     expect($etat())->toEqual($avant)
-        ->and($essai->subject)->toStartWith("Essai : Admission en doctorat : lettre d'admission et liste des candidats admis")
+        ->and($essai->subject)->toStartWith("Essai : Notification d'admission en première année de doctorat (D1), ")
         ->and((string) $essai->introLines[0])->toContain('Ceci est un essai')->toContain('pas encore admis')
         ->and($essai->rawAttachments)->toHaveCount(2)
         ->and($essai->rawAttachments[0]['name'])->toBe('lettre-admission-essai.pdf')
@@ -770,20 +774,20 @@ it('resends the admission e-mail with its letter, and a new access link only whe
         return $n->acte?->modele->code === 'admission-doctorat'
             && count($courriel->rawAttachments) === 2
             && str_contains($n->toArray($doctorant->user)['message'], '700')
-            && str_contains(implode(' ', $courriel->outroLines), 'reçu par e-mail le 11 décembre 2026');
+            && str_contains(implode(' ', $courriel->introLines), 'reçu par e-mail le 11 décembre 2026');
     });
 
     $this->travelTo('2026-12-19 10:00');
     Notification::fake();
     $renvoyer();
     Notification::assertSentTo($doctorant->user, InvitationPlateforme::class);
-    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->outroLines), 'second e-mail'));
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->introLines), 'second e-mail'));
 
     $doctorant->user->forceFill(['derniere_connexion_le' => now()])->save();
     Notification::fake();
     $renvoyer();
     Notification::assertNotSentTo($doctorant->user, InvitationPlateforme::class);
-    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->outroLines), 'Connectez-vous'));
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->introLines), 'Connectez-vous'));
 });
 
 it('replaces an out-of-date letter or sheet when resending, and keeps up-to-date ones', function (): void {
