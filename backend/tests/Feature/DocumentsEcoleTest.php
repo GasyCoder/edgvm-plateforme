@@ -143,19 +143,14 @@ it('shows a student the documents for everyone and the registration documents of
     $this->actingAs($this->admin)->getJson(route('documents-ecole.index'))->assertJsonCount(5, 'data');
 });
 
-it('lists the documents ticked for the admission in the admission e-mail, to download from the platform, without attaching them', function (): void {
-    documentEcole(['titre' => 'Charte de thèse', 'nom_original' => 'charte.pdf', 'joindre_admission' => true, 'ordre' => 1]);
-    documentEcole(['titre' => 'Fiche d\'inscription', 'nom_original' => 'fiche-inscription.doc', 'type_mime' => 'application/msword', 'joindre_admission' => true, 'ordre' => 0]);
-    documentEcole(['titre' => 'Note interne', 'nom_original' => 'note.pdf', 'joindre_admission' => false]);
-    documentEcole(['titre' => 'Réinscription en D2', 'nom_original' => 'd2.pdf', 'joindre_admission' => true, 'niveaux' => ['D2']]);
-    documentEcole(['titre' => 'Pièces de première année', 'nom_original' => 'd1.pdf', 'joindre_admission' => true, 'niveaux' => ['D1'], 'ordre' => 2]);
+it('opens the documents menu from the admission e-mail when there are documents for D1, without naming nor attaching them', function (): void {
+    documentEcole(['titre' => 'Réinscription en D2', 'nom_original' => 'd2.pdf', 'niveaux' => ['D2']]);
     $doctorant = Doctorant::factory()->create();
+    $courriel = fn () => (new AdmissionPrononcee($doctorant, null, 0))->toMail($doctorant->user);
+    expect($courriel()->actionUrl)->not->toEndWith('/documents');
 
-    $notification = new AdmissionPrononcee($doctorant, null, 0);
-    $courriel = $notification->toMail($doctorant->user);
-    $texte = collect($courriel->introLines)->merge($courriel->outroLines)->map(fn ($l) => (string) $l)->implode(' ');
-
-    expect($courriel->rawAttachments)->toBe([])
-        ->and($texte)->toContain('Fiche d&#039;inscription, Charte de thèse, Pièces de première année')->toContain('menu « Documents »')->not->toContain('Note interne')->not->toContain('Réinscription en D2')
-        ->and((string) $courriel->render())->toContain('/documents');
+    documentEcole(['titre' => 'Charte de thèse', 'nom_original' => 'charte.pdf', 'niveaux' => ['D1']]);
+    expect($courriel()->actionUrl)->toEndWith('/documents')
+        ->and($courriel()->rawAttachments)->toBe([])
+        ->and((string) $courriel()->render())->not->toContain('Charte de thèse');
 });

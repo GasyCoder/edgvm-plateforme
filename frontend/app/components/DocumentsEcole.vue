@@ -13,8 +13,8 @@ import type { DocumentEcole } from '~/types'
 /**
  * Documents de l'École (page Documents de l'administration, et Paramètres) : pièces d'inscription par niveau
  * (D1 pour les nouveaux doctorants, D2, D3), charte de thèse, formulaires.
- * Un doctorant ne voit que les documents pour tous et ceux de son niveau. « Admission » : cité dans l'e-mail d'admission
- * (pour tous ou D1). « Visible » : téléchargeable dans le menu Documents.
+ * Un doctorant ne voit que les documents pour tous et ceux de son niveau.
+ * « Visible » : téléchargeable dans le menu Documents.
  */
 const api = useApi()
 const route = useRoute()
@@ -192,10 +192,6 @@ async function supprimer() {
         </div>
         <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <label class="flex items-center gap-2">
-            <Switch :model-value="d.joindre_admission" @update:model-value="v => modifier(d, { joindre_admission: v })" />
-            Admission
-          </label>
-          <label class="flex items-center gap-2">
             <Switch :model-value="d.visible_doctorants" @update:model-value="v => modifier(d, { visible_doctorants: v })" />
             Visible
           </label>
@@ -260,11 +256,6 @@ async function supprimer() {
             <p class="text-xs text-slate-500">{{ formulaire.niveaux.length ? 'Seuls les doctorants de ces niveaux le verront.' : 'Aucun niveau coché : pour tous les doctorants.' }}</p>
             <p v-if="erreurs.niveaux || erreurs['niveaux.0']" class="text-sm text-destructive">{{ erreurs.niveaux || erreurs['niveaux.0'] }}</p>
           </fieldset>
-          <label class="flex items-center justify-between gap-4 text-sm font-medium">
-            Citer dans l'e-mail d'admission
-            <Switch v-model="formulaire.joindre_admission" />
-          </label>
-          <p v-if="formulaire.joindre_admission && formulaire.niveaux.length && !formulaire.niveaux.includes('D1')" class="-mt-3 text-xs text-slate-500">L'e-mail d'admission ne cite que les documents pour tous ou pour D1.</p>
           <label class="flex items-center justify-between gap-4 text-sm font-medium">
             Visible dans l'espace des doctorants
             <Switch v-model="formulaire.visible_doctorants" />

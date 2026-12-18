@@ -160,6 +160,7 @@ it('admits the candidates declared admitted: student id, D1 with fees, admission
             && $courriel->greeting === 'Madame, Monsieur '.$admis->nomComplet().','
             && (string) $courriel->introLines[0] === 'Nous avons le plaisir de vous informer que votre admission en première année de doctorat (D1) au sein de l&#039;École Doctorale Génie du Vivant et Modélisation (EDGVM) <strong>est validée</strong>.'
             && $courriel->introLines[1] === "Les démarches d'inscription administrative sont d'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier d'inscription auprès de la scolarité avant la date limite fixée au 15 janvier 2027."
+            && count($courriel->introLines) === 3 && $courriel->outroLines === []
             && end($courriel->introLines) === "Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, Madame, Monsieur, l'expression de nos salutations distinguées.";
     });
     expect($ajourne->fresh()->statut->value)->toBe('candidat');
@@ -773,21 +774,20 @@ it('resends the admission e-mail with its letter, and a new access link only whe
 
         return $n->acte?->modele->code === 'admission-doctorat'
             && count($courriel->rawAttachments) === 2
-            && str_contains($n->toArray($doctorant->user)['message'], '700')
-            && str_contains(implode(' ', $courriel->introLines), 'reçu par e-mail le 11 décembre 2026');
+            && str_contains($n->toArray($doctorant->user)['message'], '700');
     });
 
     $this->travelTo('2026-12-19 10:00');
     Notification::fake();
     $renvoyer();
     Notification::assertSentTo($doctorant->user, InvitationPlateforme::class);
-    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->introLines), 'second e-mail'));
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class);
 
     $doctorant->user->forceFill(['derniere_connexion_le' => now()])->save();
     Notification::fake();
     $renvoyer();
     Notification::assertNotSentTo($doctorant->user, InvitationPlateforme::class);
-    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class, fn (AdmissionPrononcee $n): bool => str_contains(implode(' ', $n->toMail($doctorant->user)->introLines), 'Connectez-vous'));
+    Notification::assertSentTo($doctorant->user, AdmissionPrononcee::class);
 });
 
 it('replaces an out-of-date letter or sheet when resending, and keeps up-to-date ones', function (): void {

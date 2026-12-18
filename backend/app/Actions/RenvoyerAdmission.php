@@ -9,7 +9,6 @@ use App\Models\FraisDoctorant;
 use App\Models\Passage;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
-use App\Support\GabaritActe;
 use App\Support\RythmeEnvoi;
 
 /**
@@ -65,20 +64,11 @@ class RenvoyerAdmission
             ->get()
             ->sum(fn (FraisDoctorant $frais) => $frais->reste());
 
-        $lienEnvoyeLe = null;
-        $jamaisConnecte = $doctorant->user->derniere_connexion_le === null;
-        if ($jamaisConnecte) {
-            $lienEnvoyeLe = $this->envoyerInvitation->lienValableDepuis($doctorant->user);
-            if ($lienEnvoyeLe === null) {
-                ($this->envoyerInvitation)($doctorant->user, enNombre: true);
-            }
+        if ($doctorant->user->derniere_connexion_le === null && $this->envoyerInvitation->lienValableDepuis($doctorant->user) === null) {
+            ($this->envoyerInvitation)($doctorant->user, enNombre: true);
         }
 
-        $doctorant->user->notify((new AdmissionPrononcee(
-            $doctorant, $acte, (int) $reste,
-            avecInvitation: $jamaisConnecte && $lienEnvoyeLe === null,
-            lienEnvoyeLe: $lienEnvoyeLe ? GabaritActe::dateLongue($lienEnvoyeLe) : null,
-        ))->delay(['mail' => RythmeEnvoi::prochain()]));
+        $doctorant->user->notify((new AdmissionPrononcee($doctorant, $acte, (int) $reste))->delay(['mail' => RythmeEnvoi::prochain()]));
         $passage->update(['decision_notifiee_le' => now()]);
     }
 

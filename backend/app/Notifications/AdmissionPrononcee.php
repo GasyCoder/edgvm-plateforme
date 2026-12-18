@@ -13,15 +13,13 @@ use App\Support\ListeCandidats;
 use App\Support\ReglagesApplication;
 use App\Support\TableauCourriel;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * Au candidat admis : il devient doctorant. E-mail « Notification d'admission en première année de doctorat (D1) », dans les mêmes formes
  * que pour un admis en D2 ou D3 (ResultatEvaluation). Deux pièces jointes (demandées par l'utilisateur) : la lettre d'admission
  * et la liste signée des candidats admis de l'année ; jamais la fiche d'évaluation, qui reste à l'École (ModeleActe::RESERVES_ECOLE) ;
- * les documents communs de l'École (charte, fiche d'inscription...) sont seulement cités : ils se téléchargent
- * sur la plateforme, menu « Documents », pour garder un e-mail léger.
+ * les documents communs de l'École (charte, fiche d'inscription...) se téléchargent sur la plateforme, menu « Documents » (bouton de l'e-mail).
  * Essai (`essai`, EssayerAdmission) : à la scolarité seule, objet « Essai : », lettre marquée « APERÇU » ; rien n'est enregistré.
  */
 class AdmissionPrononcee extends NotificationPlateforme
@@ -31,12 +29,9 @@ class AdmissionPrononcee extends NotificationPlateforme
 
     protected bool $parEmail = true;
 
-    /** @var Collection<int, DocumentEcole>|null */
-    private ?Collection $documentsCites = null;
-
     private ListeCandidats|false|null $liste = null;
 
-    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public bool $avecInvitation = true, public ?string $lienEnvoyeLe = null, public bool $essai = false) {}
+    public function __construct(public Doctorant $doctorant, public ?Acte $acte, public int $droits, public bool $essai = false) {}
 
     /**
      * Essai : l'e-mail seul, à l'adresse de la scolarité.
@@ -60,7 +55,9 @@ class AdmissionPrononcee extends NotificationPlateforme
     }
 
     /**
-     * Texte de l'École (demandé par l'utilisateur, ne pas le réécrire), puis les faits utiles en encadré.
+     * Texte de l'École, seul (demandé par l'utilisateur, ne pas le réécrire). Ne rien y ajouter : avec un encadré (matricule, droits),
+     * une phrase sur les pièces jointes ou sur le mot de passe, l'e-mail est jeté en route sans message de rejet alors que le serveur
+     * l'a accepté (constaté le 18 décembre 2026). Matricule et droits sont dans la cloche, l'accès dans InvitationPlateforme.
      * Date limite : Paramètres > Application, comme pour les réinscriptions.
      */
     public function toMail(object $notifiable): MailMessage
@@ -79,12 +76,6 @@ class AdmissionPrononcee extends NotificationPlateforme
             ->line(TableauCourriel::phrase("Nous avons le plaisir de vous informer que votre admission en première année de doctorat (D1) au sein de l'{$ecole} :valide.", ['valide' => 'est validée']))
             ->line('Les démarches d\'inscription administrative sont d\'ores et déjà ouvertes. Nous vous invitons à finaliser votre dossier d\'inscription auprès de la scolarité'
                 .($limite !== '' ? ' avant la date limite fixée au '.GabaritActe::dateLongue(CarbonImmutable::parse($limite)) : '').'.')
-            ->line(TableauCourriel::details(array_filter($this->detailsCourriel(), fn (?string $valeur): bool => filled($valeur))))
-            ->line(match (true) {
-                $this->avecInvitation => 'Un second e-mail vous permet de choisir votre mot de passe pour accéder à la plateforme : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
-                $this->lienEnvoyeLe !== null => 'Pour accéder à la plateforme, choisissez votre mot de passe avec le lien reçu par e-mail le '.$this->lienEnvoyeLe.' (« Votre accès à la plateforme ») : votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
-                default => 'Connectez-vous à la plateforme avec votre adresse e-mail pour retrouver votre dossier, vos paiements, vos actes et les documents de l\'École (menu « Documents »).',
-            })
             ->line("Restant à votre disposition pour tout renseignement complémentaire, nous vous prions d'agréer, {$appel}, l'expression de nos salutations distinguées.");
 
         if ($compte->actif) {
@@ -107,20 +98,6 @@ class AdmissionPrononcee extends NotificationPlateforme
         return $courriel;
     }
 
-    /**
-     * @return array<string, ?string>
-     */
-    protected function detailsCourriel(): array
-    {
-        return [
-            'Matricule' => $this->doctorant->matricule,
-            'Lettre d\'admission' => $this->acte ? ($this->essai ? 'Numérotée à l\'admission' : 'N° '.$this->acte->numero).' (jointe à cet e-mail)' : null,
-            'Liste des candidats admis' => $this->liste() ? 'Signée par la direction (jointe à cet e-mail)' : null,
-            'Dossier d\'inscription' => ($documents = $this->documentsCites()->pluck('titre')->implode(', ')) !== '' ? $documents.' (sur la plateforme, menu « Documents »)' : null,
-            'Droits d\'inscription' => $this->droits > 0 ? self::ar($this->droits).', à régler auprès de la scolarité' : null,
-        ];
-    }
-
     /** Liste des candidats admis de l'année, telle qu'elle est au moment de l'envoi. */
     private function liste(): ?ListeCandidats
     {
@@ -129,20 +106,10 @@ class AdmissionPrononcee extends NotificationPlateforme
         return $this->liste ?: null;
     }
 
-    /**
-     * Documents de l'École cochés « admission » et visibles (charte de thèse, fiche d'inscription...), pour tous ou pour D1, cités dans l'e-mail.
-     *
-     * @return Collection<int, DocumentEcole>
-     */
-    private function documentsCites(): Collection
-    {
-        return $this->documentsCites ??= DocumentEcole::query()->where('joindre_admission', true)->where('visible_doctorants', true)->dansLOrdre()->get()
-            ->filter(fn (DocumentEcole $document): bool => $document->concerne(['D1']))->values();
-    }
-
+    /** Menu « Documents » s'il contient des pièces à fournir pour l'inscription en D1. */
     protected function lien(): string
     {
-        return $this->documentsCites()->isNotEmpty() ? '/documents' : '/';
+        return DocumentEcole::query()->where('visible_doctorants', true)->get()->contains(fn (DocumentEcole $document): bool => $document->concerne(['D1'])) ? '/documents' : '/';
     }
 
     protected function categorie(): string
