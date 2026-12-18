@@ -61,20 +61,20 @@ class DocumentEcole extends Model
     }
 
     /**
-     * Niveaux dont un doctorant voit les pièces d'inscription : celui de son inscription connue et celui de la suivante
-     * déjà annoncée (admis en D2, il voit les pièces de D2 avant de se réinscrire).
+     * Le niveau dont un doctorant voit les pièces d'inscription : celui de sa dernière inscription annoncée, et lui seul (un D1 ne voit
+     * jamais les pièces de D2 ; admis en D2, il ne voit plus celles de D1).
      *
      * @return list<string>
      */
     public static function niveauxDe(Doctorant $doctorant): array
     {
-        return collect([$doctorant->inscriptionConnue(), $doctorant->loadMissing('derniereInscription')->derniereInscription])
-            ->filter()->map(fn (Inscription $inscription): string => $inscription->niveau->value)
-            ->unique()->sort()->values()->all();
+        $niveau = $doctorant->loadMissing('derniereInscription')->derniereInscription?->niveau->value;
+
+        return $niveau === null ? [] : [$niveau];
     }
 
     /**
-     * Documents visibles qu'un doctorant reçoit : ceux pour tous et les pièces de ses niveaux.
+     * Documents visibles qu'un doctorant reçoit : ceux pour tous et les pièces de son niveau.
      *
      * @return Collection<int, DocumentEcole>
      */

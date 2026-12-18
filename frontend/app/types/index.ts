@@ -203,6 +203,8 @@ export interface Doctorant {
   compte?: { id: number, actif: boolean, derniere_connexion_le: string | null }
   photo_url: string | null
   url_carte?: string
+  /** Fiche d'inscription remplie ; null sans inscription ouverte */
+  url_fiche_inscription?: string | null
   peut: { modifier: boolean }
   /** Liste (scolarité) : PV d'évaluation le plus récent */
   dernier_pv_id?: number | null
@@ -670,7 +672,7 @@ export interface DestinataireEvaluation {
   directeur_email: string | null
 }
 
-/** Document de l'École (charte de thèse, fiche d'inscription...) déposé dans les Paramètres */
+/** Document de l'École (charte de thèse, formulaires...) déposé dans le menu Documents */
 export interface DocumentEcole {
   id: number
   titre: string
@@ -691,6 +693,16 @@ export interface DocumentEcole {
 /** Menu « Documents » d'un doctorant : ce qui dépend de son niveau */
 export interface DocumentsNiveau {
   niveau: string | null
+  /** Sa fiche d'inscription ; null si l'École ne la propose pas, sans `url` tant que son inscription n'est pas ouverte */
+  fiche: {
+    annee: string | null
+    niveau_libelle: string | null
+    /** Ce que l'École ne connaît pas, à écrire à la main */
+    manques: string[]
+    pieces: string[]
+    date_limite: string | null
+    url: string | null
+  } | null
   liste: { titre: string, nombre: number, url: string } | null
   programmes: Array<{
     id: number
@@ -705,6 +717,24 @@ export interface DocumentsNiveau {
     mon_heure: string | null
     url: string
   }>
+}
+
+/** Doctorant inscrit cette année, avec sa fiche d'inscription (menu Documents de l'administration) */
+export interface LigneFicheInscription {
+  id: string
+  nom_complet: string
+  matricule: string
+  equipe: string | null
+  niveau: string | null
+  manques: string[]
+  url: string
+}
+
+export interface ReglagesFicheInscription {
+  visible: boolean
+  droits_etrangers: number
+  pieces_premiere: string[]
+  pieces_reinscription: string[]
 }
 
 export type StatutDemande = 'en_attente' | 'prete' | 'delivree' | 'remise' | 'refusee' | 'annulee'

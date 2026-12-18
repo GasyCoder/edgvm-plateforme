@@ -9,6 +9,7 @@ use App\Models\Doctorant;
 use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\User;
+use App\Support\FicheInscription;
 use App\Support\SituationFinanciere;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -150,6 +151,11 @@ class DoctorantResource extends JsonResource
             'paiement' => $this->situationPaiement($user, $personnel),
             'photo_url' => $this->photo_chemin ? '/telechargements/doctorants/'.$this->uuid.'/photo?v='.substr(md5($this->photo_chemin), 0, 8) : null,
             'url_carte' => $this->when($user->can('update', $this->resource), '/telechargements/doctorants/'.$this->uuid.'/carte.pdf'),
+            /* Fiche d'inscription remplie, seulement quand une inscription annoncée est en cours ou à venir (fiche du doctorant) */
+            'url_fiche_inscription' => $this->when(
+                $user->can('update', $this->resource) && $this->relationLoaded('inscriptions'),
+                fn (): ?string => FicheInscription::inscriptionDe($this->resource) ? '/telechargements/doctorants/'.$this->uuid.'/fiche-inscription.pdf' : null,
+            ),
             /* Liste : PV le plus récent, pour l'imprimer d'un clic */
             'dernier_pv_id' => $this->when($user->estSuperAdmin() && array_key_exists('dernier_pv_id', $this->resource->getAttributes()), fn () => $this->dernier_pv_id),
             'peut' => [

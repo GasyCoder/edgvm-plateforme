@@ -9,6 +9,7 @@ use App\Models\DemandeDocument;
 use App\Models\DocumentEcole;
 use App\Models\Passage;
 use App\Models\Seance;
+use App\Support\FicheInscription;
 use App\Support\SituationFinanciere;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -80,7 +81,7 @@ class MonEspaceController extends Controller
             ] : null,
             'demandes_en_cours' => DemandeDocument::query()->ouvertes()->where('doctorant_id', $doctorant->id)->count(),
             'versements_en_cours' => $doctorant->declarationsVersements()->enAttente()->count(),
-            'documents' => DocumentEcole::pourDoctorant($doctorant)->count(),
+            'documents' => DocumentEcole::pourDoctorant($doctorant)->count() + (FicheInscription::proposee() && FicheInscription::de($doctorant) ? 1 : 0),
             'notifications_non_lues' => $user->unreadNotifications()->count(),
         ]]);
     }

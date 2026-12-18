@@ -1,4 +1,4 @@
-import { BanknoteArrowUp, CalendarDays, CalendarRange, House, ClipboardCheck, ClipboardPen, Mail, FileDown, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, UserRoundCheck, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
+import { BanknoteArrowUp, CalendarDays, CalendarRange, House, ClipboardCheck, ClipboardPen, Mail, FileDown, FileUser, Inbox, TriangleAlert, CircleUserRound, Contact, Presentation, UserRoundPlus, UserRoundCheck, FilePen, FileStack, FolderOpen, LayoutDashboard, Network, Settings2, UserCog, Users, Wallet } from '@lucide/vue'
 import type { Component } from 'vue'
 import type { NomIcone } from '~/components/app/Icone.vue'
 import type { Role } from '~/types'
@@ -41,7 +41,8 @@ const LIENS: LienNavigation[] = [
   { libelle: 'Actes délivrés', court: 'Actes', vers: '/actes', icone: FileStack, roles: ['super_admin', 'membre_ead'], section: 'Actes administratifs', enBas: true },
   { libelle: 'Demandes', vers: '/demandes', icone: Inbox, roles: ['super_admin'], section: 'Actes administratifs', badge: 'demandes' },
   { libelle: "Modèles d'actes", court: 'Modèles', vers: '/actes/modeles', icone: FilePen, roles: ['super_admin'], section: 'Actes administratifs' },
-  { libelle: "Documents de l'École", court: 'Documents', vers: '/documents', icone: FileDown, roles: ['super_admin'], section: 'Actes administratifs' },
+  { libelle: "Documents de l'École", court: 'Documents', vers: '/documents', icone: FileDown, roles: ['super_admin'], section: 'Documents' },
+  { libelle: "Fiches d'inscription", court: 'Fiches', vers: '/documents/fiches-inscription', icone: FileUser, roles: ['super_admin'], section: 'Documents' },
   { libelle: 'Mes actes', court: 'Actes', vers: '/actes', icone: FileStack, image: 'actes', roles: ['doctorant'], section: 'Mon espace', enBas: true },
   { libelle: 'Documents', vers: '/documents', icone: FileDown, image: 'documents', roles: ['doctorant', 'membre_ead'], section: 'Mon espace' },
   { libelle: 'Anomalies', vers: '/anomalies', icone: TriangleAlert, roles: ['super_admin'], section: 'Administration', badge: 'anomalies' },

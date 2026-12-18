@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\StatutDoctorant;
 use App\Http\Controllers\Controller;
+use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Seance;
+use App\Support\FicheInscription;
 use App\Support\ListeDoctorants;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -12,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Menu « Documents » d'un doctorant : les programmes des séances de son niveau et la liste des doctorants du même niveau.
+ * Menu « Documents » d'un doctorant : sa fiche d'inscription, les programmes des séances de son niveau et la liste des doctorants du même niveau.
  */
 class DocumentsNiveauController extends Controller
 {
@@ -28,6 +31,7 @@ class DocumentsNiveauController extends Controller
 
         return response()->json(['data' => [
             'niveau' => $niveau,
+            'fiche' => $this->fiche($doctorant),
             'liste' => $nombre > 0 ? ['titre' => ListeDoctorants::titreNiveau($doctorant->niveauConnu(), $doctorant->parcoursActuel()), 'nombre' => $nombre, 'url' => '/telechargements/liste-de-mon-niveau.pdf'] : null,
             'programmes' => $seances->map(function (Seance $seance) use ($doctorant): array {
                 $mien = $seance->passages->firstWhere('doctorant_id', $doctorant->id);
@@ -64,6 +68,29 @@ class DocumentsNiveauController extends Controller
             'Content-Disposition' => 'inline; filename="'.$liste->nomFichier('pdf').'"',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    /**
+     * Sa fiche d'inscription, la seule qu'il peut ouvrir. Null si l'École ne la propose pas ; sans `url`, son inscription
+     * n'est pas encore ouverte (rien ne dit pourquoi : un résultat pas encore envoyé reste secret).
+     *
+     * @return ?array<string, mixed>
+     */
+    private function fiche(Doctorant $doctorant): ?array
+    {
+        if (! FicheInscription::proposee() || $doctorant->statut !== StatutDoctorant::Actif) {
+            return null;
+        }
+        $fiche = FicheInscription::de($doctorant);
+
+        return [
+            'annee' => $fiche?->anneeLibelle() ?? AnneeUniversitaire::courante()?->libelle,
+            'niveau_libelle' => $fiche?->niveauLibelle(),
+            'manques' => $fiche?->manques() ?? [],
+            'pieces' => $fiche?->piecesAFournir() ?? [],
+            'date_limite' => FicheInscription::dateLimite()?->toDateString(),
+            'url' => $fiche ? "/telechargements/doctorants/{$doctorant->uuid}/fiche-inscription.pdf" : null,
+        ];
     }
 
     private function doctorant(Request $request): Doctorant

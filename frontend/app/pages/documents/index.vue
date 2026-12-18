@@ -5,8 +5,9 @@ import { Skeleton } from '@/components/ui/skeleton'
 import type { DocumentEcole, DocumentsNiveau } from '~/types'
 
 /*
- * Documents communs de l'École (charte de thèse, fiche d'inscription, formulaires), déposés par la scolarité dans
- * la page Documents de l'administration (pour tous, ou pièces d'inscription d'un niveau). Un doctorant y trouve aussi les programmes et la liste de son niveau. Les documents individuels (attestations, fiches) restent dans « Mes actes ».
+ * Documents, une vue par rôle. Doctorant : sa fiche d'inscription remplie, les pièces de son niveau, les documents pour tous, les
+ * programmes et la liste de son niveau (les actes individuels restent dans « Mes actes »). Administration : gestion des fichiers.
+ * Membre d'équipe : les documents visibles.
  */
 definePageMeta({ roles: ['doctorant', 'membre_ead', 'super_admin'] })
 useHead({ title: 'Documents' })
@@ -28,20 +29,15 @@ function format(d: DocumentEcole): string {
 
 <template>
   <div v-if="estDoctorant">
-    <AppTitre icone="documents" titre="Documents" texte="Les programmes de votre niveau, vos pièces d'inscription et les documents de l'École." />
-    <div v-if="enChargement" class="carte-app divide-y divide-gray-200 overflow-hidden" aria-busy="true">
-      <div v-for="n in 5" :key="n" class="flex items-center gap-4 px-4 py-3.5"><Skeleton class="size-11 flex-none rounded-lg" /><div class="grid flex-1 gap-2"><Skeleton class="h-4 w-3/5" /><Skeleton class="h-3.5 w-2/5" /></div></div>
-    </div>
+    <AppTitre icone="documents" titre="Documents" texte="Votre fiche d'inscription, les pièces à fournir et les documents de l'École." />
+    <div v-if="enChargement" class="grid gap-6" aria-busy="true"><Skeleton class="h-40 rounded-xl" /><Skeleton class="h-48 rounded-xl" /><Skeleton class="h-32 rounded-xl" /></div>
     <template v-else>
       <p v-if="error || erreurNiveau" class="mb-5 px-1 text-sm text-destructive">{{ messageErreur(error || erreurNiveau) }}</p>
       <DoctorantDocuments v-if="documents || deMonNiveau" :documents="documents ?? []" :niveaux="data?.meta?.niveaux ?? []" :niveau="deMonNiveau?.data" />
     </template>
   </div>
 
-  <div v-else-if="estSuperAdmin">
-    <EnTetePage icone="documents" titre="Documents de l'École" description="Pièces d'inscription des nouveaux doctorants (D1), de D2 et de D3, charte de thèse et formulaires : chaque doctorant voit ceux de son niveau." />
-    <DocumentsEcole />
-  </div>
+  <DocumentsEcole v-else-if="estSuperAdmin" />
 
   <div v-else>
     <EnTetePage icone="documents" titre="Documents" description="Charte de thèse, pièces d'inscription et formulaires de l'École, à télécharger." />

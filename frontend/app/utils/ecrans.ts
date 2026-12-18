@@ -21,6 +21,7 @@ const ECRANS: Record<Role, Record<string, string[]>> = {
     '/demandes': ['/api/demandes-documents?onglet=en_attente&page=1', '/api/demandes-documents/compte'],
     '/actes/modeles': ['/api/modeles-actes', '/api/reglages-actes'],
     '/documents': ['/api/documents-ecole'],
+    '/documents/fiches-inscription': ['/api/fiches-inscription?page=1'],
     '/anomalies': ['/api/anomalies?statut=a_traiter&page=1', '/api/anomalies/compte'],
     '/utilisateurs': ['/api/comptes?page=1'],
     '/parametres': ['/api/types-frais', '/api/reglages-application'],

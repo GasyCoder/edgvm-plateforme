@@ -6,7 +6,7 @@ use App\Models\DocumentEcole;
 use App\Models\User;
 
 /**
- * La scolarité gère les documents de l'École ; tout compte connecté lit ceux qui sont visibles.
+ * La scolarité gère les documents de l'École ; un membre d'équipe lit ceux qui sont visibles, un doctorant ceux de son niveau ou pour tous.
  */
 class DocumentEcolePolicy
 {
@@ -17,7 +17,13 @@ class DocumentEcolePolicy
 
     public function view(User $user, DocumentEcole $document): bool
     {
-        return $user->estSuperAdmin() || $document->visible_doctorants;
+        if ($user->estSuperAdmin()) {
+            return true;
+        }
+
+        $doctorant = $user->estDoctorant() ? $user->doctorant : null;
+
+        return $document->visible_doctorants && ($doctorant === null || $document->concerne(DocumentEcole::niveauxDe($doctorant)));
     }
 
     public function create(User $user): bool

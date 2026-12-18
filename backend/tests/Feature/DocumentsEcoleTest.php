@@ -113,7 +113,7 @@ it('stores the registration documents of a level, and lets the school change the
     expect($document->fresh()->titre)->toBe('Pièces de réinscription 2027');
 });
 
-it('shows a student the documents for everyone and the registration documents of their levels only', function (): void {
+it('shows a student the documents for everyone and the registration documents of their level only', function (): void {
     documentEcole(['titre' => 'Charte de thèse']);
     documentEcole(['titre' => 'Dossier D1', 'niveaux' => ['D1']]);
     documentEcole(['titre' => 'Dossier D2', 'niveaux' => ['D2']]);
@@ -122,7 +122,7 @@ it('shows a student the documents for everyone and the registration documents of
     $courante = AnneeUniversitaire::factory()->rentree(2026)->courante()->create();
     $suivante = AnneeUniversitaire::factory()->rentree(2027)->create();
 
-    /* En D1 cette année, déjà inscrit en D2 pour la suivante : pièces de D1 et de D2 */
+    /* En D1 cette année, déjà inscrit en D2 pour la suivante : pièces de D2 seulement */
     $admis = Doctorant::factory()->create();
     Inscription::factory()->for($admis)->for($courante, 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
     Inscription::factory()->for($admis)->for($suivante, 'anneeUniversitaire')->niveau(NiveauDoctorat::D2)->create();
@@ -132,10 +132,11 @@ it('shows a student the documents for everyone and the registration documents of
 
     $titres = fn (Doctorant $d) => collect($this->actingAs($d->user)->getJson(route('documents-ecole.index'))->assertOk()->json('data'))->pluck('titre')->all();
 
-    expect($titres($admis))->toBe(['Charte de thèse', 'Dossier D1', 'Dossier D2'])
+    expect($titres($admis))->toBe(['Charte de thèse', 'Dossier D2'])
         ->and($titres($troisieme))->toBe(['Charte de thèse', 'Dossier D3'])
         ->and($titres($sansInscription))->toBe(['Charte de thèse']);
-    $this->actingAs($admis->user)->getJson(route('documents-ecole.index'))->assertJsonPath('meta.niveaux', ['D1', 'D2']);
+    $this->actingAs($admis->user)->getJson(route('documents-ecole.index'))->assertJsonPath('meta.niveaux', ['D2']);
+    /* Ces deux documents et sa fiche d'inscription */
     $this->actingAs($admis->user)->getJson(route('mon-espace'))->assertJsonPath('data.documents', 3);
 
     $membre = User::factory()->membreEad(EquipeAccueil::factory()->create())->create();

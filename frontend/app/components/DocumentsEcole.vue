@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Download, ExternalLink, FileText, FileUp, Loader2, Pencil, Plus, Trash2 } from '@lucide/vue'
+import { ArrowDown, ArrowUp, Download, ExternalLink, EyeOff, FileUp, FolderOpen, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import type { DocumentEcole } from '~/types'
 
 /**
- * Documents de l'École (page Documents de l'administration, et Paramètres) : pièces d'inscription par niveau
- * (D1 pour les nouveaux doctorants, D2, D3), charte de thèse, formulaires.
- * Un doctorant ne voit que les documents pour tous et ceux de son niveau.
- * « Visible » : téléchargeable dans le menu Documents.
+ * Menu « Documents » de l'administration : fichiers de l'École (charte de thèse, formulaires, pièces d'un niveau). Un doctorant ne voit
+ * que les documents pour tous et ceux de son niveau ; « Visible » : affiché dans leur menu Documents.
+ * La fiche d'inscription n'est pas un fichier déposé : elle se remplit seule (page « Fiches d'inscription »).
  */
 const api = useApi()
 const route = useRoute()
@@ -41,9 +42,13 @@ const pour = computed<Pour>({
   set: valeur => router.replace({ query: { ...route.query, pour: valeur === 'tous' ? undefined : valeur } }),
 })
 const correspond = (d: DocumentEcole, filtre: Pour) => filtre === 'tous' || (filtre === 'commun' ? !d.niveaux.length : d.niveaux.includes(filtre))
-const affiches = computed(() => documents.value.filter(d => correspond(d, pour.value)))
+const recherche = ref('')
+const affiches = computed(() => documents.value.filter(d => correspond(d, pour.value) && contientMots([d.titre, d.description, d.nom_original], recherche.value)))
 const compteurs = computed(() => Object.fromEntries(ONGLETS.map(o => [o.valeur, documents.value.filter(d => correspond(d, o.valeur)).length])))
-const publicDe = (d: DocumentEcole) => d.niveaux.length ? d.niveaux.map(n => n === 'D1' ? 'D1, nouveaux doctorants' : n).join(' · ') : 'Pour tous'
+const extension = (d: DocumentEcole) => {
+  const fin = d.nom_original.includes('.') ? d.nom_original.split('.').pop()!.toUpperCase() : ''
+  return ['DOC', 'DOCX'].includes(fin) ? 'Word' : fin
+}
 
 /* Ajout ou modification, dans la même fenêtre */
 const fenetre = ref(false)
@@ -79,9 +84,21 @@ function basculerNiveau(niveau: string, coche: boolean | 'indeterminate') {
 
 function choisirFichier(evenement: Event) {
   const champ = evenement.target as HTMLInputElement
-  fichier.value = champ.files?.[0] ?? null
+  prendre(champ.files?.[0])
   champ.value = ''
-  if (fichier.value && !formulaire.titre) formulaire.titre = fichier.value.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
+}
+
+/* Fichier choisi ou déposé sur la zone */
+const survol = ref(false)
+function deposer(evenement: DragEvent) {
+  survol.value = false
+  prendre(evenement.dataTransfer?.files[0])
+}
+function prendre(choisi?: File) {
+  if (!choisi) return
+  fichier.value = choisi
+  erreurs.value.fichier = ''
+  if (!formulaire.titre) formulaire.titre = choisi.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
 }
 
 async function enregistrer() {
@@ -164,61 +181,68 @@ async function supprimer() {
 </script>
 
 <template>
-  <section class="rounded-md border border-gray-300 bg-white">
-    <div class="flex flex-wrap items-start justify-between gap-3 border-b p-4 sm:p-5">
-      <div>
-        <h2 class="font-bold text-slate-800">Documents de l'École</h2>
-        <p class="mt-1 max-w-2xl text-sm text-slate-500">
-          Pièces d'inscription par niveau, charte de thèse, formulaires. Un doctorant voit les documents pour tous et ceux de son niveau (et du suivant, une fois admis) dans son menu Documents.
-        </p>
-      </div>
-      <Button @click="ouvrirAjout"><Plus /> Ajouter un document</Button>
-    </div>
+  <div class="@container/page">
+    <EnTetePage icone="documents" titre="Documents de l'École" description="Charte de thèse, formulaires et pièces par niveau : chaque doctorant voit ceux de son niveau.">
+      <template #actions><Button @click="ouvrirAjout"><Plus /> Ajouter un document</Button></template>
+    </EnTetePage>
 
-    <OngletsCompteurs v-model="pour" :options="ONGLETS" :compteurs="compteurs" libelle="Pour qui" />
-
-    <ul v-if="affiches.length" class="divide-y">
-      <li v-for="(d, index) in affiches" :key="d.id" class="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center">
-        <div class="flex min-w-0 flex-1 items-start gap-3">
-          <FileText class="mt-0.5 size-5 flex-none text-slate-400" />
-          <div class="min-w-0">
-            <button type="button" class="text-left font-medium text-slate-800 hover:text-brand-700 hover:underline" @click="ouvrirModification(d)">{{ d.titre }}</button>
-            <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-              <span class="rounded-full px-2 py-0.5 font-medium" :class="d.niveaux.length ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'">{{ publicDe(d) }}</span>
-              <span class="min-w-0 truncate">{{ d.nom_original }} · {{ formaterTaille(d.taille) }}</span>
-            </p>
-            <p v-if="d.description" class="mt-0.5 text-sm text-slate-500">{{ d.description }}</p>
-          </div>
+    <section class="carte-app overflow-hidden" aria-label="Documents">
+      <OngletsCompteurs v-model="pour" :options="ONGLETS" :compteurs="data ? compteurs : undefined" libelle="Pour qui" />
+      <div class="border-b border-gray-200 p-4">
+        <div class="relative @2xl/page:max-w-sm">
+          <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+          <Input v-model="recherche" type="search" placeholder="Titre ou nom du fichier" class="pl-9" aria-label="Rechercher un document" />
         </div>
-        <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <label class="flex items-center gap-2">
-            <Switch :model-value="d.visible_doctorants" @update:model-value="v => modifier(d, { visible_doctorants: v })" />
-            Visible
-          </label>
-          <div class="flex items-center">
-            <Button variant="ghost" size="icon-sm" class="text-slate-400" :disabled="index === 0" aria-label="Monter" title="Monter" @click="deplacer(index, -1)"><ArrowUp /></Button>
-            <Button variant="ghost" size="icon-sm" class="text-slate-400" :disabled="index === affiches.length - 1" aria-label="Descendre" title="Descendre" @click="deplacer(index, 1)"><ArrowDown /></Button>
-            <Button v-if="d.affichable" variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" as-child>
-              <a :href="`${d.url}?afficher=1`" target="_blank" rel="noopener" :aria-label="`Ouvrir ${d.titre}`" title="Ouvrir"><ExternalLink /></a>
-            </Button>
-            <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" as-child>
-              <a :href="d.url" :aria-label="`Télécharger ${d.titre}`" title="Télécharger"><Download /></a>
-            </Button>
-            <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-brand-700" :aria-label="`Modifier ${d.titre}`" title="Modifier" @click="ouvrirModification(d)"><Pencil /></Button>
-            <Button variant="ghost" size="icon-sm" class="text-slate-400 hover:text-destructive" :aria-label="`Supprimer ${d.titre}`" title="Supprimer" @click="demanderSuppression(d)"><Trash2 /></Button>
-          </div>
-        </div>
-      </li>
-    </ul>
-    <p v-else-if="status !== 'pending' || documents.length" class="px-4 py-10 text-center text-sm text-slate-400 sm:px-5">
-      {{ documents.length ? 'Aucun document dans cet onglet.' : 'Aucun document. Ajoutez la charte de thèse, les pièces d\'inscription...' }}
-    </p>
-    <div v-else class="divide-y">
-      <div v-for="n in 3" :key="n" class="flex gap-3 px-4 py-4 sm:px-5">
-        <div class="size-5 animate-pulse rounded bg-gray-200" />
-        <div class="grid flex-1 gap-2"><div class="h-4 w-48 animate-pulse rounded bg-gray-200" /><div class="h-3 w-32 animate-pulse rounded bg-gray-100" /></div>
       </div>
-    </div>
+
+      <div v-if="status === 'pending' && !data" aria-busy="true" class="divide-y divide-gray-200">
+        <div v-for="n in 3" :key="n" class="flex items-center gap-4 px-4 py-4"><Skeleton class="h-12 w-10 rounded" /><div class="grid flex-1 gap-2"><Skeleton class="h-4 w-56 max-w-full" /><Skeleton class="h-3 w-32" /></div><Skeleton class="h-6 w-20" /></div>
+      </div>
+
+      <template v-else-if="affiches.length">
+        <div class="document-colonnes bandeau-app @max-4xl/page:hidden!" aria-hidden="true"><span>Document</span><span>Pour qui</span><span>Visible des doctorants</span><span /></div>
+        <ul class="divide-y divide-gray-200">
+          <li v-for="(d, index) in affiches" :key="d.id" class="document-colonnes py-3.5">
+            <div class="flex min-w-0 items-center gap-3.5">
+              <AppFichier :nom="d.nom_original" :type="d.type_mime" :pale="!d.visible_doctorants" />
+              <div class="min-w-0">
+                <button type="button" class="text-left text-[0.95rem] font-medium leading-snug text-slate-800 hover:text-brand-700 hover:underline" @click="ouvrirModification(d)">{{ d.titre }}</button>
+                <p v-if="d.description" class="mt-0.5 text-[0.85rem] leading-snug text-slate-600">{{ d.description }}</p>
+                <p class="mt-0.5 text-[0.8rem] text-slate-500">{{ extension(d) }}, {{ formaterTaille(d.taille) }}<template v-if="d.ajoute_le">, ajouté le {{ formaterDate(d.ajoute_le) }}</template></p>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <span v-for="n in d.niveaux.length ? d.niveaux : ['Tous les doctorants']" :key="n" class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="d.niveaux.length ? 'bg-brand-50 text-brand-800' : 'bg-gray-100 text-slate-600'">{{ n }}</span>
+            </div>
+            <label class="flex items-center gap-2.5 text-sm text-slate-600">
+              <Switch :model-value="d.visible_doctorants" :aria-label="`Montrer ${d.titre} aux doctorants`" @update:model-value="v => modifier(d, { visible_doctorants: v })" />
+              <span v-if="d.visible_doctorants">Visible</span><span v-else class="inline-flex items-center gap-1 text-slate-500"><EyeOff class="size-4" aria-hidden="true" /> Caché</span>
+            </label>
+            <div class="flex items-center gap-1.5 @4xl/page:justify-end">
+              <Button variant="outline" size="sm" class="bg-white" as-child>
+                <a v-if="d.affichable" :href="`${d.url}?afficher=1`" target="_blank" rel="noopener" :aria-label="`Ouvrir ${d.titre}`"><ExternalLink /> Ouvrir</a>
+                <a v-else :href="d.url" :aria-label="`Télécharger ${d.titre}`"><Download /> Télécharger</a>
+              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger as-child><Button variant="ghost" size="icon-sm" :aria-label="`Actions pour ${d.titre}`"><MoreHorizontal /></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="w-52">
+                  <DropdownMenuItem @select="ouvrirModification(d)"><Pencil /> Modifier ou remplacer</DropdownMenuItem>
+                  <DropdownMenuItem v-if="d.affichable" as-child><a :href="d.url"><Download /> Télécharger</a></DropdownMenuItem>
+                  <DropdownMenuItem :disabled="index === 0" @select="deplacer(index, -1)"><ArrowUp /> Monter</DropdownMenuItem>
+                  <DropdownMenuItem :disabled="index === affiches.length - 1" @select="deplacer(index, 1)"><ArrowDown /> Descendre</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem class="text-destructive" @select="demanderSuppression(d)"><Trash2 /> Supprimer</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </li>
+        </ul>
+      </template>
+
+      <div v-else-if="data" class="p-6">
+        <EtatVide :icone="FolderOpen" :titre="recherche ? 'Aucun document trouvé' : 'Aucun document'" :texte="recherche ? 'Essayez un autre mot, ou regardez dans les autres onglets.' : 'Ajoutez la charte de thèse, un formulaire...'" class="border-none" />
+      </div>
+    </section>
 
     <Dialog v-model:open="fenetre">
       <DialogContent class="gap-4 sm:max-w-lg">
@@ -229,11 +253,23 @@ async function supprimer() {
         <form id="form-document-ecole" class="grid gap-4" @submit.prevent="enregistrer">
           <div class="grid gap-1.5">
             <span class="text-sm font-medium">Fichier</span>
-            <div class="flex flex-wrap items-center gap-3">
-              <input ref="champFichier" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="sr-only" @change="choisirFichier">
-              <Button type="button" variant="outline" size="sm" @click="champFichier?.click()"><FileUp /> {{ fichier || enCours ? 'Remplacer' : 'Choisir le fichier' }}</Button>
-              <span v-if="fichier || enCours" class="min-w-0 flex-1 truncate text-sm text-slate-600">{{ fichier?.name ?? enCours?.nom_original }}</span>
-            </div>
+            <input ref="champFichier" type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" class="sr-only" tabindex="-1" @change="choisirFichier">
+            <button
+              type="button"
+              class="flex items-center gap-3.5 rounded-lg border border-dashed px-4 py-3.5 text-left outline-none transition-colors hover:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500"
+              :class="survol ? 'border-brand-600 bg-brand-50' : 'border-gray-300'"
+              @click="champFichier?.click()"
+              @dragover.prevent="survol = true"
+              @dragleave="survol = false"
+              @drop.prevent="deposer"
+            >
+              <AppFichier v-if="fichier || enCours" :nom="fichier?.name ?? enCours?.nom_original" />
+              <FileUp v-else class="size-7 flex-none text-slate-400" :stroke-width="1.6" aria-hidden="true" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium text-slate-800">{{ fichier?.name ?? enCours?.nom_original ?? 'Choisir un fichier' }}</span>
+                <span class="block text-xs text-slate-500">{{ fichier || enCours ? 'Toucher pour le remplacer' : 'ou le déposer ici' }}</span>
+              </span>
+            </button>
             <p v-if="erreurs.fichier" class="text-sm text-destructive">{{ erreurs.fichier }}</p>
           </div>
           <label class="grid gap-1.5 text-sm font-medium">
@@ -272,7 +308,7 @@ async function supprimer() {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Supprimer « {{ aSupprimer?.titre }} » ?</AlertDialogTitle>
-          <AlertDialogDescription>Le fichier est effacé : il ne sera plus proposé aux doctorants ni cité dans les e-mails d'admission.</AlertDialogDescription>
+          <AlertDialogDescription>Le fichier est effacé : les doctorants ne le verront plus.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Annuler</AlertDialogCancel>
@@ -280,5 +316,22 @@ async function supprimer() {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-  </section>
+  </div>
 </template>
+
+<style scoped>
+.document-colonnes {
+  display: grid;
+  gap: 0.75rem;
+  padding-inline: 1rem;
+}
+
+/* Même seuil que « @4xl/page » : en colonnes */
+@container page (min-width: 56rem) {
+  .document-colonnes {
+    grid-template-columns: minmax(0, 1fr) 12rem 11rem 11rem;
+    align-items: center;
+    gap: 1.25rem;
+  }
+}
+</style>

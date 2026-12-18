@@ -16,12 +16,12 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Documents de l'École : gérés par la scolarité (Paramètres), lus par les doctorants dans leur espace.
+ * Documents de l'École : gérés par la scolarité (menu Documents), lus par les doctorants dans leur espace.
  */
 class DocumentEcoleController extends Controller
 {
     /**
-     * Administration : tout. Membre d'équipe : les documents visibles. Doctorant : ceux pour tous et les pièces de ses niveaux
+     * Administration : tout. Membre d'équipe : les documents visibles. Doctorant : ceux pour tous et les pièces de son niveau
      * (`meta.niveaux`).
      */
     public function index(Request $request): AnonymousResourceCollection
