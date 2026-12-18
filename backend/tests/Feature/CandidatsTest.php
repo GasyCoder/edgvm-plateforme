@@ -365,6 +365,28 @@ it('refuses a trial of the admission sent to the candidate, for someone not admi
     Notification::assertNothingSent();
 });
 
+it('spaces the e-mails of a group admission, information or resending by thirty seconds, never in a burst', function (): void {
+    $seance = presentation();
+    $admis = collect(['Rabe', 'Soa', 'Tiana'])->map(fn (string $nom): Doctorant => candidatDecide($this->equipe, $nom, 'admis', $seance)->doctorant);
+    $ajournes = collect(['Vola', 'Zafy'])->map(fn (string $nom): Doctorant => candidatDecide($this->equipe, $nom, 'ajourne', $seance)->doctorant);
+    Notification::fake();
+
+    $this->actingAs($this->admin)->postJson(route('candidats.admettre-lot'), ['ids' => $admis->pluck('uuid')->all()])->assertOk()->assertJsonCount(3, 'admis');
+    $this->postJson(route('candidats.informer-lot'), ['ids' => $ajournes->pluck('uuid')->all()])->assertOk();
+    $this->postJson(route('evaluations.candidatures.renvoyer'), ['passages' => Passage::query()->whereIn('doctorant_id', $admis->pluck('id'))->pluck('id')->all()])->assertOk();
+
+    $delais = collect();
+    foreach ([...$admis, ...$ajournes] as $doctorant) {
+        foreach ([AdmissionPrononcee::class, InvitationPlateforme::class, DecisionCandidature::class] as $classe) {
+            $delais->push(...Notification::sent($doctorant->user, $classe)->map(fn ($n): ?int => $n->delay['mail'] ?? null));
+        }
+    }
+    $delais = $delais->sort()->values();
+    expect($delais)->toHaveCount(11)
+        ->and($delais->first())->toBe(0)
+        ->and($delais->sliding(2)->every(fn ($paire): bool => $paire->last() - $paire->first() >= 28))->toBeTrue();
+});
+
 it('prints blank candidacy evaluation sheets for the jury of a project presentation', function (): void {
     $candidat = nouveauCandidat($this->equipe);
     $autre = nouveauCandidat($this->equipe, 'Zafy', 'zafy@exemple.mg');

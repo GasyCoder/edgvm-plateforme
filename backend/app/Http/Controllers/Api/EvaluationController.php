@@ -27,6 +27,7 @@ use App\Support\FichierWord;
 use App\Support\GenerateurPdfActes;
 use App\Support\LettresAdmission;
 use App\Support\ListeCandidats;
+use App\Support\RythmeEnvoi;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -300,17 +301,17 @@ class EvaluationController extends Controller
             $compte = $pv->doctorant->user;
             $adresse = $request->autreAdresse($pv);
             if ($adresse === null) {
-                $compte?->notify(new ResultatEvaluation($pv, $message, $fiche));
+                $compte?->notify((new ResultatEvaluation($pv, $message, $fiche))->delay(['mail' => RythmeEnvoi::prochain()]));
             } else {
                 /* Adresse saisie par la scolarité : l'e-mail part là seulement, sans cloche sur le compte du doctorant (demandé par l'utilisateur) */
-                Notification::route('mail', $adresse)->notify(new ResultatEvaluation($pv, $message, $fiche, $adresse));
+                Notification::route('mail', $adresse)->notify((new ResultatEvaluation($pv, $message, $fiche, $adresse))->delay(['mail' => RythmeEnvoi::prochain()]));
                 $autres++;
             }
 
             $email = $copie && filled($pv->doctorant->directeur_these) ? $request->emailDirecteur($pv->doctorant->directeur_these) : null;
             if ($email !== null) {
                 $this->retenirDirecteur($pv->doctorant->directeur_these, $email, $pv->doctorant->equipe_accueil_id);
-                $notification = new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message, $fiche);
+                $notification = (new ResultatEvaluationDirecteur($pv, $pv->doctorant->directeur_these, $message, $fiche))->delay(['mail' => RythmeEnvoi::prochain()]);
                 ($compte = User::query()->where('email', $email)->first())
                     ? $compte->notify($notification)
                     : Notification::route('mail', $email)->notify($notification);

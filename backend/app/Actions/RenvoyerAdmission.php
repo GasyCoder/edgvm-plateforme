@@ -10,6 +10,7 @@ use App\Models\Passage;
 use App\Models\User;
 use App\Notifications\AdmissionPrononcee;
 use App\Support\GabaritActe;
+use App\Support\RythmeEnvoi;
 
 /**
  * Renvoie l'e-mail d'admission à un candidat devenu doctorant : lettre d'admission
@@ -69,15 +70,15 @@ class RenvoyerAdmission
         if ($jamaisConnecte) {
             $lienEnvoyeLe = $this->envoyerInvitation->lienValableDepuis($doctorant->user);
             if ($lienEnvoyeLe === null) {
-                ($this->envoyerInvitation)($doctorant->user);
+                ($this->envoyerInvitation)($doctorant->user, enNombre: true);
             }
         }
 
-        $doctorant->user->notify(new AdmissionPrononcee(
+        $doctorant->user->notify((new AdmissionPrononcee(
             $doctorant, $acte, (int) $reste,
             avecInvitation: $jamaisConnecte && $lienEnvoyeLe === null,
             lienEnvoyeLe: $lienEnvoyeLe ? GabaritActe::dateLongue($lienEnvoyeLe) : null,
-        ));
+        ))->delay(['mail' => RythmeEnvoi::prochain()]));
         $passage->update(['decision_notifiee_le' => now()]);
     }
 

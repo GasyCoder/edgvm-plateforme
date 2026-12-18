@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\User;
 use App\Notifications\InvitationPlateforme;
+use App\Support\RythmeEnvoi;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
@@ -13,11 +14,15 @@ use Illuminate\Support\Facades\Password;
  */
 class EnvoyerInvitation
 {
-    public function __invoke(User $user): void
+    /**
+     * En nombre (admission de plusieurs candidats), l'e-mail prend sa place dans le rythme commun ; isolé, il part aussitôt.
+     */
+    public function __invoke(User $user, bool $enNombre = false): void
     {
         $jeton = Password::broker('invitations')->createToken($user);
 
-        $user->notify(new InvitationPlateforme($jeton));
+        $invitation = new InvitationPlateforme($jeton);
+        $user->notify($enNombre ? $invitation->delay(['mail' => RythmeEnvoi::prochain()]) : $invitation);
     }
 
     /**

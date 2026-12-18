@@ -11,6 +11,7 @@ use App\Enums\StatutDoctorant;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Notifications\DecisionCandidature as DecisionCandidatureNotification;
+use App\Support\RythmeEnvoi;
 use Database\Factories\PassageFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -278,7 +279,7 @@ class Passage extends Model
      */
     public function informerDecision(): void
     {
-        $this->doctorant->user?->notify(new DecisionCandidatureNotification($this));
+        $this->doctorant->user?->notify((new DecisionCandidatureNotification($this))->delay(['mail' => RythmeEnvoi::prochain()]));
         $this->update(['decision_notifiee_le' => now()]);
     }
 

@@ -19,6 +19,7 @@ use App\Notifications\AdmissionPrononcee;
 use App\Support\FichesCandidature;
 use App\Support\FichesResultat;
 use App\Support\NumeroMatricule;
+use App\Support\RythmeEnvoi;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -90,8 +91,9 @@ class AdmettreCandidat
             return ['doctorant' => $doctorant->refresh(), 'acte' => $acte, 'fiche' => $fiche, 'droits' => $droits];
         });
 
-        ($this->envoyerInvitation)($doctorant->user);
-        $doctorant->user->notify(new AdmissionPrononcee($resultat['doctorant'], $resultat['acte'], $resultat['droits']));
+        /* Deux e-mails par candidat, souvent admis par dizaines : chacun prend sa place dans le rythme commun, jamais en rafale */
+        $doctorant->user->notify((new AdmissionPrononcee($resultat['doctorant'], $resultat['acte'], $resultat['droits']))->delay(['mail' => RythmeEnvoi::prochain()]));
+        ($this->envoyerInvitation)($doctorant->user, enNombre: true);
 
         return $resultat;
     }
