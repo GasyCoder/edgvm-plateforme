@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Actions\DelivrerActesEvaluation;
 use App\Actions\RenvoyerAdmission;
 use App\Enums\DecisionCandidature;
+use App\Enums\TypeSeance;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\EssaiEvaluationRequest;
 use App\Http\Requests\NotifierEvaluationsRequest;
@@ -92,6 +93,33 @@ class EvaluationController extends Controller
             'candidatures' => Passage::query()->candidaturesASuivre()->count(),
             'soutenances' => Passage::query()->soutenancesAEvaluer()->count(),
         ]]);
+    }
+
+    /**
+     * Séances qui ont des évaluations, les plus récentes d'abord, avec leurs doctorants par niveau : choix de la liste à exporter
+     * (ListeDoctorants::deEvaluations). « id » 0 : évalués hors séance, à la fin.
+     */
+    public function seances(): JsonResponse
+    {
+        $this->authorize('create', ProcesVerbal::class);
+
+        $evaluations = ProcesVerbal::query()->select(['id', 'passage_id', 'niveau', 'evalue_le'])->with('passage:id,seance_id')->get()
+            ->groupBy(fn (ProcesVerbal $pv): int => (int) $pv->passage?->seance_id);
+        $seances = Seance::query()->withCount('passages')->whereKey($evaluations->keys())->get()->keyBy('id');
+
+        return response()->json(['data' => $evaluations->map(function (Collection $pvs, int $id) use ($seances): array {
+            $seance = $seances->get($id);
+
+            return [
+                'id' => $id,
+                'titre' => $seance?->titre ?? 'Évalués hors séance',
+                'dates' => $pvs->map(fn (ProcesVerbal $pv): string => $pv->evalue_le->toDateString())->unique()->sort()->values(),
+                'niveaux' => $pvs->countBy('niveau')->sortKeys(),
+                'programmes' => $seance?->passages_count,
+                'retardataires' => (bool) $seance?->pourRetardataires(),
+                'avancement' => $seance?->type === TypeSeance::EtatAvancement,
+            ];
+        })->sortBy(fn (array $seance): array => [$seance['id'] === 0 ? 1 : 0, -(int) str_replace('-', '', $seance['dates']->last()), -$seance['id']])->values()]);
     }
 
     /**

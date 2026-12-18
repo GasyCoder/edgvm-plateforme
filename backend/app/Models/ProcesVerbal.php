@@ -202,6 +202,19 @@ class ProcesVerbal extends Model
     }
 
     /**
+     * PV des passages de ces séances ; 0 : comité tenu hors séance.
+     *
+     * @param  Builder<ProcesVerbal>  $requete
+     * @param  array<int, int|string>  $seances
+     */
+    public function scopeDesSeances(Builder $requete, array $seances): void
+    {
+        $requete->where(fn (Builder $q) => $q
+            ->whereHas('passage', fn (Builder $passage) => $passage->whereIn('seance_id', $seances))
+            ->when(in_array(0, array_map(intval(...), $seances), true), fn (Builder $q) => $q->orWhereNull('passage_id')));
+    }
+
+    /**
      * Inscription évaluée : celle de l'année de la séance si elle est à ce niveau, sinon la plus récente à ce niveau
      * (hors dérogation et annulation).
      */

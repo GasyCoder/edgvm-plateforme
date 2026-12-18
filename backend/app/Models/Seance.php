@@ -211,6 +211,12 @@ class Seance extends Model
             : $this->type->libelle().', '.$this->titre;
     }
 
+    /** Séance réservée aux retardataires : son titre le dit. */
+    public function pourRetardataires(): bool
+    {
+        return str_contains(mb_strtolower((string) $this->titre), 'retardataire');
+    }
+
     /** Code du QR imprimé sur la fiche de programme, créé à la première demande et gardé ensuite. */
     public function codeVerification(): string
     {

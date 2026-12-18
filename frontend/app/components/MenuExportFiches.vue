@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDown, Download, FileText, FileType, Mail } from '@lucide/vue'
+import { ChevronDown, Download, FileText, FileType, ListOrdered, Mail } from '@lucide/vue'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
@@ -16,7 +16,10 @@ const props = defineProps<{
   /** Bouton réduit à son icône, pour une ligne : nom de la personne */
   personne?: string
   lettres?: number[] | 'tous'
+  /** Propose aussi la liste des doctorants (DialogueListe) */
+  liste?: boolean
 }>()
+const emit = defineEmits<{ liste: [] }>()
 
 function lien(format: 'pdf' | 'docx', document: string = props.public, ids: number[] | undefined = props.ids) {
   const query = new URLSearchParams()
@@ -39,10 +42,16 @@ const nombreLettres = computed(() => Array.isArray(props.lettres) && props.lettr
       <Button v-if="personne" variant="ghost" size="icon-sm" class="text-slate-500" :aria-label="`Exporter la fiche de ${personne}`" :title="avecLettres ? 'Exporter la fiche ou la lettre d\'admission (PDF ou Word)' : 'Exporter la fiche (PDF ou Word)'"><Download /></Button>
       <Button v-else :size="ids ? 'sm' : 'default'" variant="outline"><Download /> Exporter<template v-if="nombre"> ({{ nombre }})</template> <ChevronDown class="text-slate-400" /></Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" class="w-60">
-      <DropdownMenuLabel v-if="avecLettres" class="text-xs font-semibold text-slate-500">Fiche d'évaluation</DropdownMenuLabel>
-      <DropdownMenuItem as-child><a :href="lien('pdf')" target="_blank" rel="noopener"><FileText /> PDF, à imprimer</a></DropdownMenuItem>
-      <DropdownMenuItem as-child><a :href="lien('docx')" target="_blank" rel="noopener"><FileType /> Word (docx), modifiable</a></DropdownMenuItem>
+    <DropdownMenuContent align="end" :class="liste ? 'w-72' : 'w-60'">
+      <template v-if="liste">
+        <DropdownMenuItem @select="emit('liste')"><ListOrdered /> Liste des doctorants, PDF ou Excel</DropdownMenuItem>
+        <DropdownMenuSeparator v-if="ids || nombre" />
+      </template>
+      <template v-if="ids || nombre || !liste">
+        <DropdownMenuLabel v-if="avecLettres || liste" class="text-xs font-semibold text-slate-500">{{ liste ? 'Fiches d\'évaluation' : 'Fiche d\'évaluation' }}</DropdownMenuLabel>
+        <DropdownMenuItem as-child><a :href="lien('pdf')" target="_blank" rel="noopener"><FileText /> PDF, à imprimer</a></DropdownMenuItem>
+        <DropdownMenuItem as-child><a :href="lien('docx')" target="_blank" rel="noopener"><FileType /> Word (docx), modifiable</a></DropdownMenuItem>
+      </template>
       <template v-if="avecLettres">
         <DropdownMenuSeparator />
         <DropdownMenuLabel class="text-xs font-semibold text-slate-500">Lettre d'admission en 1<sup>re</sup> année{{ nombreLettres }}</DropdownMenuLabel>

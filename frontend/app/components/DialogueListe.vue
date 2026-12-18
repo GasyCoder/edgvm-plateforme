@@ -12,7 +12,7 @@ import type { Doctorant, Pagine } from '~/types'
  * Liste à exporter (PDF ou Excel), avec l'en-tête et le QR code : colonnes à cocher (téléphone, e-mail, directeur de thèse...),
  * retenues sur l'appareil ; N° et nom y sont toujours.
  * Depuis Doctorants ou Candidats : la liste affichée, ou des personnes choisies une à une (les lignes cochées s'y ajoutent,
- * d'une page à l'autre). Depuis une séance : les personnes programmées.
+ * d'une page à l'autre). Depuis une séance : les personnes programmées. Depuis Évaluations : les doctorants évalués dans les séances choisies.
  */
 export interface PersonneListe { id: string, nom: string, detail?: string, admis?: boolean }
 const props = defineProps<{
@@ -24,6 +24,8 @@ const props = defineProps<{
   seance?: number
   /** Seulement les personnes cochées, qui remplacent celles d'avant (Évaluations) */
   choixSeul?: boolean
+  /** Doctorants évalués, choisis par séance et par niveau (Évaluations), sauf si des lignes sont cochées */
+  evaluations?: boolean
 }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 const api = useApi()
@@ -31,7 +33,11 @@ const api = useApi()
 const MAX = 500
 /* Un seul niveau choisi dans les filtres : il va dans le titre (le serveur fait de même pour toute liste d'un seul niveau, sans titre saisi) */
 const NIVEAUX: Record<string, string> = { D1: ' en première année', D2: ' en deuxième année', D3: ' en troisième année', derogation: ' en dérogation' }
-const titreParDefaut = computed(() => props.qui === 'candidats'
+const parSeances = computed(() => !!props.evaluations && !props.cochees?.length)
+const seancesEvaluees = ref<number[]>([])
+const niveauxEvalues = ref<string[]>([])
+const resumeEvalues = ref({ nombre: 0, titre: '' })
+const titreParDefaut = computed(() => parSeances.value ? resumeEvalues.value.titre : props.qui === 'candidats'
   ? ((mode.value === 'liste' ? props.filtres?.etat === 'admis_jury' : choisies.value.length > 0 && choisies.value.every(p => p.admis)) ? 'Liste des candidats admis au doctorat' : 'Liste des candidats au doctorat')
   : `Liste des doctorants${mode.value === 'liste' ? `${props.filtres?.retardataire ? ' retardataires' : ''}${NIVEAUX[String(props.filtres?.niveau)] ?? ''}` : ''}`)
 const titre = ref('')
@@ -40,6 +46,7 @@ const mode = ref<'liste' | 'choix'>('liste')
 const choisies = ref<PersonneListe[]>([])
 const ORDRES = computed(() => [
   ...(props.seance ? [{ cle: 'programme', libelle: 'Ordre du programme' }] : []),
+  ...(parSeances.value ? [{ cle: 'programme', libelle: 'Par date et heure d\'audition' }] : []),
   { cle: 'nom', libelle: 'Ordre alphabétique' },
   { cle: 'equipe', libelle: "Par équipe d'accueil" },
   ...(props.qui === 'doctorants' ? [{ cle: 'niveau', libelle: 'Par niveau' }] : []),
@@ -52,6 +59,7 @@ const GROUPES = computed(() => [
   { titre: 'Dossier', colonnes: [
     { cle: 'matricule', libelle: props.qui === 'candidats' ? 'N° candidat' : 'Matricule' },
     ...(props.qui === 'candidats' ? [{ cle: 'reference', libelle: 'Réf. dossier' }, { cle: 'decision', libelle: 'Décision du jury' }] : [{ cle: 'niveau', libelle: 'Niveau' }]),
+    ...(parSeances.value ? [{ cle: 'audition', libelle: 'Date d\'audition' }] : []),
     { cle: 'boursier', libelle: 'Boursier' },
   ] },
   { titre: 'Identité et diplôme', colonnes: [{ cle: 'genre', libelle: 'Genre' }, { cle: 'naissance', libelle: 'Naissance' }, { cle: 'nationalite', libelle: 'Nationalité' }, { cle: 'piece', libelle: 'CIN ou passeport' }, { cle: 'diplome', libelle: 'Dernier diplôme' }, { cle: 'universite', libelle: 'Université' }] },
@@ -81,7 +89,9 @@ watch(ouvert, (estOuvert) => {
   if (!estOuvert) return
   relireColonnes()
   if (props.seance) ordre.value = 'programme'
-  else if (props.cochees?.length) {
+  else if (!ORDRES.value.some(o => o.cle === ordre.value)) ordre.value = 'nom'
+  if (props.seance || parSeances.value) return
+  if (props.cochees?.length) {
     if (props.choixSeul) choisies.value = []
     props.cochees.forEach(ajouter)
     mode.value = 'choix'
@@ -127,13 +137,17 @@ function choisirPremiere() {
   if (!recherche.value && premiere) choisir(premiere)
 }
 
-const nombre = computed(() => mode.value === 'choix' && !props.seance ? choisies.value.length : props.total ?? 0)
+const nombre = computed(() => parSeances.value ? resumeEvalues.value.nombre : mode.value === 'choix' && !props.seance ? choisies.value.length : props.total ?? 0)
 function telecharger(format: 'pdf' | 'xlsx') {
   const query = new URLSearchParams({ qui: props.qui, ordre: ordre.value, titre: titre.value.trim() })
   ;['nom', ...colonnes.value].forEach(c => query.append('colonnes[]', c))
   try { localStorage.setItem(cleColonnes.value, JSON.stringify(colonnes.value)) }
   catch { /* stockage refusé : à recocher la prochaine fois */ }
   if (props.seance) query.append('seance', String(props.seance))
+  else if (parSeances.value) {
+    seancesEvaluees.value.forEach(id => query.append('evaluations[]', String(id)))
+    niveauxEvalues.value.forEach(n => query.append('niveaux[]', n))
+  }
   else if (mode.value === 'choix') choisies.value.forEach(p => query.append('ids[]', p.id))
   else for (const [cle, valeur] of Object.entries(props.filtres ?? {})) if (valeur !== undefined) query.append(cle, String(valeur))
   window.open(`/telechargements/liste-imprimable.${format}?${query}`, '_blank', 'noopener')
@@ -154,7 +168,9 @@ function telecharger(format: 'pdf' | 'xlsx') {
             <Input id="liste-titre" v-model="titre" maxlength="100" autocomplete="off" :placeholder="titreParDefaut" />
           </ChampFormulaire>
 
-          <fieldset v-if="!seance && !choixSeul" class="grid gap-2">
+          <ChoixSeancesEvaluees v-if="parSeances" v-model:seances="seancesEvaluees" v-model:niveaux="niveauxEvalues" @resume="v => resumeEvalues = v" />
+
+          <fieldset v-if="!seance && !choixSeul && !parSeances" class="grid gap-2">
             <legend class="mb-2 text-sm font-medium">Qui figure dans la liste</legend>
             <label class="flex cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-500" :class="mode === 'liste' ? 'border-brand-500 bg-brand-50' : 'border-gray-300'">
               <input v-model="mode" type="radio" name="liste-qui" value="liste" class="accent-brand-700">
@@ -166,7 +182,7 @@ function telecharger(format: 'pdf' | 'xlsx') {
             </label>
           </fieldset>
 
-          <div v-if="!seance && mode === 'choix'" class="grid gap-2">
+          <div v-if="!seance && !parSeances && mode === 'choix'" class="grid gap-2">
             <div class="relative">
               <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
               <Input v-model="texte" type="search" autocomplete="off" class="pl-9" placeholder="Ajouter par le nom ou le matricule" aria-label="Chercher une personne à ajouter" :disabled="choisies.length >= MAX" @keydown.enter.prevent="choisirPremiere" />

@@ -624,6 +624,18 @@ export interface ComparaisonFusion {
   connexion: Record<string, boolean>
 }
 
+/** Séance qui a des évaluations, à choisir pour la liste des doctorants évalués (id 0 : hors séance) */
+export interface SeanceEvaluee {
+  id: number
+  titre: string
+  dates: string[]
+  /** Doctorants évalués par niveau */
+  niveaux: Record<string, number>
+  programmes: number | null
+  retardataires: boolean
+  avancement: boolean
+}
+
 /** Une évaluation (PV) dans la page de suivi « Évaluations » */
 export interface Evaluation {
   id: number

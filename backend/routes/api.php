@@ -223,6 +223,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::delete('/documents-ecole/{document}', [DocumentEcoleController::class, 'destroy'])->name('documents-ecole.destroy');
     Route::get('/evaluations', [EvaluationController::class, 'index'])->name('evaluations.index');
     Route::get('/evaluations/compte', [EvaluationController::class, 'compte'])->name('evaluations.compte');
+    Route::get('/evaluations/seances', [EvaluationController::class, 'seances'])->name('evaluations.seances');
     Route::get('/evaluations/soutenances', [EvaluationController::class, 'soutenances'])->name('evaluations.soutenances');
     Route::get('/evaluations/candidatures', [EvaluationController::class, 'candidatures'])->name('evaluations.candidatures');
     Route::post('/evaluations/candidatures/renvoyer', [EvaluationController::class, 'renvoyerCandidatures'])->name('evaluations.candidatures.renvoyer');

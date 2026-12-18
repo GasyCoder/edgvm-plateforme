@@ -5,14 +5,16 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListeDoctorantsRequest;
 use App\Models\Doctorant;
+use App\Models\ProcesVerbal;
 use App\Models\Seance;
 use App\Support\FichierExcel;
 use App\Support\ListeDoctorants;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Liste nominative à imprimer (PDF ou Excel) : filtres de la page Doctorants ou Candidats, personnes choisies, ou séance.
+ * Liste nominative à imprimer (PDF ou Excel) : filtres de la page Doctorants ou Candidats, personnes choisies, séance, ou séances évaluées.
  */
 class ListeDoctorantsController extends Controller
 {
@@ -41,6 +43,15 @@ class ListeDoctorantsController extends Controller
 
         if ($request->filled('seance')) {
             return ListeDoctorants::deSeance(Seance::query()->findOrFail($request->integer('seance')), $request->validated('titre'), $ordre, $colonnes);
+        }
+
+        if ($request->filled('evaluations')) {
+            $evaluations = ProcesVerbal::query()->desSeances($request->validated('evaluations'))
+                ->when($request->filled('niveaux'), fn (Builder $q) => $q->whereIn('niveau', $request->validated('niveaux')))
+                ->with(['passage.seance', 'doctorant.user', ...array_map(fn (string $relation): string => 'doctorant.'.$relation, ListeDoctorants::RELATIONS)])
+                ->get();
+
+            return ListeDoctorants::deEvaluations($evaluations, $request->validated('titre'), $ordre, $colonnes);
         }
 
         $personnes = match (true) {

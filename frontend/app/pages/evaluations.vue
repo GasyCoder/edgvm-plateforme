@@ -137,6 +137,10 @@ function cocher(id: number, valeur: boolean | 'indeterminate') {
   selection.value = valeur === true ? [...selection.value, id] : selection.value.filter(i => i !== id)
 }
 
+/* Liste à imprimer : les lignes cochées, sinon les doctorants évalués pendant les séances choisies, notifiés ou non */
+const listeOuverte = ref(false)
+const cochees = computed(() => lignes.value.filter(e => selection.value.includes(e.id)).map(e => ({ id: e.doctorant.id, nom: e.doctorant.nom_complet, detail: e.doctorant.equipe ?? undefined })))
+
 /* Sélection déjà envoyée (et pas modifiée depuis) : le bouton dit « Renvoyer » */
 const dejaEnvoyes = computed(() => lignes.value.filter(e => selection.value.includes(e.id)).every(e => e.notifie_le && !e.a_renvoyer))
 
@@ -261,7 +265,7 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
         <div v-if="selection.length" class="flex flex-wrap items-center gap-2 border-b border-gray-200 bg-brand-50/40 px-4 py-3 sm:px-5">
           <span class="me-1 text-sm font-semibold text-slate-700">{{ selection.length }} sélectionné{{ selection.length > 1 ? 's' : '' }}</span>
           <Button size="sm" :disabled="envoiBloque" :title="envoiBloque ? 'Envoi bloqué : évaluations en cours' : undefined" @click="notifier(selection)"><Send /> {{ dejaEnvoyes ? 'Renvoyer' : 'Notifier' }} ({{ selection.length }})</Button>
-          <MenuExportFiches public="doctorants" :ids="selection" :nombre="selection.length" />
+          <MenuExportFiches public="doctorants" :ids="selection" :nombre="selection.length" liste @liste="listeOuverte = true" />
           <Button size="sm" variant="ghost" class="text-slate-500" @click="selection = []"><X /> Désélectionner</Button>
         </div>
         <div v-else class="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 sm:px-5 xl:flex-row xl:items-center">
@@ -302,7 +306,7 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
               </SelectContent>
             </Select>
             <Button v-if="filtresActifs" variant="ghost" class="text-slate-500" @click="effacer"><X /> Effacer</Button>
-            <MenuExportFiches v-if="lignes.length" public="doctorants" :filtres="filtresExport" :nombre="data?.meta.total" />
+            <MenuExportFiches v-if="data" public="doctorants" :filtres="filtresExport" :nombre="data.meta.total" liste @liste="listeOuverte = true" />
           </div>
         </div>
 
@@ -398,6 +402,7 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
     </template>
 
     <DialogueProcesVerbal v-model:open="correction" :doctorant="doctorantCorrige" :proces-verbal="pvCorrige" @enregistre="apresCorrection" />
+    <DialogueListe v-model:open="listeOuverte" qui="doctorants" evaluations choix-seul :cochees="cochees" />
     <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" :bloque="envoiBloque" @envoye="apresEnvoi" />
 
     <AlertDialog v-model:open="confirmationEnvoi">

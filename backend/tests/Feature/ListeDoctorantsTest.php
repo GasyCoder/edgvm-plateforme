@@ -7,6 +7,7 @@ use App\Models\Doctorant;
 use App\Models\EquipeAccueil;
 use App\Models\Inscription;
 use App\Models\Passage;
+use App\Models\ProcesVerbal;
 use App\Models\Seance;
 use App\Models\User;
 use App\Support\CodeQr;
@@ -294,4 +295,80 @@ it('answers 404 for an empty list and refuses wrong choices', function (): void 
     foreach ([['qui' => 'tous'], ['ordre' => 'age'], ['titre' => str_repeat('a', 121)], ['seance' => 999], ['ids' => 'x'], ['colonnes' => ['nom', 'reste_a_payer']]] as $choix) {
         $this->getJson(route('listes.telecharger', ['format' => 'pdf', ...$choix]))->assertUnprocessable();
     }
+});
+
+/** Doctorant évalué dans une séance d'état d'avancement (ou hors séance). */
+function evalue(string $nom, EquipeAccueil $equipe, ?Seance $seance, string $niveau = 'D2', string $date = '2026-11-12', bool $derogation = false): ProcesVerbal
+{
+    $doctorant = inscrit($nom, $equipe, niveau: NiveauDoctorat::from($niveau));
+    $date = $seance?->date->toDateString() ?? $date;
+    $passage = $seance ? Passage::factory()->for($seance)->for($doctorant)->entre("{$date} 08:00", "{$date} 08:10")->create() : null;
+
+    return ProcesVerbal::factory()->create(['passage_id' => $passage?->id, 'doctorant_id' => $doctorant->id, 'niveau' => $niveau, 'est_derogation' => $derogation, 'evalue_le' => $date]);
+}
+
+function seanceAvancement(string $date, string $titre = 'État d\'avancement, D2 et D3'): Seance
+{
+    return Seance::factory()->create(['type' => 'etat_avancement', 'titre' => $titre, 'date' => $date]);
+}
+
+it('lists the students evaluated in the chosen sessions, whether or not the result was sent', function (): void {
+    $premiere = seanceAvancement('2026-11-11');
+    $deuxieme = seanceAvancement('2026-11-12');
+    $retard = seanceAvancement('2026-12-12', 'État d\'avancement, retardataires');
+    evalue('Rabe', $this->ead2, $premiere, 'D3', derogation: true);
+    evalue('Andry', $this->ead2, $deuxieme)->update(['resultat_notifie_le' => now()]);
+    evalue('Soa', $this->ead10, $deuxieme, 'D1');
+    evalue('Tovo', $this->ead10, $retard, 'D3');
+    evalue('Koto', $this->ead10, null);
+
+    $novembre = listeExcel(['evaluations' => [$premiere->id, $deuxieme->id], 'niveaux' => ['D2', 'D3'], 'colonnes' => ['niveau', 'audition']]);
+    expect($novembre)->toContain('LISTE DES DOCTORANTS EN D2 ET D3, ÉTAT D\'AVANCEMENT, NOVEMBRE 2026')
+        ->toContain('ANDRY Aina')->toContain('12/11/2026')->toContain('RABE Aina')->toContain('11/11/2026')->toContain('Dérogation')->toContain('2 doctorants')
+        ->not->toContain('SOA Aina')->not->toContain('TOVO Aina')->not->toContain('KOTO Aina')
+        ->and(strpos($novembre, 'ANDRY Aina'))->toBeLessThan(strpos($novembre, 'RABE Aina'));
+
+    expect(listeExcel(['evaluations' => [$retard->id]]))->toContain('LISTE DES DOCTORANTS RETARDATAIRES, 12 DÉCEMBRE 2026')->toContain('TOVO Aina')->not->toContain('RABE Aina')
+        ->and(listeExcel(['evaluations' => [0]]))->toContain('KOTO Aina')->not->toContain('ANDRY Aina');
+
+    $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'pdf', 'evaluations' => [$premiere->id]]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+});
+
+it('keeps the level at which a student was evaluated, even after the next registration', function (): void {
+    $pv = evalue('Rabe', $this->ead2, seanceAvancement('2026-11-12'));
+    $pv->doctorant->inscriptions()->update(['niveau' => NiveauDoctorat::D3]);
+    $pvs = ProcesVerbal::query()->with(['passage.seance', 'doctorant.inscriptionCourante', 'doctorant.derniereInscription', 'doctorant.equipeAccueil'])->get();
+
+    expect(ListeDoctorants::deEvaluations($pvs)->lignes()->first())->toMatchArray(['niveau' => 'D2', 'audition' => '12/11/2026']);
+});
+
+it('offers the sessions that have evaluations, the latest first, to the school only', function (): void {
+    $novembre = seanceAvancement('2026-11-12');
+    $retard = seanceAvancement('2026-12-12', 'État d\'avancement, retardataires');
+    seanceAvancement('2026-12-13');
+    evalue('Rabe', $this->ead2, $novembre, 'D3');
+    evalue('Andry', $this->ead2, $novembre);
+    evalue('Tovo', $this->ead10, $retard);
+    Passage::factory()->for($retard)->for(inscrit('Absent', $this->ead2))->entre('2026-12-12 09:00', '2026-12-12 09:10')->create();
+    evalue('Koto', $this->ead10, null);
+
+    $this->actingAs($this->admin)->getJson(route('evaluations.seances'))->assertOk()->assertJsonPath('data', [
+        ['id' => $retard->id, 'titre' => $retard->titre, 'dates' => ['2026-12-12'], 'niveaux' => ['D2' => 1], 'programmes' => 2, 'retardataires' => true, 'avancement' => true],
+        ['id' => $novembre->id, 'titre' => $novembre->titre, 'dates' => ['2026-11-12'], 'niveaux' => ['D2' => 1, 'D3' => 1], 'programmes' => 2, 'retardataires' => false, 'avancement' => true],
+        ['id' => 0, 'titre' => 'Évalués hors séance', 'dates' => ['2026-11-12'], 'niveaux' => ['D2' => 1], 'programmes' => null, 'retardataires' => false, 'avancement' => false],
+    ]);
+
+    foreach ([User::factory()->membreEad()->create(), User::factory()->doctorant()->create()] as $autre) {
+        $this->actingAs($autre)->getJson(route('evaluations.seances'))->assertForbidden();
+        $this->actingAs($autre)->get(route('listes.telecharger', ['format' => 'pdf', 'evaluations' => [$novembre->id]]))->assertForbidden();
+    }
+});
+
+it('refuses a wrong level or session, and answers 404 when nobody was evaluated', function (): void {
+    $seance = seanceAvancement('2026-11-12');
+    $this->actingAs($this->admin);
+
+    $this->getJson(route('listes.telecharger', ['format' => 'pdf', 'evaluations' => ['x']]))->assertUnprocessable();
+    $this->getJson(route('listes.telecharger', ['format' => 'pdf', 'evaluations' => [$seance->id], 'niveaux' => ['D9']]))->assertUnprocessable();
+    $this->getJson(route('listes.telecharger', ['format' => 'pdf', 'evaluations' => [$seance->id]]))->assertNotFound();
 });

@@ -10,7 +10,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Liste à imprimer : doctorants ou candidats (filtres de leur page, ou personnes choisies dans « ids »),
- * ou personnes d'une séance. Réservée à l'administration.
+ * personnes d'une séance, ou doctorants évalués dans les séances choisies (« evaluations », 0 : évalués hors séance ; « niveaux »).
+ * Réservée à l'administration.
  */
 class ListeDoctorantsRequest extends FormRequest
 {
@@ -27,6 +28,10 @@ class ListeDoctorantsRequest extends FormRequest
         return [
             'qui' => ['nullable', Rule::in(['doctorants', 'candidats'])],
             'seance' => ['nullable', 'integer', Rule::exists('seances', 'id')],
+            'evaluations' => ['nullable', 'array', 'max:100'],
+            'evaluations.*' => ['integer', 'min:0'],
+            'niveaux' => ['nullable', 'array'],
+            'niveaux.*' => [Rule::in(['D1', 'D2', 'D3'])],
             'titre' => ['nullable', 'string', 'max:'.ListeDoctorants::TITRE_MAX],
             'ordre' => ['nullable', Rule::in(ListeDoctorants::ORDRES)],
             'colonnes' => ['nullable', 'array'],
@@ -44,6 +49,8 @@ class ListeDoctorantsRequest extends FormRequest
         return [
             'qui.*' => 'Choisissez les doctorants ou les candidats.',
             'seance.*' => 'Cette séance n\'existe plus.',
+            'evaluations.*' => 'Choisissez les séances évaluées.',
+            'niveaux.*' => 'Choisissez D1, D2 ou D3.',
             'titre.*' => 'Le titre ne doit pas dépasser '.ListeDoctorants::TITRE_MAX.' caractères.',
             'ordre.*' => 'Cet ordre n\'est pas proposé.',
             'colonnes.*' => 'Cette colonne n\'est pas proposée.',

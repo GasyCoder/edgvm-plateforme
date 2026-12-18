@@ -3,9 +3,11 @@
 namespace App\Support;
 
 use App\Enums\DecisionCandidature;
+use App\Enums\TypeSeance;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Passage;
+use App\Models\ProcesVerbal;
 use App\Models\Seance;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Carbon;
@@ -31,7 +33,7 @@ class ListeDoctorants
         'reference' => ['titre' => 'Réf. dossier', 'largeur' => 14, 'part' => 6.5, 'centre' => true],
         'nom' => ['titre' => 'Nom et prénoms', 'largeur' => 30, 'part' => 17, 'gras' => true],
         'genre' => ['titre' => 'Genre', 'largeur' => 9, 'part' => 5.5, 'centre' => true],
-        'niveau' => ['titre' => 'Niveau', 'largeur' => 12, 'part' => 6, 'centre' => true],
+        'niveau' => ['titre' => 'Niveau', 'largeur' => 12, 'part' => 7.7, 'centre' => true],
         'telephone' => ['titre' => 'Téléphone', 'largeur' => 18, 'part' => 9.5],
         'email' => ['titre' => 'E-mail', 'largeur' => 34, 'part' => 17],
         'equipe' => ['titre' => 'Équipe d\'accueil', 'court' => 'Équipe', 'largeur' => 46, 'part' => 6.5, 'centre' => true],
@@ -46,6 +48,7 @@ class ListeDoctorants
         'diplome' => ['titre' => 'Dernier diplôme', 'court' => 'Diplôme', 'largeur' => 32, 'part' => 13],
         'universite' => ['titre' => 'Université de délivrance', 'court' => 'Université', 'largeur' => 32, 'part' => 13],
         'boursier' => ['titre' => 'Boursier', 'largeur' => 11, 'part' => 7, 'centre' => true],
+        'audition' => ['titre' => 'Date d\'audition', 'court' => 'Audition', 'largeur' => 14, 'part' => 7.5, 'centre' => true],
         'decision' => ['titre' => 'Décision du jury', 'court' => 'Décision', 'largeur' => 16, 'part' => 8, 'centre' => true],
     ];
 
@@ -54,7 +57,7 @@ class ListeDoctorants
     /** Place que les autres colonnes laissent au thème ; au-delà, toutes se resserrent ensemble */
     private const int PART_SANS_THEME_MAX = 75;
 
-    /** Ordres proposés ; « programme » garde l'ordre donné (passages d'une séance) */
+    /** Ordres proposés ; « programme » garde l'ordre donné (passages d'une séance, dates d'audition) */
     public const ORDRES = ['nom', 'equipe', 'niveau', 'programme'];
 
     public const TITRE_MAX = 100;
@@ -87,14 +90,35 @@ class ListeDoctorants
     }
 
     /**
+     * Doctorants déjà évalués (Évaluations > Doctorants), au niveau où ils ont été évalués, même si le résultat envoyé les a fait
+     * passer au suivant. Un doctorant évalué deux fois n'a qu'une ligne : sa dernière évaluation.
+     *
+     * @param  Collection<int, ProcesVerbal>  $evaluations  avec passage.seance et le doctorant (RELATIONS, user)
+     * @param  ?array<int, string>  $colonnes
+     */
+    public static function deEvaluations(Collection $evaluations, ?string $titre = null, string $ordre = 'nom', ?array $colonnes = null): self
+    {
+        $evaluations = $evaluations->toBase()
+            ->sortBy(fn (ProcesVerbal $pv): array => [$pv->evalue_le->toDateString(), $pv->passage?->debut->toDateTimeString() ?? '9999', $pv->id])
+            ->keyBy('doctorant_id');
+
+        return self::pour($evaluations->pluck('doctorant'), trim((string) $titre) ?: self::titreEvaluations($evaluations), $ordre,
+            $evaluations->pluck('passage')->filter(), colonnes: $colonnes, evaluations: $evaluations);
+    }
+
+    /**
      * @param  Collection<int, Doctorant>  $personnes
      * @param  ?string  $titre  sans titre, celui du groupe : « Liste des doctorants en première année »
      * @param  ?array<int, string>  $colonnes  clés de COLONNES (relation « user » à charger pour le téléphone et l'e-mail), sinon celles par défaut
      * @param  ?Collection<int, Passage>  $passages  heure et sujet annoncés dans la séance, à la place du sujet du dossier
+     * @param  ?Collection<int, ProcesVerbal>  $evaluations  par doctorant : niveau évalué et date d'audition
      */
-    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', ?Collection $passages = null, ?Seance $seance = null, ?array $colonnes = null): self
+    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', ?Collection $passages = null, ?Seance $seance = null, ?array $colonnes = null, ?Collection $evaluations = null): self
     {
         $choix = $colonnes === null ? self::COLONNES_PAR_DEFAUT : array_values(array_intersect(array_keys(self::COLONNES), [...$colonnes, 'nom']));
+        if ($evaluations === null) {
+            $choix = array_values(array_diff($choix, ['audition']));
+        }
         $passages = $passages?->keyBy('doctorant_id');
         $lignes = $personnes->toBase()->map(fn (Doctorant $personne): array => [
             'heure' => (string) $passages?->get($personne->id)?->debut->format('H:i'),
@@ -102,14 +126,15 @@ class ListeDoctorants
             'retardataire' => (bool) $personne->est_retardataire,
             'candidat' => $personne->estCandidat(),
             'admis' => $personne->decision_candidature === DecisionCandidature::Admis,
-            'niveau' => $personne->niveauConnu(),
+            'niveau' => ($pv = $evaluations?->get($personne->id)) ? ($pv->est_derogation ? 'Dérogation' : (string) $pv->niveau) : $personne->niveauConnu(),
+            'audition' => (string) $pv?->evalue_le->format('d/m/Y'),
             'equipe' => (string) $personne->equipeAccueil?->sigle,
             'equipe_nom' => (string) $personne->equipeAccueil?->nom,
             'theme' => trim((string) ($passages?->get($personne->id)?->sujet ?: $personne->sujet_these)),
             'directeur' => self::encadrant($personne->directeur_these),
             'co_directeur' => self::encadrant($personne->co_directeur),
             'co_encadrant' => self::encadrant($personne->co_encadrant),
-            ...self::complements($personne, array_diff($choix, self::COLONNES_PAR_DEFAUT)),
+            ...self::complements($personne, array_diff($choix, self::COLONNES_PAR_DEFAUT, ['audition'])),
         ]);
 
         if ($ordre !== 'programme') {
@@ -413,6 +438,32 @@ class ListeDoctorants
             'a_reinscrire' => "{$titre}, à réinscrire",
             default => $titre,
         };
+    }
+
+    /**
+     * « Liste des doctorants en D2 et D3, état d'avancement, novembre 2026 » ou « Liste des doctorants retardataires, 17 décembre 2026 »
+     * (séances nommées ainsi). Le jour ou le mois n'est écrit que s'il est commun à tous. Recopié dans `ChoixSeancesEvaluees`.
+     *
+     * @param  Collection<int, ProcesVerbal>  $evaluations
+     */
+    private static function titreEvaluations(Collection $evaluations): string
+    {
+        $niveaux = $evaluations->pluck('niveau')->filter()->unique()->sort()->values();
+        $seances = $evaluations->map(fn (ProcesVerbal $pv): ?Seance => $pv->passage?->seance);
+        $retardataires = $seances->every(fn (?Seance $seance): bool => (bool) $seance?->pourRetardataires());
+        $dates = $evaluations->pluck('evalue_le');
+
+        return 'Liste des doctorants'.match (true) {
+            $retardataires => ' retardataires',
+            $niveaux->count() === 1 => ' '.(self::NIVEAUX[$niveaux->first()] ?? ''),
+            $niveaux->count() === 2 => ' en '.$niveaux->implode(' et '),
+            default => '',
+        }.(! $retardataires && $seances->every(fn (?Seance $seance): bool => $seance?->type === TypeSeance::EtatAvancement) ? ', état d\'avancement' : '')
+            .match (true) {
+                $dates->unique(fn ($date): string => $date->format('Y-m-d'))->count() === 1 => ', '.GabaritActe::dateLongue($dates->first()),
+                $dates->unique(fn ($date): string => $date->format('Y-m'))->count() === 1 => ', '.$dates->first()->locale('fr')->translatedFormat('F Y'),
+                default => '',
+            };
     }
 
     /**
