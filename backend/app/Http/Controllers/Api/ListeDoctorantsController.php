@@ -37,9 +37,10 @@ class ListeDoctorantsController extends Controller
     private function liste(ListeDoctorantsRequest $request): ListeDoctorants
     {
         $ordre = $request->validated('ordre') ?? 'nom';
+        $colonnes = $request->validated('colonnes');
 
         if ($request->filled('seance')) {
-            return ListeDoctorants::deSeance(Seance::query()->findOrFail($request->integer('seance')), $request->validated('titre'), $ordre);
+            return ListeDoctorants::deSeance(Seance::query()->findOrFail($request->integer('seance')), $request->validated('titre'), $ordre, $colonnes);
         }
 
         $personnes = match (true) {
@@ -54,6 +55,6 @@ class ListeDoctorantsController extends Controller
             $titre = ListeDoctorants::titreNiveau((string) $request->input('niveau'), (string) $request->input('parcours'));
         }
 
-        return ListeDoctorants::pour($personnes->with(ListeDoctorants::RELATIONS)->get(), $titre, $ordre);
+        return ListeDoctorants::pour($personnes->with([...ListeDoctorants::RELATIONS, 'user'])->get(), $titre, $ordre, colonnes: $colonnes);
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, ClockAlert, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Trash2, Upload, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, ClockAlert, Copy, Download, Eye, FileDown, FileSpreadsheet, FileText, Hourglass, IdCard, Landmark, ListChecks, MoreHorizontal, Pencil, Plus, Printer, ReceiptText, Search, Send, Stamp, Trash2, Upload, Users, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -152,7 +152,7 @@ function exporter(seulementSelection = false, format: 'xlsx' | 'csv' = 'xlsx') {
   toast.success('Export en cours de téléchargement.')
 }
 
-/* Liste à imprimer (PDF ou Excel avec en-tête et QR code) : les lignes cochées s'y ajoutent */
+/* Liste à exporter (PDF ou Excel, colonnes à cocher, en-tête et QR code) : les lignes cochées s'y ajoutent */
 const listeOuverte = ref(false)
 const cochees = computed(() => lignes.value.filter(d => selection.value.includes(d.id)).map(d => ({ id: d.id, nom: d.nom_complet, detail: d.equipe?.sigle })))
 const importOuvert = ref(false)
@@ -264,7 +264,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-64">
             <template v-if="estSuperAdmin">
-              <DropdownMenuItem @select="listeOuverte = true"><Printer /> Liste à imprimer (PDF, Excel)</DropdownMenuItem>
+              <DropdownMenuItem @select="listeOuverte = true"><ListChecks /> Liste avec colonnes au choix (PDF, Excel)</DropdownMenuItem>
               <DropdownMenuSeparator />
             </template>
             <DropdownMenuLabel class="text-xs font-normal text-slate-400">Excel (.xlsx)</DropdownMenuLabel>
@@ -357,14 +357,14 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
           <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" as-child>
             <a :href="lienFiches" target="_blank" rel="noopener" @click="trop"><ClipboardList /> Fiches d'évaluation ({{ totalListe }})</a>
           </Button>
-          <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
+          <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="listeOuverte = true"><ListChecks /> Exporter une liste</Button>
           <Button size="sm" variant="outline" class="bg-white" @click="exporter()"><FileSpreadsheet /> Exporter en Excel</Button>
         </template>
         <template v-else>
         <Button v-if="estSuperAdmin" size="sm" @click="delivrance = true"><Stamp /> Délivrer un acte</Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="fraisSelection = true"><ReceiptText /> Ajouter un frais</Button>
         <Button v-if="estSuperAdmin && selectionDerogeable.length" size="sm" variant="outline" class="bg-white" @click="passerEnDerogation(lignes.filter(d => selection.includes(d.id)))"><Hourglass /> Passer en dérogation ({{ selectionDerogeable.length }})</Button>
-        <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
+        <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" @click="listeOuverte = true"><ListChecks /> Exporter une liste</Button>
         <Button size="sm" variant="outline" class="bg-white" @click="exporter(true)"><FileSpreadsheet /> Exporter en Excel</Button>
         <Button v-if="estSuperAdmin" size="sm" variant="outline" class="bg-white" as-child>
           <a :href="`/telechargements/cartes-doctorat.pdf?${selection.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`" target="_blank" rel="noopener"><IdCard /> Cartes de doctorat</a>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ChevronLeft, Gavel, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Loader2, Mail, Pencil, Plus, Presentation, Printer, Search, Trash2, Upload, UserCheck, UserRoundPlus, UserX, Users, X } from '@lucide/vue'
+import { CalendarPlus, ChevronLeft, ChevronRight, CircleCheck, Clock, Download, FileDown, FileSpreadsheet, FileText, Gavel, ListChecks, Loader2, Mail, Pencil, Plus, Presentation, Printer, Search, Trash2, Upload, UserCheck, UserRoundPlus, Users, UserX, X } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -51,7 +51,7 @@ function exporter(format: 'xlsx' | 'csv') {
   window.location.href = `/telechargements/candidats.${format}?${query.toString()}`
   toast.success('Export en cours de téléchargement.')
 }
-/* Liste à imprimer (PDF ou Excel avec en-tête et QR code) : les lignes cochées s'y ajoutent */
+/* Liste à exporter (PDF ou Excel, colonnes à cocher, en-tête et QR code) : les lignes cochées s'y ajoutent */
 const listeOuverte = ref(false)
 const cochees = computed(() => lignes.value.filter(d => selection.value.includes(d.id)).map(d => ({ id: d.id, nom: d.nom_complet, detail: d.equipe?.sigle })))
 const importOuvert = ref(false)
@@ -180,7 +180,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
             <Button variant="outline" class="bg-white"><Download /> Exporter</Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" class="w-64">
-            <DropdownMenuItem @select="listeOuverte = true"><Printer /> Liste à imprimer (PDF, Excel)</DropdownMenuItem>
+            <DropdownMenuItem @select="listeOuverte = true"><ListChecks /> Liste avec colonnes au choix (PDF, Excel)</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel class="text-xs font-normal text-slate-400">{{ filtresActifs ? 'Avec les filtres de la liste' : 'Tous les candidats en cours' }}</DropdownMenuLabel>
             <DropdownMenuItem @select="exporter('xlsx')"><FileSpreadsheet /> Excel (.xlsx)</DropdownMenuItem>
@@ -230,7 +230,7 @@ const td = 'border-b border-gray-200 px-2 py-3 align-top first:ps-4 last:pe-4 sm
           <Button v-if="choisis.length" size="sm" variant="outline" as-child>
             <a :href="lienFiches" target="_blank" rel="noopener" @click="trop"><Printer /> Fiches d'évaluation{{ toutesPages ? ` (${total})` : '' }}</a>
           </Button>
-          <Button size="sm" variant="outline" @click="listeOuverte = true"><Printer /> Liste à imprimer</Button>
+          <Button size="sm" variant="outline" @click="listeOuverte = true"><ListChecks /> Exporter une liste</Button>
           <template v-if="!toutesPages">
           <Button v-if="aAdmettre.length" size="sm" @click="confirmationAdmission = true"><UserCheck /> Admettre ({{ aAdmettre.length }})</Button>
           <Button v-if="aInformer.length" size="sm" variant="outline" :disabled="envoi !== null" @click="agir('informer')">

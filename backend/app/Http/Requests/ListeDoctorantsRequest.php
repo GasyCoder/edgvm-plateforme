@@ -29,6 +29,8 @@ class ListeDoctorantsRequest extends FormRequest
             'seance' => ['nullable', 'integer', Rule::exists('seances', 'id')],
             'titre' => ['nullable', 'string', 'max:'.ListeDoctorants::TITRE_MAX],
             'ordre' => ['nullable', Rule::in(ListeDoctorants::ORDRES)],
+            'colonnes' => ['nullable', 'array'],
+            'colonnes.*' => [Rule::in(array_keys(ListeDoctorants::COLONNES))],
             'ids' => ['nullable', 'array', 'max:500'],
             'ids.*' => ['string', 'uuid'],
         ];
@@ -44,6 +46,7 @@ class ListeDoctorantsRequest extends FormRequest
             'seance.*' => 'Cette séance n\'existe plus.',
             'titre.*' => 'Le titre ne doit pas dépasser '.ListeDoctorants::TITRE_MAX.' caractères.',
             'ordre.*' => 'Cet ordre n\'est pas proposé.',
+            'colonnes.*' => 'Cette colonne n\'est pas proposée.',
             'ids.*' => 'Choisissez 500 personnes au plus.',
         ];
     }

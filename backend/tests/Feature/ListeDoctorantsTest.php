@@ -195,11 +195,47 @@ it('keeps the late mark for the school only', function (): void {
     }
 });
 
-it('never prints registration numbers, contact details nor payments', function (): void {
+it('never prints registration numbers nor contact details unless their columns are ticked', function (): void {
     $doctorant = inscrit('Rabe', $this->ead2);
 
     expect(ListeDoctorants::pour(collect([$doctorant->load(ListeDoctorants::RELATIONS)]), 'Liste')->html())
         ->not->toContain($doctorant->matricule)->not->toContain($doctorant->user->email)->not->toContain((string) $doctorant->user->telephone ?: 'aucun numéro');
+});
+
+it('prints only the ticked columns, in the same order, in Excel and in the PDF', function (): void {
+    $rabe = inscrit('Rabe', $this->ead2, ['diplome' => 'Master II en Biologie']);
+    $rabe->user->update(['email' => 'rabe@exemple.mg', 'telephone' => '+261341234567']);
+
+    $feuille = listeExcel(['colonnes' => ['email', 'telephone', 'directeur', 'nom']]);
+    expect($feuille)->toContain('RABE Aina')->toContain('>034 12 345 67<')->toContain('rabe@exemple.mg')->toContain('Pr DIRECTEUR Rabe')
+        ->not->toContain('Thème de thèse')->not->toContain('Co-directeur')->not->toContain('Master II')->not->toContain($rabe->matricule)
+        ->and(strpos($feuille, 'Téléphone'))->toBeLessThan(strpos($feuille, 'E-mail'))
+        ->and(strpos($feuille, 'E-mail'))->toBeLessThan(strpos($feuille, 'Directeur de thèse'));
+
+    $tout = array_keys(ListeDoctorants::COLONNES);
+    $html = ListeDoctorants::pour(Doctorant::query()->with([...ListeDoctorants::RELATIONS, 'user'])->get(), colonnes: ['telephone'])->html();
+    expect($html)->toContain('RABE Aina')->toContain('034 12 345 67')->not->toContain('rabe@exemple.mg')->not->toContain('Valorisation des plantes')
+        ->and(listeExcel(['colonnes' => $tout]))->toContain('Master II en Biologie')->toContain($rabe->matricule);
+    foreach ([['nom'], ['telephone', 'email'], $tout] as $colonnes) {
+        $this->get(route('listes.telecharger', ['format' => 'pdf', 'colonnes' => $colonnes]))->assertOk();
+    }
+});
+
+it('gives the contacts of the candidates admitted by the jury, under their own title, and of a session', function (): void {
+    $vola = candidatDeListe('Vola', $this->ead10);
+    $vola->update(['decision_candidature' => 'admis', 'reference_dossier' => 'D007/26']);
+    candidatDeListe('Zafy', $this->ead10);
+    $colonnes = ['reference', 'nom', 'telephone', 'email', 'decision'];
+
+    expect(listeExcel(['qui' => 'candidats', 'etat' => 'admis_jury', 'colonnes' => $colonnes]))
+        ->toContain('LISTE DES CANDIDATS ADMIS AU DOCTORAT')->toContain($vola->user->email)->toContain('D007/26')->toContain('>Admis<')->not->toContain('ZAFY')
+        ->and(listeExcel(['qui' => 'candidats', 'colonnes' => $colonnes]))->toContain('LISTE DES CANDIDATS AU DOCTORAT')->toContain('ZAFY');
+
+    $seance = Seance::factory()->create(['type' => 'seminaire', 'date' => '2026-12-17']);
+    $rabe = inscrit('Rabe', $this->ead2);
+    Passage::factory()->for($seance)->for($rabe)->entre('2026-12-17 08:00', '2026-12-17 08:10')->create();
+    Passage::factory()->for($seance)->for(inscrit('Soa', $this->ead2))->entre('2026-12-17 08:10', '2026-12-17 08:20')->create();
+    expect(listeExcel(['seance' => $seance->id, 'colonnes' => ['nom', 'email']]))->toContain('Heure')->toContain($rabe->user->email);
 });
 
 it('puts both logos and the QR code in the Excel file', function (): void {
@@ -255,7 +291,7 @@ it('answers 404 for an empty list and refuses wrong choices', function (): void 
     $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'pdf']))->assertNotFound();
     $this->get('/telechargements/liste-imprimable.csv')->assertNotFound();
 
-    foreach ([['qui' => 'tous'], ['ordre' => 'age'], ['titre' => str_repeat('a', 121)], ['seance' => 999], ['ids' => 'x']] as $choix) {
+    foreach ([['qui' => 'tous'], ['ordre' => 'age'], ['titre' => str_repeat('a', 121)], ['seance' => 999], ['ids' => 'x'], ['colonnes' => ['nom', 'reste_a_payer']]] as $choix) {
         $this->getJson(route('listes.telecharger', ['format' => 'pdf', ...$choix]))->assertUnprocessable();
     }
 });

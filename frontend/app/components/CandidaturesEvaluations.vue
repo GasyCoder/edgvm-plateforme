@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ClipboardCheck, Clock, FolderOpen, ListOrdered, Loader2, Mail, MailCheck, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
+import { ClipboardCheck, Clock, FolderOpen, ListChecks, ListOrdered, Loader2, Mail, MailCheck, Pencil, Plus, Printer, Search, Send, Trash2, UserCheck, X } from '@lucide/vue'
 import { useDebounceFn } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -93,7 +93,7 @@ const lotAdmettre = computed(() => choisies.value.filter(c => c.etat === 'a_adme
 const lotInformer = computed(() => choisies.value.filter(c => c.etat === 'a_informer'))
 const lotFiches = computed(() => [...new Set(choisies.value.filter(c => c.etat !== 'admis').map(c => c.doctorant.id))])
 const lienFiches = computed(() => `/telechargements/fiches-candidature.pdf?${lotFiches.value.map(id => `ids[]=${encodeURIComponent(id)}`).join('&')}`)
-/* Liste des candidats en PDF (N°, référence du dossier, nom, ordre alphabétique) : la sélection, ou tout l'onglet affiché */
+/* Liste des candidats en PDF (N°, nom, ordre alphabétique) : la sélection, ou tout l'onglet affiché */
 function lienListe(ids?: number[]) {
   const query = new URLSearchParams()
   if (ids) ids.forEach(id => query.append('ids[]', String(id)))
@@ -104,6 +104,9 @@ function lienListe(ids?: number[]) {
   }
   return `/telechargements/evaluations/liste-candidats.pdf?${query}`
 }
+/* Liste à exporter avec des colonnes à cocher (téléphone, e-mail...) : les candidats cochés */
+const listeOuverte = ref(false)
+const cochees = computed(() => choisies.value.map(c => ({ id: c.doctorant.id, nom: c.doctorant.nom_complet, admis: c.decision === 'admis' })))
 /* Fiche remplie avec la décision : seulement pour une évaluation déjà saisie */
 const lotExport = computed(() => choisies.value.filter(c => c.decision).map(c => c.id))
 const lotLettres = computed(() => choisies.value.filter(c => c.decision === 'admis').map(c => c.id))
@@ -220,7 +223,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         <template v-if="toutesPages">
           <MenuExportFiches v-if="suivi !== 'a_evaluer'" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="totalOnglet" lettres="tous" />
           <Button size="sm" variant="outline" as-child>
-            <a :href="lienListe()" target="_blank" rel="noopener" title="N°, référence du dossier, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste ({{ totalOnglet }}, PDF)</a>
+            <a :href="lienListe()" target="_blank" rel="noopener" title="N°, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste ({{ totalOnglet }}, PDF)</a>
           </Button>
         </template>
         <template v-else>
@@ -229,8 +232,9 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </Button>
         <MenuExportFiches v-if="lotExport.length" public="candidats" :ids="lotExport" :nombre="lotExport.length" :lettres="lotLettres" />
         <Button size="sm" variant="outline" as-child>
-          <a :href="lienListe(selection)" target="_blank" rel="noopener" title="N°, référence du dossier, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste (PDF)</a>
+          <a :href="lienListe(selection)" target="_blank" rel="noopener" title="N°, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste (PDF)</a>
         </Button>
+        <Button size="sm" variant="outline" @click="listeOuverte = true"><ListChecks /> Exporter une liste</Button>
         <Button v-if="lotAdmettre.length" size="sm" @click="confirmationLot = true"><UserCheck /> Admettre ({{ lotAdmettre.length }})</Button>
         <Button v-if="lotInformer.length" size="sm" variant="outline" :disabled="envoiLot !== null" @click="demanderInformation(lotInformer)">
           <Mail /> Informer ({{ lotInformer.length }})
@@ -247,7 +251,7 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </div>
         <MenuExportFiches v-if="suivi !== 'a_evaluer' && lignes.length" public="candidats" :filtres="{ suivi, recherche: route.query.recherche as string | undefined }" :nombre="data?.meta.total" lettres="tous" />
         <Button v-if="lignes.length" variant="outline" as-child>
-          <a :href="lienListe()" target="_blank" rel="noopener" title="N°, référence du dossier, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste des candidats (PDF)</a>
+          <a :href="lienListe()" target="_blank" rel="noopener" title="N°, nom et prénom(s), par ordre alphabétique"><ListOrdered /> Liste des candidats (PDF)</a>
         </Button>
       </div>
 
@@ -364,6 +368,8 @@ const iconeEtat = (etat: Candidature['etat']) => etat === 'admis' ? UserCheck : 
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+
+    <DialogueListe v-model:open="listeOuverte" qui="candidats" choix-seul :cochees="cochees" />
 
     <AlertDialog v-model:open="renvoi">
       <AlertDialogContent>

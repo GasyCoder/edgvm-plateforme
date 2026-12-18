@@ -4,12 +4,12 @@
 <head>
 <meta charset="utf-8">
 <style>
-    @page { margin: 4.15cm 1cm 1.15cm 1cm; }
-    @if ($titre_long) @page { margin-top: 4.65cm; } @endif
+    @page { margin: 4.6cm 1cm 1.15cm 1cm; }
+    @if ($titre_long) @page { margin-top: 5.1cm; } @endif
     body { font-family: 'Helvetica', sans-serif; font-size: 8.6pt; color: #1b1b1b; margin: 0; }
     table { border-collapse: collapse; }
-    .haut { position: fixed; top: -3.6cm; left: 0; right: 0; }
-    .haut.long { top: -4.1cm; }
+    .haut { position: fixed; top: -4.05cm; left: 0; right: 0; }
+    .haut.long { top: -4.55cm; }
     .entete { width: 100%; border-bottom: 1.2pt solid #1b1b1b; }
     .entete td { vertical-align: middle; padding-bottom: 3pt; }
     .entete .gauche { width: 18%; text-align: center; }
@@ -39,6 +39,8 @@
     .signature td { vertical-align: top; }
     .signature .legende-qr { width: 55%; font-size: 7.5pt; color: #444; line-height: 1.3; }
     .signature .place { height: 1.5cm; }
+    @if ($taille) .liste th, .liste td, .liste .encadrant { font-size: {{ $taille }}pt; padding-left: 3pt; padding-right: 3pt; } @endif
+    @if ($taille && $taille < 7) .liste th { font-size: 5.4pt; } .liste th, .liste td { padding-left: 2pt; padding-right: 2pt; } @endif
     .pied { position: fixed; bottom: -0.7cm; left: 0; right: 0; border-top: 0.5pt solid #999; padding-top: 3pt; font-size: 7pt; color: #555; }
 </style>
 </head>
@@ -59,29 +61,17 @@
 <table class="liste">
     <thead>
         <tr>
-            <th class="centre" style="width: 3%">N°</th>
-            @if ($avec_heure)<th class="centre" style="width: 5%">Heure</th>@endif
-            <th style="width: {{ $avec_niveau ? 17 : 21 }}%">Nom et prénoms</th>
-            @if ($avec_niveau)<th class="centre" style="width: 6%">Niveau</th>@endif
-            <th class="centre" style="width: 6%">Équipe</th>
-            <th>Thème de thèse</th>
-            <th style="width: 13.5%">Directeur</th>
-            <th style="width: 13.5%">Co-directeur</th>
-            <th style="width: 13.5%">Co-encadrant</th>
+            @foreach ($colonnes as $cle => $colonne)
+                <th @class(['centre' => $colonne['centre'] ?? false]) style="width: {{ $largeurs[$cle] }}%">{{ $colonne['court'] ?? $colonne['titre'] }}</th>
+            @endforeach
         </tr>
     </thead>
     <tbody>
         @foreach ($lignes as $ligne)
             <tr>
-                <td class="centre">{{ $ligne['numero'] }}</td>
-                @if ($avec_heure)<td class="centre"><strong>{{ $ligne['heure'] }}</strong></td>@endif
-                <td><strong>{{ $ligne['nom'] }}</strong></td>
-                @if ($avec_niveau)<td class="centre">{{ $ligne['niveau'] }}</td>@endif
-                <td class="centre">{{ $ligne['equipe'] }}</td>
-                <td>{{ $ligne['theme'] }}</td>
-                <td class="encadrant">{{ $ligne['directeur'] }}</td>
-                <td class="encadrant">{{ $ligne['co_directeur'] }}</td>
-                <td class="encadrant">{{ $ligne['co_encadrant'] }}</td>
+                @foreach ($colonnes as $cle => $colonne)
+                    <td @class(['centre' => $colonne['centre'] ?? false, 'encadrant' => in_array($cle, ['directeur', 'co_directeur', 'co_encadrant', 'email'], true)])>@if ($colonne['gras'] ?? false)<strong>{{ $ligne[$cle] }}</strong>@else{{ $ligne[$cle] }}@endif</td>
+                @endforeach
             </tr>
         @endforeach
     </tbody>

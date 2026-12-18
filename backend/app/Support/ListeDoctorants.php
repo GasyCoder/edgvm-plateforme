@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\DecisionCandidature;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Passage;
@@ -14,11 +15,44 @@ use Illuminate\Support\Str;
 /**
  * Liste nominative à imprimer ou à afficher (doctorants, retardataires, candidats...) : numéro d'ordre, thème de thèse,
  * directeur, co-directeur et co-encadrant, en PDF et en Excel, avec l'en-tête de l'École et un QR code.
- * Jamais de matricule, de coordonnées ni de paiement.
+ * Colonnes au choix (`COLONNES`, demandé par l'utilisateur) : téléphone, e-mail, directeur de thèse... ; sans choix, celles de `COLONNES_PAR_DEFAUT`,
+ * jamais de matricule ni de coordonnées. Jamais de paiement.
  */
 class ListeDoctorants
 {
     public const RELATIONS = ['equipeAccueil', 'inscriptionCourante', 'derniereInscription'];
+
+    /**
+     * Colonnes à cocher, dans l'ordre de la liste ; N° et nom y sont toujours. « titre » dans Excel, « court » dans le PDF,
+     * « largeur » Excel en caractères, « part » de la largeur du PDF.
+     */
+    public const array COLONNES = [
+        'matricule' => ['titre' => 'Matricule', 'largeur' => 18, 'part' => 8.5],
+        'reference' => ['titre' => 'Réf. dossier', 'largeur' => 14, 'part' => 6.5, 'centre' => true],
+        'nom' => ['titre' => 'Nom et prénoms', 'largeur' => 30, 'part' => 17, 'gras' => true],
+        'genre' => ['titre' => 'Genre', 'largeur' => 9, 'part' => 5.5, 'centre' => true],
+        'niveau' => ['titre' => 'Niveau', 'largeur' => 12, 'part' => 6, 'centre' => true],
+        'telephone' => ['titre' => 'Téléphone', 'largeur' => 18, 'part' => 9.5],
+        'email' => ['titre' => 'E-mail', 'largeur' => 34, 'part' => 17],
+        'equipe' => ['titre' => 'Équipe d\'accueil', 'court' => 'Équipe', 'largeur' => 46, 'part' => 6.5, 'centre' => true],
+        'theme' => ['titre' => 'Thème de thèse', 'largeur' => 56, 'part' => 27.5],
+        'directeur' => ['titre' => 'Directeur de thèse', 'court' => 'Directeur', 'largeur' => 28, 'part' => 13.5],
+        'co_directeur' => ['titre' => 'Co-directeur', 'largeur' => 28, 'part' => 13.5],
+        'co_encadrant' => ['titre' => 'Co-encadrant', 'largeur' => 28, 'part' => 13.5],
+        'naissance' => ['titre' => 'Date et lieu de naissance', 'court' => 'Naissance', 'largeur' => 28, 'part' => 11],
+        'nationalite' => ['titre' => 'Nationalité', 'largeur' => 16, 'part' => 9.5],
+        'piece' => ['titre' => 'CIN ou passeport', 'largeur' => 20, 'part' => 10.5],
+        'adresse' => ['titre' => 'Adresse', 'largeur' => 34, 'part' => 13],
+        'diplome' => ['titre' => 'Dernier diplôme', 'court' => 'Diplôme', 'largeur' => 32, 'part' => 13],
+        'universite' => ['titre' => 'Université de délivrance', 'court' => 'Université', 'largeur' => 32, 'part' => 13],
+        'boursier' => ['titre' => 'Boursier', 'largeur' => 11, 'part' => 7, 'centre' => true],
+        'decision' => ['titre' => 'Décision du jury', 'court' => 'Décision', 'largeur' => 16, 'part' => 8, 'centre' => true],
+    ];
+
+    public const array COLONNES_PAR_DEFAUT = ['nom', 'niveau', 'equipe', 'theme', 'directeur', 'co_directeur', 'co_encadrant'];
+
+    /** Place que les autres colonnes laissent au thème ; au-delà, toutes se resserrent ensemble */
+    private const int PART_SANS_THEME_MAX = 75;
 
     /** Ordres proposés ; « programme » garde l'ordre donné (passages d'une séance) */
     public const ORDRES = ['nom', 'equipe', 'niveau', 'programme'];
@@ -35,31 +69,39 @@ class ListeDoctorants
     private const TITRE_UNE_LIGNE = 62;
 
     /**
-     * @param  Collection<int, array{numero: int, heure: string, nom: string, retardataire: bool, candidat: bool, niveau: string, equipe: string, equipe_nom: string, theme: string, directeur: string, co_directeur: string, co_encadrant: string}>  $lignes
+     * @param  Collection<int, array<string, mixed>>  $lignes
+     * @param  array<int, string>  $choix  clés de COLONNES
      */
-    private function __construct(private readonly Collection $lignes, private readonly string $titre, private readonly ?Seance $seance = null) {}
+    private function __construct(private readonly Collection $lignes, private readonly string $titre, private readonly ?Seance $seance = null, private readonly array $choix = self::COLONNES_PAR_DEFAUT) {}
 
-    /** Personnes programmées dans une séance, avec leur heure de passage et le sujet annoncé. */
-    public static function deSeance(Seance $seance, ?string $titre = null, string $ordre = 'programme'): self
+    /**
+     * Personnes programmées dans une séance, avec leur heure de passage et le sujet annoncé.
+     *
+     * @param  ?array<int, string>  $colonnes
+     */
+    public static function deSeance(Seance $seance, ?string $titre = null, string $ordre = 'programme', ?array $colonnes = null): self
     {
-        $passages = $seance->passages()->with(array_map(fn (string $relation): string => 'doctorant.'.$relation, self::RELATIONS))->orderBy('debut')->get();
+        $passages = $seance->passages()->with(array_map(fn (string $relation): string => 'doctorant.'.$relation, [...self::RELATIONS, 'user']))->orderBy('debut')->get();
 
-        return self::pour($passages->pluck('doctorant'), $titre, $ordre, $passages, $seance);
+        return self::pour($passages->pluck('doctorant'), $titre, $ordre, $passages, $seance, $colonnes);
     }
 
     /**
      * @param  Collection<int, Doctorant>  $personnes
      * @param  ?string  $titre  sans titre, celui du groupe : « Liste des doctorants en première année »
+     * @param  ?array<int, string>  $colonnes  clés de COLONNES (relation « user » à charger pour le téléphone et l'e-mail), sinon celles par défaut
      * @param  ?Collection<int, Passage>  $passages  heure et sujet annoncés dans la séance, à la place du sujet du dossier
      */
-    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', ?Collection $passages = null, ?Seance $seance = null): self
+    public static function pour(Collection $personnes, ?string $titre = null, string $ordre = 'nom', ?Collection $passages = null, ?Seance $seance = null, ?array $colonnes = null): self
     {
+        $choix = $colonnes === null ? self::COLONNES_PAR_DEFAUT : array_values(array_intersect(array_keys(self::COLONNES), [...$colonnes, 'nom']));
         $passages = $passages?->keyBy('doctorant_id');
         $lignes = $personnes->toBase()->map(fn (Doctorant $personne): array => [
             'heure' => (string) $passages?->get($personne->id)?->debut->format('H:i'),
             'nom' => $personne->nomComplet(),
             'retardataire' => (bool) $personne->est_retardataire,
             'candidat' => $personne->estCandidat(),
+            'admis' => $personne->decision_candidature === DecisionCandidature::Admis,
             'niveau' => $personne->niveauConnu(),
             'equipe' => (string) $personne->equipeAccueil?->sigle,
             'equipe_nom' => (string) $personne->equipeAccueil?->nom,
@@ -67,6 +109,7 @@ class ListeDoctorants
             'directeur' => self::encadrant($personne->directeur_these),
             'co_directeur' => self::encadrant($personne->co_directeur),
             'co_encadrant' => self::encadrant($personne->co_encadrant),
+            ...self::complements($personne, array_diff($choix, self::COLONNES_PAR_DEFAUT)),
         ]);
 
         if ($ordre !== 'programme') {
@@ -77,11 +120,84 @@ class ListeDoctorants
             $lignes = $lignes->sortBy(fn (array $ligne): string => $ligne[$ordre] === '' ? '~' : $ligne[$ordre], SORT_NATURAL);
         }
 
-        return new self($lignes->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]), trim((string) $titre) ?: self::titreParDefaut($lignes), $seance);
+        return new self($lignes->values()->map(fn (array $ligne, int $index): array => ['numero' => $index + 1, ...$ligne]), trim((string) $titre) ?: self::titreParDefaut($lignes), $seance, $choix);
     }
 
     /**
-     * @return Collection<int, array{numero: int, heure: string, nom: string, retardataire: bool, candidat: bool, niveau: string, equipe: string, equipe_nom: string, theme: string, directeur: string, co_directeur: string, co_encadrant: string}>
+     * Valeurs des colonnes ajoutées : lues seulement si elles sont demandées.
+     *
+     * @param  array<int, string>  $colonnes
+     * @return array<string, string>
+     */
+    private static function complements(Doctorant $personne, array $colonnes): array
+    {
+        $valeurs = [];
+        foreach ($colonnes as $colonne) {
+            $valeurs[$colonne] = trim((string) match ($colonne) {
+                'matricule' => $personne->matricule,
+                'reference' => $personne->reference_dossier,
+                'genre' => $personne->genre,
+                'telephone' => Telephone::lisible($personne->user?->telephone),
+                'email' => $personne->user?->email,
+                'naissance' => implode(', ', array_filter([$personne->date_naissance?->format('d/m/Y'), $personne->lieu_naissance])),
+                'nationalite' => $personne->nationalite,
+                'piece' => $personne->numero_piece,
+                'adresse' => $personne->adresse,
+                'diplome' => $personne->diplome,
+                'universite' => $personne->universite_diplome,
+                'boursier' => $personne->est_boursier ? 'Oui' : 'Non',
+                'decision' => $personne->decision_candidature?->libelle(),
+            });
+        }
+
+        return $valeurs;
+    }
+
+    /**
+     * Colonnes imprimées : N°, heure d'une séance, puis celles choisies. Le niveau commun à tous se lit dans le titre.
+     *
+     * @return array<string, array{titre: string, court?: string, largeur: int, part: float|int, centre?: bool, gras?: bool}>
+     */
+    private function colonnes(): array
+    {
+        $colonnes = [
+            'numero' => ['titre' => 'N°', 'largeur' => 6, 'part' => 3, 'centre' => true],
+            ...($this->seance ? ['heure' => ['titre' => 'Heure', 'largeur' => 9, 'part' => 5, 'centre' => true, 'gras' => true]] : []),
+            ...array_intersect_key(self::COLONNES, array_flip($this->choix)),
+        ];
+        if (! $this->avecNiveau()) {
+            unset($colonnes['niveau']);
+        }
+        if (isset($colonnes['matricule']) && $this->genre() === 'c') {
+            $colonnes['matricule']['titre'] = 'N° candidat';
+        }
+
+        return $colonnes;
+    }
+
+    /**
+     * Largeurs du PDF en pourcentage : le thème prend ce qui reste, sinon toutes les colonnes se partagent la page.
+     *
+     * @param  array<string, array{part: float|int}>  $colonnes
+     * @return array<string, float>
+     */
+    private static function largeurs(array $colonnes): array
+    {
+        $parts = array_map(fn (array $colonne): float => (float) $colonne['part'], $colonnes);
+        if (! isset($parts['niveau'])) {
+            $parts['nom'] += 4;
+        }
+        $autres = array_sum(array_diff_key($parts, ['theme' => true]));
+        if (isset($parts['theme']) && $autres <= self::PART_SANS_THEME_MAX) {
+            return [...$parts, 'theme' => 100 - $autres];
+        }
+        $total = array_sum($parts);
+
+        return array_map(fn (float $part): float => round($part * 100 / $total, 2), $parts);
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
      */
     public function lignes(): Collection
     {
@@ -130,16 +246,23 @@ class ListeDoctorants
     public function html(): string
     {
         $adresse = $this->adresseVerification();
+        $colonnes = $this->colonnes();
 
         return view('doctorants.liste', [
             'titre' => Str::upper($this->titre),
             'titre_long' => mb_strlen($this->titre) > self::TITRE_UNE_LIGNE,
             'precisions' => $this->precisions(),
             'lignes' => $this->lignes,
-            'avec_niveau' => $this->avecNiveau(),
-            'avec_heure' => $this->seance !== null,
+            'colonnes' => $colonnes,
+            'largeurs' => self::largeurs($colonnes),
+            /* Beaucoup de colonnes : texte plus petit, pour garder des lignes courtes */
+            'taille' => match (true) {
+                count($colonnes) > 12 => 6.4,
+                count($colonnes) > 9 => 7.4,
+                default => null,
+            },
             'qui' => $this->qui(),
-            'equipes' => $this->lignes->where('equipe_nom', '!=', '')->pluck('equipe_nom', 'equipe')->sortKeys(SORT_NATURAL),
+            'equipes' => (isset($colonnes['equipe']) ? $this->lignes : collect())->where('equipe_nom', '!=', '')->pluck('equipe_nom', 'equipe')->sortKeys(SORT_NATURAL),
             'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
             'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
             'qr' => CodeQr::image($adresse),
@@ -170,17 +293,11 @@ class ListeDoctorants
     public function excel(): string
     {
         $adresse = $this->adresseVerification();
-        $colonnes = array_filter([
-            'numero' => ['titre' => 'N°', 'largeur' => 6, 'centre' => true],
-            'heure' => $this->seance ? ['titre' => 'Heure', 'largeur' => 9, 'centre' => true] : null,
-            'nom' => ['titre' => 'Nom et prénoms', 'largeur' => 30, 'gras' => true],
-            'niveau' => $this->avecNiveau() ? ['titre' => 'Niveau', 'largeur' => 12, 'centre' => true] : null,
-            'equipe' => ['titre' => 'Équipe d\'accueil', 'largeur' => 46],
-            'theme' => ['titre' => 'Thème de thèse', 'largeur' => 56],
-            'directeur' => ['titre' => 'Directeur de thèse', 'largeur' => 28],
-            'co_directeur' => ['titre' => 'Co-directeur', 'largeur' => 28],
-            'co_encadrant' => ['titre' => 'Co-encadrant', 'largeur' => 28],
-        ]);
+        $colonnes = $this->colonnes();
+        if (isset($colonnes['equipe'])) {
+            $colonnes['equipe']['centre'] = false;
+        }
+        $colonnes = $this->elargir($colonnes);
 
         return FichierExcel::ecrireClasseur([[
             'nom' => 'Liste',
@@ -201,6 +318,27 @@ class ListeDoctorants
             'note' => ['texte' => 'Vérifier l\'authenticité : '.$adresse, 'adresse' => $adresse],
             'plusieurs_pages' => true,
         ]]);
+    }
+
+    /**
+     * Peu de colonnes : elles s'élargissent (sauf le N°) pour que le titre tienne entre les logos et le QR code de la feuille Excel.
+     *
+     * @param  array<string, array{titre: string, largeur: int}>  $colonnes
+     * @return array<string, array{titre: string, largeur: int}>
+     */
+    private function elargir(array $colonnes): array
+    {
+        $voulue = 64 + (int) round(2.2 * min(Str::length($this->titre), 45));
+        $fixe = $colonnes['numero']['largeur'];
+        $autres = array_sum(array_column($colonnes, 'largeur')) - $fixe;
+        if ($fixe + $autres >= $voulue) {
+            return $colonnes;
+        }
+
+        return [
+            'numero' => $colonnes['numero'],
+            ...array_map(fn (array $colonne): array => [...$colonne, 'largeur' => (int) ceil($colonne['largeur'] * ($voulue - $fixe) / $autres)], array_diff_key($colonnes, ['numero' => true])),
+        ];
     }
 
     /** « Année universitaire 2026-2027, 25 doctorants, au 14 décembre 2026 » */
@@ -285,7 +423,7 @@ class ListeDoctorants
         $niveau = self::niveauCommun($lignes);
 
         return match (self::genreDe($lignes)) {
-            'c' => 'Liste des candidats au doctorat',
+            'c' => $lignes->every('admis', true) ? 'Liste des candidats admis au doctorat' : 'Liste des candidats au doctorat',
             'p' => 'Liste des candidats et doctorants',
             default => 'Liste des doctorants'.($lignes->isNotEmpty() && $lignes->every('retardataire', true) ? ' retardataires' : '').($niveau ? ' '.self::NIVEAUX[$niveau] : ''),
         };

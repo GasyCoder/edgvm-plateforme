@@ -56,5 +56,13 @@ class Telephone
         return $mobile === null ? null : '0'.substr($mobile, 4);
     }
 
+    /** « +261341234567 » devient « 034 12 345 67 » sur une liste ; un autre numéro reste tel quel. */
+    public static function lisible(?string $numero): ?string
+    {
+        $local = self::mobileLocal($numero);
+
+        return $local === null ? $numero : preg_replace('/^(\d{3})(\d{2})(\d{3})(\d{2})$/', '$1 $2 $3 $4', $local);
+    }
+
     public const FORMAT = '/^\+[1-9]\d{7,14}$/';
 }
