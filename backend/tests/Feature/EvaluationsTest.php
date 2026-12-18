@@ -297,7 +297,7 @@ it('writes the committee opinion, the admission and the follow-ups, and attaches
         ->and(FichesResultat::html(collect([$pv])))->not->toContain('Note interne de la scolarité')
         ->and((string) $courriel->render())->toContain('>Validé sous réserve</strong>')->toContain('procédure de dérogation')->toContain('Suites à donner')
         ->not->toContain('décision')->not->toContain('Non admis')
-        ->toContain("Votre fiche d'évaluation est jointe")->toContain('Déposer la demande de dérogation')->not->toContain('Résultat de votre évaluation');
+        ->toContain("Votre fiche d'évaluation est jointe à cet e-mail. Elle consigne les observations et les recommandations du comité de suivi.")->toContain('Déposer la demande de dérogation')->not->toContain('Résultat de votre évaluation');
     expect((string) (new ResultatEvaluationDirecteur($pv, 'Professeur Tit RASOANANDRASANA Emilienne'))->toMail(new AnonymousNotifiable)->render())
         ->toContain('Professeur Tit RASOANANDRASANA Emilienne,')->toContain('placée sous votre direction')->toContain('considération distinguée')
         ->not->toContain('Frais à régler')->not->toContain('Décision du Conseil')->not->toContain('Non admis');

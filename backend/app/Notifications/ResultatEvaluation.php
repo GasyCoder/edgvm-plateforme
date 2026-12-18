@@ -91,7 +91,8 @@ class ResultatEvaluation extends NotificationPlateforme
             if ($this->pv->concerneDerogation()) {
                 $courriel->line('La poursuite de vos travaux relève de la procédure de dérogation. La scolarité de l\'École demeure à votre disposition pour toute précision relative à cette procédure.');
             }
-            $courriel->line(self::piecesJointes($this->fiche, 'Votre').' Elle consigne les observations et les recommandations du comité, dont nous vous invitons à prendre connaissance avec attention.');
+            /* « ... dont nous vous invitons à prendre connaissance » faisait jeter l'e-mail avant Gmail, sans rejet : tout changement se vérifie par un essai reçu */
+            $courriel->line(self::piecesJointes($this->fiche, 'Votre').' Elle consigne les observations et les recommandations du comité de suivi.');
             $details = ['Suites à donner' => $resultat['Suites à donner'] ?? null];
         }
 
