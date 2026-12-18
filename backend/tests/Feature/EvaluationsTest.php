@@ -185,6 +185,54 @@ it('refuses to send any result while the school has locked the sending during th
     Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class);
 });
 
+it('sends a trial of the result to the school only, even while the sending is locked, and records nothing', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+    EnvoiResultats::regler(true, $this->admin);
+    $avant = $pv->fresh()->getAttributes();
+
+    $this->actingAs($this->admin)->postJson(route('evaluations.essai'), ['id' => $pv->id, 'adresse' => ' Scolarite@Exemple.mg ', 'message' => 'Passez à la scolarité.'])
+        ->assertOk()->assertJsonPath('message', "Essai envoyé à scolarite@exemple.mg seulement, pas à {$pv->doctorant->nomComplet()}.");
+
+    Notification::assertNotSentTo($pv->doctorant->user, ResultatEvaluation::class);
+    Notification::assertCount(1);
+    Notification::assertSentOnDemand(ResultatEvaluation::class, function (ResultatEvaluation $n, array $canaux, $destinataire): bool {
+        $courriel = $n->toMail($destinataire);
+        expect($courriel->subject)->toStartWith('Essai : Notification')
+            ->and((string) $courriel->introLines[0])->toContain('Ceci est un essai')
+            ->and($courriel->rawAttachments)->toHaveCount(1)
+            ->and($courriel->rawAttachments[0]['name'])->toBe('fiche-evaluation-essai.pdf')
+            ->and($courriel->rawAttachments[0]['data'])->toStartWith('%PDF');
+
+        return $destinataire->routes['mail'] === 'scolarite@exemple.mg' && $canaux === ['mail'] && $n->messageScolarite === 'Passez à la scolarité.';
+    });
+    expect($pv->fresh()->getAttributes())->toBe($avant)
+        ->and(Acte::query()->count())->toBe(0)
+        ->and($pv->doctorant->user->notifications()->count())->toBe(0);
+
+    /* L'essai ne change rien au vrai envoi : premier numéro de l'année, résultat envoyé au doctorant */
+    EnvoiResultats::regler(false, $this->admin);
+    $this->postJson(route('evaluations.notifier'), ['ids' => [$pv->id]])->assertOk();
+    Notification::assertSentTo($pv->doctorant->user, ResultatEvaluation::class, fn (ResultatEvaluation $n): bool => ! $n->essai);
+    expect(Acte::query()->sole()->numero)->toEndWith('/000001');
+});
+
+it('refuses a trial sent to the student, to a wrong address, or asked by someone else than the school', function (): void {
+    Notification::fake();
+    $pv = pvEvalue($this->equipe, 'RABE');
+    $membre = User::factory()->membreEad($this->equipe)->create();
+
+    $this->actingAs($this->admin);
+    $this->postJson(route('evaluations.essai'), ['id' => $pv->id, 'adresse' => mb_strtoupper($pv->doctorant->user->email)])
+        ->assertUnprocessable()->assertJsonValidationErrors(['adresse' => "C'est l'adresse du doctorant"]);
+    $this->postJson(route('evaluations.essai'), ['id' => $pv->id, 'adresse' => 'pas une adresse'])->assertUnprocessable()->assertJsonValidationErrors('adresse');
+    $this->postJson(route('evaluations.essai'), ['id' => 999999, 'adresse' => 'scolarite@exemple.mg'])->assertUnprocessable()->assertJsonValidationErrors('id');
+    foreach ([$membre, $pv->doctorant->user] as $utilisateur) {
+        $this->actingAs($utilisateur)->postJson(route('evaluations.essai'), ['id' => $pv->id, 'adresse' => 'scolarite@exemple.mg'])->assertForbidden();
+    }
+    Notification::assertNothingSent();
+});
+
 it('lets only the school lock or unlock the sending of the results', function (): void {
     $membre = User::factory()->membreEad($this->equipe)->create();
     $doctorant = pvEvalue($this->equipe, 'RABE')->doctorant->user;

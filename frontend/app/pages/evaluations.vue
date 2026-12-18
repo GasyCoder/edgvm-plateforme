@@ -142,11 +142,8 @@ const dejaEnvoyes = computed(() => lignes.value.filter(e => selection.value.incl
 
 const envoi = ref(false)
 const aEnvoyer = ref<number[]>([])
+/* Envoi bloqué : la fenêtre ne propose que l'essai à la scolarité */
 function notifier(ids: number[]) {
-  if (envoiBloque.value) {
-    toast.error('Envoi des résultats bloqué : les évaluations sont en cours.')
-    return
-  }
   aEnvoyer.value = ids
   envoi.value = true
 }
@@ -253,7 +250,7 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
           <div class="min-w-0 flex-1 text-sm">
             <p class="font-semibold text-slate-800">Envoi des résultats bloqué : évaluations en cours</p>
             <p class="text-slate-600">
-              Personne ne peut notifier ni renvoyer un résultat. Saisie, modification et export des fiches restent possibles.
+              Personne ne peut notifier ni renvoyer un résultat. Saisie, modification, export des fiches et essai à votre adresse restent possibles.
               <template v-if="data?.envoi?.le"> Bloqué le {{ formaterDate(data.envoi.le) }}<template v-if="data.envoi.par"> par {{ data.envoi.par }}</template>.</template>
             </p>
           </div>
@@ -364,7 +361,8 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
                   <Button size="sm" variant="outline" :disabled="ouverture !== null" :aria-label="`Modifier l'évaluation de ${e.doctorant.nom_complet}`" title="Modifier l'évaluation" @click="modifier(e)">
                     <Loader2 v-if="ouverture === e.id" class="animate-spin" /><Pencil v-else /> Modifier
                   </Button>
-                  <Button size="sm" :variant="e.notifie_le && !e.a_renvoyer ? 'outline' : 'default'" :disabled="envoiBloque" :title="envoiBloque ? 'Envoi bloqué : évaluations en cours' : undefined" @click="notifier([e.id])">
+                  <Button v-if="envoiBloque" size="sm" variant="outline" :aria-label="`M'envoyer un essai du résultat de ${e.doctorant.nom_complet}`" title="Envoi bloqué : essai à votre adresse seulement" @click="notifier([e.id])"><MailCheck /> Essai</Button>
+                  <Button v-else size="sm" :variant="e.notifie_le && !e.a_renvoyer ? 'outline' : 'default'" @click="notifier([e.id])">
                     <Send /> {{ e.notifie_le && !e.a_renvoyer ? 'Renvoyer' : 'Notifier' }}
                   </Button>
                 </div>
@@ -400,7 +398,7 @@ const classeDecision = (e: Evaluation) => e.ajourne ? 'bg-orange-50 text-orange-
     </template>
 
     <DialogueProcesVerbal v-model:open="correction" :doctorant="doctorantCorrige" :proces-verbal="pvCorrige" @enregistre="apresCorrection" />
-    <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" @envoye="apresEnvoi" />
+    <DialogueNotifierEvaluations v-model:open="envoi" :ids="aEnvoyer" :bloque="envoiBloque" @envoye="apresEnvoi" />
 
     <AlertDialog v-model:open="confirmationEnvoi">
       <AlertDialogContent>

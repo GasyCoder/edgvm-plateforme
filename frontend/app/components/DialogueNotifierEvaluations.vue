@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2, Send } from '@lucide/vue'
+import { Loader2, MailCheck, Send } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -13,12 +13,15 @@ import type { DestinataireEvaluation } from '~/types'
  * et au directeur de thèse en copie si la case est cochée (e-mail à saisir s'il n'est pas dans le répertoire).
  * « Envoyer à » : l'adresse du compte (cloche et e-mail), ou une autre saisie par la scolarité (adresse personnelle, autre personne) :
  * l'e-mail part là seulement, sans cloche pour le doctorant.
+ * « M'envoyer un essai » : l'e-mail et la fiche (« APERÇU ») à la scolarité seule, rien ne change dans le dossier ;
+ * seul possible quand l'envoi des résultats est bloqué (`bloque`).
  */
-const props = defineProps<{ ids: number[] }>()
+const props = defineProps<{ ids: number[], bloque?: boolean }>()
 const emit = defineEmits<{ envoye: [] }>()
 const ouvert = defineModel<boolean>('open', { default: false })
 
 const api = useApi()
+const { utilisateur } = useAuth()
 const chargement = ref(false)
 const occupe = ref(false)
 const destinataires = ref<DestinataireEvaluation[]>([])
@@ -35,6 +38,7 @@ watch(ouvert, async (valeur) => {
   message.value = ''
   erreurs.value = {}
   Object.keys(emails).forEach(cle => delete emails[cle])
+  adresseEssai.value = adresseRetenue() ?? utilisateur.value?.email ?? ''
   chargement.value = true
   try {
     const reponse = await api<{ data: DestinataireEvaluation[] }>('/api/evaluations/destinataires', { query: { 'ids[]': props.ids } })
@@ -62,7 +66,37 @@ const envoiDe = (d: DestinataireEvaluation): 'compte' | 'autre' | 'cloche' => {
 }
 const sansEmail = computed(() => destinataires.value.filter(d => envoiDe(d) === 'cloche').length)
 
+/* Essai à sa propre adresse, retenue sur cet appareil ; pour plusieurs évaluations, celle du premier doctorant */
+const CLE_ESSAI = 'edgvm-adresse-essai'
+const adresseEssai = ref('')
+const essaiEnCours = ref(false)
+function adresseRetenue(): string | null {
+  try { return localStorage.getItem(CLE_ESSAI) }
+  catch { return null }
+}
+async function essayer() {
+  const premier = destinataires.value[0]
+  if (!premier || essaiEnCours.value) return
+  essaiEnCours.value = true
+  erreurs.value = {}
+  const adresse = adresseEssai.value.trim()
+  try {
+    const reponse = await api<{ message: string }>('/api/evaluations/essai', { method: 'POST', body: { id: premier.id, adresse, message: message.value.trim() || null } })
+    try { localStorage.setItem(CLE_ESSAI, adresse) }
+    catch { /* stockage refusé : l'adresse sera à réécrire */ }
+    toast.success(reponse.message)
+  }
+  catch (e) {
+    erreurs.value = erreursDeValidation(e)
+    if (!Object.keys(erreurs.value).length) toast.error(messageErreur(e))
+  }
+  finally {
+    essaiEnCours.value = false
+  }
+}
+
 async function envoyer() {
+  if (props.bloque) return
   occupe.value = true
   erreurs.value = {}
   try {
@@ -94,8 +128,12 @@ async function envoyer() {
   <Dialog v-model:open="ouvert">
     <DialogContent class="max-h-[96dvh] gap-4 overflow-y-auto sm:max-w-xl">
       <DialogHeader>
-        <DialogTitle>Envoyer le résultat {{ ids.length > 1 ? `à ${ids.length} doctorants` : destinataires[0] && !chargement ? `à ${destinataires[0].doctorant}` : '' }} ?</DialogTitle>
-        <DialogDescription>
+        <DialogTitle v-if="bloque">Essai du résultat {{ destinataires[0] && !chargement ? `de ${destinataires[0].doctorant}` : '' }}</DialogTitle>
+        <DialogTitle v-else>Envoyer le résultat {{ ids.length > 1 ? `à ${ids.length} doctorants` : destinataires[0] && !chargement ? `à ${destinataires[0].doctorant}` : '' }} ?</DialogTitle>
+        <DialogDescription v-if="bloque">
+          L'envoi aux doctorants est bloqué. Vous pouvez recevoir l'e-mail et la fiche pour les relire : le doctorant ne reçoit rien et ne voit rien.
+        </DialogDescription>
+        <DialogDescription v-else>
           Rien ne part avant « Envoyer ». Le résultat arrive dans la cloche et par e-mail, avec la fiche d'évaluation signée (sans les remarques réservées à l'École). Changez « Envoyer à » pour l'envoyer seulement à une autre adresse, sans la cloche.
         </DialogDescription>
       </DialogHeader>
@@ -105,6 +143,7 @@ async function envoyer() {
       </div>
 
       <form v-else id="form-notifier" class="grid gap-4" @submit.prevent="envoyer">
+        <template v-if="!bloque">
         <ul class="max-h-72 divide-y overflow-y-auto rounded-md border border-gray-300 text-sm">
           <li v-for="d in destinataires" :key="d.id" class="grid gap-1.5 px-3 py-2.5">
             <span class="font-medium text-slate-700">{{ d.doctorant }}</span>
@@ -141,16 +180,30 @@ async function envoyer() {
         <p v-if="erreurs.emails_directeurs" class="text-sm text-destructive">{{ erreurs.emails_directeurs }}</p>
         <p v-for="(texte, cle) in erreurs" v-show="String(cle).startsWith('emails_directeurs.')" :key="cle" class="text-sm text-destructive">{{ texte }}</p>
 
+        </template>
+
         <label class="grid gap-1.5 text-sm font-medium" for="message-resultat">
           Message de la scolarité (facultatif)
           <Textarea id="message-resultat" v-model="message" rows="3" maxlength="1000" placeholder="Ex. : passez à la scolarité pour vos droits d'inscription." class="font-normal" />
         </label>
         <p v-if="erreurs.message" class="text-sm text-destructive">{{ erreurs.message }}</p>
+
+        <div class="grid gap-1.5 border-t border-gray-200 pt-4">
+          <label class="text-sm font-medium" for="adresse-essai">Essai, à votre adresse</label>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <Input id="adresse-essai" v-model="adresseEssai" type="email" autocomplete="email" placeholder="adresse@exemple.mg" class="sm:flex-1" :aria-invalid="!!erreurs.adresse" aria-describedby="aide-essai" @keydown.enter.prevent="essayer" />
+            <Button type="button" :variant="bloque ? 'default' : 'outline'" :disabled="essaiEnCours || occupe || !adresseEssai.trim()" @click="essayer"><Loader2 v-if="essaiEnCours" class="animate-spin" /><MailCheck v-else /> M'envoyer un essai</Button>
+          </div>
+          <p v-if="erreurs.adresse || erreurs.id" class="text-sm text-destructive">{{ erreurs.adresse || erreurs.id }}</p>
+          <p id="aide-essai" class="text-xs text-slate-500">
+            {{ ids.length > 1 && destinataires[0] ? `Celui de ${destinataires[0].doctorant}. ` : '' }}Le doctorant ne reçoit rien et son dossier ne change pas.
+          </p>
+        </div>
       </form>
 
       <DialogFooter>
-        <Button variant="outline" @click="ouvert = false">Annuler</Button>
-        <Button type="submit" form="form-notifier" :disabled="occupe || chargement"><Loader2 v-if="occupe" class="animate-spin" /><Send v-else /> Envoyer</Button>
+        <Button variant="outline" @click="ouvert = false">{{ bloque ? 'Fermer' : 'Annuler' }}</Button>
+        <Button v-if="!bloque" type="submit" form="form-notifier" :disabled="occupe || chargement || essaiEnCours"><Loader2 v-if="occupe" class="animate-spin" /><Send v-else /> Envoyer</Button>
       </DialogFooter>
     </DialogContent>
   </Dialog>

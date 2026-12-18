@@ -6,6 +6,7 @@ use App\Actions\DelivrerActesEvaluation;
 use App\Actions\RenvoyerAdmission;
 use App\Enums\DecisionCandidature;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\EssaiEvaluationRequest;
 use App\Http\Requests\NotifierEvaluationsRequest;
 use App\Http\Requests\ReglerEnvoiResultatsRequest;
 use App\Http\Requests\RenvoyerCandidaturesRequest;
@@ -34,6 +35,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Évaluations saisies (PV) : suivi par la scolarité et envoi du résultat aux doctorants.
@@ -333,6 +335,26 @@ class EvaluationController extends Controller
             'directeurs' => $directeurs,
             'autres_adresses' => $autres,
         ]);
+    }
+
+    /**
+     * Essai : l'e-mail du résultat et sa fiche, à l'adresse de la scolarité seulement. Rien n'est noté sur l'évaluation, aucun acte
+     * n'est délivré et le doctorant ne voit rien : permis aussi quand l'envoi des résultats est bloqué.
+     */
+    public function essai(EssaiEvaluationRequest $request, DelivrerActesEvaluation $actes): JsonResponse
+    {
+        $pv = $request->pv();
+        $message = filled($request->validated('message')) ? trim($request->validated('message')) : null;
+
+        try {
+            Notification::route('mail', $request->adresse())
+                ->notifyNow(new ResultatEvaluation($pv, $message, $actes->apercu($pv), $request->adresse(), essai: true));
+        } catch (Throwable $exception) {
+            report($exception);
+            abort(503, 'L\'essai n\'a pas pu partir. Réessayez dans quelques minutes.');
+        }
+
+        return response()->json(['message' => "Essai envoyé à {$request->adresse()} seulement, pas à {$pv->doctorant->nomComplet()}."]);
     }
 
     /**

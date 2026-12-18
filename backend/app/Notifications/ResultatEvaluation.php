@@ -25,6 +25,7 @@ use Illuminate\Notifications\Messages\MailMessage;
  * sinon, notification de la décision du Conseil de l'École Doctorale.
  * Envoyé à une autre adresse (`adresse`, saisie par la scolarité, demandé par l'utilisateur) : l'e-mail part à cette adresse seulement,
  * sans cloche sur le compte du doctorant.
+ * Essai (`essai`) : à la scolarité seule, objet « Essai : », fiche marquée « APERÇU » ; rien n'est enregistré.
  */
 class ResultatEvaluation extends NotificationPlateforme
 {
@@ -33,7 +34,7 @@ class ResultatEvaluation extends NotificationPlateforme
 
     protected bool $parEmail = true;
 
-    public function __construct(public ProcesVerbal $pv, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?string $adresse = null) {}
+    public function __construct(public ProcesVerbal $pv, public ?string $messageScolarite = null, public ?Acte $fiche = null, public ?string $adresse = null, public bool $essai = false) {}
 
     /**
      * Le compte reçoit la cloche et l'e-mail ; une autre adresse saisie reçoit l'e-mail seul.
@@ -103,7 +104,12 @@ class ResultatEvaluation extends NotificationPlateforme
             $courriel->action('Voir sur la plateforme', Courriel::lien($this->lien()));
         }
 
-        return self::joindre($courriel, $this->pv, $this->fiche);
+        if ($this->essai) {
+            $courriel->subject('Essai : '.$courriel->subject);
+            array_unshift($courriel->introLines, TableauCourriel::phrase(':essai, envoyé à vous seulement : le doctorant ne l\'a pas reçu. Voici l\'e-mail tel qu\'il lui sera envoyé.', ['essai' => 'Ceci est un essai']));
+        }
+
+        return self::joindre($courriel, $this->pv, $this->fiche, $this->essai);
     }
 
     /**
@@ -124,13 +130,13 @@ class ResultatEvaluation extends NotificationPlateforme
     /**
      * Joint la fiche d'évaluation signée ; sans fiche délivrée, la même fiche au modèle de l'École, non signée (jamais les remarques réservées à l'École).
      */
-    public static function joindre(MailMessage $courriel, ProcesVerbal $pv, ?Acte $fiche): MailMessage
+    public static function joindre(MailMessage $courriel, ProcesVerbal $pv, ?Acte $fiche, bool $essai = false): MailMessage
     {
         if ($fiche === null) {
             return $courriel->attachData(FichesResultat::pdf(collect([$pv])), 'fiche-evaluation-'.$pv->evalue_le->toDateString().'.pdf', ['mime' => 'application/pdf']);
         }
 
-        return $courriel->attachData(GenerateurPdfActes::generer(collect([$fiche])), 'fiche-evaluation-'.str_replace('/', '-', $fiche->numero).'.pdf', ['mime' => 'application/pdf']);
+        return $courriel->attachData(GenerateurPdfActes::generer(collect([$fiche]), apercu: $essai), 'fiche-evaluation-'.($essai ? 'essai' : str_replace('/', '-', $fiche->numero)).'.pdf', ['mime' => 'application/pdf']);
     }
 
     /**

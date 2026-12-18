@@ -10,12 +10,14 @@ use App\Models\Acte;
 use App\Models\AnneeUniversitaire;
 use App\Models\DemandeDocument;
 use App\Models\Doctorant;
+use App\Models\Inscription;
 use App\Models\ModeleActe;
 use App\Models\User;
 use App\Notifications\DemandeDocumentTraitee;
 use App\Support\GabaritActe;
 use App\Support\NettoyeurHtml;
 use App\Support\ReglagesActes;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -30,6 +32,49 @@ class DelivrerActe
      * @throws ActeImpossible
      */
     public function __invoke(ModeleActe $modele, Doctorant $doctorant, ?AnneeUniversitaire $annee, array $champs, User $par): Acte
+    {
+        $inscription = $this->verifier($modele, $doctorant, $annee);
+
+        $acte = DB::transaction(function () use ($modele, $doctorant, $annee, $inscription, $champs, $par): Acte {
+            $date = now();
+
+            return Acte::query()->create([
+                ...$this->rediger($modele, $doctorant, $annee, $inscription, $champs, Acte::prochainNumero($date->year), $date),
+                'code_verification' => Str::random(32),
+                'modele_acte_id' => $modele->id,
+                'doctorant_id' => $doctorant->id,
+                'annee_universitaire_id' => $annee?->id,
+                'inscription_id' => $inscription?->id,
+                'donnees' => $champs ?: null,
+                'delivre_par' => $par->id,
+            ]);
+        });
+
+        $this->satisfaireDemandes($acte, $doctorant, $par);
+
+        return $acte;
+    }
+
+    /**
+     * Le même acte pour relecture : jamais enregistré, sans numéro ; à imprimer avec `GenerateurPdfActes::generer(..., apercu: true)`.
+     *
+     * @param  array<string, mixed>  $champs
+     *
+     * @throws ActeImpossible
+     */
+    public function apercu(ModeleActe $modele, Doctorant $doctorant, ?AnneeUniversitaire $annee, array $champs): Acte
+    {
+        $inscription = $this->verifier($modele, $doctorant, $annee);
+
+        return new Acte([...$this->rediger($modele, $doctorant, $annee, $inscription, $champs, 'EDGVM/APERÇU', now()), 'code_verification' => 'apercu']);
+    }
+
+    /**
+     * Contrôles avant délivrance ; donne l'inscription de l'année quand le modèle l'exige.
+     *
+     * @throws ActeImpossible
+     */
+    private function verifier(ModeleActe $modele, Doctorant $doctorant, ?AnneeUniversitaire $annee): ?Inscription
     {
         if (! $modele->actif) {
             throw new ActeImpossible("Le modèle « {$modele->nom} » est désactivé.");
@@ -65,34 +110,30 @@ class DelivrerActe
             throw new ActeImpossible($exigence);
         }
 
+        return $inscription;
+    }
+
+    /**
+     * Titre, texte rempli et signataire de l'acte.
+     *
+     * @param  array<string, mixed>  $champs
+     * @return array{numero: string, titre: string, contenu: string, signataire: array<string, mixed>, delivre_le: CarbonInterface}
+     */
+    private function rediger(ModeleActe $modele, Doctorant $doctorant, ?AnneeUniversitaire $annee, ?Inscription $inscription, array $champs, string $numero, CarbonInterface $date): array
+    {
         /* Relations lues par GabaritActe::valeurs() : chargées ici, car en lot le doctorant fait partie d'une collection (chargement paresseux interdit). */
         $doctorant->loadMissing(['equipeAccueil', 'inscriptionCourante.anneeUniversitaire']);
 
-        $acte = DB::transaction(function () use ($modele, $doctorant, $annee, $inscription, $champs, $par): Acte {
-            $date = now();
-            $numero = Acte::prochainNumero($date->year);
-            $signataire = ReglagesActes::instantane($modele->inclure_signature);
-            $valeurs = GabaritActe::valeurs($doctorant, $inscription, $annee, $modele, $champs, $numero, $date, $signataire['ville']);
+        $signataire = ReglagesActes::instantane($modele->inclure_signature);
+        $valeurs = GabaritActe::valeurs($doctorant, $inscription, $annee, $modele, $champs, $numero, $date, $signataire['ville']);
 
-            return Acte::query()->create([
-                'numero' => $numero,
-                'code_verification' => Str::random(32),
-                'modele_acte_id' => $modele->id,
-                'doctorant_id' => $doctorant->id,
-                'annee_universitaire_id' => $annee?->id,
-                'inscription_id' => $inscription?->id,
-                'titre' => GabaritActe::remplir($modele->titre, $valeurs, html: false),
-                'contenu' => NettoyeurHtml::nettoyer(GabaritActe::remplir($modele->corps, $valeurs)),
-                'signataire' => $signataire,
-                'donnees' => $champs ?: null,
-                'delivre_par' => $par->id,
-                'delivre_le' => $date,
-            ]);
-        });
-
-        $this->satisfaireDemandes($acte, $doctorant, $par);
-
-        return $acte;
+        return [
+            'numero' => $numero,
+            'titre' => GabaritActe::remplir($modele->titre, $valeurs, html: false),
+            'contenu' => NettoyeurHtml::nettoyer(GabaritActe::remplir($modele->corps, $valeurs)),
+            'signataire' => $signataire,
+            'delivre_le' => $date,
+        ];
     }
 
     /**

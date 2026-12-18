@@ -33,6 +33,22 @@ class DelivrerActesEvaluation
     }
 
     /**
+     * La même fiche pour un essai : ni numéro ni enregistrement, les fiches déjà délivrées ne changent pas. Null quand aucune ne serait délivrée.
+     */
+    public function apercu(ProcesVerbal $pv): ?Acte
+    {
+        $pv->loadMissing(['doctorant.equipeAccueil', 'passage.seance']);
+        $modele = ModeleActe::query()->where('code', self::MODELE_FICHE)->where('actif', true)->first();
+
+        try {
+            return $modele === null ? null
+                : $this->delivrerActe->apercu($modele, $pv->doctorant, $pv->inscriptionEvaluee()?->anneeUniversitaire, ['proces_verbal_id' => $pv->id, ...$this->champsFiche($pv)]);
+        } catch (ActeImpossible) {
+            return null;
+        }
+    }
+
+    /**
      * Ce que la fiche reprend du PV ; les remarques réservées à l'École n'y figurent jamais.
      *
      * @return array<string, ?string>
