@@ -247,8 +247,8 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
               </div>
               <div v-if="estSuperAdmin" class="flex flex-none flex-wrap gap-2">
                 <Button size="sm" variant="outline" @click="dialogueComite = true"><Users /> {{ doctorant.comite_suivi?.length ? 'Modifier' : 'Ajouter' }}</Button>
-                <Button v-if="doctorant.statut === 'actif' && (doctorant.inscription_courante || doctorant.derniere_inscription)" size="sm" variant="outline" as-child>
-                  <a :href="`/telechargements/doctorants/${doctorant.id}/formulaire-comite.pdf`" target="_blank" rel="noopener"><Printer /> Formulaire</a>
+                <Button v-if="doctorant.formulaire_comite" size="sm" variant="outline" as-child>
+                  <a :href="`/telechargements/doctorants/${doctorant.id}/formulaire-comite.pdf`" target="_blank" rel="noopener"><Printer /> {{ doctorant.formulaire_comite.titre }}</a>
                 </Button>
               </div>
             </div>
@@ -359,6 +359,6 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
     <DialogueSuppressionDoctorants v-if="estSuperAdmin" v-model:open="suppression" :doctorants="[{ id: doctorant.id, nom_complet: doctorant.nom_complet }]" @supprime="navigateTo('/doctorants')" />
     <DialogueDemandeDerogation v-if="doctorant.peut.modifier" v-model:open="dialogueDemande" :inscription="inscriptionDemande" @enregistre="refresh()" />
     <DialogueInscription v-if="doctorant.peut.modifier" v-model:open="dialogueInscription" :doctorant="doctorant" :inscription="inscriptionModifiee" @enregistree="refresh()" />
-    <DialogueComiteSuivi v-if="estSuperAdmin" v-model:open="dialogueComite" :doctorant="{ id: doctorant.id, nom_complet: doctorant.nom_complet, equipe: doctorant.equipe?.sigle }" :comite="doctorant.comite_suivi ?? []" @enregistre="refresh()" />
+    <DialogueComiteSuivi v-if="estSuperAdmin" v-model:open="dialogueComite" :doctorant="{ id: doctorant.id, nom_complet: doctorant.nom_complet, equipe: doctorant.equipe?.sigle }" :comite="doctorant.comite_suivi ?? []" :proposition="doctorant.formulaire_comite?.proposition" @enregistre="refresh()" />
   </div>
 </template>

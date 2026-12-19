@@ -10,6 +10,7 @@ use App\Models\MembreEquipe;
 use App\Models\Passage;
 use App\Models\User;
 use App\Support\FicheInscription;
+use App\Support\FormulaireComite;
 use App\Support\SituationFinanciere;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -66,6 +67,12 @@ class DoctorantResource extends JsonResource
             'co_encadrant' => $this->co_encadrant,
             /* Personnalités extérieures du comité de suivi de thèse */
             'comite_suivi' => $this->when(! $this->estCandidat() && $this->relationLoaded('comiteSuivi'), fn () => PersonnaliteComiteResource::collection($this->comiteSuivi)),
+            /* Son formulaire du comité : la proposition en D1 seulement, ensuite le rapport du rendez-vous */
+            'formulaire_comite' => $this->when($user->estSuperAdmin() && $this->relationLoaded('comiteSuivi'), function (): ?array {
+                $type = FormulaireComite::de($this->resource)?->type();
+
+                return $type === null ? null : ['titre' => $type->estRapport() ? 'Rapport, '.$type->court() : 'Proposition (D1)', 'proposition' => ! $type->estRapport()];
+            }),
             'statut' => $this->statut->value,
             'statut_libelle' => $this->statut->libelle(),
             'est_candidat' => $this->estCandidat(),

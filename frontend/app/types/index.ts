@@ -179,6 +179,8 @@ export interface Doctorant {
   co_encadrant?: string | null
   /** Personnalités extérieures du comité de suivi (fiche d'un doctorant), dans l'ordre */
   comite_suivi?: PersonnaliteComite[]
+  /** Son formulaire du comité : proposition en D1 seulement, ensuite rapport ; null sans inscription (administration) */
+  formulaire_comite?: { titre: string, proposition: boolean } | null
   statut: 'candidat' | 'actif' | 'suspendu' | 'abandon' | 'diplome'
   statut_libelle: string
   est_candidat?: boolean

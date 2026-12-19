@@ -46,6 +46,25 @@ it('keeps the two external members in order and prints them on the form of the y
     ($this->enregistrer)([])->assertOk()->assertJsonCount(0, 'data');
 });
 
+it('keeps the proposal for first-year students only, whatever the committee', function (NiveauDoctorat $niveau, bool $derogation, string $titre): void {
+    $membre = MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'RAKOTO Jean', 'email' => 'rakoto@exemple.mg', 'adresse' => 'BP 566, Antananarivo 101']);
+    $this->doctorant->inscriptions()->sole()->update(['niveau' => $niveau, 'est_derogation' => $derogation, 'motif_derogation' => $derogation ? 'Retard' : null]);
+
+    /* Le rapport n'envoie que le nom et le grade : les coordonnées de la personne restent */
+    ($this->enregistrer)([['id' => $membre->id, 'nom' => 'RAKOTO Jean', 'titre' => 'Pr']])->assertOk()->assertJsonPath('data.0.adresse', 'BP 566, Antananarivo 101')->assertJsonPath('data.0.email', 'rakoto@exemple.mg');
+    $this->getJson(route('doctorants.show', $this->doctorant))->assertJsonPath('data.formulaire_comite', ['titre' => $titre, 'proposition' => $niveau === NiveauDoctorat::D1]);
+
+    $html = ($this->html)();
+    expect(str_contains($html, 'Composition du Comité'))->toBe($niveau === NiveauDoctorat::D1)
+        ->and(str_contains($html, 'BP 566'))->toBe($niveau === NiveauDoctorat::D1)
+        ->and($html)->toContain('RAKOTO Jean');
+})->with([
+    'D1' => [NiveauDoctorat::D1, false, 'Proposition (D1)'],
+    'D2' => [NiveauDoctorat::D2, false, 'Rapport, RDV 1'],
+    'D3' => [NiveauDoctorat::D3, false, 'Rapport, RDV 2'],
+    'dérogation' => [NiveauDoctorat::D3, true, 'Rapport, RDV 3'],
+]);
+
 it('never creates the same person twice', function (): void {
     $parEmail = MembreEquipe::factory()->create(['titre' => 'Dr', 'nom' => 'RABE Hery', 'email' => 'rabe@exemple.mg', 'telephone' => null]);
     $parNom = MembreEquipe::factory()->create(['titre' => 'Pr', 'nom' => 'ZAFY Paul', 'email' => null]);
