@@ -119,3 +119,32 @@ it('keeps these documents for students', function (): void {
         $this->actingAs($compte)->get(route('documents-niveau.liste'))->assertForbidden();
     }
 });
+
+it('archives a session once its last passage is over, at the hour of Madagascar', function (): void {
+    $seance = seanceDuNiveau($this->moi);
+    $passee = fn (): bool => $this->actingAs($this->moi->user)->getJson(route('documents-niveau.index'))->assertOk()
+        ->assertJsonPath('data.programmes.0.annee', AnneeUniversitaire::courante()->libelle)->json('data.programmes.0.passee');
+
+    /* Passage de 8 h 00 à 8 h 10 à Mahajanga, soit 5 h 10 en temps universel */
+    $this->travelTo('2026-12-17 05:05');
+    expect($passee())->toBeFalse();
+    $this->travelTo('2026-12-17 05:10');
+    expect($passee())->toBeTrue();
+
+    $this->get(route('seances.programme', [$seance, 'pdf']))->assertOk();
+});
+
+it('keeps in the archives the sessions of the previous years where the student spoke, and only those', function (): void {
+    $ancienne = AnneeUniversitaire::factory()->rentree(2025)->create();
+    $mienne = seanceDuNiveau($this->moi, ['titre' => 'La mienne, 2025', 'date' => '2025-12-17', 'annee_universitaire_id' => $ancienne->id]);
+    $autre = seanceDuNiveau(auNiveau(NiveauDoctorat::D1), ['titre' => 'Une autre, 2025', 'date' => '2025-12-17', 'annee_universitaire_id' => $ancienne->id]);
+    $brouillon = seanceDuNiveau($this->moi, ['statut' => StatutSeance::Brouillon, 'annee_universitaire_id' => $ancienne->id]);
+
+    $this->actingAs($this->moi->user)->getJson(route('documents-niveau.index'))->assertOk()
+        ->assertJsonCount(1, 'data.programmes')
+        ->assertJsonPath('data.programmes.0.titre', 'La mienne, 2025')
+        ->assertJsonPath('data.programmes.0.annee', $ancienne->libelle);
+    $this->get(route('seances.programme', [$mienne, 'pdf']))->assertOk();
+    $this->get(route('seances.programme', [$autre, 'pdf']))->assertForbidden();
+    $this->get(route('seances.programme', [$brouillon, 'pdf']))->assertForbidden();
+});

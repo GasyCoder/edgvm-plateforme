@@ -6,7 +6,7 @@ import type { DocumentEcole, DocumentsNiveau } from '~/types'
 
 /*
  * Documents, une vue par rôle. Doctorant : sa fiche d'inscription remplie, les pièces de son niveau, les documents pour tous, les
- * programmes et la liste de son niveau (les actes individuels restent dans « Mes actes »). Administration : gestion des fichiers.
+ * programmes et la liste de son niveau, puis les archives (les actes individuels restent dans « Mes actes »). Administration : gestion des fichiers.
  * Membre d'équipe : les documents visibles.
  */
 definePageMeta({ roles: ['doctorant', 'membre_ead', 'super_admin'] })
@@ -29,7 +29,7 @@ function format(d: DocumentEcole): string {
 
 <template>
   <div v-if="estDoctorant">
-    <AppTitre icone="documents" titre="Documents" texte="Votre fiche d'inscription, les pièces à fournir et les documents de l'École." />
+    <AppTitre icone="documents" titre="Documents" :texte="deMonNiveau?.data.fiche ? `Votre fiche d'inscription, les pièces à fournir et les documents de l'École.` : `Les documents de l'École et les programmes de vos séances.`" />
     <div v-if="enChargement" class="grid gap-6" aria-busy="true"><Skeleton class="h-40 rounded-xl" /><Skeleton class="h-48 rounded-xl" /><Skeleton class="h-32 rounded-xl" /></div>
     <template v-else>
       <p v-if="error || erreurNiveau" class="mb-5 px-1 text-sm text-destructive">{{ messageErreur(error || erreurNiveau) }}</p>

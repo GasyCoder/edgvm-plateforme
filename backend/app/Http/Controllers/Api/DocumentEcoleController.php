@@ -21,8 +21,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class DocumentEcoleController extends Controller
 {
     /**
-     * Administration : tout. Membre d'équipe : les documents visibles. Doctorant : ceux pour tous et les pièces de son niveau
-     * (`meta.niveaux`).
+     * Administration : tout. Membre d'équipe : les documents visibles en cours. Doctorant : ceux pour tous et les pièces de son niveau
+     * (`meta.niveaux`), archives comprises (`archive_le`).
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -35,7 +35,7 @@ class DocumentEcoleController extends Controller
         }
 
         return DocumentEcoleResource::collection(DocumentEcole::query()
-            ->when(! $request->user()->estSuperAdmin(), fn ($q) => $q->where('visible_doctorants', true))
+            ->when(! $request->user()->estSuperAdmin(), fn ($q) => $q->where('visible_doctorants', true)->whereNull('archive_le'))
             ->dansLOrdre()
             ->get());
     }
@@ -56,15 +56,18 @@ class DocumentEcoleController extends Controller
         return (new DocumentEcoleResource($document))->response()->setStatusCode(201);
     }
 
-    /** Seuls les champs envoyés changent ; un nouveau fichier remplace l'ancien, effacé ensuite. */
+    /** Seuls les champs envoyés changent ; un nouveau fichier remplace l'ancien, effacé ensuite. « archive » range le document ou le remet en cours. */
     public function update(DocumentEcoleRequest $request, DocumentEcole $document): DocumentEcoleResource
     {
-        $valeurs = collect($request->validated())->except(['fichier', 'niveaux'])->all();
+        $valeurs = collect($request->validated())->except(['fichier', 'niveaux', 'archive'])->all();
         if (array_key_exists('titre', $valeurs)) {
             $valeurs['titre'] = trim($valeurs['titre']);
         }
         if ($request->exists('niveaux')) {
             $valeurs['niveaux'] = $request->niveaux();
+        }
+        if ($request->has('archive')) {
+            $valeurs['archive_le'] = $request->boolean('archive') ? ($document->archive_le ?? now()) : null;
         }
         $ancien = null;
         if ($request->hasFile('fichier')) {

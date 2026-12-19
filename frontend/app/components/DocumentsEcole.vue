@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDown, ArrowUp, Download, ExternalLink, EyeOff, FileUp, FolderOpen, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
+import { Archive, ArchiveRestore, ArrowDown, ArrowUp, Download, ExternalLink, EyeOff, FileUp, FolderOpen, Loader2, MoreHorizontal, Pencil, Plus, Search, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
@@ -14,7 +14,8 @@ import type { DocumentEcole } from '~/types'
 
 /**
  * Menu « Documents » de l'administration : fichiers de l'École (charte de thèse, formulaires, pièces d'un niveau). Un doctorant ne voit
- * que les documents pour tous et ceux de son niveau ; « Visible » : affiché dans leur menu Documents.
+ * que les documents pour tous et ceux de son niveau ; « Visible » : affiché dans leur menu Documents. « Archiver » range un document qui
+ * ne sert plus dans l'onglet « Archives » de leur menu, où il reste lisible.
  * La fiche d'inscription n'est pas un fichier déposé : elle se remplit seule (page « Fiches d'inscription »).
  */
 const api = useApi()
@@ -28,20 +29,24 @@ const NIVEAUX = [
   { valeur: 'D2', libelle: 'D2' },
   { valeur: 'D3', libelle: 'D3' },
 ] as const
-type Pour = 'tous' | 'commun' | 'D1' | 'D2' | 'D3'
+type Pour = 'tous' | 'commun' | 'D1' | 'D2' | 'D3' | 'archives'
 const ONGLETS: ReadonlyArray<{ valeur: Pour, libelle: string }> = [
-  { valeur: 'tous', libelle: 'Tous' },
+  { valeur: 'tous', libelle: 'En cours' },
   { valeur: 'commun', libelle: 'Pour tous les doctorants' },
   { valeur: 'D1', libelle: 'Nouveaux doctorants (D1)' },
   { valeur: 'D2', libelle: 'D2' },
   { valeur: 'D3', libelle: 'D3' },
+  { valeur: 'archives', libelle: 'Archivés' },
 ]
 
 const pour = computed<Pour>({
   get: () => ONGLETS.some(o => o.valeur === route.query.pour) ? route.query.pour as Pour : 'tous',
   set: valeur => router.replace({ query: { ...route.query, pour: valeur === 'tous' ? undefined : valeur } }),
 })
-const correspond = (d: DocumentEcole, filtre: Pour) => filtre === 'tous' || (filtre === 'commun' ? !d.niveaux.length : d.niveaux.includes(filtre))
+function correspond(d: DocumentEcole, filtre: Pour): boolean {
+  if (filtre === 'archives') return !!d.archive_le
+  return !d.archive_le && (filtre === 'tous' || (filtre === 'commun' ? !d.niveaux.length : d.niveaux.includes(filtre)))
+}
 const recherche = ref('')
 const affiches = computed(() => documents.value.filter(d => correspond(d, pour.value) && contientMots([d.titre, d.description, d.nom_original], recherche.value)))
 const compteurs = computed(() => Object.fromEntries(ONGLETS.map(o => [o.valeur, documents.value.filter(d => correspond(d, o.valeur)).length])))
@@ -119,6 +124,8 @@ async function enregistrer() {
     await api(modification ? `/api/documents-ecole/${modification.id}` : '/api/documents-ecole', { method: 'POST', body: donnees })
     toast.success(modification ? 'Document modifié.' : 'Document ajouté.')
     fenetre.value = false
+    /* Un document ajouté est en cours : le montrer */
+    if (!modification && pour.value === 'archives') pour.value = 'tous'
     refresh()
   }
   catch (e) {
@@ -134,6 +141,18 @@ async function enregistrer() {
 async function modifier(document: DocumentEcole, valeurs: Partial<DocumentEcole>) {
   try {
     await api(`/api/documents-ecole/${document.id}`, { method: 'PUT', body: valeurs })
+    refresh()
+  }
+  catch (e) {
+    toast.error(messageErreur(e))
+  }
+}
+
+/** Range un document qui ne sert plus, ou le remet en cours ; « Annuler » revient en arrière. */
+async function archiver(document: DocumentEcole, archive: boolean) {
+  try {
+    await api(`/api/documents-ecole/${document.id}`, { method: 'PUT', body: { archive } })
+    toast.success(archive ? 'Document archivé.' : 'Document remis en cours.', { action: { label: 'Annuler', onClick: () => archiver(document, !archive) } })
     refresh()
   }
   catch (e) {
@@ -204,11 +223,11 @@ async function supprimer() {
         <ul class="divide-y divide-gray-200">
           <li v-for="(d, index) in affiches" :key="d.id" class="document-colonnes py-3.5">
             <div class="flex min-w-0 items-center gap-3.5">
-              <AppFichier :nom="d.nom_original" :type="d.type_mime" :pale="!d.visible_doctorants" />
+              <AppFichier :nom="d.nom_original" :type="d.type_mime" :pale="!d.visible_doctorants || !!d.archive_le" />
               <div class="min-w-0">
                 <button type="button" class="text-left text-[0.95rem] font-medium leading-snug text-slate-800 hover:text-brand-700 hover:underline" @click="ouvrirModification(d)">{{ d.titre }}</button>
                 <p v-if="d.description" class="mt-0.5 text-[0.85rem] leading-snug text-slate-600">{{ d.description }}</p>
-                <p class="mt-0.5 text-[0.8rem] text-slate-500">{{ extension(d) }}, {{ formaterTaille(d.taille) }}<template v-if="d.ajoute_le">, ajouté le {{ formaterDate(d.ajoute_le) }}</template></p>
+                <p class="mt-0.5 text-[0.8rem] text-slate-500">{{ extension(d) }}, {{ formaterTaille(d.taille) }}<template v-if="d.archive_le">, archivé le {{ formaterDate(d.archive_le) }}</template><template v-else-if="d.ajoute_le">, ajouté le {{ formaterDate(d.ajoute_le) }}</template></p>
               </div>
             </div>
             <div class="flex flex-wrap gap-1.5">
@@ -230,6 +249,8 @@ async function supprimer() {
                   <DropdownMenuItem v-if="d.affichable" as-child><a :href="d.url"><Download /> Télécharger</a></DropdownMenuItem>
                   <DropdownMenuItem :disabled="index === 0" @select="deplacer(index, -1)"><ArrowUp /> Monter</DropdownMenuItem>
                   <DropdownMenuItem :disabled="index === affiches.length - 1" @select="deplacer(index, 1)"><ArrowDown /> Descendre</DropdownMenuItem>
+                  <DropdownMenuItem v-if="d.archive_le" @select="archiver(d, false)"><ArchiveRestore /> Remettre en cours</DropdownMenuItem>
+                  <DropdownMenuItem v-else @select="archiver(d, true)"><Archive /> Archiver</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem class="text-destructive" @select="demanderSuppression(d)"><Trash2 /> Supprimer</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -240,7 +261,7 @@ async function supprimer() {
       </template>
 
       <div v-else-if="data" class="p-6">
-        <EtatVide :icone="FolderOpen" :titre="recherche ? 'Aucun document trouvé' : 'Aucun document'" :texte="recherche ? 'Essayez un autre mot, ou regardez dans les autres onglets.' : 'Ajoutez la charte de thèse, un formulaire...'" class="border-none" />
+        <EtatVide :icone="FolderOpen" :titre="recherche ? 'Aucun document trouvé' : pour === 'archives' ? 'Aucun document archivé' : 'Aucun document'" :texte="recherche ? 'Essayez un autre mot, ou regardez dans les autres onglets.' : pour === 'archives' ? 'Archivez un document qui ne sert plus : les doctorants le retrouvent dans leurs archives.' : 'Ajoutez la charte de thèse, un formulaire...'" class="border-none" />
       </div>
     </section>
 
@@ -308,7 +329,7 @@ async function supprimer() {
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Supprimer « {{ aSupprimer?.titre }} » ?</AlertDialogTitle>
-          <AlertDialogDescription>Le fichier est effacé : les doctorants ne le verront plus.</AlertDialogDescription>
+          <AlertDialogDescription>Le fichier est effacé : les doctorants ne le verront plus. Pour le garder à leur disposition, archivez-le.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Annuler</AlertDialogCancel>

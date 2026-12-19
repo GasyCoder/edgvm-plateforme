@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
  * Document de l'École (charte de thèse, fiche d'inscription, formulaire du comité de suivi...) déposé par la scolarité.
  */
 #[Table('documents_ecole')]
-#[Fillable(['titre', 'description', 'niveaux', 'chemin', 'nom_original', 'type_mime', 'taille', 'joindre_admission', 'visible_doctorants', 'ordre', 'ajoute_par'])]
+#[Fillable(['titre', 'description', 'niveaux', 'chemin', 'nom_original', 'type_mime', 'taille', 'joindre_admission', 'visible_doctorants', 'archive_le', 'ordre', 'ajoute_par'])]
 class DocumentEcole extends Model
 {
     public const DISQUE = 'local';
@@ -42,6 +42,7 @@ class DocumentEcole extends Model
             'niveaux' => 'array',
             'joindre_admission' => 'boolean',
             'visible_doctorants' => 'boolean',
+            'archive_le' => 'datetime',
             'ordre' => 'integer',
         ];
     }
@@ -74,7 +75,7 @@ class DocumentEcole extends Model
     }
 
     /**
-     * Documents visibles qu'un doctorant reçoit : ceux pour tous et les pièces de son niveau.
+     * Documents visibles qu'un doctorant reçoit, archives comprises : ceux pour tous et les pièces de son niveau.
      *
      * @return Collection<int, DocumentEcole>
      */

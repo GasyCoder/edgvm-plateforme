@@ -155,3 +155,38 @@ it('opens the documents menu from the admission e-mail when there are documents 
         ->and($courriel()->rawAttachments)->toBe([])
         ->and((string) $courriel()->render())->not->toContain('Charte de thèse');
 });
+
+it('archives a document of the School: students still read it, apart from the current ones', function (): void {
+    $this->travelTo('2026-12-19 09:00');
+    $document = documentEcole(['titre' => 'Charte 2025']);
+    documentEcole(['titre' => 'Charte 2026']);
+    $doctorant = Doctorant::factory()->create()->user;
+    $membre = User::factory()->membreEad(EquipeAccueil::factory()->create())->create();
+
+    $this->actingAs($this->admin)->putJson(route('documents-ecole.update', $document), ['archive' => true])
+        ->assertOk()->assertJsonPath('data.archive_le', now()->toIso8601String())->assertJsonPath('data.visible_doctorants', true);
+
+    $this->actingAs($doctorant)->getJson(route('documents-ecole.index'))->assertOk()->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.titre', 'Charte 2025')->assertJsonPath('data.0.archive_le', now()->toIso8601String())->assertJsonPath('data.1.archive_le', null);
+    $this->actingAs($doctorant)->getJson(route('mon-espace'))->assertJsonPath('data.documents', 1);
+    $this->actingAs($doctorant)->get(route('documents-ecole.telecharger', $document))->assertOk();
+    $this->actingAs($membre)->getJson(route('documents-ecole.index'))->assertJsonCount(1, 'data')->assertJsonPath('data.0.titre', 'Charte 2026');
+
+    /* Modifier autre chose garde la date d'archivage ; remettre en cours l'efface */
+    $this->actingAs($this->admin)->putJson(route('documents-ecole.update', $document), ['titre' => 'Charte de 2025'])->assertJsonPath('data.archive_le', now()->toIso8601String());
+    $this->actingAs($this->admin)->putJson(route('documents-ecole.update', $document), ['archive' => false])->assertOk()->assertJsonPath('data.archive_le', null);
+    $this->actingAs($this->admin)->putJson(route('documents-ecole.update', $document), ['archive' => 'demain'])->assertUnprocessable()->assertJsonValidationErrors('archive');
+});
+
+it('keeps an archived document of another level, or a hidden one, out of reach of a student', function (): void {
+    $autreNiveau = documentEcole(['niveaux' => ['D2'], 'archive_le' => now()]);
+    $cache = documentEcole(['visible_doctorants' => false, 'archive_le' => now()]);
+    $doctorant = Doctorant::factory()->create();
+    Inscription::factory()->for($doctorant)->for(anneeCourante(), 'anneeUniversitaire')->niveau(NiveauDoctorat::D1)->create();
+
+    $this->actingAs($doctorant->user)->getJson(route('documents-ecole.index'))->assertJsonCount(0, 'data');
+    foreach ([$autreNiveau, $cache] as $document) {
+        $this->get(route('documents-ecole.telecharger', $document))->assertForbidden();
+        $this->putJson(route('documents-ecole.update', $document), ['archive' => false])->assertForbidden();
+    }
+});

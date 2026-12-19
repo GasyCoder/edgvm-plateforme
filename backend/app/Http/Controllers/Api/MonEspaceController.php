@@ -81,7 +81,7 @@ class MonEspaceController extends Controller
             ] : null,
             'demandes_en_cours' => DemandeDocument::query()->ouvertes()->where('doctorant_id', $doctorant->id)->count(),
             'versements_en_cours' => $doctorant->declarationsVersements()->enAttente()->count(),
-            'documents' => DocumentEcole::pourDoctorant($doctorant)->count() + (FicheInscription::proposee() && FicheInscription::de($doctorant) ? 1 : 0),
+            'documents' => DocumentEcole::pourDoctorant($doctorant)->whereNull('archive_le')->count() + (FicheInscription::proposee() && FicheInscription::de($doctorant) ? 1 : 0),
             'notifications_non_lues' => $user->unreadNotifications()->count(),
         ]]);
     }

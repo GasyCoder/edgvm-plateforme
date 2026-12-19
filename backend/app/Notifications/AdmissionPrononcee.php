@@ -109,7 +109,7 @@ class AdmissionPrononcee extends NotificationPlateforme
     /** Menu « Documents » s'il contient des pièces à fournir pour l'inscription en D1. */
     protected function lien(): string
     {
-        return DocumentEcole::query()->where('visible_doctorants', true)->get()->contains(fn (DocumentEcole $document): bool => $document->concerne(['D1'])) ? '/documents' : '/';
+        return DocumentEcole::query()->where('visible_doctorants', true)->whereNull('archive_le')->get()->contains(fn (DocumentEcole $document): bool => $document->concerne(['D1'])) ? '/documents' : '/';
     }
 
     protected function categorie(): string

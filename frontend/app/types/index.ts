@@ -692,6 +692,8 @@ export interface DocumentEcole {
   affichable: boolean
   joindre_admission: boolean
   visible_doctorants: boolean
+  /** Rangé dans les archives par l'École ; null : en cours */
+  archive_le: string | null
   ordre: number
   url: string
   ajoute_le: string | null
@@ -716,7 +718,10 @@ export interface DocumentsNiveau {
     titre: string
     type_libelle: string
     date: string
+    /** Dernier passage fini : dans les archives */
     passee: boolean
+    /** Année universitaire */
+    annee: string | null
     heure_debut: string
     heure_fin: string
     lieu: string | null

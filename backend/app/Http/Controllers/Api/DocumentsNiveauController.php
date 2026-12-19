@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Menu « Documents » d'un doctorant : sa fiche d'inscription, les programmes des séances de son niveau et la liste des doctorants du même niveau.
+ * Menu « Documents » d'un doctorant : sa fiche d'inscription, les programmes des séances de son niveau (à venir, ou terminées : archives) et la liste des doctorants du même niveau.
  */
 class DocumentsNiveauController extends Controller
 {
@@ -26,7 +26,7 @@ class DocumentsNiveauController extends Controller
         $nombre = $niveau ? $this->memeNiveau($doctorant)->count() : 0;
 
         $seances = Seance::query()->auProgrammeDe($doctorant)
-            ->with(['passages' => fn ($q) => $q->orderBy('debut')])
+            ->with(['passages' => fn ($q) => $q->orderBy('debut'), 'anneeUniversitaire'])
             ->orderBy('date')->orderBy('heure_debut')->get();
 
         return response()->json(['data' => [
@@ -41,7 +41,9 @@ class DocumentsNiveauController extends Controller
                     'titre' => $seance->titre,
                     'type_libelle' => $seance->type->libelle(),
                     'date' => $seance->date->toDateString(),
-                    'passee' => $seance->date->lt(today()),
+                    /* Terminée : rangée dans les archives, par année universitaire */
+                    'passee' => $seance->estTerminee(),
+                    'annee' => $seance->anneeUniversitaire?->libelle,
                     'heure_debut' => $seance->passages->min('debut')->format('H:i'),
                     'heure_fin' => $seance->passages->max('fin')->format('H:i'),
                     'lieu' => $seance->lieu,

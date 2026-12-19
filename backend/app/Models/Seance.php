@@ -31,6 +31,9 @@ class Seance extends Model
     /** @use HasFactory<SeanceFactory> */
     use HasFactory;
 
+    /** Heure de l'École : celle des passages */
+    public const FUSEAU = 'Indian/Antananarivo';
+
     /**
      * @return HasMany<Passage, $this>
      */
@@ -155,8 +158,8 @@ class Seance extends Model
     }
 
     /**
-     * Séances dont un doctorant peut ouvrir le programme complet : publiées, de l'année en cours, où il passe lui-même,
-     * ou séances de communication où passent des doctorants de son niveau. Jamais la sélection des candidats ni une
+     * Séances dont un doctorant peut ouvrir le programme complet : publiées, où il passe lui-même (toutes les années, pour ses
+     * archives), ou séances de communication de l'année en cours où passent des doctorants de son niveau. Jamais la sélection des candidats ni une
      * soutenance où il ne passe pas.
      *
      * @param  Builder<Seance>  $query
@@ -164,10 +167,10 @@ class Seance extends Model
     public function scopeAuProgrammeDe(Builder $query, Doctorant $doctorant): void
     {
         $query->where('statut', StatutSeance::Publiee->value)
-            ->where('annee_universitaire_id', AnneeUniversitaire::courante()?->id)
             ->where(fn (Builder $q) => $q
                 ->whereHas('passages', fn (Builder $p) => $p->where('doctorant_id', $doctorant->id))
                 ->orWhere(fn (Builder $communication) => $communication
+                    ->where('annee_universitaire_id', AnneeUniversitaire::courante()?->id)
                     ->whereNotIn('type', [TypeSeance::PresentationProjet->value, TypeSeance::Soutenance->value])
                     ->whereHas('passages.doctorant', fn (Builder $d) => $d->duNiveauDe($doctorant))));
     }
@@ -247,6 +250,14 @@ class Seance extends Model
     }
 
     /** Soutenance de thèse : jury (président, rapporteurs, examinateurs, directeur), annonce publique, résultat. */
+    /** Son dernier passage est fini, à l'heure de Madagascar (les heures des passages sont locales, sans fuseau). */
+    public function estTerminee(): bool
+    {
+        $fin = $this->passages->max('fin') ?? $this->date->endOfDay();
+
+        return $fin->format('Y-m-d H:i') <= now(self::FUSEAU)->format('Y-m-d H:i');
+    }
+
     public function estSoutenance(): bool
     {
         return $this->type === TypeSeance::Soutenance;

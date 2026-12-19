@@ -35,6 +35,7 @@ class DocumentEcoleRequest extends FormRequest
             'fichier' => [$ajout ? 'required' : 'sometimes', 'file', 'mimes:'.implode(',', DocumentEcole::EXTENSIONS), 'max:'.DocumentEcole::TAILLE_MAX_KO],
             'joindre_admission' => ['boolean'],
             'visible_doctorants' => ['boolean'],
+            'archive' => ['sometimes', 'boolean'],
             'ordre' => ['nullable', 'integer', 'min:0', 'max:999'],
         ];
     }

@@ -27,6 +27,7 @@ class DocumentEcoleResource extends JsonResource
             'affichable' => $this->peutSAfficher(),
             'joindre_admission' => $this->joindre_admission,
             'visible_doctorants' => $this->visible_doctorants,
+            'archive_le' => $this->archive_le?->toIso8601String(),
             'ordre' => $this->ordre,
             'url' => '/telechargements/documents-ecole/'.$this->id,
             'ajoute_le' => $this->created_at?->toIso8601String(),
