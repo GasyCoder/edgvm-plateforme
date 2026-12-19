@@ -17,17 +17,21 @@ class DemandeDerogationWord
 
     private const MARGES = ['haut' => 1.0, 'bas' => 1.9, 'cotes' => 1.8];
 
-    private function __construct(private readonly float $taille) {}
+    /**
+     * @param  array<string, float|int>  $p  voir DemandeDerogation::PRESENTATIONS
+     */
+    private function __construct(private readonly array $p) {}
 
     /**
      * @param  array<string, mixed>  $contenu  voir DemandeDerogation::contenu()
+     * @param  array<string, float|int>  $presentation
      */
-    public static function ecrire(array $contenu): string
+    public static function ecrire(array $contenu, array $presentation): string
     {
         [$entete, $images] = FichesResultat::enteteWord(compact: true);
 
         return FichierWord::ecrire([
-            ['corps' => (new self($contenu['serre'] ? 9.5 : 10))->page($contenu), 'marges' => self::MARGES, ...FichesResultat::piedWord(null)],
+            ['corps' => (new self($presentation))->page($contenu), 'marges' => self::MARGES, ...FichesResultat::piedWord(null)],
         ], $entete, $images, 'Demande de dérogation');
     }
 
@@ -48,7 +52,7 @@ class DemandeDerogationWord
             .$this->ligne("Année universitaire {$c['annee']}", options: ['alignement' => 'center', 'apres' => 6])
 
             .FichierWord::grille([9.6, 7.8], [['cellules' => [
-                ['haut' => true, 'contenu' => implode('', array_map(fn (string $libelle, string $valeur): string => FichierWord::champs([["{$libelle} :", $valeur, 9.1]], $this->style(), ['avant' => 2.5]), array_keys($c['identite']), $c['identite']))],
+                ['haut' => true, 'contenu' => implode('', array_map(fn (string $libelle, string $valeur): string => FichierWord::champs([["{$libelle} :", $valeur, 9.1]], $this->style(), ['avant' => $this->p['espace'] - 1.5]), array_keys($c['identite']), $c['identite']))],
                 ['haut' => true, 'contenu' => FichierWord::champs([["{$c['ville']}, le", '', 7.3]], $this->style(), ['avant' => 2.5, 'apres' => 10])
                     .implode('', array_map(fn (string $texte, int $rang): string => $this->ligne($texte, ['gras' => $rang === 1], ['avant' => 1]), $c['destinataire'], array_keys($c['destinataire'])))],
             ]]], 'FFFFFF')
@@ -56,13 +60,13 @@ class DemandeDerogationWord
             .$this->paragraphe([['Objet : ', true], [$c['objet'], false]], ['avant' => 8])
             .$this->ligne($c['appel'], options: ['avant' => 7])
             .$this->ligne($c['demande'], options: ['avant' => 5, 'alignement' => 'both'])
-            .implode('', array_map(fn (string $libelle, string $valeur): string => FichierWord::champs([["{$libelle} :", $valeur, self::LARGEUR]], $this->style(), ['avant' => 4]), array_keys($c['these']), $c['these']))
-            .$cadre($c['motif'], $c['serre'] ? 3.4 : 4.4)
-            .$cadre($c['avancement'], $c['serre'] ? 2.3 : 3.0)
+            .implode('', array_map(fn (string $libelle, string $valeur): string => FichierWord::champs([["{$libelle} :", $valeur, self::LARGEUR]], $this->style(), ['avant' => $this->p['espace'] - 0.5]), array_keys($c['these']), $c['these']))
+            .$cadre($c['motif'], $this->p['motif'])
+            .$cadre($c['avancement'], $this->p['avancement'])
             .$this->paragraphe([['Durée demandée : ', true], [implode('   ', array_map(fn (int $mois): string => "☐{$mois} mois", $c['durees'])), false]], ['avant' => 7])
             .FichierWord::champs([['Soutenance prévue en (mois et année) :', '', 11]], $this->style(), ['avant' => 5])
             .$this->ligne($c['politesse'], options: ['avant' => 7, 'apres' => 6])
-            .FichierWord::grille([$demi, $demi], [['hauteur' => 3.1, 'cellules' => $signatures]], self::FILETS);
+            .FichierWord::grille([$demi, $demi], [['hauteur' => $this->p['signatures'], 'cellules' => $signatures]], self::FILETS);
     }
 
     /**
@@ -89,6 +93,6 @@ class DemandeDerogationWord
      */
     private function style(array $style = []): array
     {
-        return ['taille' => $this->taille, 'police' => 'Arial', ...$style];
+        return ['taille' => $this->p['taille'], 'police' => 'Arial', ...$style];
     }
 }

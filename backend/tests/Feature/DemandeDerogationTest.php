@@ -82,11 +82,11 @@ it('gives the school the request of a student and the blank model, not for a clo
     $this->actingAs($this->admin)->get(route('demandes-derogation.une', [$moi, 'pdf']))->assertNotFound();
 });
 
-it('stays on one page with a long subject and three supervisors', function (): void {
+it('stays on one page whatever the length of the subject, with three supervisors', function (int $longueur): void {
     $moi = enDerogation([
-        'sujet_these' => str_repeat('Étude des plantes médicinales de Madagascar et ', 8), 'adresse' => 'Lot 12 Bis Mahabibo Kely, près du marché, 401 Mahajanga, Madagascar',
+        'sujet_these' => mb_substr(str_repeat('Étude des plantes médicinales de Madagascar et ', 12), 0, $longueur), 'adresse' => 'Lot 12 Bis Mahabibo Kely, près du marché, 401 Mahajanga, Madagascar',
         'directeur_these' => 'Professeur Titulaire RASOANANDRASANA Emilienne', 'co_directeur' => 'Professeur RANDRIANARIVELO Jean Paul', 'co_encadrant' => 'Docteur RAKOTONDRAMANANA Hery Lalaina',
     ]);
 
     expect(preg_match_all('#/Type\s*/Page\b#', DemandeDerogation::de($moi->fresh())->pdf()))->toBe(1);
-});
+})->with([40, 180, 300, 500]);

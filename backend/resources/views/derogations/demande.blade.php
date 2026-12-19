@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <style>
     @page { margin: 1cm 1.8cm 1.9cm 1.8cm; }
-    body { font-family: 'Helvetica', sans-serif; font-size: 10pt; color: #1b1b1b; margin: 0; line-height: 1.25; }
+    body { font-family: 'Helvetica', sans-serif; font-size: {{ $p['taille'] }}pt; color: #1b1b1b; margin: 0; line-height: 1.25; }
     table { border-collapse: collapse; width: 100%; }
     td { vertical-align: bottom; padding: 0; text-align: left; }
     p { margin: 0; }
@@ -24,30 +24,23 @@
     h1 { text-align: center; font-size: 15pt; margin: 12pt 0 0; color: #14563f; }
     .annee { text-align: center; margin: 2pt 0 8pt; }
     .haut td.bloc { vertical-align: top; }
-    .ligne td { padding-top: 4.5pt; }
+    .ligne td { padding-top: {{ $p['espace'] }}pt; }
     .ligne .l { white-space: nowrap; width: 1%; padding-right: 5pt; color: #444; vertical-align: top; }
     .ligne .v { border-bottom: 0.8pt dotted #777; font-weight: bold; }
     .destinataire { margin-top: 12pt; line-height: 1.4; }
-    .corps { margin-top: 9pt; text-align: justify; }
-    .titre { font-weight: bold; margin: 8pt 0 3pt; }
+    .corps { margin-top: {{ $p['espace'] * 2 }}pt; text-align: justify; }
+    .titre { font-weight: bold; margin: {{ $p['espace'] + 3 }}pt 0 {{ $p['espace'] - 1.5 }}pt; }
     .cadre { border: 0.7pt solid #8d9992; }
-    .motif { height: 3.7cm; }
-    .avancement { height: 2.6cm; }
+    .motif { height: {{ $p['motif'] }}cm; }
+    .avancement { height: {{ $p['avancement'] }}cm; }
     .case { display: inline-block; width: 7.5pt; height: 7.5pt; border: 0.8pt solid #1b1b1b; margin: 0 3pt 0 8pt; }
     .signatures { table-layout: fixed; margin-top: 9pt; }
-    .signatures td { border: 0.7pt solid #8d9992; vertical-align: top; padding: 5pt 8pt; height: 2.9cm; line-height: 1.4; }
+    .signatures td { border: 0.7pt solid #8d9992; vertical-align: top; padding: 5pt 8pt; height: {{ $p['signatures'] }}cm; line-height: 1.4; }
     .signatures .t { font-weight: bold; color: #14563f; }
-    .serre { font-size: 9pt; }
-    .serre .ligne td { padding-top: 3pt; }
-    .serre .titre { margin: 6pt 0 2pt; }
-    .serre .signatures td { height: 2.6cm; }
-    .serre .motif { height: 2.9cm; }
-    .serre .avancement { height: 2cm; }
-    .serre .corps { margin-top: 5pt; }
     .pied { position: fixed; bottom: -1.45cm; left: 0; right: 0; border-top: 0.6pt solid #999; padding-top: 3pt; font-size: 7pt; color: #555; text-align: center; line-height: 1.25; }
 </style>
 </head>
-<body class="{{ $serre ? 'serre' : '' }}">
+<body>
 <div class="pied">@include('pdf.pied-ecole')</div>
 @include('pdf.entete', ['logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite])
 
