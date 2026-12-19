@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AvisSoutenanceController;
 use App\Http\Controllers\Api\CandidatController;
 use App\Http\Controllers\Api\CarteDoctoratController;
 use App\Http\Controllers\Api\DeclarationVersementController;
+use App\Http\Controllers\Api\DemandeDerogationController;
 use App\Http\Controllers\Api\DiffusionController;
 use App\Http\Controllers\Api\DocumentEcoleController;
 use App\Http\Controllers\Api\DocumentsNiveauController;
@@ -69,6 +70,8 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/doctorants/{doctorant}/fiche-inscription.{format}', [FicheInscriptionController::class, 'une'])->whereIn('format', ['pdf', 'docx'])->name('fiches-inscription.une');
     Route::get('/fiches-inscription.{format}', [FicheInscriptionController::class, 'lot'])->whereIn('format', ['pdf', 'docx'])->name('fiches-inscription.lot');
     Route::get('/fiche-inscription-vierge/{niveau}.{format}', [FicheInscriptionController::class, 'vierge'])->whereIn('format', ['pdf', 'docx'])->whereIn('niveau', TypeFrais::NIVEAUX)->name('fiches-inscription.vierge');
+    Route::get('/doctorants/{doctorant}/demande-derogation.{format}', [DemandeDerogationController::class, 'une'])->whereIn('format', ['pdf', 'docx'])->name('demandes-derogation.une');
+    Route::get('/demande-derogation-vierge.{format}', [DemandeDerogationController::class, 'vierge'])->whereIn('format', ['pdf', 'docx'])->name('demandes-derogation.vierge');
     Route::get('/doctorants/{doctorant}/formulaire-comite.{format}', [FormulaireComiteController::class, 'un'])->whereIn('format', ['pdf', 'docx'])->name('formulaires-comite.un');
     Route::get('/formulaires-comite.{format}', [FormulaireComiteController::class, 'lot'])->whereIn('format', ['pdf', 'docx'])->name('formulaires-comite.lot');
     Route::get('/formulaire-comite-vierge/{type}.{format}', [FormulaireComiteController::class, 'vierge'])->whereIn('format', ['pdf', 'docx'])->name('formulaires-comite.vierge');

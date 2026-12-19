@@ -31,6 +31,9 @@ const ONGLETS = [
 ]
 const VIERGES = [['D1', 'Première année (D1)'], ['D2', 'Deuxième année (D2)'], ['D3', 'Troisième année (D3)'], ['derogation', 'Dérogation']]
   .map(([n, libelle]) => ({ libelle: libelle!, lien: `/telechargements/fiche-inscription-vierge/${n}.pdf` }))
+  .concat({ libelle: 'Demande de dérogation', lien: '/telechargements/demande-derogation-vierge.pdf' })
+/* Remplie avec le dossier ; le doctorant en dérogation la trouve aussi dans son menu Documents */
+const demandeDe = (id: string) => `/telechargements/doctorants/${id}/demande-derogation.pdf`
 const MESSAGES = {
   propose: 'Chaque doctorant voit sa fiche dans son menu Documents.',
   retire: 'Les doctorants ne voient plus leur fiche.',
@@ -85,6 +88,13 @@ async function enregistrer() {
     >
       <template #actions="{ pret }">
         <Button variant="outline" class="bg-white" :disabled="!pret" @click="ouvrirContenu"><Settings2 /> Contenu de la fiche</Button>
+      </template>
+      <template #ligne="{ ligne: l }">
+        <p v-if="l.niveau === 'Dérogation'" class="mt-0.5 text-[0.8rem] leading-snug text-slate-500">
+          Demande de dérogation :
+          <a :href="demandeDe(l.id)" target="_blank" rel="noopener" class="font-medium text-brand-700 underline-offset-2 hover:underline" :aria-label="`Demande de dérogation de ${l.nom_complet}, en PDF`">PDF</a>,
+          <a :href="versionWord(demandeDe(l.id))" class="font-medium text-brand-700 underline-offset-2 hover:underline" :aria-label="`Demande de dérogation de ${l.nom_complet}, en Word`">Word</a>
+        </p>
       </template>
     </FichesDossiers>
 

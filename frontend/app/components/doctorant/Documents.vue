@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { Archive, CalendarClock, CalendarDays, ClipboardList, ClipboardPen, Download, FolderDown, FolderOpen, PenLine, Square, UsersRound } from '@lucide/vue'
+import { Archive, CalendarClock, CalendarDays, ClipboardList, ClipboardPen, Download, FilePen, FolderDown, FolderOpen, PenLine, Square, UsersRound } from '@lucide/vue'
 import type { Component } from 'vue'
 import { Button } from '@/components/ui/button'
 import type { DocumentEcole, DocumentsNiveau } from '~/types'
 
 /**
  * « Documents », en deux onglets. « En cours » : sa fiche d'inscription en premier (la sienne, à son niveau), les pièces à fournir à
- * côté, puis son formulaire du comité de suivi, ce qui se télécharge, les programmes des séances à venir et la liste de son niveau. « Archives » (« ?onglet=archives ») :
+ * côté, puis sa demande de dérogation, son formulaire du comité de suivi, ce qui se télécharge, les programmes des séances à venir et la liste de son niveau. « Archives » (« ?onglet=archives ») :
  * séances terminées et documents archivés par l'École.
  */
 const props = defineProps<{ documents: DocumentEcole[], niveaux?: string[], niveau?: DocumentsNiveau }>()
@@ -26,7 +26,7 @@ const aVenir = computed(() => (props.niveau?.programmes ?? []).filter(p => !p.pa
 const terminees = computed(() => (props.niveau?.programmes ?? []).filter(p => p.passee).reverse())
 const archives = computed(() => props.documents.filter(d => d.archive_le).sort((a, b) => b.archive_le!.localeCompare(a.archive_le!)))
 const nombreArchives = computed(() => terminees.value.length + archives.value.length)
-const vide = computed(() => !fiche.value && !enCours.value.length && !aVenir.value.length && !props.niveau?.liste && !props.niveau?.comite)
+const vide = computed(() => !fiche.value && !enCours.value.length && !aVenir.value.length && !props.niveau?.liste && !props.niveau?.comite && !props.niveau?.derogation)
 
 type Onglet = 'en_cours' | 'archives'
 const route = useRoute()
@@ -93,12 +93,25 @@ const onglets = computed<Array<{ valeur: Onglet, libelle: string, icone: Compone
       </aside>
 
       <div class="grid min-w-0 gap-7">
+        <section v-if="niveau?.derogation" aria-labelledby="titre-derogation">
+          <h2 id="titre-derogation" class="titre-section"><FilePen aria-hidden="true" />Demande de dérogation</h2>
+          <ul class="carte-app @container overflow-hidden">
+            <DoctorantDocumentLigne titre="Ma demande de dérogation" :url="niveau.derogation.url" affichable>
+              <template #icone><AppFichier nom="demande.pdf" /></template>
+              <p class="mt-0.5">Motifs et durée à écrire, puis à signer avec votre directeur de thèse.</p>
+              <Button variant="outline" size="sm" class="relative z-10 mt-2 bg-white" as-child><a :href="versionWord(niveau.derogation.url)"><AppFichier nom="demande.docx" class="!h-5 !w-4" /> Télécharger en Word</a></Button>
+              <template #premiere><p>Année {{ niveau.derogation.annee }}</p><p>À déposer à la scolarité</p></template>
+            </DoctorantDocumentLigne>
+          </ul>
+        </section>
+
         <section v-if="niveau?.comite" aria-labelledby="titre-comite">
           <h2 id="titre-comite" class="titre-section"><ClipboardPen aria-hidden="true" />Comité de suivi de thèse</h2>
           <ul class="carte-app @container overflow-hidden">
             <DoctorantDocumentLigne :titre="niveau.comite.titre" :url="niveau.comite.url" affichable>
               <template #icone><AppFichier nom="comite.pdf" /></template>
-              <p class="mt-0.5">Rempli avec votre dossier. Avis, remarques et signatures à la main. <a :href="versionWord(niveau.comite.url)" class="relative z-10 whitespace-nowrap font-medium text-brand-700 underline-offset-2 hover:underline">Version Word</a></p>
+              <p class="mt-0.5">Rempli avec votre dossier. Avis, remarques et signatures à la main.</p>
+              <Button variant="outline" size="sm" class="relative z-10 mt-2 bg-white" as-child><a :href="versionWord(niveau.comite.url)"><AppFichier nom="comite.docx" class="!h-5 !w-4" /> Télécharger en Word</a></Button>
               <template #premiere><p>{{ niveau.comite.moment }}</p><p>{{ niveau.comite.pages }} pages</p></template>
             </DoctorantDocumentLigne>
           </ul>

@@ -9,6 +9,7 @@ use App\Models\DemandeDocument;
 use App\Models\DocumentEcole;
 use App\Models\Passage;
 use App\Models\Seance;
+use App\Support\DemandeDerogation;
 use App\Support\FicheInscription;
 use App\Support\FormulaireComite;
 use App\Support\SituationFinanciere;
@@ -82,7 +83,7 @@ class MonEspaceController extends Controller
             ] : null,
             'demandes_en_cours' => DemandeDocument::query()->ouvertes()->where('doctorant_id', $doctorant->id)->count(),
             'versements_en_cours' => $doctorant->declarationsVersements()->enAttente()->count(),
-            'documents' => DocumentEcole::pourDoctorant($doctorant)->whereNull('archive_le')->count() + (FicheInscription::proposee() && FicheInscription::de($doctorant) ? 1 : 0) + (FormulaireComite::propose() && FormulaireComite::de($doctorant) ? 1 : 0),
+            'documents' => DocumentEcole::pourDoctorant($doctorant)->whereNull('archive_le')->count() + (FicheInscription::proposee() && FicheInscription::de($doctorant) ? 1 : 0) + (FormulaireComite::propose() && FormulaireComite::de($doctorant) ? 1 : 0) + (DemandeDerogation::de($doctorant) ? 1 : 0),
             'notifications_non_lues' => $user->unreadNotifications()->count(),
         ]]);
     }

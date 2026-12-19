@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Seance;
+use App\Support\DemandeDerogation;
 use App\Support\FicheInscription;
 use App\Support\FormulaireComite;
 use App\Support\ListeDoctorants;
@@ -17,7 +18,7 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 
 /**
- * Menu « Documents » d'un doctorant : sa fiche d'inscription, son formulaire du comité de suivi, les programmes des séances de son niveau (à venir, ou terminées : archives) et la liste des doctorants du même niveau.
+ * Menu « Documents » d'un doctorant : sa fiche d'inscription, sa demande de dérogation, son formulaire du comité de suivi, les programmes des séances de son niveau (à venir, ou terminées : archives) et la liste des doctorants du même niveau.
  */
 class DocumentsNiveauController extends Controller
 {
@@ -34,6 +35,8 @@ class DocumentsNiveauController extends Controller
         return response()->json(['data' => [
             'niveau' => $niveau,
             'fiche' => $this->fiche($doctorant),
+            /* Demande de dérogation : pour un doctorant en dérogation seulement, toujours disponible */
+            'derogation' => DemandeDerogation::de($doctorant) ? ['annee' => AnneeUniversitaire::courante()?->libelle, 'url' => "/telechargements/doctorants/{$doctorant->uuid}/demande-derogation.pdf"] : null,
             'comite' => $this->comite($doctorant),
             'liste' => $nombre > 0 ? ['titre' => ListeDoctorants::titreNiveau($doctorant->niveauConnu(), $doctorant->parcoursActuel()), 'nombre' => $nombre, 'url' => '/telechargements/liste-de-mon-niveau.pdf'] : null,
             'programmes' => $seances->map(function (Seance $seance) use ($doctorant): array {

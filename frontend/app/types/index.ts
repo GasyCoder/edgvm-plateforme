@@ -732,6 +732,8 @@ export interface DocumentsNiveau {
     date_limite: string | null
     url: string | null
   } | null
+  /** Sa demande de dérogation ; null s'il n'est pas en dérogation */
+  derogation: { annee: string | null, url: string } | null
   /** Son formulaire du comité de suivi ; null si l'École ne le propose pas */
   comite: { titre: string, moment: string, pages: number, url: string } | null
   liste: { titre: string, nombre: number, url: string } | null
