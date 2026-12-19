@@ -29,6 +29,7 @@ class TypeFraisRequest extends FormRequest
             'montant' => ['required_unless:par_niveau,true', 'nullable', 'integer', 'min:0', 'max:100000000'],
             'montants_niveaux' => ['required_if:par_niveau,true', 'nullable', 'array'],
             ...collect(TypeFrais::NIVEAUX)->mapWithKeys(fn (string $niveau) => ["montants_niveaux.{$niveau}" => ['required_if:par_niveau,true', 'nullable', 'integer', 'min:0', 'max:100000000']])->all(),
+            'montant_etrangers' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100000000'],
             'obligatoire' => ['boolean'],
             'echeance' => ['sometimes', Rule::in([TypeFrais::ECHEANCE_FIN_ANNEE, TypeFrais::ECHEANCE_DELAI])],
             'delai_jours' => ['required', 'integer', 'min:0', 'max:365'],
@@ -52,6 +53,7 @@ class TypeFraisRequest extends FormRequest
             'description' => $this->input('description'),
             'montant' => $parNiveau ? (int) ($niveaux['D1'] ?? 0) : (int) $this->input('montant', 0),
             'montants_niveaux' => $niveaux,
+            'montant_etrangers' => $this->has('montant_etrangers') ? ($this->integer('montant_etrangers') ?: null) : $this->route('type')?->montant_etrangers,
             'obligatoire' => $this->boolean('obligatoire'),
             'echeance' => $this->input('echeance', $this->route('type')?->echeance ?? TypeFrais::ECHEANCE_DELAI),
             'delai_jours' => $this->integer('delai_jours'),
@@ -77,6 +79,6 @@ class TypeFraisRequest extends FormRequest
      */
     public function attributes(): array
     {
-        return ['libelle' => 'libellé', 'echeance' => 'échéance', 'tranches' => 'nombre de tranches', 'delai_jours' => 'délai de paiement', 'montants_niveaux.D1' => 'montant D1', 'montants_niveaux.D2' => 'montant D2', 'montants_niveaux.D3' => 'montant D3', 'montants_niveaux.derogation' => 'montant dérogation'];
+        return ['libelle' => 'libellé', 'montant_etrangers' => 'montant pour les étrangers', 'echeance' => 'échéance', 'tranches' => 'nombre de tranches', 'delai_jours' => 'délai de paiement', 'montants_niveaux.D1' => 'montant D1', 'montants_niveaux.D2' => 'montant D2', 'montants_niveaux.D3' => 'montant D3', 'montants_niveaux.derogation' => 'montant dérogation'];
     }
 }

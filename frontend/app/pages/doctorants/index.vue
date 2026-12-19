@@ -29,6 +29,7 @@ const filtres = computed(() => ({
   paiement: (route.query.paiement as string) || 'tous',
   boursier: (route.query.boursier as string) || 'tous',
   retardataire: route.query.retardataire === '1',
+  origine: (route.query.origine as string) || 'toutes',
   page: Number(route.query.page) || 1,
   par_page: (route.query.par_page as string) || '20',
 }))
@@ -46,6 +47,7 @@ const parametresApi = computed(() => ({
   paiement: filtres.value.paiement !== 'tous' ? filtres.value.paiement : undefined,
   boursier: filtres.value.boursier !== 'tous' ? filtres.value.boursier : undefined,
   retardataire: filtres.value.retardataire ? 1 : undefined,
+  origine: filtres.value.origine !== 'toutes' ? filtres.value.origine : undefined,
 }))
 
 const { data, status, refresh } = useDonnees(
@@ -56,7 +58,7 @@ const { data, status, refresh } = useDonnees(
 
 /* Cartes compteurs : doctorants par niveau (le dernier connu tant que la réinscription manque), avec tous les filtres de la liste sauf le niveau. */
 type NiveauCarte = 'D1' | 'D2' | 'D3' | 'derogation'
-interface Compteurs { total: number, niveaux: Record<NiveauCarte, number>, parcours?: Record<NiveauCarte, { nouveaux: number, anciens: number, en_cours: number, non_evalues: number, a_reinscrire: number }>, inscrits: number, boursiers: number, retardataires?: number }
+interface Compteurs { total: number, niveaux: Record<NiveauCarte, number>, parcours?: Record<NiveauCarte, { nouveaux: number, anciens: number, en_cours: number, non_evalues: number, a_reinscrire: number }>, inscrits: number, boursiers: number, retardataires?: number, origines?: { etrangers: number, inconnue: number } }
 const { data: compteurs, refresh: actualiserCompteurs } = useDonnees(
   'doctorants-compteurs',
   () => api<Compteurs>('/api/doctorants/compteurs', { query: parametresApi.value }),
@@ -379,12 +381,12 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
       </div>
 
       <!-- Recherche et filtres -->
-      <div v-else class="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 sm:px-5 @5xl/liste:flex-row @5xl/liste:items-center">
-        <div class="relative flex-1 @5xl/liste:max-w-xs">
+      <div v-else class="flex flex-col gap-2 border-b border-gray-200 px-4 py-3 sm:px-5 @7xl/liste:flex-row @7xl/liste:items-center">
+        <div class="relative flex-1 @3xl/liste:max-w-md">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input v-model="recherche" type="search" placeholder="Nom, matricule ou e-mail" class="pl-9" aria-label="Rechercher un doctorant" />
         </div>
-        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap @5xl/liste:ms-auto">
+        <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap @7xl/liste:ms-auto">
           <Select :model-value="filtres.equipe" @update:model-value="valeur => filtrer({ equipe: String(valeur) })">
             <SelectTrigger class="w-full sm:w-40" aria-label="Équipe d'accueil"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -419,6 +421,15 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
               <SelectItem value="a_payer">À payer</SelectItem>
               <SelectItem value="en_retard">En retard</SelectItem>
               <SelectItem value="rien">Aucun frais</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select v-if="estSuperAdmin" :model-value="filtres.origine" @update:model-value="valeur => filtrer({ origine: String(valeur) })">
+            <SelectTrigger class="w-full sm:w-44" aria-label="Pays"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="toutes">Tous pays</SelectItem>
+              <SelectItem value="nationaux">Malagasy</SelectItem>
+              <SelectItem value="etrangers">Étrangers{{ compteurs?.origines ? ` (${compteurs.origines.etrangers})` : '' }}</SelectItem>
+              <SelectItem value="inconnue">Pays à préciser{{ compteurs?.origines ? ` (${compteurs.origines.inconnue})` : '' }}</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -465,6 +476,7 @@ const PASTILLE_STATUT: Record<string, string> = { actif: 'bg-leaf-400', suspendu
                   <span class="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
                     <span class="flex-none tabular-nums">{{ doctorant.matricule }}</span>
                     <span v-if="doctorant.est_boursier" class="flex-none rounded bg-brand-50 px-1 text-[11px] font-semibold text-brand-700">Boursier</span>
+                    <span v-if="doctorant.est_etranger && doctorant.pays" class="flex-none rounded bg-gray-100 px-1 text-[11px] font-semibold text-slate-600">{{ doctorant.pays }}</span>
                     <span v-if="doctorant.est_retardataire" class="flex-none rounded bg-sun-100 px-1 text-[11px] font-semibold text-sun-800">Retardataire</span>
                     <span v-if="doctorant.email" class="truncate @6xl/liste:hidden">· {{ doctorant.email }}</span>
                   </span>

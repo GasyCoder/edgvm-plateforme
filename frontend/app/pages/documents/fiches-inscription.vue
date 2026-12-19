@@ -14,7 +14,7 @@ import type { LigneFicheInscription, Pagine, ReglagesFicheInscription } from '~/
 
 /*
  * Fiches d'inscription de l'année, remplies avec les dossiers (PDF dessiné à l'ouverture, rien n'est enregistré) : une, plusieurs,
- * ou vierges à remplir à la main. « Contenu » : pièces à fournir et droits des étrangers.
+ * ou vierges à remplir à la main. « Contenu » : pièces à fournir.
  */
 definePageMeta({ roles: ['super_admin'] })
 useHead({ title: "Fiches d'inscription" })
@@ -92,13 +92,13 @@ async function proposer(visible: boolean) {
 }
 
 const fenetre = ref(false)
-const contenu = reactive({ pieces_premiere: '', pieces_reinscription: '', droits_etrangers: 0 as number | string })
+const contenu = reactive({ pieces_premiere: '', pieces_reinscription: '' })
 const erreurs = ref<Record<string, string>>({})
 const erreurDe = (champ: string) => Object.entries(erreurs.value).find(([cle]) => cle === champ || cle.startsWith(`${champ}.`))?.[1]
 function ouvrirContenu() {
   const r = data.value?.reglages
   if (!r) return
-  Object.assign(contenu, { pieces_premiere: r.pieces_premiere.join('\n'), pieces_reinscription: r.pieces_reinscription.join('\n'), droits_etrangers: r.droits_etrangers })
+  Object.assign(contenu, { pieces_premiere: r.pieces_premiere.join('\n'), pieces_reinscription: r.pieces_reinscription.join('\n') })
   erreurs.value = {}
   fenetre.value = true
 }
@@ -107,7 +107,7 @@ async function enregistrer() {
   occupe.value = true
   erreurs.value = {}
   try {
-    await regler({ pieces_premiere: enLignes(contenu.pieces_premiere), pieces_reinscription: enLignes(contenu.pieces_reinscription), droits_etrangers: contenu.droits_etrangers as number })
+    await regler({ pieces_premiere: enLignes(contenu.pieces_premiere), pieces_reinscription: enLignes(contenu.pieces_reinscription) })
     toast.success('Contenu de la fiche enregistré.')
     fenetre.value = false
   }
@@ -211,12 +211,7 @@ async function enregistrer() {
             <Textarea v-model="contenu.pieces_reinscription" rows="14" class="font-normal" />
             <span v-if="erreurDe('pieces_reinscription')" class="font-normal text-destructive">{{ erreurDe('pieces_reinscription') }}</span>
           </label>
-          <label class="grid content-start gap-1.5 text-sm font-medium">
-            Droits des doctorants étrangers (Ar)
-            <Input v-model="contenu.droits_etrangers" type="number" min="0" step="1000" inputmode="numeric" />
-            <span v-if="erreurDe('droits_etrangers')" class="font-normal text-destructive">{{ erreurDe('droits_etrangers') }}</span>
-          </label>
-          <p class="self-end text-xs leading-relaxed text-slate-500">Les droits des nationaux, le compte bancaire, la date limite et l'arrêté viennent des <NuxtLink to="/parametres" class="font-medium text-brand-700 hover:underline">Paramètres</NuxtLink>.</p>
+          <p class="text-xs leading-relaxed text-slate-500 sm:col-span-2">Les droits (nationaux et étrangers) viennent des <NuxtLink to="/parametres?onglet=frais" class="font-medium text-brand-700 hover:underline">Frais et tarifs</NuxtLink> ; le compte bancaire, la date limite et l'arrêté, des <NuxtLink to="/parametres" class="font-medium text-brand-700 hover:underline">Paramètres</NuxtLink>.</p>
         </form>
         <DialogFooter>
           <Button variant="outline" @click="fenetre = false">Annuler</Button>

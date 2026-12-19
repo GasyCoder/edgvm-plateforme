@@ -24,6 +24,7 @@ class TypeFraisResource extends JsonResource
             'par_niveau' => $this->estParNiveau(),
             'montant' => $this->montant,
             'montants_niveaux' => $this->montants_niveaux,
+            'montant_etrangers' => $this->montant_etrangers,
             'obligatoire' => $this->obligatoire,
             'echeance' => $this->echeance,
             'delai_jours' => $this->delai_jours,

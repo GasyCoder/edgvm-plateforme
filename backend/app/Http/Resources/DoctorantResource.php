@@ -44,6 +44,8 @@ class DoctorantResource extends JsonResource
             'date_naissance' => $this->when($personnel, fn () => $this->date_naissance?->toDateString()),
             'lieu_naissance' => $this->when($personnel, $this->lieu_naissance),
             'nationalite' => $this->when($personnel, $this->nationalite),
+            'pays' => $this->when($personnel, $this->pays),
+            'est_etranger' => $this->when($personnel, fn (): bool => $this->estEtranger()),
             'numero_piece' => $this->when($personnel, $this->numero_piece),
             'adresse' => $this->when($personnel, $this->adresse),
             'nom_mere' => $this->when($personnel, $this->nom_mere),

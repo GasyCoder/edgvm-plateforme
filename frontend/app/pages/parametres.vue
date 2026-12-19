@@ -29,7 +29,7 @@ const { data: types, status, refresh } = useDonnees('types-frais', () => api<Res
 const NIVEAUX = [['D1', 'D1'], ['D2', 'D2'], ['D3', 'D3'], ['derogation', 'Dérogation']] as const
 const ouvert = ref(false)
 const modifie = ref<TypeFrais | null>(null)
-const vide = () => ({ libelle: '', description: '', par_niveau: false, montant: 0 as number, montants_niveaux: { D1: 0, D2: 0, D3: 0, derogation: 0 } as Record<string, number>, obligatoire: false, echeance: 'delai' as 'fin_annee' | 'delai', delai_jours: 30, tranches: 1, actif: true, visible_doctorants: true, appliquer_aux_frais: true })
+const vide = () => ({ libelle: '', description: '', par_niveau: false, montant: 0 as number, montants_niveaux: { D1: 0, D2: 0, D3: 0, derogation: 0 } as Record<string, number>, montant_etrangers: null as number | string | null, obligatoire: false, echeance: 'delai' as 'fin_annee' | 'delai', delai_jours: 30, tranches: 1, actif: true, visible_doctorants: true, appliquer_aux_frais: true })
 const formulaire = reactive(vide())
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
@@ -37,7 +37,7 @@ const envoi = ref(false)
 function ouvrir(type: TypeFrais | null = null) {
   modifie.value = type
   Object.assign(formulaire, type
-    ? { libelle: type.libelle, description: type.description ?? '', par_niveau: type.par_niveau, montant: type.montant, montants_niveaux: { ...(type.montants_niveaux ?? { D1: type.montant, D2: type.montant, D3: type.montant, derogation: type.montant }) }, obligatoire: type.obligatoire, echeance: type.echeance, delai_jours: type.delai_jours, tranches: type.tranches, actif: type.actif, visible_doctorants: type.visible_doctorants, appliquer_aux_frais: true }
+    ? { libelle: type.libelle, description: type.description ?? '', par_niveau: type.par_niveau, montant: type.montant, montants_niveaux: { ...(type.montants_niveaux ?? { D1: type.montant, D2: type.montant, D3: type.montant, derogation: type.montant }) }, montant_etrangers: type.montant_etrangers, obligatoire: type.obligatoire, echeance: type.echeance, delai_jours: type.delai_jours, tranches: type.tranches, actif: type.actif, visible_doctorants: type.visible_doctorants, appliquer_aux_frais: true }
     : vide())
   erreurs.value = {}
   ouvert.value = true
@@ -117,7 +117,8 @@ const exemple = computed(() => {
 
 const niveauxANul = computed(() => NIVEAUX.filter(([cle]) => !Number(formulaire.montants_niveaux[cle])).map(([, libelle]) => libelle))
 
-const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
+const tarif = (type: TypeFrais) => tarifNationaux(type) + (type.montant_etrangers ? ` · Étrangers ${formaterMontant(type.montant_etrangers)}` : '')
+const tarifNationaux = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
   ? NIVEAUX.map(([cle, libelle]) => `${libelle} ${formaterMontant(type.montants_niveaux![cle])}`).join(' · ')
   : type.montant ? formaterMontant(type.montant) : 'Montant à définir'
 </script>
@@ -205,6 +206,9 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
           <ChampFormulaire v-else-if="!formulaire.par_niveau" libelle="Montant (Ar)" pour="montant" :erreur="erreurs.montant" requis>
             <Input id="montant" v-model.number="formulaire.montant" type="number" min="0" step="1000" inputmode="numeric" />
           </ChampFormulaire>
+          <ChampFormulaire libelle="Montant pour les étrangers (Ar)" pour="montant-etrangers" :erreur="erreurs.montant_etrangers" aide="Pays autre que Madagascar dans le dossier, tous niveaux. Vide : même tarif pour tous.">
+            <Input id="montant-etrangers" :model-value="formulaire.montant_etrangers ?? ''" type="number" min="0" step="1000" inputmode="numeric" placeholder="Même tarif" @update:model-value="v => formulaire.montant_etrangers = v === '' ? null : Number(v)" />
+          </ChampFormulaire>
           <div class="grid gap-4 sm:grid-cols-2">
             <ChampFormulaire libelle="À payer avant" pour="echeance" :erreur="erreurs.echeance" :aide="formulaire.echeance === 'fin_annee' ? 'Fin de l\'année universitaire du frais.' : undefined" requis>
               <Select v-model="formulaire.echeance">
@@ -242,7 +246,7 @@ const tarif = (type: TypeFrais) => type.par_niveau && type.montants_niveaux
           <div v-if="modifie?.frais_non_soldes_count" class="flex items-start justify-between gap-4 rounded-md border border-brand-300 bg-brand-50/60 p-4">
             <div>
               <Label for="appliquer">Appliquer aussi aux {{ modifie.frais_non_soldes_count }} frais pas encore soldés</Label>
-              <p class="mt-1 text-xs text-slate-500">Chaque frais est recalculé au tarif de son niveau. Jamais touchés : frais soldés, montants ajustés à la main (bourse, remise), frais déjà payés au-delà du nouveau tarif.</p>
+              <p class="mt-1 text-xs text-slate-500">Chaque frais est recalculé au tarif de son niveau, ou des étrangers. Jamais touchés : frais soldés, montants ajustés à la main (bourse, remise), frais déjà payés au-delà du nouveau tarif.</p>
             </div>
             <Switch id="appliquer" v-model="formulaire.appliquer_aux_frais" />
           </div>

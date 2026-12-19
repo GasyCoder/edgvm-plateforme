@@ -42,7 +42,10 @@ const delai = (t: TarifFrais) => [
                 <dd class="tabular-nums">{{ formaterMontant(t.montants_niveaux[cle]) }}</dd>
               </div>
             </dl>
-            <p v-else class="text-[0.95rem] font-semibold tabular-nums text-slate-900">{{ formaterMontant(t.montant) }}</p>
+            <template v-else>
+              <p class="text-[0.95rem] font-semibold tabular-nums text-slate-900">{{ formaterMontant(t.montant) }}</p>
+              <p v-if="t.etranger" class="mt-0.5 text-[0.85rem] leading-snug text-slate-600">Doctorants étrangers</p>
+            </template>
           </div>
           <div class="tableau-cellule text-[0.85rem] leading-snug text-slate-600">
             <p><span class="tableau-libelle">Quand payer : </span>{{ delai(t) }}</p>

@@ -12,15 +12,18 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Frais paramétrable : montant unique ou par niveau, appliqué ou non automatiquement à chaque inscription.
+ * Frais paramétrable : montant unique ou par niveau, et tarif des étrangers s'il est différent ; appliqué ou non automatiquement à chaque inscription.
  *
  * @property array{D1?: int, D2?: int, D3?: int, derogation?: int}|null $montants_niveaux
  */
 #[Table('types_frais')]
-#[Fillable(['code', 'libelle', 'description', 'montant', 'montants_niveaux', 'obligatoire', 'echeance', 'delai_jours', 'tranches', 'actif', 'visible_doctorants', 'ordre'])]
+#[Fillable(['code', 'libelle', 'description', 'montant', 'montants_niveaux', 'montant_etrangers', 'obligatoire', 'echeance', 'delai_jours', 'tranches', 'actif', 'visible_doctorants', 'ordre'])]
 class TypeFrais extends Model
 {
     use HasFactory;
+
+    /** Code du frais des droits d'inscription */
+    public const DROITS_INSCRIPTION = 'droits-inscription';
 
     public const NIVEAUX = ['D1', 'D2', 'D3', 'derogation'];
 
@@ -39,6 +42,7 @@ class TypeFrais extends Model
         return [
             'montant' => 'integer',
             'montants_niveaux' => 'array',
+            'montant_etrangers' => 'integer',
             'obligatoire' => 'boolean',
             'delai_jours' => 'integer',
             'tranches' => 'integer',
@@ -128,14 +132,28 @@ class TypeFrais extends Model
     }
 
     /**
-     * Montant pour une inscription donnée (tarif du niveau, ou de la dérogation), sinon le montant unique.
+     * Montant pour un doctorant : celui des étrangers s'il y en a un et qu'il l'est, sinon le tarif du niveau de son inscription
+     * (ou de la dérogation), sinon le montant unique.
      */
-    public function montantPour(?Inscription $inscription): int
+    public function montantPour(?Inscription $inscription, ?Doctorant $doctorant = null): int
     {
-        if ($inscription && $this->estParNiveau()) {
-            return (int) ($this->montants_niveaux[$this->cleNiveau($inscription)] ?? $this->montant);
-        }
+        $doctorant ??= $inscription?->loadMissing('doctorant')->doctorant;
 
-        return $this->montant;
+        return $doctorant && $this->estTarifEtranger($doctorant)
+            ? $this->montant_etrangers
+            : $this->montantNational($inscription ? $this->cleNiveau($inscription) : null);
+    }
+
+    /**
+     * Tarif d'un doctorant malagasy : niveau « D1 », « D2 », « D3 » ou « derogation ».
+     */
+    public function montantNational(?string $niveau): int
+    {
+        return (int) ($this->montants_niveaux[$niveau ?? ''] ?? $this->montant);
+    }
+
+    public function estTarifEtranger(Doctorant $doctorant): bool
+    {
+        return $this->montant_etrangers !== null && $doctorant->estEtranger();
     }
 }

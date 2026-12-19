@@ -36,9 +36,10 @@ watch(ouvert, (estOuvert) => {
 
 const tarif = computed(() => {
   if (!type.value) return ''
-  if (!type.value.par_niveau) return type.value.montant ? formaterMontant(type.value.montant) : 'tarif non défini'
+  const etrangers = type.value.montant_etrangers ? `, étrangers ${formaterMontant(type.value.montant_etrangers)}` : ''
+  if (!type.value.par_niveau) return type.value.montant ? `${formaterMontant(type.value.montant)}${etrangers}` : 'tarif non défini'
   const n = type.value.montants_niveaux!
-  return `D1 ${formaterMontant(n.D1)}, D2 ${formaterMontant(n.D2)}, D3 ${formaterMontant(n.D3)}, dérogation ${formaterMontant(n.derogation)}`
+  return `D1 ${formaterMontant(n.D1)}, D2 ${formaterMontant(n.D2)}, D3 ${formaterMontant(n.D3)}, dérogation ${formaterMontant(n.derogation)}${etrangers}`
 })
 
 async function ajouter() {

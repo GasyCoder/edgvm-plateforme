@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Models\Doctorant;
 use App\Models\FraisDoctorant;
 use App\Models\TypeFrais;
 use Illuminate\Database\Eloquent\Builder;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\DB;
  * Recalcule au nouveau tarif les frais de ce type pas encore soldés : montant du niveau de l'inscription liée
  * (ou montant unique) et échéance selon la règle du type (fin d'année ou délai). Un frais découpé autrement
  * (nombre de tranches changé) est laissé tel quel. Jamais modifiés : frais soldés, annulés, ajustés à la main, ou déjà payés au-delà du nouveau montant.
+ * Pour un seul doctorant : quand son pays change (tarif des étrangers).
  * Un tarif à 0 annule les frais concernés encore non payés.
  */
 class AppliquerNouveauTarif
@@ -18,13 +20,13 @@ class AppliquerNouveauTarif
     /**
      * @return array{modifies: int, annules: int, ignores: int}
      */
-    public function __invoke(TypeFrais $type): array
+    public function __invoke(TypeFrais $type, ?Doctorant $doctorant = null): array
     {
         $resultat = ['modifies' => 0, 'annules' => 0, 'ignores' => 0];
 
-        DB::transaction(function () use ($type, &$resultat): void {
-            self::concernes($type)->with(['inscription', 'anneeUniversitaire'])->lockForUpdate()->get()->each(function (FraisDoctorant $frais) use ($type, &$resultat): void {
-                $total = $type->montantPour($frais->inscription);
+        DB::transaction(function () use ($type, $doctorant, &$resultat): void {
+            self::concernes($type)->when($doctorant, fn (Builder $q) => $q->where('doctorant_id', $doctorant->id))->with(['inscription', 'doctorant', 'anneeUniversitaire'])->lockForUpdate()->get()->each(function (FraisDoctorant $frais) use ($type, &$resultat): void {
+                $total = $type->montantPour($frais->inscription, $frais->doctorant);
                 $debut = $frais->inscription?->date_inscription ?? $frais->created_at;
                 $plan = $type->planifier($total, $debut, $frais->anneeUniversitaire);
                 $prevu = $plan[($frais->tranche ?? 1) - 1] ?? null;

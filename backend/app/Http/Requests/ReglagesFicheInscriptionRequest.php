@@ -27,7 +27,6 @@ class ReglagesFicheInscriptionRequest extends FormRequest
     {
         return [
             'visible' => ['sometimes', 'boolean'],
-            'droits_etrangers' => ['sometimes', 'required', 'integer', 'min:0', 'max:100000000'],
             'pieces_premiere' => ['sometimes', 'array', 'max:'.self::PIECES_MAX],
             'pieces_reinscription' => ['sometimes', 'array', 'max:'.self::PIECES_MAX],
             'pieces_premiere.*' => ['nullable', 'string', 'max:120'],
@@ -55,8 +54,6 @@ class ReglagesFicheInscriptionRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'droits_etrangers.required' => 'Indiquez le montant.',
-            'droits_etrangers.integer' => 'Un montant en ariary, sans virgule.',
             'pieces_premiere.max' => self::PIECES_MAX.' pièces au plus, pour que la fiche tienne sur deux pages.',
             'pieces_reinscription.max' => self::PIECES_MAX.' pièces au plus, pour que la fiche tienne sur deux pages.',
             'pieces_premiere.*.max' => 'Une pièce tient en 120 caractères au plus.',

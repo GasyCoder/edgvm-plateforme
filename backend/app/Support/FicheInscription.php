@@ -57,9 +57,6 @@ class FicheInscription
         ],
     ];
 
-    /** Droits des doctorants étrangers (modèle de l'École) ; ceux des nationaux suivent le tarif « Droits d'inscription » */
-    private const DROITS_ETRANGERS = 1_400_000;
-
     /** Au-delà, le texte de la première page passe dans une présentation plus serrée, pour rester sur deux pages */
     private const SUJET_LONG = 190;
 
@@ -119,11 +116,6 @@ class FicheInscription
     public static function lignes(string $texte): array
     {
         return collect(preg_split('/\R/u', $texte) ?: [])->map(fn (string $ligne): string => Str::squish($ligne))->filter()->values()->all();
-    }
-
-    public static function droitsEtrangers(): int
-    {
-        return (int) Reglage::valeur('fiche_inscription.droits_etrangers', (string) self::DROITS_ETRANGERS);
     }
 
     public function niveau(): NiveauDoctorat
@@ -207,7 +199,7 @@ class FicheInscription
      */
     public static function html(Collection $fiches): string
     {
-        $etrangers = self::droitsEtrangers();
+        $tarif = TypeFrais::query()->where('code', TypeFrais::DROITS_INSCRIPTION)->first();
         $membres = MembreEquipe::query()->orderBy('id')->get();
 
         return view('inscriptions.fiche', [
@@ -221,7 +213,7 @@ class FicheInscription
                 'serre' => mb_strlen($valeurs['sujet']) > self::SUJET_LONG,
                 'pieces' => $pieces = $fiche->piecesAFournir(),
                 'charge' => mb_strlen(implode('', $pieces)) > self::PIECES_LONGUES,
-                'droits' => $fiche->droits($etrangers),
+                'droits' => $fiche->droits($tarif),
                 'qr' => CodeQr::image($fiche->adresseVerification()),
             ]),
             'sigles' => EquipeAccueil::query()->ordonnees()->pluck('sigle'),
@@ -253,29 +245,23 @@ class FicheInscription
     }
 
     /**
-     * Droits à verser : le tarif du niveau pour un national, celui des étrangers sinon, les deux si la nationalité n'est pas connue.
+     * Droits à verser : comme dans « Mes paiements », le tarif du doctorant selon son pays et son niveau. Une fiche vierge donne les deux tarifs.
      *
      * @return array<string, int> libellé (vide s'il n'y en a qu'un) => montant en ariary
      */
-    private function droits(int $etrangers): array
+    private function droits(?TypeFrais $tarif): array
     {
-        $tarif = TypeFrais::query()->where('code', 'droits-inscription')->first();
-        $cle = $this->inscription?->est_derogation ? 'derogation' : $this->niveau->value;
-        $nationaux = (int) ($tarif?->montants_niveaux[$cle] ?? $tarif?->montant ?? 0);
-        $national = $this->estNational();
+        if ($tarif === null) {
+            return [];
+        }
+
+        $national = $tarif->montantNational($this->inscription?->est_derogation ? 'derogation' : $this->niveau->value);
 
         return array_filter(match (true) {
-            $national === null => ['doctorants nationaux' => $nationaux, 'doctorants étrangers' => $etrangers],
-            $national => ['' => $nationaux],
-            default => ['doctorants étrangers' => $etrangers],
+            $this->doctorant === null && $tarif->montant_etrangers !== null => ['doctorants nationaux' => $national, 'doctorants étrangers' => $tarif->montant_etrangers],
+            $this->doctorant !== null && $tarif->estTarifEtranger($this->doctorant) => ['doctorant étranger' => $tarif->montant_etrangers],
+            default => ['' => $national],
         });
-    }
-
-    private function estNational(): ?bool
-    {
-        $nationalite = Str::lower(Str::ascii(trim((string) $this->doctorant?->nationalite)));
-
-        return $nationalite === '' ? null : Str::startsWith($nationalite, ['malagas', 'malgach', 'madagas']);
     }
 
     /**

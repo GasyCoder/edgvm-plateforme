@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Enums\NiveauDoctorat;
 use App\Enums\StatutDoctorant;
 use App\Models\Doctorant;
+use App\Support\Pays;
 use App\Support\Telephone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -61,7 +62,7 @@ class DoctorantRequest extends FormRequest
      * Étapes de l'assistant (création et modification) : « etape » ne vérifie que les champs de l'étape, sans rien enregistrer.
      */
     public const ETAPES = [
-        'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse'],
+        'identite' => ['nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'pays', 'nationalite', 'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse'],
         'contact' => ['email', 'telephone', 'envoyer_invitation'],
         'these' => ['equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant'],
         'inscription' => ['inscription', 'matricule', 'reference_dossier', 'statut', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'visible_annuaire', 'observation'],
@@ -95,6 +96,7 @@ class DoctorantRequest extends FormRequest
             'genre' => ['nullable', Rule::in(['M', 'F'])],
             'date_naissance' => ['nullable', 'date', 'before:-15 years'],
             'lieu_naissance' => ['nullable', 'string', 'max:120'],
+            'pays' => ['nullable', Rule::in(array_keys(Pays::LISTE))],
             'nationalite' => ['nullable', 'string', 'max:60'],
             'numero_piece' => ['nullable', 'string', 'max:40'],
             'nom_mere' => ['nullable', 'string', 'max:190'],

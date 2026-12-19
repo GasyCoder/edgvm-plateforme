@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\AppliquerNouveauTarif;
 use App\Actions\CreerDoctorant;
 use App\Actions\SupprimerDoctorant;
 use App\Enums\StatutDoctorant;
@@ -12,6 +13,8 @@ use App\Http\Requests\SupprimerDoctorantsRequest;
 use App\Http\Resources\DoctorantResource;
 use App\Models\Doctorant;
 use App\Models\ProcesVerbal;
+use App\Models\TypeFrais;
+use App\Support\Pays;
 use App\Support\SituationFinanciere;
 use App\Support\SuggestionsDiplome;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,6 +65,8 @@ class DoctorantController extends Controller
             ->when($request->filled('boursier'), fn ($requete) => $requete->where('est_boursier', $request->boolean('boursier')))
             /* Signalement interne : le filtre ne répond qu'à l'administration */
             ->when($request->filled('retardataire') && $request->user()->estSuperAdmin(), fn ($requete) => $requete->where('est_retardataire', $request->boolean('retardataire')))
+            /* Pays : donnée du dossier, réservée à l'administration dans les listes */
+            ->when($request->user()->estSuperAdmin(), fn ($requete) => $requete->origine($request->string('origine')->toString() ?: null))
             ->when($request->boolean('sans_inscription'), fn ($requete) => $requete->whereDoesntHave('inscriptionCourante', fn (Builder $courante) => $courante->annoncees()))
             ->when($request->input('paiement'), fn (Builder $requete, string $situation) => PaiementController::filtrerSituation($requete, $situation))
             ->orderBy('nom')
@@ -76,7 +81,7 @@ class DoctorantController extends Controller
      * pas réinscrits, ou résultat d'évaluation pas encore envoyé ; ils passent au niveau supérieur dès l'envoi). Les anciens sont
      * détaillés : résultats en cours, pas encore évalués, résultat envoyé mais à réinscrire.
      *
-     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, parcours: array<string, array{nouveaux: int, anciens: int, en_cours: int, non_evalues: int, a_reinscrire: int}>, inscrits: int, boursiers: int, retardataires?: int}
+     * @return array{total: int, niveaux: array{D1: int, D2: int, D3: int, derogation: int}, parcours: array<string, array{nouveaux: int, anciens: int, en_cours: int, non_evalues: int, a_reinscrire: int}>, inscrits: int, boursiers: int, retardataires?: int, origines?: array{etrangers: int, inconnue: int}}
      */
     public function compteurs(Request $request): array
     {
@@ -98,18 +103,26 @@ class DoctorantController extends Controller
             'parcours' => $parcours->all(),
             'inscrits' => $compter(fn (Builder $q) => $q->parcours('nouveau')),
             'boursiers' => $compter(fn (Builder $q) => $q->where('est_boursier', true)),
-            ...($request->user()->estSuperAdmin() ? ['retardataires' => $compter(fn (Builder $q) => $q->where('est_retardataire', true))] : []),
+            ...($request->user()->estSuperAdmin() ? [
+                'retardataires' => $compter(fn (Builder $q) => $q->where('est_retardataire', true)),
+                'origines' => ['etrangers' => $compter(fn (Builder $q) => $q->origine('etrangers')), 'inconnue' => $compter(fn (Builder $q) => $q->origine('inconnue'))],
+            ] : []),
         ];
     }
 
     /**
-     * Diplômes et universités proposés pendant la saisie d'un dossier (doctorant ou candidat).
+     * Diplômes et universités proposés pendant la saisie d'un dossier (doctorant ou candidat), pays et droits d'inscription de chacun.
      */
     public function suggestionsDiplome(): JsonResponse
     {
         $this->authorize('create', Doctorant::class);
 
-        return response()->json(['data' => SuggestionsDiplome::toutes()]);
+        return response()->json([
+            'data' => SuggestionsDiplome::toutes(),
+            'pays' => Pays::choix(),
+            'droits' => TypeFrais::query()->where('code', TypeFrais::DROITS_INSCRIPTION)->where('actif', true)->get()
+                ->map(fn (TypeFrais $type): array => ['nationaux' => $type->varieSelonNiveau() ? null : $type->montantNational(null), 'etrangers' => $type->montant_etrangers])->first(),
+        ]);
     }
 
     /**
@@ -155,14 +168,16 @@ class DoctorantController extends Controller
 
     /**
      * Modifie tout le dossier (PUT) ou seulement les champs envoyés (PATCH, enregistrement automatique du formulaire).
+     * Un national devenu étranger au dossier, ou l'inverse : ses frais pas encore soldés passent au bon tarif.
      */
-    public function update(DoctorantRequest $request, Doctorant $doctorant): DoctorantResource|Response
+    public function update(DoctorantRequest $request, Doctorant $doctorant, AppliquerNouveauTarif $appliquerTarif): DoctorantResource|Response
     {
         if ($request->estVerificationEtape()) {
             return response()->noContent();
         }
 
-        DB::transaction(function () use ($request, $doctorant): void {
+        DB::transaction(function () use ($request, $doctorant, $appliquerTarif): void {
+            $etaitEtranger = $doctorant->estEtranger();
             $doctorant->update($request->safe()->except(['email', 'telephone', 'envoyer_invitation']));
             $doctorant->user->update([
                 'name' => $doctorant->nomComplet(),
@@ -170,6 +185,10 @@ class DoctorantController extends Controller
                     ? $request->safe()->only(['email', 'telephone'])
                     : ['email' => $request->string('email')->toString(), 'telephone' => $request->input('telephone')]),
             ]);
+
+            if ($doctorant->estEtranger() !== $etaitEtranger) {
+                TypeFrais::query()->whereNotNull('montant_etrangers')->get()->each(fn (TypeFrais $type) => $appliquerTarif($type, $doctorant));
+            }
         });
 
         return $this->show($doctorant->refresh());

@@ -59,7 +59,7 @@ class AjouterFrais
         $inscription = $annee
             ? $doctorant->inscriptions()->where('annee_universitaire_id', $annee->id)->where('statut', '!=', StatutInscription::Annulee->value)->first()
             : null;
-        $du = $montant ?? $type?->montantPour($inscription) ?? 0;
+        $du = $montant ?? $type?->montantPour($inscription, $doctorant) ?? 0;
 
         if ($du <= 0) {
             throw new DomainException('Montant nul : précisez-le ou définissez le tarif dans les paramètres.');

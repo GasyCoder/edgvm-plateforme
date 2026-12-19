@@ -74,7 +74,7 @@ class FraisController extends Controller
 
         return TypeFrais::query()->when($admin, fn (Builder $q) => $q->where('actif', true), fn (Builder $q) => $q->visiblesDoctorants())->orderBy('ordre')->orderBy('libelle')->get()
             ->filter(fn (TypeFrais $type) => $admin || $type->aUnMontant())
-            ->map(fn (TypeFrais $type) => new TarifFraisResource($type, $inscription, $appliques->contains($type->id)))
+            ->map(fn (TypeFrais $type) => new TarifFraisResource($type, $doctorant, $inscription, $appliques->contains($type->id)))
             ->values()->all();
     }
 

@@ -131,13 +131,12 @@ class FicheInscriptionController extends Controller
     }
 
     /**
-     * @return array{visible: bool, droits_etrangers: int, pieces_premiere: list<string>, pieces_reinscription: list<string>}
+     * @return array{visible: bool, pieces_premiere: list<string>, pieces_reinscription: list<string>}
      */
     private static function reglages(): array
     {
         return [
             'visible' => FicheInscription::proposee(),
-            'droits_etrangers' => FicheInscription::droitsEtrangers(),
             'pieces_premiere' => FicheInscription::pieces('premiere'),
             'pieces_reinscription' => FicheInscription::pieces('reinscription'),
         ];

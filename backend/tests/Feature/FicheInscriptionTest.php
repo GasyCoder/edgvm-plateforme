@@ -60,8 +60,8 @@ it('prints the papers of a new student, the dues of a foreigner, and hides a pla
     $nouveau->user->update(['email' => 'nom@adresse-a-completer.invalid']);
     $inconnu = inscritPourFiche(NiveauDoctorat::D1, ['nationalite' => null]);
 
-    expect(ficheHtml($nouveau))->toContain('Première année (D1)', 'Résumé du projet de recherche', '1 400 000 Ar', 'doctorants étrangers')->not->toContain('1 000 000 Ar', '.invalid')
-        ->and(ficheHtml($inconnu))->toContain('1 000 000 Ar', '1 400 000 Ar')
+    expect(ficheHtml($nouveau))->toContain('Première année (D1)', 'Résumé du projet de recherche', '1 400 000 Ar', 'doctorant étranger')->not->toContain('1 000 000 Ar', '.invalid')
+        ->and(ficheHtml($inconnu))->toContain('1 000 000 Ar')->not->toContain('1 400 000 Ar')
         ->and(FicheInscription::de($nouveau->fresh())->manques())->toContain('E-mail');
 });
 
@@ -156,13 +156,13 @@ it('splits a long list into several files without losing anyone', function (): v
     expect(pagesDe($this->actingAs($this->admin)->get(route('fiches-inscription.lot', ['tous' => 1, 'partie' => 2]))->assertOk()->getContent()))->toBe(4);
 });
 
-it('lets the school change the papers and the dues, and go back to the list of the model', function (): void {
-    $this->actingAs($this->admin)->putJson(route('fiches-inscription.regler'), ['pieces_reinscription' => [' Charte  signée ', '', 'Bordereau'], 'droits_etrangers' => 1_500_000])
-        ->assertOk()->assertJsonPath('data.pieces_reinscription', ['Charte signée', 'Bordereau'])->assertJsonPath('data.droits_etrangers', 1_500_000)->assertJsonPath('data.visible', true);
-    expect(ficheHtml(inscritPourFiche(NiveauDoctorat::D2, ['nationalite' => 'Comorien'])))->toContain('Charte signée', '1 500 000 Ar')->not->toContain('Formulaire de rapport');
+it('lets the school change the papers, and go back to the list of the model', function (): void {
+    $this->actingAs($this->admin)->putJson(route('fiches-inscription.regler'), ['pieces_reinscription' => [' Charte  signée ', '', 'Bordereau']])
+        ->assertOk()->assertJsonPath('data.pieces_reinscription', ['Charte signée', 'Bordereau'])->assertJsonPath('data.visible', true);
+    expect(ficheHtml(inscritPourFiche(NiveauDoctorat::D2, ['nationalite' => 'Comorien'])))->toContain('Charte signée')->not->toContain('Formulaire de rapport');
 
     $this->actingAs($this->admin)->putJson(route('fiches-inscription.regler'), ['pieces_reinscription' => []])->assertOk()->assertJsonPath('data.pieces_reinscription', FicheInscription::PIECES['reinscription']);
-    $this->actingAs($this->admin)->putJson(route('fiches-inscription.regler'), ['pieces_premiere' => array_fill(0, 21, 'X'), 'droits_etrangers' => 'abc'])->assertJsonValidationErrors(['pieces_premiere', 'droits_etrangers']);
+    $this->actingAs($this->admin)->putJson(route('fiches-inscription.regler'), ['pieces_premiere' => array_fill(0, 21, 'X')])->assertJsonValidationErrors('pieces_premiere');
 });
 
 it('verifies a printed form from its QR code, without its contact details', function (): void {

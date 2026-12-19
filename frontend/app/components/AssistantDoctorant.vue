@@ -37,7 +37,7 @@ const api = useApi()
 const { equipes, annees, anneeCourante } = useReferentiels()
 
 const vide = () => ({
-  nom: '', prenoms: '', genre: null as string | null, date_naissance: '', lieu_naissance: '', nationalite: 'Malagasy',
+  nom: '', prenoms: '', genre: null as string | null, date_naissance: '', lieu_naissance: '', pays: 'Madagascar' as string | null, nationalite: 'Malagasy',
   numero_piece: '', adresse: '', email: '', telephone: '', envoyer_invitation: true,
   nom_mere: '', piece_delivree_le: '', piece_delivree_a: '', bac_annee: '' as string | number, bac_serie: '', diplome: '', universite_diplome: '',
   taux_bourse: '' as string | number, bourse_demandee_le: '', bourse_reference: '',
@@ -48,7 +48,7 @@ const vide = () => ({
 const depuisDossier = (d: Doctorant) => ({
   ...vide(),
   nom: d.nom, prenoms: d.prenoms ?? '', genre: d.genre ?? null, date_naissance: d.date_naissance ?? '', lieu_naissance: d.lieu_naissance ?? '',
-  nationalite: d.nationalite ?? '', numero_piece: d.numero_piece ?? '', adresse: d.adresse ?? '', email: d.email ?? '', telephone: d.telephone ?? '',
+  pays: d.pays ?? null, nationalite: d.nationalite ?? '', numero_piece: d.numero_piece ?? '', adresse: d.adresse ?? '', email: d.email ?? '', telephone: d.telephone ?? '',
   nom_mere: d.nom_mere ?? '', piece_delivree_le: d.piece_delivree_le ?? '', piece_delivree_a: d.piece_delivree_a ?? '',
   bac_annee: d.bac_annee ?? '', bac_serie: d.bac_serie ?? '', diplome: d.diplome ?? '', universite_diplome: d.universite_diplome ?? '',
   taux_bourse: d.taux_bourse ?? '', bourse_demandee_le: d.bourse_demandee_le ?? '', bourse_reference: d.bourse_reference ?? '',
@@ -75,13 +75,29 @@ onMounted(async () => {
 
 /* Diplômes et universités déjà saisis dans un dossier : proposés pendant la saisie, une valeur nouvelle l'est dès l'enregistrement */
 const suggestions = ref<{ diplome: string[], universite_diplome: string[] }>({ diplome: [], universite_diplome: [] })
+/* Le pays donne la nationalité et les droits d'inscription */
+const listePays = ref<{ nom: string, nationalite: string }[]>([])
+const droits = ref<{ nationaux: number | null, etrangers: number | null } | null>(null)
 onMounted(async () => {
   try {
-    suggestions.value = (await api<{ data: typeof suggestions.value }>('/api/doctorants/suggestions-diplome')).data
+    const reponse = await api<{ data: typeof suggestions.value, pays: typeof listePays.value, droits: typeof droits.value }>('/api/doctorants/suggestions-diplome')
+    suggestions.value = reponse.data
+    listePays.value = reponse.pays
+    droits.value = reponse.droits
   }
   catch {
     /* Simple aide à la saisie : les champs restent libres. */
   }
+})
+const paysProposes = computed(() => listePays.value.length ? listePays.value.map(p => p.nom) : [formulaire.pays ?? 'Madagascar'])
+function choisirPays(nom: string) {
+  formulaire.pays = nom
+  formulaire.nationalite = listePays.value.find(p => p.nom === nom)?.nationalite ?? ''
+}
+const droitsDuPays = computed(() => {
+  if (!formulaire.pays || !droits.value) return undefined
+  const montant = formulaire.pays === 'Madagascar' ? droits.value.nationaux : droits.value.etrangers ?? droits.value.nationaux
+  return montant ? `Droits d'inscription : ${formaterMontant(montant)}.` : undefined
 })
 watch(anneeCourante, (annee) => {
   if (annee && !formulaire.inscription.annee_universitaire_id) formulaire.inscription.annee_universitaire_id = annee.id
@@ -112,7 +128,7 @@ const auto = useEnregistrementAuto({
 const erreurs = computed(() => modification.value ? auto.erreurs.value : erreursCreation.value)
 const aCorriger = computed(() => Object.keys(auto.erreurs.value))
 /* Une liste ou un interrupteur s'enregistre au clic ; un texte, quand on quitte le champ */
-watch(() => [formulaire.genre, formulaire.equipe_accueil_id, formulaire.statut, formulaire.est_boursier, formulaire.est_retardataire, formulaire.visible_annuaire], () => { auto.enregistrer() })
+watch(() => [formulaire.genre, formulaire.pays, formulaire.equipe_accueil_id, formulaire.statut, formulaire.est_boursier, formulaire.est_retardataire, formulaire.visible_annuaire], () => { auto.enregistrer() })
 /* Les autres écrans relisent le dossier ; le formulaire garde le sien jusqu'à sa fermeture */
 onBeforeRouteLeave(() => { if (auto.dejaEnregistre.value) clearNuxtData(cle => (cle.startsWith('doctorant') && !cle.startsWith('doctorant-modifier-')) || cle === 'tableau-de-bord') })
 onUnmounted(() => { if (props.doctorant) clearNuxtData(`doctorant-modifier-${props.doctorant.id}`) })
@@ -235,6 +251,7 @@ const recapitulatif = computed(() => [
     ['Nom', [formulaire.nom.toUpperCase(), formulaire.prenoms].filter(Boolean).join(' ')],
     ['Genre', formulaire.genre === 'F' ? 'Féminin' : formulaire.genre === 'M' ? 'Masculin' : ''],
     ['Naissance', [formaterDate(formulaire.date_naissance), formulaire.lieu_naissance].filter(Boolean).join(' à ')],
+    ['Pays', formulaire.pays],
     ['Nationalité', formulaire.nationalite],
     ['Mère', formulaire.nom_mere],
     ['CIN ou passeport', formulaire.numero_piece],
@@ -362,6 +379,14 @@ const recapitulatif = computed(() => [
             </ChampFormulaire>
             <ChampFormulaire libelle="Lieu de naissance" pour="lieu" :erreur="erreurs.lieu_naissance">
               <Input id="lieu" v-model="formulaire.lieu_naissance" />
+            </ChampFormulaire>
+            <ChampFormulaire libelle="Pays" pour="pays" :erreur="erreurs.pays" :aide="droitsDuPays">
+              <Select :model-value="formulaire.pays ?? undefined" @update:model-value="v => choisirPays(String(v))">
+                <SelectTrigger id="pays" class="w-full"><SelectValue placeholder="À préciser" /></SelectTrigger>
+                <SelectContent class="max-h-80">
+                  <SelectItem v-for="nom in paysProposes" :key="nom" :value="nom">{{ nom }}</SelectItem>
+                </SelectContent>
+              </Select>
             </ChampFormulaire>
             <ChampFormulaire libelle="Nationalité" pour="nationalite" :erreur="erreurs.nationalite">
               <Input id="nationalite" v-model="formulaire.nationalite" />

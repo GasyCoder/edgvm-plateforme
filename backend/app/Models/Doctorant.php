@@ -11,6 +11,7 @@ use App\Enums\StatutInscription;
 use App\Enums\StatutSeance;
 use App\Enums\TypeSeance;
 use App\Support\NumeroMatricule;
+use App\Support\Pays;
 use Database\Factories\DoctorantFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,7 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 #[Fillable([
-    'user_id', 'matricule', 'reference_dossier', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite',
+    'user_id', 'matricule', 'reference_dossier', 'nom', 'prenoms', 'genre', 'date_naissance', 'lieu_naissance', 'nationalite', 'pays',
     'numero_piece', 'nom_mere', 'piece_delivree_le', 'piece_delivree_a', 'bac_annee', 'bac_serie', 'diplome', 'universite_diplome', 'adresse', 'equipe_accueil_id', 'sujet_these', 'directeur_these', 'co_directeur', 'co_encadrant', 'est_boursier', 'est_retardataire', 'taux_bourse', 'bourse_demandee_le', 'bourse_reference', 'statut', 'candidature_le', 'decision_candidature', 'admis_le', 'visible_annuaire', 'observation', 'livre_depose_le', 'lecture_le', 'lecture_corrections', 'lecture_observation', 'corrections_validees_le', 'livre_final_depose_le',
 ])]
 class Doctorant extends Model
@@ -38,7 +39,10 @@ class Doctorant extends Model
      */
     protected static function booted(): void
     {
-        static::saving(fn (Doctorant $doctorant) => $doctorant->appliquerReglesCandidat());
+        static::saving(function (Doctorant $doctorant): void {
+            $doctorant->appliquerReglesCandidat();
+            $doctorant->accorderPaysEtNationalite();
+        });
         static::saved(fn (Doctorant $doctorant) => ControleAnomalies::apresEnregistrement($doctorant));
     }
 
@@ -52,6 +56,48 @@ class Doctorant extends Model
         } elseif ($this->exists && $this->getRawOriginal('statut') === StatutDoctorant::Candidat->value) {
             $this->visible_annuaire = true;
         }
+    }
+
+    /**
+     * Le pays choisi donne la nationalité, une nationalité reconnue donne le pays (import, fusion) ; les deux ensemble restent comme saisis.
+     */
+    private function accorderPaysEtNationalite(): void
+    {
+        if ($this->isDirty('pays') && ! $this->isDirty('nationalite')) {
+            $nationalite = Pays::LISTE[$this->pays ?? ''] ?? '';
+            $this->nationalite = $nationalite ?: (Pays::deNationalite($this->nationalite) ? null : $this->nationalite);
+        } elseif ($this->isDirty('nationalite') && ! $this->isDirty('pays')) {
+            $this->pays = Pays::deNationalite($this->nationalite) ?? $this->pays;
+        }
+    }
+
+    /**
+     * Étranger pour les droits d'inscription. Sans pays ni nationalité au dossier, le tarif des nationaux s'applique.
+     */
+    public function estEtranger(): bool
+    {
+        if ($this->pays !== null) {
+            return $this->pays !== Pays::NATIONAL;
+        }
+
+        return filled($this->nationalite) && Pays::deNationalite($this->nationalite) !== Pays::NATIONAL;
+    }
+
+    /**
+     * Origine au dossier : « nationaux », « etrangers » (même règle que `estEtranger()`) ou « inconnue ».
+     *
+     * @param  Builder<Doctorant>  $query
+     */
+    public function scopeOrigine(Builder $query, ?string $origine): void
+    {
+        $sansNationalite = fn (Builder $q) => $q->whereNull('nationalite')->orWhere('nationalite', '');
+
+        match ($origine) {
+            'nationaux' => $query->where('pays', Pays::NATIONAL),
+            'etrangers' => $query->where(fn (Builder $q) => $q->where('pays', '!=', Pays::NATIONAL)->orWhere(fn (Builder $libre) => $libre->whereNull('pays')->whereNot($sansNationalite))),
+            'inconnue' => $query->whereNull('pays')->where($sansNationalite),
+            default => null,
+        };
     }
 
     /**

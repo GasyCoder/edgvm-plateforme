@@ -140,6 +140,9 @@ export interface Doctorant {
   date_naissance?: string | null
   lieu_naissance?: string | null
   nationalite?: string | null
+  pays?: string | null
+  /** Paie les droits des étrangers (pays, à défaut nationalité) */
+  est_etranger?: boolean
   numero_piece?: string | null
   /** Colonnes du canevas du Ministère (scolarité et doctorant lui-même) */
   nom_mere?: string | null
@@ -306,6 +309,8 @@ export interface TypeFrais {
   par_niveau: boolean
   montant: number
   montants_niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number> | null
+  /** Tous niveaux ; null : même tarif que les nationaux */
+  montant_etrangers: number | null
   obligatoire: boolean
   echeance: 'fin_annee' | 'delai'
   delai_jours: number
@@ -328,6 +333,8 @@ export interface TarifFrais {
   niveau: 'D1' | 'D2' | 'D3' | 'derogation' | null
   /** Seulement si les niveaux n'ont pas tous le même tarif */
   montants_niveaux: Record<'D1' | 'D2' | 'D3' | 'derogation', number> | null
+  /** Montant des doctorants étrangers, le sien */
+  etranger: boolean
   obligatoire: boolean
   echeance: 'fin_annee' | 'delai'
   delai_jours: number
@@ -732,7 +739,6 @@ export interface LigneFicheInscription {
 
 export interface ReglagesFicheInscription {
   visible: boolean
-  droits_etrangers: number
   pieces_premiere: string[]
   pieces_reinscription: string[]
 }

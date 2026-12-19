@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
- * À chaque inscription, crée les frais obligatoires (droits d'inscription...) au tarif du niveau.
+ * À chaque inscription, crée les frais obligatoires (droits d'inscription...) au tarif du niveau, ou des étrangers.
  * Un frais de la même année déjà ajouté avant l'inscription (payé d'avance) est repris, jamais demandé deux fois.
  */
 class AppliquerFraisInscription
@@ -28,7 +28,7 @@ class AppliquerFraisInscription
                 continue;
             }
 
-            $montant = $type->montantPour($inscription);
+            $montant = $type->montantPour($inscription, $inscription->doctorant);
 
             if ($montant <= 0) {
                 continue;
@@ -59,7 +59,7 @@ class AppliquerFraisInscription
             $dejaAjoutes = $inscription->doctorant->frais()->where('type_frais_id', $type->id)
                 ->where('annee_universitaire_id', $inscription->annee_universitaire_id)->whereNull('inscription_id')->whereNull('annule_le');
 
-            return (clone $dejaAjoutes)->exists() ? (int) $dejaAjoutes->sum('montant') : max(0, $type->montantPour($inscription));
+            return (clone $dejaAjoutes)->exists() ? (int) $dejaAjoutes->sum('montant') : max(0, $type->montantPour($inscription, $inscription->doctorant));
         });
     }
 }
