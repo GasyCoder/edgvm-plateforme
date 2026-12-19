@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Support;
+
+use App\Enums\StatutDoctorant;
+use App\Enums\StatutInscription;
+use App\Enums\TypeFormulaireComite;
+use App\Enums\TypeInscription;
+use App\Models\Doctorant;
+use App\Models\Inscription;
+use App\Models\MembreEquipe;
+use App\Models\Reglage;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+/**
+ * Formulaires du comité de suivi de thèse, d'après les deux modèles Word de l'École (mêmes textes, même ordre, même nombre de pages) :
+ * « Composition du comité » (deux pages, première année) et « Rapport du comité de thèse » (quatre pages, un par rendez-vous). Le dossier
+ * remplit l'en-tête et l'encadrement ; l'avis, les critères, les remarques et les signatures s'écrivent à la main. Rien n'est enregistré.
+ */
+class FormulaireComite
+{
+    /** Formulaires par PDF : quatre pages chacun, dans la mémoire de l'hébergement */
+    public const LOT_MAX = 50;
+
+    /** Relations lues pour remplir un formulaire */
+    public const RELATIONS = ['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire', 'inscriptions.anneeUniversitaire'];
+
+    public const CRITERES = [
+        'Connaissance du sujet', 'Connaissances scientifiques générales', 'Curiosité scientifique et motivation', 'Capacité à formuler des hypothèses',
+        'Progression du projet', 'Cohérence du projet', "Présentations orales (posters, communications orales, maîtrise de l'anglais)",
+        'Présentations écrites (publications)', 'Capacité de synthèse', 'Formations complémentaires suivies', "Intégration dans l'équipe",
+    ];
+
+    private function __construct(
+        private readonly TypeFormulaireComite $type,
+        private readonly ?Doctorant $doctorant = null,
+        private readonly ?Inscription $inscription = null,
+    ) {}
+
+    /** Le formulaire attendu d'un doctorant actif, d'après sa dernière inscription annoncée ; null sans inscription connue. */
+    public static function de(Doctorant $doctorant): ?self
+    {
+        $inscription = $doctorant->statut === StatutDoctorant::Actif ? $doctorant->inscriptionConnue() : null;
+
+        return $inscription === null ? null : new self(TypeFormulaireComite::pour($inscription, $doctorant->parcoursActuel() === 'nouveau'), $doctorant, $inscription);
+    }
+
+    public static function vierge(TypeFormulaireComite $type): self
+    {
+        return new self($type);
+    }
+
+    /** Proposé aux doctorants dans leur menu « Documents » (réglage de l'administration, éteint au départ) */
+    public static function propose(): bool
+    {
+        return Reglage::valeur('comite_suivi.visible', '0') === '1';
+    }
+
+    /**
+     * Doctorants actifs dont c'est le formulaire (tous, sans type) : la même règle que `de()`.
+     *
+     * @param  Builder<Doctorant>  $requete
+     */
+    public static function filtrer(Builder $requete, ?TypeFormulaireComite $type): void
+    {
+        $requete->where('doctorants.statut', StatutDoctorant::Actif->value)->where(function (Builder $q) use ($type): void {
+            foreach ($type ? [$type] : TypeFormulaireComite::cases() as $cas) {
+                foreach ($cas->niveaux() as $parcours => $niveaux) {
+                    foreach ($niveaux as $niveau) {
+                        $q->orWhere(fn (Builder $un) => $un->parcours($parcours)->niveauCourant($niveau));
+                    }
+                }
+            }
+        });
+    }
+
+    public function type(): TypeFormulaireComite
+    {
+        return $this->type;
+    }
+
+    /**
+     * Ce que le dossier ne donne pas, à écrire à la main en plus des avis et des signatures.
+     *
+     * @return list<string>
+     */
+    public function manques(): array
+    {
+        $v = $this->valeurs();
+
+        return $this->doctorant === null ? [] : collect([
+            'Directeur de thèse' => $v['directeur'],
+            ...($this->type->estRapport() ? [] : ['Sujet de thèse' => $v['sujet'], 'Date de première inscription' => $v['premiere_inscription']]),
+        ])->filter(fn (string $valeur): bool => $valeur === '')->keys()->all();
+    }
+
+    public function nomFichier(): string
+    {
+        return Str::slug($this->type->document()).($this->type->estRapport() ? '-'.$this->type->value : '').'-'.($this->doctorant ? Str::slug($this->doctorant->nomComplet()) : 'vierge').'.pdf';
+    }
+
+    /** Adresse du QR code : jour d'impression, inscription (0 pour un formulaire vierge) et formulaire, signés. */
+    public function adresseVerification(): string
+    {
+        $contenu = now()->format('Ymd').'-'.($this->inscription->id ?? 0).'-'.$this->type->value;
+
+        return rtrim((string) config('app.url'), '/').'/verifier/comite/'.$contenu.'-'.self::signature($contenu);
+    }
+
+    /**
+     * Ce que dit le QR code, ou null si le formulaire n'a pas été produit par la plateforme.
+     *
+     * @return ?array{type: TypeFormulaireComite, etabli_le: Carbon, vierge: bool, inscription: ?Inscription}
+     */
+    public static function verifier(string $code): ?array
+    {
+        if (! preg_match('/^((\d{8})-(\d{1,12})-(proposition|rdv[1-3]))-([0-9a-f]{16})$/D', $code, $m) || ! hash_equals(self::signature($m[1]), $m[5])) {
+            return null;
+        }
+
+        return [
+            'type' => TypeFormulaireComite::from($m[4]),
+            'etabli_le' => Carbon::createFromFormat('!Ymd', $m[2]),
+            'vierge' => (int) $m[3] === 0,
+            'inscription' => Inscription::query()->annoncees()->with('doctorant')->where('statut', '!=', StatutInscription::Annulee->value)->find((int) $m[3]),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, self>  $formulaires
+     */
+    public static function html(Collection $formulaires): string
+    {
+        $membres = MembreEquipe::query()->orderBy('id')->get();
+
+        return view('comite.formulaire', [
+            'formulaires' => $formulaires->map(fn (self $formulaire): array => [
+                'type' => $formulaire->type,
+                'v' => $formulaire->valeurs($membres),
+                'qr' => CodeQr::image($formulaire->adresseVerification()),
+            ]),
+            'rendez_vous' => array_values(array_filter(TypeFormulaireComite::cases(), fn (TypeFormulaireComite $type): bool => $type->estRapport())),
+            'criteres' => self::CRITERES,
+            'president' => ['nom' => ReglagesActes::texte('signataire_nom'), 'titre' => ReglagesActes::texte('signataire_titre')],
+            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+        ])->render();
+    }
+
+    /**
+     * @param  Collection<int, self>  $formulaires
+     */
+    public static function pdf(Collection $formulaires): string
+    {
+        @set_time_limit(300);
+
+        return Pdf::loadHTML(self::html($formulaires))
+            ->setPaper('a4')
+            ->setOption(['isRemoteEnabled' => false, 'isPhpEnabled' => false, 'defaultFont' => 'Helvetica'])
+            ->output();
+    }
+
+    /**
+     * Valeurs imprimées ; une chaîne vide laisse la place d'écrire. Un encadrant s'écrit comme dans « Membres d'équipe » si `$membres` est donné.
+     *
+     * @param  Collection<int, MembreEquipe>|null  $membres
+     * @return array<string, string>
+     */
+    private function valeurs(?Collection $membres = null): array
+    {
+        $d = $this->doctorant;
+        $encadrant = fn (?string $saisi): string => $membres === null ? Str::squish((string) $saisi) : (string) DirecteurThese::nomOfficiel($saisi, $membres);
+        $premiere = $d?->loadMissing('inscriptions')->inscriptions->first(fn (Inscription $i): bool => $i->type === TypeInscription::Premiere && $i->statut !== StatutInscription::Annulee);
+
+        return [
+            'nom' => (string) $d?->nomComplet(),
+            'matricule' => (string) $d?->matricule,
+            'premiere_inscription' => (string) $premiere?->date_inscription?->format('d/m/Y'),
+            'sujet' => Str::squish((string) $d?->sujet_these),
+            'directeur' => $encadrant($d?->directeur_these),
+            'co_directeur' => $encadrant($d?->co_directeur),
+            'co_encadrant' => $encadrant($d?->co_encadrant),
+        ];
+    }
+
+    private static function signature(string $contenu): string
+    {
+        return substr(hash_hmac('sha256', (string) json_encode(['comite', $contenu]), (string) config('app.key')), 0, 16);
+    }
+}

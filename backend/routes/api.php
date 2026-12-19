@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\EncadrementController;
 use App\Http\Controllers\Api\EquipeAccueilController;
 use App\Http\Controllers\Api\EvaluationController;
 use App\Http\Controllers\Api\FicheInscriptionController;
+use App\Http\Controllers\Api\FormulaireComiteController;
 use App\Http\Controllers\Api\FraisController;
 use App\Http\Controllers\Api\ImportExportDoctorantsController;
 use App\Http\Controllers\Api\ImportExportMembresEquipeController;
@@ -220,6 +221,8 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::get('/documents-niveau', [DocumentsNiveauController::class, 'index'])->name('documents-niveau.index');
     Route::get('/fiches-inscription', [FicheInscriptionController::class, 'index'])->name('fiches-inscription.index');
     Route::put('/fiches-inscription/reglages', [FicheInscriptionController::class, 'regler'])->name('fiches-inscription.regler');
+    Route::get('/formulaires-comite', [FormulaireComiteController::class, 'index'])->name('formulaires-comite.index');
+    Route::put('/formulaires-comite/reglages', [FormulaireComiteController::class, 'regler'])->name('formulaires-comite.regler');
     Route::get('/documents-ecole', [DocumentEcoleController::class, 'index'])->name('documents-ecole.index');
     Route::post('/documents-ecole', [DocumentEcoleController::class, 'store'])->name('documents-ecole.store');
     Route::put('/documents-ecole/{document}', [DocumentEcoleController::class, 'update'])->name('documents-ecole.update');

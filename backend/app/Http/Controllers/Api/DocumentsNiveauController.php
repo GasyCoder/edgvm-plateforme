@@ -8,14 +8,16 @@ use App\Models\AnneeUniversitaire;
 use App\Models\Doctorant;
 use App\Models\Seance;
 use App\Support\FicheInscription;
+use App\Support\FormulaireComite;
 use App\Support\ListeDoctorants;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 /**
- * Menu « Documents » d'un doctorant : sa fiche d'inscription, les programmes des séances de son niveau (à venir, ou terminées : archives) et la liste des doctorants du même niveau.
+ * Menu « Documents » d'un doctorant : sa fiche d'inscription, son formulaire du comité de suivi, les programmes des séances de son niveau (à venir, ou terminées : archives) et la liste des doctorants du même niveau.
  */
 class DocumentsNiveauController extends Controller
 {
@@ -32,6 +34,7 @@ class DocumentsNiveauController extends Controller
         return response()->json(['data' => [
             'niveau' => $niveau,
             'fiche' => $this->fiche($doctorant),
+            'comite' => $this->comite($doctorant),
             'liste' => $nombre > 0 ? ['titre' => ListeDoctorants::titreNiveau($doctorant->niveauConnu(), $doctorant->parcoursActuel()), 'nombre' => $nombre, 'url' => '/telechargements/liste-de-mon-niveau.pdf'] : null,
             'programmes' => $seances->map(function (Seance $seance) use ($doctorant): array {
                 $mien = $seance->passages->firstWhere('doctorant_id', $doctorant->id);
@@ -92,6 +95,23 @@ class DocumentsNiveauController extends Controller
             'pieces' => $fiche?->piecesAFournir() ?? [],
             'date_limite' => FicheInscription::dateLimite()?->toDateString(),
             'url' => $fiche ? "/telechargements/doctorants/{$doctorant->uuid}/fiche-inscription.pdf" : null,
+        ];
+    }
+
+    /**
+     * Son formulaire du comité de suivi (proposition en première année, sinon le rapport de son rendez-vous), si l'École le propose.
+     *
+     * @return ?array{titre: string, moment: string, pages: int, url: string}
+     */
+    private function comite(Doctorant $doctorant): ?array
+    {
+        $type = FormulaireComite::propose() ? FormulaireComite::de($doctorant)?->type() : null;
+
+        return $type === null ? null : [
+            'titre' => $type->document().($type->estRapport() ? ', '.$type->court() : ''),
+            'moment' => Str::ucfirst($type->moment()),
+            'pages' => $type->pages(),
+            'url' => "/telechargements/doctorants/{$doctorant->uuid}/formulaire-comite.pdf",
         ];
     }
 

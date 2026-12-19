@@ -712,6 +712,8 @@ export interface DocumentsNiveau {
     date_limite: string | null
     url: string | null
   } | null
+  /** Son formulaire du comité de suivi ; null si l'École ne le propose pas */
+  comite: { titre: string, moment: string, pages: number, url: string } | null
   liste: { titre: string, nombre: number, url: string } | null
   programmes: Array<{
     id: number
@@ -731,13 +733,15 @@ export interface DocumentsNiveau {
   }>
 }
 
-/** Doctorant inscrit cette année, avec sa fiche d'inscription (menu Documents de l'administration) */
+/** Doctorant et sa fiche d'inscription, ou son formulaire du comité de suivi (menu Documents de l'administration) */
 export interface LigneFicheInscription {
   id: string
   nom_complet: string
   matricule: string
   equipe: string | null
   niveau: string | null
+  /** Formulaire du comité : « Proposition », « RDV 1 »... */
+  formulaire?: string | null
   manques: string[]
   url: string
 }

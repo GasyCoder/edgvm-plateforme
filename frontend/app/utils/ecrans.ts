@@ -22,6 +22,7 @@ const ECRANS: Record<Role, Record<string, string[]>> = {
     '/actes/modeles': ['/api/modeles-actes', '/api/reglages-actes'],
     '/documents': ['/api/documents-ecole'],
     '/documents/fiches-inscription': ['/api/fiches-inscription?page=1'],
+    '/documents/comite-suivi': ['/api/formulaires-comite?page=1'],
     '/anomalies': ['/api/anomalies?statut=a_traiter&page=1', '/api/anomalies/compte'],
     '/utilisateurs': ['/api/comptes?page=1'],
     '/parametres': ['/api/types-frais', '/api/reglages-application'],
