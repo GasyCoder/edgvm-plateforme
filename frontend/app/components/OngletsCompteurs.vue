@@ -6,7 +6,7 @@ import type { Component } from 'vue'
  * Les onglets de « attention » montrent leur compteur en jaune quand il reste quelque chose à faire.
  * Sur téléphone la barre défile et l'onglet actif reste visible.
  */
-const props = defineProps<{ options: ReadonlyArray<{ valeur: T, libelle: string, icone?: Component }>, compteurs?: Partial<Record<string, number>>, libelle: string, attention?: readonly string[] }>()
+const props = defineProps<{ options: ReadonlyArray<{ valeur: T, libelle: string, icone?: Component, sansCompteur?: boolean }>, compteurs?: Partial<Record<string, number>>, libelle: string, attention?: readonly string[] }>()
 const classeCompteur = (valeur: T) => props.attention?.includes(valeur) && props.compteurs?.[valeur]
   ? 'bg-sun-100 text-sun-800'
   : modele.value === valeur ? 'bg-brand-100 text-brand-800' : 'bg-gray-100 text-slate-500'
@@ -43,7 +43,7 @@ function touche(evenement: KeyboardEvent) {
     >
       <component :is="o.icone" v-if="o.icone" class="size-[1.15rem] flex-none" :stroke-width="1.9" aria-hidden="true" />
       {{ o.libelle }}
-      <span v-if="compteurs" class="min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums" :class="classeCompteur(o.valeur)">{{ compteurs[o.valeur] ?? 0 }}</span>
+      <span v-if="compteurs && !o.sansCompteur" class="min-w-5 rounded-full px-1.5 text-center text-xs tabular-nums" :class="classeCompteur(o.valeur)">{{ compteurs[o.valeur] ?? 0 }}</span>
     </button>
   </div>
 </template>

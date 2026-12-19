@@ -24,7 +24,8 @@ const props = defineProps<{
   adresse: string
   /** Filtre des onglets, dans l'adresse de la page et de l'API */
   filtre: string
-  onglets: ReadonlyArray<{ valeur: string, libelle: string }>
+  /** « vierge » : l'onglet donne cette fiche à remplir, en PDF et en Word, à la place d'une liste */
+  onglets: ReadonlyArray<{ valeur: string, libelle: string, sansCompteur?: boolean, vierge?: { titre: string, texte: string, lien: string } }>
   /** Titre de la colonne de l'onglet */
   colonne: string
   vierges: ReadonlyArray<{ libelle: string, lien: string }>
@@ -36,13 +37,14 @@ const route = useRoute()
 const router = useRouter()
 
 const onglet = computed({ get: () => (route.query[props.filtre] as string) || 'tous', set: v => changer({ [props.filtre]: v === 'tous' ? undefined : v }) })
+const vierge = computed(() => props.onglets.find(o => o.valeur === onglet.value)?.vierge)
 const terme = computed(() => (route.query.recherche as string) || '')
 const recherche = ref(terme.value)
 watch(recherche, useDebounceFn((valeur: string) => changer({ recherche: valeur.trim() || undefined }), 350))
 function changer(valeurs: Record<string, string | undefined>) {
   router.replace({ query: { ...route.query, page: undefined, ...valeurs } })
 }
-const filtres = computed<Record<string, string | undefined>>(() => ({ [props.filtre]: onglet.value === 'tous' ? undefined : onglet.value, recherche: terme.value || undefined }))
+const filtres = computed<Record<string, string | undefined>>(() => ({ [props.filtre]: onglet.value === 'tous' || vierge.value ? undefined : onglet.value, recherche: terme.value || undefined }))
 
 type Reglages = { visible: boolean } & Record<string, unknown>
 type Reponse = Pagine<LigneFicheInscription> & { compteurs: Record<string, number>, lot_max: number, reglages: Reglages }
@@ -108,7 +110,7 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
           <DropdownMenuContent align="end" class="w-80">
             <div v-for="v in vierges" :key="v.lien" class="flex items-center gap-1">
               <DropdownMenuItem as-child class="min-w-0 flex-1"><a :href="v.lien" target="_blank" rel="noopener"><FileText /> {{ v.libelle }}</a></DropdownMenuItem>
-              <DropdownMenuItem as-child><a :href="versionWord(v.lien)" :aria-label="`${v.libelle}, en Word`" class="text-slate-600">Word</a></DropdownMenuItem>
+              <DropdownMenuItem as-child><a :href="versionWord(v.lien)" :aria-label="`${v.libelle}, en Word`"><AppFichier nom="fiche.docx" class="!h-5 !w-4" /> Word</a></DropdownMenuItem>
             </div>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -118,7 +120,18 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
     <section class="carte-app overflow-hidden" :aria-label="titre">
       <OngletsCompteurs v-model="onglet" :options="onglets" :compteurs="data?.compteurs" :libelle="colonne" />
 
-      <div class="flex flex-col gap-3 border-b border-gray-200 p-4 @3xl/page:flex-row @3xl/page:items-center">
+      <div v-if="vierge" class="flex flex-col gap-4 p-4 @3xl/page:flex-row @3xl/page:items-center @3xl/page:p-6">
+        <div class="min-w-0 flex-1">
+          <h2 class="font-semibold text-slate-800">{{ vierge.titre }}</h2>
+          <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ vierge.texte }}</p>
+        </div>
+        <div class="flex flex-none gap-2">
+          <Button class="@max-3xl/page:flex-1" as-child><a :href="versionWord(vierge.lien)"><AppFichier nom="fiche.docx" class="!h-5 !w-4" /> Télécharger en Word</a></Button>
+          <Button variant="outline" class="bg-white @max-3xl/page:flex-1" as-child><a :href="vierge.lien" target="_blank" rel="noopener"><FileText /> Ouvrir le PDF</a></Button>
+        </div>
+      </div>
+
+      <div v-if="!vierge" class="flex flex-col gap-3 border-b border-gray-200 p-4 @3xl/page:flex-row @3xl/page:items-center">
         <div class="relative flex-1 @3xl/page:max-w-sm">
           <Search class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input v-model="recherche" type="search" placeholder="Nom ou matricule" class="pl-9" aria-label="Rechercher un doctorant" />
@@ -151,7 +164,8 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
         </div>
       </div>
 
-      <template v-if="lignes.length">
+      <template v-if="vierge" />
+      <template v-else-if="lignes.length">
         <div class="fiche-colonnes bandeau-app items-center">
           <Checkbox :model-value="pageCochee" aria-label="Cocher toute la page" @update:model-value="cocherPage" />
           <span>Doctorant</span><span class="@max-4xl/page:hidden">{{ colonne }}</span><span class="@max-4xl/page:hidden">Équipe</span><span class="@max-4xl/page:hidden">À écrire à la main</span><span />
@@ -186,7 +200,7 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
       </div>
     </section>
 
-    <PaginationSimple v-if="data" :meta="data.meta" @page="p => router.replace({ query: { ...route.query, page: p > 1 ? String(p) : undefined } })" />
+    <PaginationSimple v-if="data && !vierge" :meta="data.meta" @page="p => router.replace({ query: { ...route.query, page: p > 1 ? String(p) : undefined } })" />
   </div>
 </template>
 

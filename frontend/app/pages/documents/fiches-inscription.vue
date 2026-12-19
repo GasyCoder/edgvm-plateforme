@@ -7,14 +7,24 @@ import { Textarea } from '@/components/ui/textarea'
 import type { ReglagesFicheInscription } from '~/types'
 
 /*
- * Fiches d'inscription de l'année, remplies avec les dossiers (`FichesDossiers`) : D2, D3 et dérogation. Les nouveaux D1 reçoivent la
- * fiche vierge, qu'ils remplissent eux-mêmes. « Contenu » : pièces à fournir.
+ * Fiches d'inscription de l'année, remplies avec les dossiers (`FichesDossiers`) : D2, D3 et dérogation. L'onglet D1 donne la
+ * fiche vierge (Word et PDF), que les nouveaux remplissent eux-mêmes. « Contenu » : pièces à fournir.
  */
 definePageMeta({ roles: ['super_admin'] })
 useHead({ title: "Fiches d'inscription" })
 
 const ONGLETS = [
   { valeur: 'tous', libelle: 'Tous' },
+  {
+    valeur: 'D1',
+    libelle: 'D1',
+    sansCompteur: true,
+    vierge: {
+      titre: 'Fiche vierge, première année (D1)',
+      texte: 'La même pour tous les nouveaux doctorants : ils la remplissent dans Word ou à la main. Les pièces à fournir et les droits y sont déjà.',
+      lien: '/telechargements/fiche-inscription-vierge/D1.pdf',
+    },
+  },
   { valeur: 'D2', libelle: 'D2' },
   { valeur: 'D3', libelle: 'D3' },
   { valeur: 'derogation', libelle: 'Dérogation' },
