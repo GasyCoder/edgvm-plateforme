@@ -8,6 +8,7 @@ use App\Http\Resources\PersonnaliteComiteResource;
 use App\Models\Doctorant;
 use App\Models\DocumentEcole;
 use App\Models\Reglage;
+use App\Support\FichierWord;
 use App\Support\FormulaireComite;
 use App\Support\JournalSecurite;
 use Illuminate\Database\Eloquent\Builder;
@@ -16,9 +17,10 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Formulaires du comité de suivi de thèse remplis avec les dossiers (menu Documents). L'administration les imprime tous, ou vierges ;
+ * Formulaires du comité de suivi de thèse remplis avec les dossiers (menu Documents), en PDF ou en Word. L'administration les imprime tous, ou vierges ;
  * un doctorant n'ouvre que le sien, si l'École le propose.
  */
 class FormulaireComiteController extends Controller
@@ -67,18 +69,18 @@ class FormulaireComiteController extends Controller
     }
 
     /** L'administration, ou le doctorant lui-même si l'École propose le formulaire. */
-    public function un(Request $request, Doctorant $doctorant): Response
+    public function un(Request $request, Doctorant $doctorant, string $format): Response|StreamedResponse
     {
         $this->authorize('viewDonneesPersonnelles', $doctorant);
         abort_unless($request->user()->estSuperAdmin() || FormulaireComite::propose(), 403);
         $formulaire = FormulaireComite::de($doctorant);
         abort_if($formulaire === null, 404, 'Aucune inscription connue pour ce dossier.');
 
-        return $this->pdf(collect([$formulaire]), $formulaire->nomFichier());
+        return $this->document(collect([$formulaire]), $formulaire->nomFichier($format), $format);
     }
 
-    /** Formulaires cochés (`ids[]`) ou toute la liste filtrée (`tous=1`, par parties de `LOT_MAX` : `partie=2`), dans un seul PDF. */
-    public function lot(Request $request): Response
+    /** Formulaires cochés (`ids[]`) ou toute la liste filtrée (`tous=1`, par parties de `LOT_MAX` : `partie=2`), dans un seul document. */
+    public function lot(Request $request, string $format): Response|StreamedResponse
     {
         $this->authorize('create', DocumentEcole::class);
         $filtres = $request->validate([
@@ -94,16 +96,16 @@ class FormulaireComiteController extends Controller
             ->map(fn (Doctorant $doctorant): ?FormulaireComite => FormulaireComite::de($doctorant))->filter()->values();
         abort_if($formulaires->isEmpty(), 404, 'Aucun formulaire à imprimer.');
 
-        return $this->pdf($formulaires, 'formulaires-comite-'.now()->format('Y-m-d').'.pdf');
+        return $this->document($formulaires, 'formulaires-comite-'.now()->format('Y-m-d').'.'.$format, $format);
     }
 
     /** Formulaire sans nom, à remplir entièrement à la main : administration seulement. */
-    public function vierge(TypeFormulaireComite $type): Response
+    public function vierge(TypeFormulaireComite $type, string $format): Response|StreamedResponse
     {
         $this->authorize('create', DocumentEcole::class);
         $formulaire = FormulaireComite::vierge($type);
 
-        return $this->pdf(collect([$formulaire]), $formulaire->nomFichier());
+        return $this->document(collect([$formulaire]), $formulaire->nomFichier($format), $format);
     }
 
     /**
@@ -129,8 +131,12 @@ class FormulaireComiteController extends Controller
     /**
      * @param  Collection<int, FormulaireComite>  $formulaires
      */
-    private function pdf(Collection $formulaires, string $nom): Response
+    private function document(Collection $formulaires, string $nom, string $format): Response|StreamedResponse
     {
+        if ($format === 'docx') {
+            return FichierWord::envoyer(FormulaireComite::word($formulaires), $nom);
+        }
+
         return response(FormulaireComite::pdf($formulaires), 200, [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$nom.'"',

@@ -173,7 +173,10 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
                 <a :href="doctorant.url_carte" target="_blank" rel="noopener"><IdCard /> Carte de doctorat<span v-if="!doctorant.photo_url" class="ms-auto text-xs text-slate-400">sans photo</span></a>
               </DropdownMenuItem>
               <DropdownMenuItem v-if="doctorant.url_fiche_inscription" as-child>
-                <a :href="doctorant.url_fiche_inscription" target="_blank" rel="noopener"><FileUser /> Fiche d'inscription</a>
+                <a :href="doctorant.url_fiche_inscription" target="_blank" rel="noopener"><FileUser /> Fiche d'inscription{{ doctorant.inscription_courante?.niveau === 'D1' ? ' (vierge)' : '' }}</a>
+              </DropdownMenuItem>
+              <DropdownMenuItem v-if="doctorant.url_fiche_inscription" as-child>
+                <a :href="versionWord(doctorant.url_fiche_inscription)"><FileUser /> Fiche d'inscription, Word</a>
               </DropdownMenuItem>
               <DropdownMenuItem v-if="doctorant.email" as-child>
                 <NuxtLink :to="{ path: '/messages/ecrire', query: { doctorant: doctorant.id } }"><Mail /> Envoyer un e-mail</NuxtLink>

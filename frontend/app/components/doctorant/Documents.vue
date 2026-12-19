@@ -53,22 +53,23 @@ const onglets = computed<Array<{ valeur: Onglet, libelle: string, icone: Compone
             <h2 id="titre-fiche" class="text-lg font-semibold leading-tight text-slate-900 @lg:text-xl">Ma fiche d'inscription</h2>
             <template v-if="ouverte">
               <p class="mt-1 text-[0.95rem] text-slate-700">{{ fiche.niveau_libelle }}, {{ fiche.annee }}</p>
-              <p class="mt-1 text-[0.85rem] leading-snug text-slate-600">Déjà remplie avec votre dossier, prête à imprimer.</p>
+              <p class="mt-1 text-[0.85rem] leading-snug text-slate-600">{{ fiche.vierge ? 'Fiche vierge, à remplir dans Word ou à la main.' : 'Déjà remplie avec votre dossier, prête à imprimer.' }}</p>
             </template>
             <p v-else class="mt-1 text-[0.9rem] leading-snug text-slate-600">Elle s'affichera ici dès que l'École aura ouvert votre inscription{{ fiche.annee ? ` ${fiche.annee}` : '' }}.</p>
           </div>
         </div>
         <template v-if="ouverte">
-          <div class="flex gap-2.5 px-4 pb-4 @lg:px-6 @lg:pb-6">
-            <Button class="h-11 px-5 @max-lg:flex-1" as-child><a :href="fiche.url!" target="_blank" rel="noopener">Ouvrir ma fiche</a></Button>
-            <Button variant="outline" class="h-11 bg-white px-5 @max-lg:flex-1" as-child><a :href="`${fiche.url}?telecharger=1`"><Download /> Télécharger</a></Button>
+          <div class="flex flex-wrap gap-2.5 px-4 pb-4 @lg:px-6 @lg:pb-6">
+            <Button class="h-11 px-5 @max-lg:w-full" as-child><a :href="fiche.url!" target="_blank" rel="noopener">Ouvrir ma fiche</a></Button>
+            <Button variant="outline" class="h-11 bg-white px-5 @max-lg:flex-1" as-child><a :href="`${fiche.url}?telecharger=1`"><Download /> PDF</a></Button>
+            <Button variant="outline" class="h-11 bg-white px-5 @max-lg:flex-1" as-child><a :href="versionWord(fiche.url!)"><Download /> Word</a></Button>
           </div>
           <div class="grid border-t border-gray-200 @2xl:grid-cols-2">
             <div class="flex gap-3 px-4 py-3.5 @lg:px-6">
               <PenLine class="mt-0.5 size-5 flex-none text-slate-500" :stroke-width="1.8" aria-hidden="true" />
               <div class="min-w-0">
-                <p class="text-[0.85rem] text-slate-600">À compléter à la main</p>
-                <p class="mt-0.5 text-[0.95rem] font-semibold leading-snug text-slate-900">{{ [...fiche.manques, 'Encadrement', 'Financement', 'Signatures'].join(', ') }}</p>
+                <p class="text-[0.85rem] text-slate-600">À compléter</p>
+                <p class="mt-0.5 text-[0.95rem] font-semibold leading-snug text-slate-900">{{ fiche.vierge ? 'Toute la fiche, puis les signatures' : [...fiche.manques, 'Encadrement', 'Financement', 'Signatures'].join(', ') }}</p>
               </div>
             </div>
             <div class="flex gap-3 border-gray-200 px-4 py-3.5 @max-2xl:border-t @lg:px-6 @2xl:border-s">
@@ -97,7 +98,7 @@ const onglets = computed<Array<{ valeur: Onglet, libelle: string, icone: Compone
           <ul class="carte-app @container overflow-hidden">
             <DoctorantDocumentLigne :titre="niveau.comite.titre" :url="niveau.comite.url" affichable>
               <template #icone><AppFichier nom="comite.pdf" /></template>
-              <p class="mt-0.5">Rempli avec votre dossier. Avis, remarques et signatures à la main.</p>
+              <p class="mt-0.5">Rempli avec votre dossier. Avis, remarques et signatures à la main. <a :href="versionWord(niveau.comite.url)" class="relative z-10 whitespace-nowrap font-medium text-brand-700 underline-offset-2 hover:underline">Version Word</a></p>
               <template #premiere><p>{{ niveau.comite.moment }}</p><p>{{ niveau.comite.pages }} pages</p></template>
             </DoctorantDocumentLigne>
           </ul>

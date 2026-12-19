@@ -47,7 +47,7 @@ it('asks each student the dues of their country, in the account and on the form 
 ]);
 
 it('prints both dues on a blank form only', function (): void {
-    expect(FicheInscription::html(collect([FicheInscription::vierge(NiveauDoctorat::D1)])))->toContain('1 000 000 Ar', '1 400 000 Ar');
+    expect(FicheInscription::html(collect([FicheInscription::vierge('D1')])))->toContain('1 000 000 Ar', '1 400 000 Ar');
 });
 
 it('asks foreigners the same when the school sets no amount for them', function (): void {

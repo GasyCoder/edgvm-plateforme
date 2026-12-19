@@ -103,7 +103,7 @@ it('shows a student their own form only, once the school offers it', function ()
     $moi = doctorantDuComite($this->annee, NiveauDoctorat::D2);
     $autre = doctorantDuComite($this->annee, NiveauDoctorat::D2);
     $membre = User::factory()->membreEad($moi->equipeAccueil)->create();
-    $url = fn (Doctorant $d) => route('formulaires-comite.un', $d);
+    $url = fn (Doctorant $d) => route('formulaires-comite.un', [$d, 'pdf']);
 
     $this->actingAs($moi->user)->getJson(route('documents-niveau.index'))->assertOk()->assertJsonPath('data.comite', null);
     $this->actingAs($moi->user)->get($url($moi))->assertForbidden();
@@ -123,8 +123,8 @@ it('shows a student their own form only, once the school offers it', function ()
     foreach ([$moi->user, $membre] as $compte) {
         $this->actingAs($compte)->getJson(route('formulaires-comite.index'))->assertForbidden();
         $this->actingAs($compte)->putJson(route('formulaires-comite.regler'), ['visible' => false])->assertForbidden();
-        $this->actingAs($compte)->get(route('formulaires-comite.lot', ['tous' => 1]))->assertForbidden();
-        $this->actingAs($compte)->get(route('formulaires-comite.vierge', 'rdv1'))->assertForbidden();
+        $this->actingAs($compte)->get(route('formulaires-comite.lot', ['format' => 'pdf', 'tous' => 1]))->assertForbidden();
+        $this->actingAs($compte)->get(route('formulaires-comite.vierge', ['rdv1', 'pdf']))->assertForbidden();
     }
 });
 
@@ -143,12 +143,12 @@ it('lists the active students by form for the school and prints several forms at
     $this->getJson(route('formulaires-comite.index', ['type' => 'rdv9']))->assertUnprocessable();
     $this->putJson(route('formulaires-comite.regler'), [])->assertUnprocessable();
 
-    expect(pagesDuPdf($this->get(route('formulaires-comite.lot', ['tous' => 1]))->assertOk()->getContent()))->toBe(10)
-        ->and(pagesDuPdf($this->get(route('formulaires-comite.lot', ['ids' => [$d1->uuid, $d2->uuid]]))->assertOk()->getContent()))->toBe(6);
-    $this->getJson(route('formulaires-comite.lot'))->assertUnprocessable();
-    $this->getJson(route('formulaires-comite.lot', ['ids' => array_fill(0, FormulaireComite::LOT_MAX + 1, $d1->uuid)]))->assertUnprocessable();
-    $this->get(route('formulaires-comite.lot', ['tous' => 1, 'partie' => 2]))->assertNotFound();
-    $this->get(route('formulaires-comite.vierge', 'rdv3'))->assertOk();
+    expect(pagesDuPdf($this->get(route('formulaires-comite.lot', ['format' => 'pdf', 'tous' => 1]))->assertOk()->getContent()))->toBe(10)
+        ->and(pagesDuPdf($this->get(route('formulaires-comite.lot', ['format' => 'pdf', 'ids' => [$d1->uuid, $d2->uuid]]))->assertOk()->getContent()))->toBe(6);
+    $this->getJson(route('formulaires-comite.lot', 'pdf'))->assertUnprocessable();
+    $this->getJson(route('formulaires-comite.lot', ['format' => 'pdf', 'ids' => array_fill(0, FormulaireComite::LOT_MAX + 1, $d1->uuid)]))->assertUnprocessable();
+    $this->get(route('formulaires-comite.lot', ['format' => 'pdf', 'tous' => 1, 'partie' => 2]))->assertNotFound();
+    $this->get(route('formulaires-comite.vierge', ['rdv3', 'pdf']))->assertOk();
     $this->get('/telechargements/formulaire-comite-vierge/rdv9.pdf')->assertNotFound();
 });
 
@@ -164,4 +164,20 @@ it('verifies a printed form from its QR code, without the meeting', function ():
 
     $this->get($chemin(FormulaireComite::vierge(TypeFormulaireComite::Proposition)))->assertOk()->assertSee('vierge');
     $this->get(str_replace('-rdv3-', '-rdv1-', $adresse))->assertNotFound();
+});
+
+it('gives the same forms in Word', function (): void {
+    Reglage::definir('comite_suivi.visible', '1');
+    $d1 = doctorantDuComite($this->annee, NiveauDoctorat::D1, [], ['sujet_these' => 'Étude des plantes']);
+    $d3 = doctorantDuComite($this->annee, NiveauDoctorat::D3, [], ['directeur_these' => 'Docteur RABE Paul']);
+
+    $proposition = $this->actingAs($d1->user)->get(route('formulaires-comite.un', [$d1, 'docx']))->assertOk()->assertDownload()->streamedContent();
+    expect(texteWord($proposition))->toContain('Composition du Comité de Suivi de Thèse', $d1->nomComplet(), 'ÉTUDE DES PLANTES')->not->toContain('RAPPORT DU COMITÉ');
+    $rapport = $this->actingAs($d3->user)->get(route('formulaires-comite.un', [$d3, 'docx']))->assertOk()->streamedContent();
+    expect(texteWord($rapport))->toContain('RAPPORT DU COMITÉ DE THÈSE', '☒ RDV 2', '☐ RDV 1', 'Docteur RABE Paul', ...FormulaireComite::CRITERES);
+    $this->actingAs($d3->user)->get(route('formulaires-comite.un', [$d1, 'docx']))->assertForbidden();
+
+    $lot = $this->actingAs($this->admin)->get(route('formulaires-comite.lot', ['format' => 'docx', 'tous' => 1]))->assertOk()->streamedContent();
+    expect(substr_count(texteWord($lot, brut: true), '<w:sectPr>'))->toBe(6);
+    $this->actingAs($this->admin)->get(route('formulaires-comite.vierge', ['rdv3', 'docx']))->assertOk()->assertDownload('rapport-du-comite-de-these-rdv3-vierge.docx');
 });

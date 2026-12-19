@@ -40,6 +40,7 @@ use App\Http\Controllers\VerificationProgrammeController;
 use App\Http\Middleware\AutoriserLienTelechargement;
 use App\Http\Middleware\CompteActif;
 use App\Http\Middleware\MasquerResultatsEnAttente;
+use App\Models\TypeFrais;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -51,7 +52,7 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/doctorants.xlsx', [ImportExportDoctorantsController::class, 'exporterExcel'])->name('doctorants.export-excel');
     Route::get('/liste-ministere.xlsx', [ImportExportDoctorantsController::class, 'exporterMinistere'])->name('doctorants.export-ministere');
     Route::get('/doctorants.csv', [ImportExportDoctorantsController::class, 'exporter'])->name('doctorants.export');
-    Route::get('/liste-imprimable.{format}', ListeDoctorantsController::class)->whereIn('format', ['pdf', 'xlsx'])->name('listes.telecharger');
+    Route::get('/liste-imprimable.{format}', ListeDoctorantsController::class)->whereIn('format', ['pdf', 'docx', 'xlsx'])->name('listes.telecharger');
     Route::get('/fiche-de-presence.pdf', FichePresenceController::class)->name('presence.pdf');
     Route::get('/indemnites-seance.docx', [IndemniteSeanceController::class, 'exporter'])->name('indemnites-seance.word');
     Route::get('/liste-de-mon-niveau.pdf', [DocumentsNiveauController::class, 'liste'])->name('documents-niveau.liste');
@@ -65,12 +66,12 @@ Route::middleware([AutoriserLienTelechargement::class, 'auth', CompteActif::clas
     Route::get('/doctorants/{doctorant}/photo', [PhotoDoctorantController::class, 'afficher'])->withoutMiddleware('throttle:documents')->name('doctorants.photo');
     Route::get('/doctorants/{doctorant}/carte.pdf', [CarteDoctoratController::class, 'une'])->name('doctorants.carte');
     Route::get('/cartes-doctorat.pdf', [CarteDoctoratController::class, 'lot'])->name('doctorants.cartes');
-    Route::get('/doctorants/{doctorant}/fiche-inscription.pdf', [FicheInscriptionController::class, 'une'])->name('fiches-inscription.une');
-    Route::get('/fiches-inscription.pdf', [FicheInscriptionController::class, 'lot'])->name('fiches-inscription.lot');
-    Route::get('/fiche-inscription-vierge/{niveau}.pdf', [FicheInscriptionController::class, 'vierge'])->name('fiches-inscription.vierge');
-    Route::get('/doctorants/{doctorant}/formulaire-comite.pdf', [FormulaireComiteController::class, 'un'])->name('formulaires-comite.un');
-    Route::get('/formulaires-comite.pdf', [FormulaireComiteController::class, 'lot'])->name('formulaires-comite.lot');
-    Route::get('/formulaire-comite-vierge/{type}.pdf', [FormulaireComiteController::class, 'vierge'])->name('formulaires-comite.vierge');
+    Route::get('/doctorants/{doctorant}/fiche-inscription.{format}', [FicheInscriptionController::class, 'une'])->whereIn('format', ['pdf', 'docx'])->name('fiches-inscription.une');
+    Route::get('/fiches-inscription.{format}', [FicheInscriptionController::class, 'lot'])->whereIn('format', ['pdf', 'docx'])->name('fiches-inscription.lot');
+    Route::get('/fiche-inscription-vierge/{niveau}.{format}', [FicheInscriptionController::class, 'vierge'])->whereIn('format', ['pdf', 'docx'])->whereIn('niveau', TypeFrais::NIVEAUX)->name('fiches-inscription.vierge');
+    Route::get('/doctorants/{doctorant}/formulaire-comite.{format}', [FormulaireComiteController::class, 'un'])->whereIn('format', ['pdf', 'docx'])->name('formulaires-comite.un');
+    Route::get('/formulaires-comite.{format}', [FormulaireComiteController::class, 'lot'])->whereIn('format', ['pdf', 'docx'])->name('formulaires-comite.lot');
+    Route::get('/formulaire-comite-vierge/{type}.{format}', [FormulaireComiteController::class, 'vierge'])->whereIn('format', ['pdf', 'docx'])->name('formulaires-comite.vierge');
     Route::get('/pieces/{piece}', [PieceJointeController::class, 'telecharger'])->name('pieces.telecharger');
     Route::get('/documents-ecole/{document}', [DocumentEcoleController::class, 'telecharger'])->name('documents-ecole.telecharger');
     Route::get('/diffusions/pieces/{piece}', [DiffusionController::class, 'telechargerPiece'])->name('diffusions.piece');

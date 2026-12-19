@@ -7,19 +7,19 @@ import { Textarea } from '@/components/ui/textarea'
 import type { ReglagesFicheInscription } from '~/types'
 
 /*
- * Fiches d'inscription de l'année, remplies avec les dossiers (`FichesDossiers`). « Contenu » : pièces à fournir.
+ * Fiches d'inscription de l'année, remplies avec les dossiers (`FichesDossiers`) : D2, D3 et dérogation. Les nouveaux D1 reçoivent la
+ * fiche vierge, qu'ils remplissent eux-mêmes. « Contenu » : pièces à fournir.
  */
 definePageMeta({ roles: ['super_admin'] })
 useHead({ title: "Fiches d'inscription" })
 
 const ONGLETS = [
   { valeur: 'tous', libelle: 'Tous' },
-  { valeur: 'D1', libelle: 'D1, nouveaux' },
   { valeur: 'D2', libelle: 'D2' },
   { valeur: 'D3', libelle: 'D3' },
   { valeur: 'derogation', libelle: 'Dérogation' },
 ]
-const VIERGES = [['D1', 'Première année (D1)'], ['D2', 'Deuxième année (D2)'], ['D3', 'Troisième année (D3)']]
+const VIERGES = [['D1', 'Première année (D1)'], ['D2', 'Deuxième année (D2)'], ['D3', 'Troisième année (D3)'], ['derogation', 'Dérogation']]
   .map(([n, libelle]) => ({ libelle: libelle!, lien: `/telechargements/fiche-inscription-vierge/${n}.pdf` }))
 const MESSAGES = {
   propose: 'Chaque doctorant voit sa fiche dans son menu Documents.',
@@ -30,13 +30,13 @@ const liste = ref<{ regler: (valeurs: Record<string, unknown>) => Promise<void>,
 const occupe = ref(false)
 
 const fenetre = ref(false)
-const contenu = reactive({ pieces_premiere: '', pieces_reinscription: '' })
+const contenu = reactive({ pieces_premiere: '', pieces_reinscription: '', pieces_derogation: '' })
 const erreurs = ref<Record<string, string>>({})
 const erreurDe = (champ: string) => Object.entries(erreurs.value).find(([cle]) => cle === champ || cle.startsWith(`${champ}.`))?.[1]
 function ouvrirContenu() {
   const r = liste.value?.reglages as ReglagesFicheInscription | undefined
   if (!r) return
-  Object.assign(contenu, { pieces_premiere: r.pieces_premiere.join('\n'), pieces_reinscription: r.pieces_reinscription.join('\n') })
+  Object.assign(contenu, { pieces_premiere: r.pieces_premiere.join('\n'), pieces_reinscription: r.pieces_reinscription.join('\n'), pieces_derogation: r.pieces_derogation.join('\n') })
   erreurs.value = {}
   fenetre.value = true
 }
@@ -45,7 +45,7 @@ async function enregistrer() {
   occupe.value = true
   erreurs.value = {}
   try {
-    await liste.value?.regler({ pieces_premiere: enLignes(contenu.pieces_premiere), pieces_reinscription: enLignes(contenu.pieces_reinscription) })
+    await liste.value?.regler({ pieces_premiere: enLignes(contenu.pieces_premiere), pieces_reinscription: enLignes(contenu.pieces_reinscription), pieces_derogation: enLignes(contenu.pieces_derogation) })
     toast.success('Contenu de la fiche enregistré.')
     fenetre.value = false
   }
@@ -65,7 +65,7 @@ async function enregistrer() {
       ref="liste"
       icone="dossier"
       titre="Fiches d'inscription"
-      description="Remplies avec le dossier de chaque doctorant inscrit cette année. Ce qui manque s'écrit à la main."
+      description="Remplies avec le dossier de chaque doctorant réinscrit. En D1, la fiche est vierge."
       adresse="fiches-inscription"
       filtre="niveau"
       colonne="Niveau"
@@ -90,11 +90,18 @@ async function enregistrer() {
             <Textarea v-model="contenu.pieces_premiere" rows="14" class="font-normal" />
             <span v-if="erreurDe('pieces_premiere')" class="font-normal text-destructive">{{ erreurDe('pieces_premiere') }}</span>
           </label>
-          <label class="grid content-start gap-1.5 text-sm font-medium">
-            Réinscription (D2, D3, dérogation)
-            <Textarea v-model="contenu.pieces_reinscription" rows="14" class="font-normal" />
-            <span v-if="erreurDe('pieces_reinscription')" class="font-normal text-destructive">{{ erreurDe('pieces_reinscription') }}</span>
-          </label>
+          <div class="grid content-start gap-4">
+            <label class="grid content-start gap-1.5 text-sm font-medium">
+              Réinscription (D2, D3, dérogation)
+              <Textarea v-model="contenu.pieces_reinscription" rows="8" class="font-normal" />
+              <span v-if="erreurDe('pieces_reinscription')" class="font-normal text-destructive">{{ erreurDe('pieces_reinscription') }}</span>
+            </label>
+            <label class="grid content-start gap-1.5 text-sm font-medium">
+              En plus, pour une dérogation seulement
+              <Textarea v-model="contenu.pieces_derogation" rows="4" class="font-normal" />
+              <span v-if="erreurDe('pieces_derogation')" class="font-normal text-destructive">{{ erreurDe('pieces_derogation') }}</span>
+            </label>
+          </div>
           <p class="text-xs leading-relaxed text-slate-500 sm:col-span-2">Les droits (nationaux et étrangers) viennent des <NuxtLink to="/parametres?onglet=frais" class="font-medium text-brand-700 hover:underline">Frais et tarifs</NuxtLink> ; le compte bancaire, la date limite et l'arrêté, des <NuxtLink to="/parametres" class="font-medium text-brand-700 hover:underline">Paramètres</NuxtLink>.</p>
         </form>
         <DialogFooter>

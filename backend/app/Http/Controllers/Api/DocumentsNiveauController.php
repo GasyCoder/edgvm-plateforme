@@ -91,6 +91,8 @@ class DocumentsNiveauController extends Controller
         return [
             'annee' => $fiche?->anneeLibelle() ?? AnneeUniversitaire::courante()?->libelle,
             'niveau_libelle' => $fiche?->niveauLibelle(),
+            /* Première année : fiche vierge, à remplir par le doctorant */
+            'vierge' => (bool) $fiche?->estVierge(),
             'manques' => $fiche?->manques() ?? [],
             'pieces' => $fiche?->piecesAFournir() ?? [],
             'date_limite' => FicheInscription::dateLimite()?->toDateString(),

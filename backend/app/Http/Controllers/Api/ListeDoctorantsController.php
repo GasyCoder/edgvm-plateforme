@@ -8,13 +8,14 @@ use App\Models\Doctorant;
 use App\Models\ProcesVerbal;
 use App\Models\Seance;
 use App\Support\FichierExcel;
+use App\Support\FichierWord;
 use App\Support\ListeDoctorants;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Liste nominative à imprimer (PDF ou Excel) : filtres de la page Doctorants ou Candidats, personnes choisies, séance, ou séances évaluées.
+ * Liste nominative à imprimer (PDF, Word ou Excel) : filtres de la page Doctorants ou Candidats, personnes choisies, séance, ou séances évaluées.
  */
 class ListeDoctorantsController extends Controller
 {
@@ -27,6 +28,10 @@ class ListeDoctorantsController extends Controller
 
         if ($format === 'xlsx') {
             return FichierExcel::envoyer($liste->excel(), $liste->nomFichier('xlsx'));
+        }
+
+        if ($format === 'docx') {
+            return FichierWord::envoyer($liste->word(), $liste->nomFichier('docx'));
         }
 
         return response($liste->pdf(), 200, [

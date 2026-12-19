@@ -18,9 +18,10 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Fiche d'inscription en doctorat (deux pages), remplie avec le dossier du doctorant : ce que la plateforme ne connaît pas reste
- * en pointillés, à compléter à la main. Une seule fiche pour tous les niveaux, d'après les deux modèles de l'École ; les pièces
- * à fournir suivent le niveau. Sans doctorant, la fiche est vierge (administration seulement). Rien n'est enregistré.
+ * Fiche d'inscription en doctorat (deux pages), en PDF ou en Word, remplie avec le dossier du doctorant : ce que la plateforme ne connaît
+ * pas reste en pointillés, à compléter à la main. En première année, la fiche est toujours vierge (demandé par l'utilisateur) : le
+ * nouveau doctorant la remplit lui-même. Une seule fiche pour tous les niveaux, d'après les deux modèles de l'École ; les pièces
+ * à fournir suivent le niveau. Rien n'est enregistré.
  */
 class FicheInscription
 {
@@ -35,9 +36,9 @@ class FicheInscription
             "Fiche d'inscription remplie et signée",
             "Demande d'inscription adressée au directeur de l'École",
             'Charte du doctorat signée',
-            'Résumé du projet de recherche',
+            'Résumé de la proposition de protocole de recherche',
             'CV avec photo',
-            'Photocopie légalisée des diplômes (Baccalauréat, Licence, Master ou DEA)',
+            'Photocopie certifiée des diplômes (Baccalauréat, Licence, Master ou DEA), légalisée depuis moins de 3 mois',
             'Photocopie légalisée de la CIN',
             "2 photos d'identité récentes",
             "1 bulletin ou extrait d'acte de naissance",
@@ -53,7 +54,12 @@ class FicheInscription
             "Fiche d'inscription remplie et signée",
             'Charte du doctorat signée',
             'Formulaire de rapport du comité de suivi de thèse',
+            "Rapport d'état d'avancement corrigé après les remarques du comité scientifique (10 pages au plus)",
             'Bordereau de versement du droit de réinscription',
+        ],
+        /* En plus de la réinscription, pour une dérogation seulement */
+        'derogation' => [
+            "Demande de dérogation adressée à Madame la Directrice de l'EDGVM, validée et signée par le directeur de thèse",
         ],
     ];
 
@@ -68,6 +74,7 @@ class FicheInscription
         private readonly ?AnneeUniversitaire $annee,
         private readonly ?Doctorant $doctorant = null,
         private readonly ?Inscription $inscription = null,
+        private readonly bool $derogation = false,
     ) {}
 
     /**
@@ -78,12 +85,19 @@ class FicheInscription
     {
         $inscription = self::inscriptionDe($doctorant);
 
-        return $inscription ? new self($inscription->niveau, $inscription->anneeUniversitaire, $doctorant, $inscription) : null;
+        return $inscription ? new self($inscription->niveau, $inscription->anneeUniversitaire, $doctorant, $inscription, $inscription->est_derogation) : null;
     }
 
-    public static function vierge(NiveauDoctorat $niveau): self
+    /** @param  string  $niveau  « D1 », « D2 », « D3 » ou « derogation » */
+    public static function vierge(string $niveau): self
     {
-        return new self($niveau, AnneeUniversitaire::courante());
+        return new self(NiveauDoctorat::tryFrom($niveau) ?? NiveauDoctorat::D3, AnneeUniversitaire::courante(), derogation: $niveau === 'derogation');
+    }
+
+    /** Sans le dossier : fiche vierge demandée par l'École, ou nouveau doctorant de première année */
+    public function estVierge(): bool
+    {
+        return $this->doctorant === null || $this->niveau === NiveauDoctorat::D1;
     }
 
     public static function inscriptionDe(Doctorant $doctorant): ?Inscription
@@ -102,7 +116,7 @@ class FicheInscription
     }
 
     /**
-     * @param  'premiere'|'reinscription'  $type
+     * @param  'premiere'|'reinscription'|'derogation'  $type
      * @return list<string>
      */
     public static function pieces(string $type): array
@@ -126,7 +140,7 @@ class FicheInscription
     /** « Deuxième année (D2) » ; une dérogation est une inscription en troisième année, avec sa mention. */
     public function niveauLibelle(): string
     {
-        return Str::ucfirst(self::NIVEAUX[$this->niveau->value])." ({$this->niveau->value})".($this->inscription?->est_derogation ? ', avec dérogation' : '');
+        return Str::ucfirst(self::NIVEAUX[$this->niveau->value])." ({$this->niveau->value})".($this->derogation ? ', avec dérogation' : '');
     }
 
     public function anneeLibelle(): string
@@ -134,10 +148,14 @@ class FicheInscription
         return (string) $this->annee?->libelle;
     }
 
-    /** Les pièces d'un nouveau doctorant ne sont demandées qu'en D1 */
+    /**
+     * Les pièces d'un nouveau doctorant ne sont demandées qu'en D1 ; une dérogation a les siennes en plus de la réinscription.
+     *
+     * @return list<string>
+     */
     public function piecesAFournir(): array
     {
-        return self::pieces($this->niveau === NiveauDoctorat::D1 ? 'premiere' : 'reinscription');
+        return $this->niveau === NiveauDoctorat::D1 ? self::pieces('premiere') : [...self::pieces('reinscription'), ...($this->derogation ? self::pieces('derogation') : [])];
     }
 
     /**
@@ -147,7 +165,7 @@ class FicheInscription
      */
     public function manques(): array
     {
-        if ($this->doctorant === null) {
+        if ($this->estVierge()) {
             return [];
         }
         $v = $this->valeurs();
@@ -159,9 +177,9 @@ class FicheInscription
         ])->filter(fn (string $valeur): bool => $valeur === '')->keys()->all();
     }
 
-    public function nomFichier(): string
+    public function nomFichier(string $format = 'pdf'): string
     {
-        return 'fiche-inscription-'.Str::lower($this->niveau->value).'-'.($this->doctorant ? Str::slug($this->doctorant->nomComplet()) : 'vierge').'.pdf';
+        return 'fiche-inscription-'.($this->derogation ? 'derogation' : Str::lower($this->niveau->value)).'-'.($this->estVierge() ? 'vierge' : Str::slug($this->doctorant->nomComplet())).'.'.$format;
     }
 
     /**
@@ -169,7 +187,7 @@ class FicheInscription
      */
     public function adresseVerification(): string
     {
-        $contenu = now()->format('Ymd').'-'.($this->inscription->id ?? 0).'-'.$this->niveau->value;
+        $contenu = now()->format('Ymd').'-'.($this->estVierge() ? 0 : $this->inscription->id).'-'.$this->niveau->value;
 
         return rtrim((string) config('app.url'), '/').'/verifier/inscription/'.$contenu.'-'.self::signature($contenu);
     }
@@ -199,29 +217,52 @@ class FicheInscription
      */
     public static function html(Collection $fiches): string
     {
+        return view('inscriptions.fiche', [
+            ...self::contenu($fiches),
+            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+        ])->render();
+    }
+
+    /**
+     * Ce qu'impriment le PDF et le document Word.
+     *
+     * @param  Collection<int, self>  $fiches
+     * @return array{fiches: Collection<int, array<string, mixed>>, sigles: Collection<int, string>, compte: ?array<string, string>, date_limite: ?Carbon}
+     */
+    private static function contenu(Collection $fiches): array
+    {
         $tarif = TypeFrais::query()->where('code', TypeFrais::DROITS_INSCRIPTION)->first();
         $membres = MembreEquipe::query()->orderBy('id')->get();
 
-        return view('inscriptions.fiche', [
+        return [
             'fiches' => $fiches->map(fn (self $fiche): array => [
                 'v' => $valeurs = $fiche->valeurs($membres),
-                'vierge' => $fiche->doctorant === null,
                 'premiere' => $fiche->niveau === NiveauDoctorat::D1,
-                'derogation' => (bool) $fiche->inscription?->est_derogation,
+                'derogation' => $fiche->derogation,
                 'titre_niveau' => Str::ucfirst(self::NIVEAUX[$fiche->niveau->value]).' ('.$fiche->niveau->value.')',
                 'annee' => $fiche->anneeLibelle(),
                 'serre' => mb_strlen($valeurs['sujet']) > self::SUJET_LONG,
                 'pieces' => $pieces = $fiche->piecesAFournir(),
                 'charge' => mb_strlen(implode('', $pieces)) > self::PIECES_LONGUES,
                 'droits' => $fiche->droits($tarif),
-                'qr' => CodeQr::image($fiche->adresseVerification()),
+                'adresse' => $adresse = $fiche->adresseVerification(),
+                'qr' => CodeQr::image($adresse),
             ]),
             'sigles' => EquipeAccueil::query()->ordonnees()->pluck('sigle'),
             'compte' => CompteVersement::donnees(),
             'date_limite' => self::dateLimite(),
-            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
-            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
-        ])->render();
+        ];
+    }
+
+    /**
+     * Document Word à remplir à l'écran ou à imprimer, écrit dans un fichier temporaire dont il renvoie le chemin.
+     *
+     * @param  Collection<int, self>  $fiches
+     */
+    public static function word(Collection $fiches): string
+    {
+        return FicheInscriptionWord::ecrire(...self::contenu($fiches));
     }
 
     /**
@@ -245,7 +286,7 @@ class FicheInscription
     }
 
     /**
-     * Droits à verser : comme dans « Mes paiements », le tarif du doctorant selon son pays et son niveau. Une fiche vierge donne les deux tarifs.
+     * Droits à verser : comme dans « Mes paiements », le tarif du doctorant selon son pays et son niveau (même sur la fiche vierge d'un nouveau). Une fiche sans doctorant donne les deux tarifs.
      *
      * @return array<string, int> libellé (vide s'il n'y en a qu'un) => montant en ariary
      */
@@ -255,7 +296,7 @@ class FicheInscription
             return [];
         }
 
-        $national = $tarif->montantNational($this->inscription?->est_derogation ? 'derogation' : $this->niveau->value);
+        $national = $tarif->montantNational($this->derogation ? 'derogation' : $this->niveau->value);
 
         return array_filter(match (true) {
             $this->doctorant === null && $tarif->montant_etrangers !== null => ['doctorants nationaux' => $national, 'doctorants étrangers' => $tarif->montant_etrangers],
@@ -272,7 +313,7 @@ class FicheInscription
      */
     private function valeurs(?Collection $membres = null): array
     {
-        $d = $this->doctorant?->loadMissing(['user', 'equipeAccueil']);
+        $d = $this->estVierge() ? null : $this->doctorant->loadMissing(['user', 'equipeAccueil']);
         $email = (string) $d?->user?->email;
 
         return [

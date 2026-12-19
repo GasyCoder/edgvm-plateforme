@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { Doctorant, Pagine } from '~/types'
 
 /**
- * Liste à exporter (PDF ou Excel), avec l'en-tête et le QR code : colonnes à cocher (téléphone, e-mail, directeur de thèse...),
+ * Liste à exporter (PDF, Word ou Excel), avec l'en-tête et le QR code : colonnes à cocher (téléphone, e-mail, directeur de thèse...),
  * retenues sur l'appareil ; N° et nom y sont toujours.
  * Depuis Doctorants ou Candidats : la liste affichée, ou des personnes choisies une à une (les lignes cochées s'y ajoutent,
  * d'une page à l'autre). Depuis une séance : les personnes programmées. Depuis Évaluations : les doctorants évalués dans les séances choisies.
@@ -138,7 +138,7 @@ function choisirPremiere() {
 }
 
 const nombre = computed(() => parSeances.value ? resumeEvalues.value.nombre : mode.value === 'choix' && !props.seance ? choisies.value.length : props.total ?? 0)
-function telecharger(format: 'pdf' | 'xlsx') {
+function telecharger(format: 'pdf' | 'docx' | 'xlsx') {
   const query = new URLSearchParams({ qui: props.qui, ordre: ordre.value, titre: titre.value.trim() })
   ;['nom', ...colonnes.value].forEach(c => query.append('colonnes[]', c))
   try { localStorage.setItem(cleColonnes.value, JSON.stringify(colonnes.value)) }
@@ -243,6 +243,7 @@ function telecharger(format: 'pdf' | 'xlsx') {
 
       <DialogFooter class="sticky -bottom-6 z-10 -mx-6 -mb-6 flex-row border-t border-gray-200 bg-background px-6 py-4 *:flex-1 sm:*:flex-none">
         <Button variant="outline" :disabled="!nombre" @click="telecharger('xlsx')"><AppFichier nom="liste.xlsx" class="!h-5 !w-4" /> Excel</Button>
+        <Button variant="outline" :disabled="!nombre" @click="telecharger('docx')"><AppFichier nom="liste.docx" class="!h-5 !w-4" /> Word</Button>
         <Button :disabled="!nombre" @click="telecharger('pdf')"><AppFichier nom="liste.pdf" class="!h-5 !w-4" /> PDF<template v-if="nombre"> ({{ nombre }})</template></Button>
       </DialogFooter>
     </DialogContent>

@@ -724,6 +724,8 @@ export interface DocumentsNiveau {
   fiche: {
     annee: string | null
     niveau_libelle: string | null
+    /** Première année : à remplir par le doctorant */
+    vierge: boolean
     /** Ce que l'École ne connaît pas, à écrire à la main */
     manques: string[]
     pieces: string[]
@@ -769,6 +771,8 @@ export interface ReglagesFicheInscription {
   visible: boolean
   pieces_premiere: string[]
   pieces_reinscription: string[]
+  /** En plus de la réinscription */
+  pieces_derogation: string[]
 }
 
 export type StatutDemande = 'en_attente' | 'prete' | 'delivree' | 'remise' | 'refusee' | 'annulee'

@@ -4,10 +4,11 @@ namespace App\Http\Requests;
 
 use App\Models\DocumentEcole;
 use App\Support\FicheInscription;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Contenu de la fiche d'inscription : pièces à fournir, droits des étrangers, fiche proposée ou non aux doctorants.
+ * Contenu de la fiche d'inscription : pièces à fournir, fiche proposée ou non aux doctorants.
  * Seuls les champs envoyés changent ; une liste de pièces vide reprend celle du modèle de l'École.
  */
 class ReglagesFicheInscriptionRequest extends FormRequest
@@ -31,7 +32,26 @@ class ReglagesFicheInscriptionRequest extends FormRequest
             'pieces_reinscription' => ['sometimes', 'array', 'max:'.self::PIECES_MAX],
             'pieces_premiere.*' => ['nullable', 'string', 'max:120'],
             'pieces_reinscription.*' => ['nullable', 'string', 'max:120'],
+            'pieces_derogation' => ['sometimes', 'array'],
+            'pieces_derogation.*' => ['nullable', 'string', 'max:120'],
         ];
+    }
+
+    /**
+     * Une dérogation imprime les pièces de la réinscription et les siennes : leur total tient aussi sur la fiche.
+     *
+     * @return array<int, callable(Validator): void>
+     */
+    public function after(): array
+    {
+        return [function (Validator $validator): void {
+            $nombre = fn (string $type): int => count(is_array($saisies = $this->input("pieces_{$type}"))
+                ? (array_filter($saisies, filled(...)) ?: FicheInscription::PIECES[$type])
+                : FicheInscription::pieces($type));
+            if ($validator->errors()->isEmpty() && $this->hasAny(['pieces_reinscription', 'pieces_derogation']) && $nombre('reinscription') + $nombre('derogation') > self::PIECES_MAX) {
+                $validator->errors()->add('pieces_derogation', self::PIECES_MAX.' pièces au plus avec celles de la réinscription, pour que la fiche tienne sur deux pages.');
+            }
+        }];
     }
 
     /**
@@ -58,6 +78,7 @@ class ReglagesFicheInscriptionRequest extends FormRequest
             'pieces_reinscription.max' => self::PIECES_MAX.' pièces au plus, pour que la fiche tienne sur deux pages.',
             'pieces_premiere.*.max' => 'Une pièce tient en 120 caractères au plus.',
             'pieces_reinscription.*.max' => 'Une pièce tient en 120 caractères au plus.',
+            'pieces_derogation.*.max' => 'Une pièce tient en 120 caractères au plus.',
         ];
     }
 }

@@ -13,7 +13,7 @@ import type { LigneFicheInscription, Pagine } from '~/types'
 
 /**
  * Fiches remplies avec les dossiers (fiche d'inscription, formulaires du comité de suivi) : un onglet par sorte, recherche, une fiche,
- * plusieurs cochées ou toute la liste dans un PDF (dessiné à l'ouverture, rien n'est enregistré), fiches vierges à remplir à la main et
+ * plusieurs cochées ou toute la liste, en PDF ou en Word (dessiné à l'ouverture, rien n'est enregistré), fiches vierges à remplir à la main et
  * « Proposée aux doctorants ». Le slot « ligne » ajoute une action sous ce qui manque au dossier.
  */
 const props = defineProps<{
@@ -105,10 +105,11 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
         <slot name="actions" :pret="!!data" />
         <DropdownMenu>
           <DropdownMenuTrigger as-child><Button variant="outline" class="bg-white"><FilePlus2 /> Fiche vierge</Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" class="w-72">
-            <DropdownMenuItem v-for="v in vierges" :key="v.lien" as-child>
-              <a :href="v.lien" target="_blank" rel="noopener"><FileText /> {{ v.libelle }}</a>
-            </DropdownMenuItem>
+          <DropdownMenuContent align="end" class="w-80">
+            <div v-for="v in vierges" :key="v.lien" class="flex items-center gap-1">
+              <DropdownMenuItem as-child class="min-w-0 flex-1"><a :href="v.lien" target="_blank" rel="noopener"><FileText /> {{ v.libelle }}</a></DropdownMenuItem>
+              <DropdownMenuItem as-child><a :href="versionWord(v.lien)" :aria-label="`${v.libelle}, en Word`" class="text-slate-600">Word</a></DropdownMenuItem>
+            </div>
           </DropdownMenuContent>
         </DropdownMenu>
       </template>
@@ -137,6 +138,15 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <Button v-if="parties.length === 1" variant="outline" class="bg-white" as-child>
+            <a :href="versionWord(parties[0]!.lien)" title="Télécharger en Word"><AppFichier nom="fiche.docx" class="!h-5 !w-4" /> Word</a>
+          </Button>
+          <DropdownMenu v-else-if="parties.length">
+            <DropdownMenuTrigger as-child><Button variant="outline" class="bg-white"><AppFichier nom="fiche.docx" class="!h-5 !w-4" /> Word <ChevronDown /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-56">
+              <DropdownMenuItem v-for="p in parties" :key="p.lien" as-child><a :href="versionWord(p.lien)"><FileText /> {{ p.libelle }}</a></DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button v-if="cochees.length" variant="ghost" size="icon" aria-label="Tout décocher" title="Tout décocher" @click="cochees = []"><X /></Button>
         </div>
       </div>
@@ -161,7 +171,10 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
             </span>
             <span class="text-sm text-slate-600 @max-4xl/page:hidden">{{ l.equipe }}</span>
             <div class="text-[0.85rem] leading-snug text-slate-600 @max-4xl/page:hidden"><p>{{ l.manques.length ? l.manques.join(', ') : 'Dossier complet' }}</p><slot name="ligne" :ligne="l" /></div>
-            <Button variant="outline" size="sm" class="justify-self-end bg-white" as-child><a :href="l.url" target="_blank" rel="noopener" :aria-label="`Ouvrir la fiche de ${l.nom_complet}`"><FileText /> Ouvrir</a></Button>
+            <div class="flex gap-1.5 justify-self-end @max-xl/page:flex-col">
+              <Button variant="outline" size="sm" class="bg-white" as-child><a :href="l.url" target="_blank" rel="noopener" :aria-label="`Ouvrir la fiche de ${l.nom_complet}`"><FileText /> Ouvrir</a></Button>
+              <Button variant="outline" size="sm" class="bg-white" as-child><a :href="versionWord(l.url)" :aria-label="`Télécharger en Word la fiche de ${l.nom_complet}`">Word</a></Button>
+            </div>
           </li>
         </ul>
       </template>
@@ -189,7 +202,7 @@ defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?
 /* Même seuil que « @4xl/page » : en colonnes */
 @container page (min-width: 56rem) {
   .fiche-colonnes {
-    grid-template-columns: auto minmax(0, 1.1fr) 9rem 5.5rem minmax(0, 1fr) 6.5rem;
+    grid-template-columns: auto minmax(0, 1.1fr) 9rem 5.5rem minmax(0, 1fr) 10.5rem;
     gap: 1.25rem;
   }
 }

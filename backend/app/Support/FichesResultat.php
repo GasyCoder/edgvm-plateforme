@@ -576,7 +576,7 @@ class FichesResultat
      *
      * @return array{pied: string, images: array<int, array{extension: string, contenu: string}>}
      */
-    public static function piedWord(?string $adresse, string $mention = 'Fiche vérifiable en scannant le code.'): array
+    public static function piedWord(?string $adresse, string $mention = 'Fiche vérifiable en scannant le code.', float $hauteurQr = 1.9): array
     {
         $qr = $adresse === null ? null : FichierWord::image(CodeQr::image($adresse));
         $style = ['taille' => 7.5, 'police' => 'Arial'];
@@ -589,7 +589,7 @@ class FichesResultat
 
         return [
             'pied' => FichierWord::bandeau($adresse === null ? [['largeur' => 16.6, 'contenu' => $ecole]] : [
-                ['largeur' => 2.2, 'contenu' => FichierWord::paragraphe($qr ? FichierWord::dessin($qr, 1, 1.9) : '', ['avant' => 3])],
+                ['largeur' => 2.2, 'contenu' => FichierWord::paragraphe($qr ? FichierWord::dessin($qr, 1, $hauteurQr) : '', ['avant' => 3])],
                 ['largeur' => 14.4, 'contenu' => $ecole.$ligne(FichierWord::morceau($mention, $style))],
             ], pied: true).FichierWord::paragraphe(''),
             'images' => $qr ? [$qr] : [],
@@ -597,11 +597,12 @@ class FichesResultat
     }
 
     /**
-     * En-tête officiel, le même que celui des PDF (vue pdf.entete), répété par Word sur chaque page.
+     * En-tête officiel, le même que celui des PDF (vue pdf.entete), répété par Word sur chaque page. Compact : sans les lignes d'étoiles,
+     * comme les PDF qui n'ont pas la place.
      *
      * @return array{0: string, 1: array<int, array{extension: string, contenu: string}>}
      */
-    public static function enteteWord(): array
+    public static function enteteWord(bool $compact = false): array
     {
         $images = [];
         $logo = function (string $cle, float $hauteur) use (&$images): string {
@@ -622,11 +623,11 @@ class FichesResultat
             ['largeur' => 3.6, 'contenu' => FichierWord::paragraphe($logo('logo_gauche', 1.45), ['alignement' => 'center']).$ligne($universite, 7)],
             ['largeur' => 10, 'contenu' => $ligne("REPOBLIKAN'I MADAGASIKARA", 11)
                 .$ligne('Fitiavana - Tanindrazana - Fandrosoana', 7.5, gras: false, italique: true)
-                .$ligne(str_repeat('*', 36), 6, gras: false)
+                .($compact ? '' : $ligne(str_repeat('*', 36), 6, gras: false))
                 .$ligne(ReglagesApplication::universiteEnTete(), 11)
-                .$ligne(str_repeat('*', 36), 6, gras: false)
+                .($compact ? '' : $ligne(str_repeat('*', 36), 6, gras: false))
                 .implode('', array_map(fn (string $texte): string => $ligne($texte, 8.5), ReglagesApplication::ecoleEnTete()))
-                .$ligne(str_repeat('*', 40), 6, gras: false)],
+                .($compact ? '' : $ligne(str_repeat('*', 40), 6, gras: false))],
             ['largeur' => 3, 'contenu' => FichierWord::paragraphe($logo('logo_droite', 2), ['alignement' => 'center'])],
         ]).FichierWord::paragraphe('');
 

@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 /**
  * Formulaires du comité de suivi de thèse, d'après les deux modèles Word de l'École (mêmes textes, même ordre, même nombre de pages) :
  * « Composition du comité » (deux pages, première année) et « Rapport du comité de thèse » (quatre pages, un par rendez-vous). Le dossier
- * remplit l'en-tête, l'encadrement et les personnalités extérieures ; l'avis, les critères, les remarques et les signatures s'écrivent à la main. Rien n'est enregistré.
+ * remplit l'en-tête, l'encadrement et les personnalités extérieures ; l'avis, les critères, les remarques et les signatures s'écrivent à la main. En PDF ou en Word. Rien n'est enregistré.
  */
 class FormulaireComite
 {
@@ -103,9 +103,9 @@ class FormulaireComite
         ])->filter(fn (string $valeur): bool => $valeur === '')->keys()->all();
     }
 
-    public function nomFichier(): string
+    public function nomFichier(string $format = 'pdf'): string
     {
-        return Str::slug($this->type->document()).($this->type->estRapport() ? '-'.$this->type->value : '').'-'.($this->doctorant ? Str::slug($this->doctorant->nomComplet()) : 'vierge').'.pdf';
+        return Str::slug($this->type->document()).($this->type->estRapport() ? '-'.$this->type->value : '').'-'.($this->doctorant ? Str::slug($this->doctorant->nomComplet()) : 'vierge').'.'.$format;
     }
 
     /** Adresse du QR code : jour d'impression, inscription (0 pour un formulaire vierge) et formulaire, signés. */
@@ -140,21 +140,45 @@ class FormulaireComite
      */
     public static function html(Collection $formulaires): string
     {
+        return view('comite.formulaire', [
+            ...self::contenu($formulaires),
+            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
+            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
+        ])->render();
+    }
+
+    /**
+     * Document Word à remplir à l'écran ou à imprimer, écrit dans un fichier temporaire dont il renvoie le chemin.
+     *
+     * @param  Collection<int, self>  $formulaires
+     */
+    public static function word(Collection $formulaires): string
+    {
+        return FormulaireComiteWord::ecrire(...self::contenu($formulaires));
+    }
+
+    /**
+     * Ce qu'impriment le PDF et le document Word.
+     *
+     * @param  Collection<int, self>  $formulaires
+     * @return array{formulaires: Collection<int, array<string, mixed>>, rendez_vous: list<TypeFormulaireComite>, criteres: list<string>, president: array{nom: string, titre: string}}
+     */
+    private static function contenu(Collection $formulaires): array
+    {
         $membres = MembreEquipe::query()->orderBy('id')->get();
 
-        return view('comite.formulaire', [
+        return [
             'formulaires' => $formulaires->map(fn (self $formulaire): array => [
                 'type' => $formulaire->type,
                 'v' => $formulaire->valeurs($membres),
                 'personnalites' => $formulaire->personnalites(),
-                'qr' => CodeQr::image($formulaire->adresseVerification()),
+                'adresse' => $adresse = $formulaire->adresseVerification(),
+                'qr' => CodeQr::image($adresse),
             ]),
             'rendez_vous' => array_values(array_filter(TypeFormulaireComite::cases(), fn (TypeFormulaireComite $type): bool => $type->estRapport())),
             'criteres' => self::CRITERES,
             'president' => ['nom' => ReglagesActes::texte('signataire_nom'), 'titre' => ReglagesActes::texte('signataire_titre')],
-            'logo_gauche' => ReglagesActes::dataUri(ReglagesActes::image('logo_gauche'), 'logo_gauche'),
-            'logo_droite' => ReglagesActes::dataUri(ReglagesActes::image('logo_droite'), 'logo_droite'),
-        ])->render();
+        ];
     }
 
     /**

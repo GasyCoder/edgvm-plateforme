@@ -70,6 +70,18 @@ it('gives the school the list of students as a PDF and as an Excel file, under t
         ->toContain('Co-directeur')->toContain('Co-encadrant');
 });
 
+it('gives the same list in Word, in landscape, with the chosen columns only', function (): void {
+    $doctorant = inscrit('Rabe', $this->ead2, ['sujet_these' => 'Les lémuriens & la forêt']);
+
+    $word = $this->actingAs($this->admin)->get(route('listes.telecharger', ['format' => 'docx', 'titre' => 'Doctorants retardataires']))->assertOk()->assertDownload('doctorants-retardataires-2026-12-14.docx')->streamedContent();
+    expect(texteWord($word))->toContain('DOCTORANTS RETARDATAIRES', 'RABE Aina', 'LES LÉMURIENS & LA FORÊT', 'Dr COENCADRANT Rabe', 'EAD 2 : ', 'Liste arrêtée à 1 doctorant.')->not->toContain($doctorant->user->email)
+        ->and(texteWord($word, brut: true))->toContain('w:orient="landscape"', '<w:tblHeader/>');
+
+    $contacts = $this->get(route('listes.telecharger', ['format' => 'docx', 'colonnes' => ['email']]))->assertOk()->streamedContent();
+    expect(texteWord($contacts))->toContain($doctorant->user->email)->not->toContain('LÉMURIENS');
+    $this->actingAs($doctorant->user)->get(route('listes.telecharger', ['format' => 'docx']))->assertForbidden();
+});
+
 it('numbers the people from 1, in alphabetical order, by team or by level', function (string $ordre, array $noms): void {
     inscrit('Zafy', $this->ead2, niveau: NiveauDoctorat::D3);
     inscrit('Rabe', $this->ead10, niveau: NiveauDoctorat::D1);

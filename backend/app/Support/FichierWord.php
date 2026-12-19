@@ -20,14 +20,18 @@ class FichierWord
 
     private const ESPACES = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
         .' xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
-        .' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+        .' xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"'
+        .' xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" mc:Ignorable="w14"';
+
+    /** Largeur et hauteur d'une feuille A4, en centimètres */
+    private const FEUILLE = [21.0, 29.7];
 
     private const DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 
     /**
      * Écrit le document dans un fichier temporaire et renvoie son chemin.
      *
-     * @param  array<int, array{corps: string, pied: string, images: array<int, array{extension: string, contenu: string}>}>  $sections  corps et pied : paragraphes (voir paragraphe()) ; images du pied
+     * @param  array<int, array{corps: string, pied: string, images: array<int, array{extension: string, contenu: string}>, sans_entete?: bool, paysage?: bool, marges?: array{haut: float, bas: float, cotes: float}}>  $sections  corps et pied : paragraphes (voir paragraphe()) ; images du pied ; marges en centimètres
      * @param  string  $entete  contenu de l'en-tête ; ses images sont citées par leur rang : rId1, rId2...
      * @param  array<int, array{extension: string, contenu: string}>  $images
      */
@@ -49,7 +53,7 @@ class FichierWord
             .'<Override PartName="/word/document.xml" ContentType="'.$types.'.document.main+xml"/>'
             .'<Override PartName="/word/styles.xml" ContentType="'.$types.'.styles+xml"/>'
             .'<Override PartName="/word/numbering.xml" ContentType="'.$types.'.numbering+xml"/>'
-            .'<Override PartName="/word/header1.xml" ContentType="'.$types.'.header+xml"/>'
+            .'<Override PartName="/word/header1.xml" ContentType="'.$types.'.header+xml"/><Override PartName="/word/header2.xml" ContentType="'.$types.'.header+xml"/>'
             .implode('', array_map(fn (int $rang): string => '<Override PartName="/word/footer'.($rang + 1).'.xml" ContentType="'.$types.'.footer+xml"/>', array_keys($sections)))
             .'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
         $archive->addFromString('_rels/.rels', self::relations([
@@ -61,7 +65,7 @@ class FichierWord
         $archive->addFromString('word/_rels/document.xml.rels', self::relations([
             [$relations.'/styles', 'styles.xml'], [$relations.'/header', 'header1.xml'],
             ...array_map(fn (int $rang): array => [$relations.'/footer', 'footer'.($rang + 1).'.xml'], array_keys($sections)),
-            [$relations.'/numbering', 'numbering.xml'],
+            [$relations.'/numbering', 'numbering.xml'], [$relations.'/header', 'header2.xml'],
         ]));
         /* Une seule liste à puces (numId 1), comme celle de Word : un retour à la ligne dans Word continue la liste */
         $archive->addFromString('word/numbering.xml', self::DECLARATION.'<w:numbering '.self::ESPACES.'><w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>'
@@ -74,6 +78,8 @@ class FichierWord
             .'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
         $archive->addFromString('word/document.xml', self::DECLARATION.'<w:document '.self::ESPACES.'><w:body>'.self::sections($sections).'</w:body></w:document>');
         $archive->addFromString('word/header1.xml', self::DECLARATION.'<w:hdr '.self::ESPACES.'>'.$entete.'</w:hdr>');
+        /* En-tête vide des sections « sans_entete » : sans lui, Word reprendrait celui de la section d'avant */
+        $archive->addFromString('word/header2.xml', self::DECLARATION.'<w:hdr '.self::ESPACES.'>'.self::paragraphe('').'</w:hdr>');
 
         $joindre = function (string $partie, array $images) use ($archive, $relations): void {
             $liens = [];
@@ -98,21 +104,35 @@ class FichierWord
     /**
      * Corps du document : chaque section porte ses réglages de page, sauf la dernière, dont les réglages ferment le document.
      *
-     * @param  array<int, array{corps: string, pied: string, images: array<int, array{extension: string, contenu: string}>}>  $sections
+     * @param  array<int, array{corps: string, pied: string, images: array<int, array{extension: string, contenu: string}>, sans_entete?: bool, paysage?: bool, marges?: array{haut: float, bas: float, cotes: float}}>  $sections
      */
     private static function sections(array $sections): string
     {
         $corps = '';
         foreach ($sections as $rang => $section) {
-            /* rId1 : styles ; rId2 : en-tête ; puis un pied par section */
-            $reglages = '<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId'.($rang + 3).'"/>'
-                .'<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1247" w:bottom="1871" w:left="1247" w:header="567" w:footer="454" w:gutter="0"/></w:sectPr>';
+            /* rId1 : styles ; rId2 : en-tête ; puis un pied par section, la liste à puces et l'en-tête vide */
+            $entete = ($section['sans_entete'] ?? false) ? count($sections) + 4 : 2;
+            $reglages = '<w:sectPr><w:headerReference w:type="default" r:id="rId'.$entete.'"/><w:footerReference w:type="default" r:id="rId'.($rang + 3).'"/>'
+                .self::miseEnPage($section['paysage'] ?? false, $section['marges'] ?? null).'</w:sectPr>';
             $corps .= $section['corps'].($rang === array_key_last($sections)
                 ? $reglages
                 : '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>'.$reglages.'</w:pPr></w:p>');
         }
 
         return $corps;
+    }
+
+    /**
+     * @param  array{haut: float, bas: float, cotes: float}|null  $marges
+     */
+    private static function miseEnPage(bool $paysage, ?array $marges): string
+    {
+        [$largeur, $hauteur] = $paysage ? array_reverse(self::FEUILLE) : self::FEUILLE;
+        $cotes = $marges === null ? 1247 : self::twips($marges['cotes']);
+
+        return '<w:pgSz w:w="'.self::twips($largeur).'" w:h="'.self::twips($hauteur).'"'.($paysage ? ' w:orient="landscape"' : '').'/>'
+            .'<w:pgMar w:top="'.($marges === null ? 1134 : self::twips($marges['haut'])).'" w:right="'.$cotes.'" w:bottom="'.($marges === null ? 1871 : self::twips($marges['bas'])).'" w:left="'.$cotes.'"'
+            .' w:header="'.($marges === null ? 567 : 340).'" w:footer="'.($marges === null ? 454 : 284).'" w:gutter="0"/>';
     }
 
     /**
@@ -127,16 +147,19 @@ class FichierWord
     }
 
     /**
-     * Un paragraphe. Espaces en points, retrait à gauche, ou marges des deux côtés, en centimètres ; puce : paragraphe de la liste à puces.
+     * Un paragraphe. Espaces en points, retrait à gauche, ou marges des deux côtés, en centimètres ; puce : paragraphe de la liste à puces ;
+     * fond : couleur derrière la ligne ; points : arrêts de tabulation (centimètres) précédés de pointillés, pour écrire à la main.
      *
      * @param  string  $contenu  morceaux de texte (voir morceau()) ou image
-     * @param  array{alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, suspendu?: float, marges?: float, solidaire?: bool, puce?: bool}  $options
+     * @param  array{fond?: string, points?: array<int, float>, alignement?: 'left'|'center'|'right'|'both', avant?: float, apres?: float, interligne?: float, retrait?: float, suspendu?: float, marges?: float, solidaire?: bool, puce?: bool}  $options
      */
     public static function paragraphe(string $contenu, array $options = []): string
     {
         return '<w:p><w:pPr>'
             .(($options['solidaire'] ?? false) ? '<w:keepNext/>' : '')
             .(($options['puce'] ?? false) ? '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>' : '')
+            .(isset($options['fond']) ? '<w:shd w:val="clear" w:color="auto" w:fill="'.$options['fond'].'"/>' : '')
+            .(($options['points'] ?? []) === [] ? '' : '<w:tabs>'.implode('', array_map(fn (float $cm): string => '<w:tab w:val="left" w:leader="dot" w:pos="'.self::twips($cm).'"/>', $options['points'])).'</w:tabs>')
             .'<w:spacing w:before="'.(int) round(($options['avant'] ?? 0) * 20).'" w:after="'.(int) round(($options['apres'] ?? 0) * 20).'" w:line="'.(int) round(($options['interligne'] ?? 1) * 240).'" w:lineRule="auto"/>'
             .(isset($options['retrait']) ? '<w:ind w:left="'.(int) round($options['retrait'] * 567).'"'.(isset($options['suspendu']) ? ' w:hanging="'.(int) round($options['suspendu'] * 567).'"' : '').'/>' : '')
             .(isset($options['marges']) ? '<w:ind w:left="'.(int) round($options['marges'] * 567).'" w:right="'.(int) round($options['marges'] * 567).'"/>' : '')
@@ -152,13 +175,14 @@ class FichierWord
     /**
      * Un morceau de texte d'une même mise en forme ; les retours à la ligne sont gardés.
      *
-     * @param  array{gras?: bool, italique?: bool, souligne?: bool, indice?: bool, taille?: float, police?: string}  $options
+     * @param  array{gras?: bool, italique?: bool, souligne?: bool, indice?: bool, taille?: float, police?: string, couleur?: string}  $options
      */
     public static function morceau(string $texte, array $options = []): string
     {
         $style = (isset($options['police']) ? '<w:rFonts w:ascii="'.$options['police'].'" w:hAnsi="'.$options['police'].'" w:cs="'.$options['police'].'"/>' : '')
             .(($options['gras'] ?? false) ? '<w:b/>' : '')
             .(($options['italique'] ?? false) ? '<w:i/>' : '')
+            .(isset($options['couleur']) ? '<w:color w:val="'.$options['couleur'].'"/>' : '')
             .(isset($options['taille']) ? '<w:sz w:val="'.(int) round($options['taille'] * 2).'"/>' : '')
             .(($options['souligne'] ?? false) ? '<w:u w:val="single"/>' : '')
             .(($options['indice'] ?? false) ? '<w:vertAlign w:val="subscript"/>' : '');
@@ -166,6 +190,44 @@ class FichierWord
 
         return '<w:r><w:rPr>'.$style.'</w:rPr>'
             .implode('<w:br/>', array_map(fn (string $ligne): string => '<w:t xml:space="preserve">'.self::texte($ligne).'</w:t>', $lignes)).'</w:r>';
+    }
+
+    /**
+     * Texte avec des cases à cocher : « ☐ » et « ☒ » deviennent des cases que l'on coche d'un clic dans Word.
+     *
+     * @param  array{gras?: bool, italique?: bool, taille?: float, police?: string, couleur?: string}  $options
+     */
+    public static function morceauAvecCases(string $texte, array $options = []): string
+    {
+        return implode('', array_map(
+            fn (string $partie): string => in_array($partie, ['☐', '☒'], true) ? self::caseACocher($partie === '☒', $options['taille'] ?? 10) : self::morceau($partie, $options),
+            preg_split('/([☐☒])/u', $texte, flags: PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [],
+        ));
+    }
+
+    private static function caseACocher(bool $cochee, float $taille): string
+    {
+        return '<w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="'.($cochee ? 1 : 0).'"/><w14:checkedState w14:val="2612" w14:font="MS Gothic"/><w14:uncheckedState w14:val="2610" w14:font="MS Gothic"/></w14:checkbox></w:sdtPr>'
+            .'<w:sdtContent><w:r><w:rPr><w:rFonts w:ascii="MS Gothic" w:hAnsi="MS Gothic" w:eastAsia="MS Gothic" w:hint="eastAsia"/><w:sz w:val="'.(int) round($taille * 2).'"/></w:rPr><w:t>'.($cochee ? '☒' : '☐').'</w:t></w:r></w:sdtContent></w:sdt>'
+            .self::morceau(' ', ['taille' => $taille]);
+    }
+
+    /**
+     * Une ligne de formulaire : chaque libellé est suivi de sa valeur en gras ou, sans valeur, de pointillés jusqu'à « fin »
+     * (centimètres depuis la marge).
+     *
+     * @param  array<int, array{0: string, 1: string, 2: float}>  $champs  libellé (avec ses cases), valeur, fin
+     * @param  array{taille?: float, police?: string, couleur?: string}  $style
+     * @param  array{avant?: float, apres?: float, interligne?: float}  $options
+     */
+    public static function champs(array $champs, array $style = [], array $options = []): string
+    {
+        $contenu = '';
+        foreach ($champs as $rang => [$libelle, $valeur]) {
+            $contenu .= self::morceauAvecCases(($rang > 0 ? '   ' : '').$libelle.' ', $style).($valeur === '' ? self::tabulation() : self::morceau($valeur, [...$style, 'gras' => true]));
+        }
+
+        return self::paragraphe($contenu, [...$options, 'points' => array_column(array_filter($champs, fn (array $champ): bool => $champ[1] === ''), 2)]);
     }
 
     /**
@@ -204,29 +266,54 @@ class FichierWord
      */
     public static function tableau(array $largeurs, array $entete, array $lignes, float $hauteur = 0.9, float $taille = 11): string
     {
-        $twips = fn (float $cm): int => (int) round($cm * 567);
-        $filet = fn (string $cote): string => '<w:'.$cote.' w:val="single" w:sz="6" w:space="0" w:color="000000"/>';
-        $ligne = function (array $cellules, bool $enTete) use ($largeurs, $twips, $hauteur, $taille): string {
-            $xml = '<w:tr><w:trPr><w:cantSplit/>'.($enTete ? '<w:tblHeader/>' : '').'<w:trHeight w:val="'.$twips($enTete ? 0.75 : $hauteur).'" w:hRule="atLeast"/></w:trPr>';
+        $cellule = fn (array $c, bool $enTete): array => [
+            'contenu' => self::paragraphe(self::morceau($c['texte'], ['gras' => $enTete || ($c['gras'] ?? false), 'taille' => $taille]), ['alignement' => $c['alignement'] ?? ($enTete ? 'center' : 'left'), 'solidaire' => $c['solidaire'] ?? false]),
+            'colonnes' => $c['colonnes'] ?? 1,
+            ...($enTete ? ['fond' => 'E7E9EE'] : []),
+        ];
+
+        return self::grille($largeurs, [
+            ['cellules' => array_map(fn (array $c): array => $cellule($c, true), $entete), 'hauteur' => 0.75, 'entete' => true],
+            ...array_map(fn (array $cellules): array => ['cellules' => array_map(fn (array $c): array => $cellule($c, false), $cellules), 'hauteur' => $hauteur], $lignes),
+        ]);
+    }
+
+    /**
+     * Tableau à filets dont chaque cellule contient des paragraphes ; largeurs et hauteurs minimales en centimètres.
+     * Une ligne « entete » est répétée en haut de chaque page ; « fusion » réunit une cellule (restart) avec celle de dessous (continue).
+     *
+     * @param  array<int, float>  $largeurs
+     * @param  array<int, array{cellules: array<int, array{contenu: string, colonnes?: int, fond?: string, haut?: bool, fusion?: 'restart'|'continue'}>, hauteur?: float, entete?: bool}>  $lignes
+     * @param  string  $filets  couleur des filets
+     * @param  float  $marge  entre un filet et le texte, à gauche et à droite
+     */
+    public static function grille(array $largeurs, array $lignes, string $filets = '000000', float $marge = 0.18): string
+    {
+        $xml = '<w:tbl><w:tblPr><w:tblW w:w="'.self::twips(array_sum($largeurs)).'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>'
+            .implode('', array_map(fn (string $cote): string => '<w:'.$cote.' w:val="single" w:sz="6" w:space="0" w:color="'.$filets.'"/>', ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'])).'</w:tblBorders><w:tblLayout w:type="fixed"/>'
+            .'<w:tblCellMar><w:left w:w="'.self::twips($marge).'" w:type="dxa"/><w:right w:w="'.self::twips($marge).'" w:type="dxa"/></w:tblCellMar></w:tblPr>'
+            .'<w:tblGrid>'.implode('', array_map(fn (float $cm): string => '<w:gridCol w:w="'.self::twips($cm).'"/>', $largeurs)).'</w:tblGrid>';
+
+        foreach ($lignes as $ligne) {
+            $xml .= '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="'.self::twips($ligne['hauteur'] ?? 0.6).'" w:hRule="atLeast"/>'.(($ligne['entete'] ?? false) ? '<w:tblHeader/>' : '').'</w:trPr>';
             $colonne = 0;
-            foreach ($cellules as $cellule) {
+            foreach ($ligne['cellules'] as $cellule) {
                 $fusion = max(1, $cellule['colonnes'] ?? 1);
-                $largeur = array_sum(array_slice($largeurs, $colonne, $fusion));
+                $xml .= '<w:tc><w:tcPr><w:tcW w:w="'.self::twips(array_sum(array_slice($largeurs, $colonne, $fusion))).'" w:type="dxa"/>'.($fusion > 1 ? '<w:gridSpan w:val="'.$fusion.'"/>' : '')
+                    .(isset($cellule['fusion']) ? '<w:vMerge w:val="'.$cellule['fusion'].'"/>' : '')
+                    .(isset($cellule['fond']) ? '<w:shd w:val="clear" w:color="auto" w:fill="'.$cellule['fond'].'"/>' : '').'<w:vAlign w:val="'.(($cellule['haut'] ?? false) ? 'top' : 'center').'"/></w:tcPr>'
+                    .$cellule['contenu'].'</w:tc>';
                 $colonne += $fusion;
-                $xml .= '<w:tc><w:tcPr><w:tcW w:w="'.$twips($largeur).'" w:type="dxa"/>'.($fusion > 1 ? '<w:gridSpan w:val="'.$fusion.'"/>' : '')
-                    .($enTete ? '<w:shd w:val="clear" w:color="auto" w:fill="E7E9EE"/>' : '').'<w:vAlign w:val="center"/></w:tcPr>'
-                    .self::paragraphe(self::morceau($cellule['texte'], ['gras' => $enTete || ($cellule['gras'] ?? false), 'taille' => $taille]), ['alignement' => $cellule['alignement'] ?? ($enTete ? 'center' : 'left'), 'solidaire' => $cellule['solidaire'] ?? false])
-                    .'</w:tc>';
             }
+            $xml .= '</w:tr>';
+        }
 
-            return $xml.'</w:tr>';
-        };
+        return $xml.'</w:tbl>';
+    }
 
-        return '<w:tbl><w:tblPr><w:tblW w:w="'.$twips(array_sum($largeurs)).'" w:type="dxa"/><w:jc w:val="center"/><w:tblBorders>'
-            .implode('', array_map($filet, ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'])).'</w:tblBorders><w:tblLayout w:type="fixed"/>'
-            .'<w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>'
-            .'<w:tblGrid>'.implode('', array_map(fn (float $cm): string => '<w:gridCol w:w="'.$twips($cm).'"/>', $largeurs)).'</w:tblGrid>'
-            .$ligne($entete, true).implode('', array_map(fn (array $cellules): string => $ligne($cellules, false), $lignes)).'</w:tbl>';
+    private static function twips(float $centimetres): int
+    {
+        return (int) round($centimetres * 567);
     }
 
     /**

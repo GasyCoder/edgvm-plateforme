@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
 
 /**
  * Liste nominative à imprimer ou à afficher (doctorants, retardataires, candidats...) : numéro d'ordre, thème de thèse,
- * directeur, co-directeur et co-encadrant, en PDF et en Excel, avec l'en-tête de l'École et un QR code.
+ * directeur, co-directeur et co-encadrant, en PDF, en Word et en Excel, avec l'en-tête de l'École et un QR code.
  * Colonnes au choix (`COLONNES`, demandé par l'utilisateur) : téléphone, e-mail, directeur de thèse... ; sans choix, celles de `COLONNES_PAR_DEFAUT`,
  * jamais de matricule ni de coordonnées. Jamais de paiement.
  */
@@ -53,6 +53,9 @@ class ListeDoctorants
     ];
 
     public const array COLONNES_PAR_DEFAUT = ['nom', 'niveau', 'equipe', 'theme', 'directeur', 'co_directeur', 'co_encadrant'];
+
+    /** Largeur du tableau dans le document Word (A4 paysage moins les marges), en centimètres */
+    private const float LARGEUR_WORD = 27.7;
 
     /** Place que les autres colonnes laissent au thème ; au-delà, toutes se resserrent ensemble */
     private const int PART_SANS_THEME_MAX = 75;
@@ -310,6 +313,42 @@ class ListeDoctorants
         $dompdf->getCanvas()->page_text(752, 572, 'Page {PAGE_NUM} sur {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('Helvetica'), 7.5, [0.35, 0.35, 0.35]);
 
         return $pdf->output();
+    }
+
+    /**
+     * Document Word A4 paysage, la même liste que le PDF, écrit dans un fichier temporaire dont il renvoie le chemin.
+     */
+    public function word(): string
+    {
+        $colonnes = $this->colonnes();
+        $largeurs = array_map(fn (float $part): float => round(self::LARGEUR_WORD * $part / 100, 2), self::largeurs($colonnes));
+        $style = ['police' => 'Arial', 'taille' => match (true) {
+            count($colonnes) > 12 => 6,
+            count($colonnes) > 9 => 7.5,
+            default => 9,
+        }];
+        $ligne = fn (string $texte, array $plus = [], array $options = []): string => FichierWord::paragraphe(FichierWord::morceau($texte, [...$style, ...$plus]), $options);
+        $cellule = fn (string $cle, array $colonne, string $texte, array $plus = []): array => ['contenu' => $ligne($texte, $plus, ['alignement' => ($colonne['centre'] ?? false) ? 'center' : 'left', 'avant' => 1.5, 'apres' => 1.5])];
+        $equipes = (isset($colonnes['equipe']) ? $this->lignes : collect())->where('equipe_nom', '!=', '')->pluck('equipe_nom', 'equipe')->sortKeys(SORT_NATURAL);
+        $signature = ['retrait' => 17.5, 'solidaire' => true];
+
+        $corps = $ligne(Str::upper($this->titre), ['gras' => true, 'taille' => 13], ['alignement' => 'center'])
+            .$ligne($this->precisions(), ['taille' => 9], ['alignement' => 'center', 'avant' => 2, 'apres' => 6])
+            .FichierWord::grille(array_values($largeurs), [
+                ['entete' => true, 'cellules' => array_map(fn (string $cle, array $colonne): array => [...$cellule($cle, $colonne, $colonne['court'] ?? $colonne['titre'], ['gras' => true, 'couleur' => 'FFFFFF']), 'fond' => '14563F'], array_keys($colonnes), $colonnes)],
+                ...$this->lignes->map(fn (array $personne): array => ['cellules' => array_map(fn (string $cle, array $colonne): array => $cellule($cle, $colonne, (string) $personne[$cle], ['gras' => $colonne['gras'] ?? false]), array_keys($colonnes), $colonnes)])->all(),
+            ], 'B9C2BD', count($colonnes) > 9 ? 0.06 : 0.18)
+            .$equipes->map(fn (string $nom, string $sigle): string => $ligne("{$sigle} : {$nom}", ['taille' => 8]))->prepend($equipes->isEmpty() ? '' : $ligne("Équipes d'accueil", ['gras' => true, 'taille' => 8], ['avant' => 8]))->implode('')
+            .$ligne('Liste arrêtée à '.self::compter($this->lignes->count(), $this->genre()).'.', ['taille' => 9], ['avant' => 10, 'solidaire' => true])
+            .$ligne('Fait à '.ReglagesActes::texte('ville').', le '.GabaritActe::dateLongue(now()), ['taille' => 9], $signature)
+            .$ligne(ReglagesActes::texte('signataire_fonction'), ['taille' => 9], $signature)
+            .$ligne(ReglagesApplication::directeurAvecGrade(), ['taille' => 9, 'gras' => true], ['retrait' => 17.5, 'avant' => 45]);
+        [$entete, $images] = FichesResultat::enteteWord(compact: true);
+
+        return FichierWord::ecrire([[
+            'corps' => $corps, 'paysage' => true, 'marges' => ['haut' => 0.8, 'bas' => 2.3, 'cotes' => 1.0],
+            ...FichesResultat::piedWord($this->adresseVerification(), 'Liste vérifiable en scannant le code.', 1.35),
+        ]], $entete, $images, $this->titre);
     }
 
     /**
