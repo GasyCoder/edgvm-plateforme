@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Fusion simple de deux dossiers de la même personne : le dossier absorbé n'a ni paiement ni acte délivré.
- * Ses inscriptions (années libres), passages, PV, pièces, versements déclarés et commission de lecture passent au dossier gardé,
+ * Ses inscriptions (années libres), passages, PV, pièces, versements déclarés, commission de lecture et comité de suivi passent au dossier gardé,
  * puis il est supprimé avec son compte ; les valeurs choisies champ par champ sont reportées sur le dossier gardé.
  */
 class FusionnerDoctorants
@@ -93,6 +93,7 @@ class FusionnerDoctorants
             PieceJointe::query()->where('doctorant_id', $absorbe->id)->update(['doctorant_id' => $garde->id]);
             DeclarationVersement::query()->where('doctorant_id', $absorbe->id)->update(['doctorant_id' => $garde->id]);
             $this->fusionnerCommission($garde, $absorbe);
+            $this->fusionnerComite($garde, $absorbe);
 
             $anomalie?->update(['doctorant_id' => $garde->id, 'doctorant_lie_id' => null]);
             Anomalie::query()->where('doctorant_lie_id', $absorbe->id)->delete();
@@ -166,6 +167,14 @@ class FusionnerDoctorants
             }
         }
         $absorbe->commissionLecture()->detach();
+    }
+
+    /** Les personnalités du dossier gardé d'abord, complétées par celles de l'autre, deux au plus. */
+    private function fusionnerComite(Doctorant $garde, Doctorant $absorbe): void
+    {
+        $ids = $garde->comiteSuivi()->get()->concat($absorbe->comiteSuivi()->get())->pluck('id')->unique()->take(2)->values();
+        $garde->comiteSuivi()->sync($ids->mapWithKeys(fn (int $id, int $i): array => [$id => ['ordre' => $i + 1]])->all());
+        $absorbe->comiteSuivi()->detach();
     }
 
     /**

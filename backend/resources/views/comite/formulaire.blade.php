@@ -74,6 +74,7 @@
 
 @if ($f['type']->estRapport())
 <div class="page">
+    @php($v += ['p1' => $f['personnalites'][0]['nom_avec_titre'] ?? '', 'p2' => $f['personnalites'][1]['nom_avec_titre'] ?? ''])
     @include('pdf.entete', ['logo_gauche' => $logo_gauche, 'logo_droite' => $logo_droite])
     <table class="intitule"><tr>
         <td class="cote"></td>
@@ -190,8 +191,8 @@
     <p class="regle" style="margin: 14pt 4pt">Le(s) soussigné(s), directeur(s) et co-encadrant(s) de thèse de l'étudiant sus-désigné, propose(nt) comme membres du Comité de Suivi de Thèse (CST) les deux personnalités suivantes :</p>
     <table class="cadre grise" style="table-layout: fixed">
         <tr><th style="width: 26%">Identification</th><th>1<sup>ère</sup> personnalité</th><th>2<sup>nde</sup> personnalité</th></tr>
-        @foreach (['Nom et prénoms' => 2, 'Grade' => 1, "Établissement d'affectation" => 2, 'Adresse complète' => 2, 'Contact (tél. et e-mail)' => 2] as $libelle => $lignes)
-            <tr><td>{{ $libelle }}</td>@for ($i = 0; $i < 2; $i++)<td style="padding-bottom: 9pt">{!! str_repeat('<div class="points"></div>', $lignes) !!}</td>@endfor</tr>
+        @foreach (['nom' => ['Nom et prénoms', 2], 'grade' => ['Grade', 1], 'etablissement' => ["Établissement d'affectation", 2], 'adresse' => ['Adresse complète', 2], 'contact' => ['Contact (tél. et e-mail)', 2]] as $cle => [$libelle, $lignes])
+            <tr><td>{{ $libelle }}</td>@for ($i = 0; $i < 2; $i++)<td style="padding-bottom: 9pt">{!! filled($f['personnalites'][$i][$cle] ?? null) ? e($f['personnalites'][$i][$cle]) : str_repeat('<div class="points"></div>', $lignes) !!}</td>@endfor</tr>
         @endforeach
     </table>
 

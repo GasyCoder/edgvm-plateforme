@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CalendarPlus, ClipboardCheck, FileUp, GraduationCap, FileUser, IdCard, Mail, MoreHorizontal, Network, Paperclip, Pencil, Phone, Send, Stamp, Trash2, TriangleAlert, UserRound, Wallet } from '@lucide/vue'
+import { CalendarPlus, ClipboardCheck, FileUp, GraduationCap, FileUser, IdCard, Mail, MoreHorizontal, Network, Paperclip, Pencil, Phone, Printer, Send, Stamp, Trash2, TriangleAlert, UserRound, Users, Wallet } from '@lucide/vue'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { toast } from 'vue-sonner'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,7 @@ const dialogueInscription = ref(false)
 const inscriptionModifiee = ref<Inscription | null>(null)
 const envoiLien = ref(false)
 const suppression = ref(false)
+const dialogueComite = ref(false)
 
 /* Lettre de demande et période d'une dérogation déjà enregistrée */
 const dialogueDemande = ref(false)
@@ -238,6 +239,19 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
                 </div>
               </div>
             </div>
+            <div v-if="estSuperAdmin || doctorant.comite_suivi?.length" class="flex flex-wrap items-start justify-between gap-3 border-t border-gray-200 px-5 py-4 text-sm">
+              <div class="min-w-0">
+                <p class="text-xs text-slate-500">Comité de suivi, personnalités extérieures</p>
+                <p v-for="p in doctorant.comite_suivi" :key="p.nom_avec_titre" class="mt-0.5 text-slate-700">{{ p.nom_avec_titre }}<span v-if="p.etablissement" class="text-slate-500">, {{ p.etablissement }}</span></p>
+                <p v-if="!doctorant.comite_suivi?.length" class="mt-0.5 text-slate-700">Non renseignées</p>
+              </div>
+              <div v-if="estSuperAdmin" class="flex flex-none flex-wrap gap-2">
+                <Button size="sm" variant="outline" @click="dialogueComite = true"><Users /> {{ doctorant.comite_suivi?.length ? 'Modifier' : 'Ajouter' }}</Button>
+                <Button v-if="doctorant.statut === 'actif' && (doctorant.inscription_courante || doctorant.derniere_inscription)" size="sm" variant="outline" as-child>
+                  <a :href="`/telechargements/doctorants/${doctorant.id}/formulaire-comite.pdf`" target="_blank" rel="noopener"><Printer /> Formulaire</a>
+                </Button>
+              </div>
+            </div>
           </section>
 
           <section class="carte-app overflow-hidden" aria-labelledby="titre-inscriptions">
@@ -345,5 +359,6 @@ useHead(() => ({ title: doctorant.value ? doctorant.value.nom_complet : 'Dossier
     <DialogueSuppressionDoctorants v-if="estSuperAdmin" v-model:open="suppression" :doctorants="[{ id: doctorant.id, nom_complet: doctorant.nom_complet }]" @supprime="navigateTo('/doctorants')" />
     <DialogueDemandeDerogation v-if="doctorant.peut.modifier" v-model:open="dialogueDemande" :inscription="inscriptionDemande" @enregistre="refresh()" />
     <DialogueInscription v-if="doctorant.peut.modifier" v-model:open="dialogueInscription" :doctorant="doctorant" :inscription="inscriptionModifiee" @enregistree="refresh()" />
+    <DialogueComiteSuivi v-if="estSuperAdmin" v-model:open="dialogueComite" :doctorant="{ id: doctorant.id, nom_complet: doctorant.nom_complet, equipe: doctorant.equipe?.sigle }" :comite="doctorant.comite_suivi ?? []" @enregistre="refresh()" />
   </div>
 </template>

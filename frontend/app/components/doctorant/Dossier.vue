@@ -43,6 +43,7 @@ const reperes = computed(() => {
 const encadrement = computed<Repere[]>(() => [
   { libelle: "Équipe d'accueil", valeur: doctorant.value?.equipe?.sigle ?? 'Non renseignée', detail: doctorant.value?.equipe?.nom, icone: Network },
   ...(encadrants.value.length ? encadrants.value : [['Directeur de thèse', 'Non renseigné']] as [string, string][]).map(([libelle, valeur], i) => ({ libelle, valeur, icone: i ? UserRound : GraduationCap })),
+  ...(doctorant.value?.comite_suivi?.length ? [{ libelle: 'Comité de suivi', valeur: doctorant.value.comite_suivi.map(p => p.nom_avec_titre).join(', '), icone: UsersRound }] : []),
 ])
 const encadrants = computed(() => {
   const d = doctorant.value

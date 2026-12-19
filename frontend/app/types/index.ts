@@ -42,8 +42,22 @@ export interface MembreEquipe {
   fonction_libelle: string
   specialite: string | null
   etablissement: string | null
+  adresse: string | null
   email: string | null
   telephone: string | null
+}
+
+/** Personnalité extérieure du comité de suivi ; les coordonnées ne sont données qu'à l'administration */
+export interface PersonnaliteComite {
+  nom_avec_titre: string
+  etablissement: string | null
+  id?: number
+  nom?: string
+  titre?: string | null
+  equipe?: string | null
+  adresse?: string | null
+  email?: string | null
+  telephone?: string | null
 }
 
 export interface Utilisateur {
@@ -163,6 +177,8 @@ export interface Doctorant {
   directeur_these?: string | null
   co_directeur?: string | null
   co_encadrant?: string | null
+  /** Personnalités extérieures du comité de suivi (fiche d'un doctorant), dans l'ordre */
+  comite_suivi?: PersonnaliteComite[]
   statut: 'candidat' | 'actif' | 'suspendu' | 'abandon' | 'diplome'
   statut_libelle: string
   est_candidat?: boolean
@@ -742,6 +758,7 @@ export interface LigneFicheInscription {
   niveau: string | null
   /** Formulaire du comité : « Proposition », « RDV 1 »... */
   formulaire?: string | null
+  comite_suivi?: PersonnaliteComite[]
   manques: string[]
   url: string
 }

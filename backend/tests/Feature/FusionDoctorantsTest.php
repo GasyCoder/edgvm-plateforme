@@ -55,6 +55,7 @@ it('merges two files of the same person', function (): void {
     $piece = PieceJointe::factory()->for($absorbe)->create();
     $membre = MembreEquipe::factory()->create();
     $absorbe->commissionLecture()->attach($membre);
+    $absorbe->comiteSuivi()->attach($membre, ['ordre' => 1]);
     $compteAbsorbe = $absorbe->user;
 
     $this->actingAs($admin)->postJson(route('anomalies.fusionner', $anomalie), [
@@ -70,7 +71,8 @@ it('merges two files of the same person', function (): void {
         ->and($passage->fresh()->doctorant_id)->toBe($garde->id)
         ->and($pv->fresh()->doctorant_id)->toBe($garde->id)
         ->and($piece->fresh()->doctorant_id)->toBe($garde->id)
-        ->and($garde->commissionLecture()->pluck('membres_equipe.id')->all())->toBe([$membre->id]);
+        ->and($garde->commissionLecture()->pluck('membres_equipe.id')->all())->toBe([$membre->id])
+        ->and($garde->comiteSuivi()->pluck('membres_equipe.id')->all())->toBe([$membre->id]);
 });
 
 it('keeps the e-mail of the absorbed file without breaking uniqueness', function (): void {

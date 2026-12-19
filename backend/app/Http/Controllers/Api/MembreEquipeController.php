@@ -130,6 +130,10 @@ class MembreEquipeController extends Controller
             return response()->json(['message' => $membre->nomAvecTitre().' est membre d\'une commission de lecture : retirez cette personne de la commission avant de la supprimer.'], 409);
         }
 
+        if ($membre->comitesSuivi()->exists()) {
+            return response()->json(['message' => $membre->nomAvecTitre().' est dans le comité de suivi d\'un doctorant : retirez cette personne du comité avant de la supprimer.'], 409);
+        }
+
         $membre->delete();
 
         return response()->noContent();
@@ -175,19 +179,19 @@ class MembreEquipeController extends Controller
     }
 
     /**
-     * Supprime les personnes cochées, sauf celles d'une séance ou d'une commission de lecture : elles sont gardées et nommées.
+     * Supprime les personnes cochées, sauf celles d'une séance, d'une commission de lecture ou d'un comité de suivi : elles sont gardées et nommées.
      */
     public function supprimerLot(LotMembresEquipeRequest $request): JsonResponse
     {
-        [$gardes, $libres] = $request->selection()->withExists(['passages', 'commissionsLecture'])->get()
-            ->partition(fn (MembreEquipe $membre): bool => $membre->passages_exists || $membre->commissions_lecture_exists);
+        [$gardes, $libres] = $request->selection()->withExists(['passages', 'commissionsLecture', 'comitesSuivi'])->get()
+            ->partition(fn (MembreEquipe $membre): bool => $membre->passages_exists || $membre->commissions_lecture_exists || $membre->comites_suivi_exists);
         DB::transaction(fn () => $libres->each->delete());
 
         $nombre = $libres->count();
         $noms = $gardes->map(fn (MembreEquipe $membre) => $membre->nomAvecTitre())->values();
         $messages = array_filter([
             $nombre > 0 ? ($nombre > 1 ? "{$nombre} membres d'équipe supprimés." : "1 membre d'équipe supprimé.") : null,
-            $noms->isNotEmpty() ? ($noms->count() > 1 ? 'Gardés' : 'Gardé').', dans une séance ou une commission de lecture : '.$noms->implode(', ').'.' : null,
+            $noms->isNotEmpty() ? ($noms->count() > 1 ? 'Gardés' : 'Gardé').', dans une séance, une commission de lecture ou un comité de suivi : '.$noms->implode(', ').'.' : null,
         ]);
 
         return response()->json([

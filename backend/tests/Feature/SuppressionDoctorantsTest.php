@@ -50,6 +50,7 @@ it('deletes the whole file of a student: account, registrations, fees, presentat
     $passage = Passage::factory()->for($this->doctorant)->create();
     $passage->intervenants()->attach(MembreEquipe::factory()->create()->id, ['role' => 'moderateur']);
     $this->doctorant->commissionLecture()->attach(MembreEquipe::factory()->create()->id);
+    $this->doctorant->comiteSuivi()->attach(MembreEquipe::factory()->create()->id, ['ordre' => 1]);
     $this->actingAs($this->admin)->post(route('pieces.store', $this->doctorant->uuid), ['fichier' => UploadedFile::fake()->create('diplome.pdf', 20, 'application/pdf'), 'categorie' => 'autre'], ['Accept' => 'application/json'])->assertCreated();
     $chemin = PieceJointe::query()->where('doctorant_id', $this->doctorant->id)->value('chemin');
     $autre = Doctorant::factory()->create();

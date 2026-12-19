@@ -24,7 +24,7 @@ const FONCTIONS: [FonctionMembre, string, string][] = [
 const api = useApi()
 const { equipes } = useReferentiels()
 const AUCUNE = 'aucune'
-const vide = () => ({ equipe: props.equipe ? String(props.equipe.id) : AUCUNE, nom: '', titre: '', fonction: (props.equipe ? 'encadrant' : 'membre') as FonctionMembre, specialite: '', etablissement: 'Université de Mahajanga', email: '', telephone: '' })
+const vide = () => ({ equipe: props.equipe ? String(props.equipe.id) : AUCUNE, nom: '', titre: '', fonction: (props.equipe ? 'encadrant' : 'membre') as FonctionMembre, specialite: '', etablissement: 'Université de Mahajanga', adresse: '', email: '', telephone: '' })
 const formulaire = reactive(vide())
 const erreurs = ref<Record<string, string>>({})
 const envoi = ref(false)
@@ -33,7 +33,7 @@ watch(ouvert, (estOuvert) => {
   if (!estOuvert) return
   const m = props.membre
   Object.assign(formulaire, m
-    ? { equipe: m.equipe_accueil_id ? String(m.equipe_accueil_id) : AUCUNE, nom: m.nom, titre: m.titre ?? '', fonction: m.fonction, specialite: m.specialite ?? '', etablissement: m.etablissement ?? '', email: m.email ?? '', telephone: m.telephone ?? '' }
+    ? { equipe: m.equipe_accueil_id ? String(m.equipe_accueil_id) : AUCUNE, nom: m.nom, titre: m.titre ?? '', fonction: m.fonction, specialite: m.specialite ?? '', etablissement: m.etablissement ?? '', adresse: m.adresse ?? '', email: m.email ?? '', telephone: m.telephone ?? '' }
     : vide())
   erreurs.value = {}
 }, { immediate: true })
@@ -105,6 +105,9 @@ async function enregistrer() {
           </ChampFormulaire>
           <ChampFormulaire libelle="Établissement" pour="membre-etablissement" :erreur="erreurs.etablissement">
             <Input id="membre-etablissement" v-model="formulaire.etablissement" maxlength="255" />
+          </ChampFormulaire>
+          <ChampFormulaire libelle="Adresse" pour="membre-adresse" :erreur="erreurs.adresse" class="sm:col-span-2">
+            <Input id="membre-adresse" v-model="formulaire.adresse" placeholder="BP 652, Mahajanga 401" maxlength="255" />
           </ChampFormulaire>
           <ChampFormulaire libelle="Adresse e-mail" pour="membre-email" :erreur="erreurs.email">
             <Input id="membre-email" v-model="formulaire.email" type="email" maxlength="190" />

@@ -363,6 +363,16 @@ class Doctorant extends Model
     }
 
     /**
+     * Personnalités extérieures du comité de suivi de thèse (deux au plus), dans l'ordre du formulaire.
+     *
+     * @return BelongsToMany<MembreEquipe, $this>
+     */
+    public function comiteSuivi(): BelongsToMany
+    {
+        return $this->belongsToMany(MembreEquipe::class, 'comite_suivi')->withPivot('ordre')->withTimestamps()->orderByPivot('ordre');
+    }
+
+    /**
      * Année de la première rentrée (2022 pour 2022-2023) : la plus ancienne inscription connue, ou l'année
      * du numéro de carte si elle est plus ancienne (« 025-18 » : 2017-2018), les années antérieures
      * n'ayant pas toutes été saisies. Null si rien ne permet de la connaître.

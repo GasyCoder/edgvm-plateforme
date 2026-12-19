@@ -26,7 +26,7 @@ class MembreEquipeRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge(collect(['nom', 'titre', 'specialite', 'etablissement'])
+        $this->merge(collect(['nom', 'titre', 'specialite', 'etablissement', 'adresse'])
             ->filter(fn (string $champ) => is_string($this->input($champ)))
             ->mapWithKeys(fn (string $champ) => [$champ => Str::squish($this->input($champ)) ?: null])
             ->all());
@@ -57,6 +57,7 @@ class MembreEquipeRequest extends FormRequest
             'fonction' => ['required', Rule::enum(FonctionMembre::class)],
             'specialite' => ['nullable', 'string', 'max:255'],
             'etablissement' => ['nullable', 'string', 'max:255'],
+            'adresse' => ['nullable', 'string', 'max:255'],
             'email' => ['nullable', 'email', 'max:190', Rule::unique('membres_equipe', 'email')->ignore($this->route('membre'))],
             'telephone' => ['nullable', 'string', 'regex:'.Telephone::FORMAT],
         ];

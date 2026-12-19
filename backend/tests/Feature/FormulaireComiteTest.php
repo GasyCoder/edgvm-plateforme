@@ -83,7 +83,7 @@ it('fills the composition of the committee of a new student', function (): void 
     $doctorant = doctorantDuComite($this->annee, NiveauDoctorat::D1, ['date_inscription' => '2026-12-10'], ['sujet_these' => 'Étude des plantes', 'directeur_these' => null]);
 
     expect(formulaireHtml($doctorant))->toContain('Composition du Comité de Suivi de Thèse', '10/12/2026', 'ÉTUDE DES PLANTES', 'Visa du laboratoire')->not->toContain('RAPPORT DU COMITÉ')
-        ->and(FormulaireComite::de($doctorant->fresh())->manques())->toBe(['Directeur de thèse']);
+        ->and(FormulaireComite::de($doctorant->fresh())->manques())->toBe(['Directeur de thèse', 'Personnalités extérieures']);
 });
 
 it('keeps the number of pages of the model, even with the longest file', function (): void {

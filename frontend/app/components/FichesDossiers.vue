@@ -14,7 +14,7 @@ import type { LigneFicheInscription, Pagine } from '~/types'
 /**
  * Fiches remplies avec les dossiers (fiche d'inscription, formulaires du comité de suivi) : un onglet par sorte, recherche, une fiche,
  * plusieurs cochées ou toute la liste dans un PDF (dessiné à l'ouverture, rien n'est enregistré), fiches vierges à remplir à la main et
- * « Proposée aux doctorants ».
+ * « Proposée aux doctorants ». Le slot « ligne » ajoute une action sous ce qui manque au dossier.
  */
 const props = defineProps<{
   icone: NomIcone
@@ -95,7 +95,7 @@ async function proposer(visible: boolean) {
     toast.error(messageErreur(e))
   }
 }
-defineExpose({ regler, reglages: computed(() => data.value?.reglages) })
+defineExpose({ regler, actualiser: refresh, reglages: computed(() => data.value?.reglages) })
 </script>
 
 <template>
@@ -153,13 +153,14 @@ defineExpose({ regler, reglages: computed(() => data.value?.reglages) })
               <NuxtLink :to="`/doctorants/${l.id}`" class="text-[0.95rem] font-medium leading-snug text-slate-800 hover:text-brand-700 hover:underline">{{ l.nom_complet }}</NuxtLink>
               <p class="text-[0.8rem] text-slate-500">{{ l.matricule }}<span class="@4xl/page:hidden">, {{ [l.formulaire, l.niveau, l.equipe].filter(Boolean).join(', ') }}</span></p>
               <p v-if="l.manques.length" class="mt-0.5 text-[0.8rem] leading-snug text-slate-600 @4xl/page:hidden">À écrire : {{ l.manques.join(', ') }}</p>
+              <div class="@4xl/page:hidden"><slot name="ligne" :ligne="l" /></div>
             </div>
             <span class="flex items-center gap-2 @max-4xl/page:hidden">
               <span class="whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold" :class="l.formulaire || (l.niveau?.startsWith('D') && l.niveau.length === 2) ? 'bg-brand-50 text-brand-800' : 'bg-sun-100 text-sun-700'">{{ l.formulaire ?? l.niveau }}</span>
               <span v-if="l.formulaire" class="text-xs text-slate-500">{{ l.niveau }}</span>
             </span>
             <span class="text-sm text-slate-600 @max-4xl/page:hidden">{{ l.equipe }}</span>
-            <span class="text-[0.85rem] leading-snug text-slate-600 @max-4xl/page:hidden">{{ l.manques.length ? l.manques.join(', ') : 'Dossier complet' }}</span>
+            <div class="text-[0.85rem] leading-snug text-slate-600 @max-4xl/page:hidden"><p>{{ l.manques.length ? l.manques.join(', ') : 'Dossier complet' }}</p><slot name="ligne" :ligne="l" /></div>
             <Button variant="outline" size="sm" class="justify-self-end bg-white" as-child><a :href="l.url" target="_blank" rel="noopener" :aria-label="`Ouvrir la fiche de ${l.nom_complet}`"><FileText /> Ouvrir</a></Button>
           </li>
         </ul>

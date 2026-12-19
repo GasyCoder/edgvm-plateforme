@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { Loader2, UserRound } from '@lucide/vue'
 import { Input } from '@/components/ui/input'
+import type { MembreEquipe } from '~/types'
 
 /**
  * Nom d'une personne choisie dans les membres d'équipe (« Pr RAKOTO Jean »), avec recherche en tapant.
  * Une personne absente du répertoire peut être écrite librement.
  */
-interface Personne { id: number, nom_avec_titre: string, fonction_libelle: string, equipe: { sigle: string } | null }
-
-defineProps<{ id?: string }>()
+/** `sansTitre` : n'écrit que le nom, le grade a son propre champ ; `choisi` donne la personne prise dans le répertoire */
+const props = defineProps<{ id?: string, sansTitre?: boolean }>()
+const emit = defineEmits<{ choisi: [personne: MembreEquipe] }>()
 const valeur = defineModel<string>({ default: '' })
 
 const api = useApi()
 const ouvert = ref(false)
-const personnes = ref<Personne[]>([])
+const personnes = ref<MembreEquipe[]>([])
 const chargement = ref(false)
 const actif = ref(-1)
 let minuterie: ReturnType<typeof setTimeout> | undefined
@@ -25,7 +26,7 @@ async function chercher() {
   try {
     const query = new URLSearchParams({ par_page: '20' })
     if (valeur.value.trim()) query.append('recherche', valeur.value.trim())
-    const resultat = (await api<{ data: Personne[] }>(`/api/membres-equipe?${query.toString()}`)).data
+    const resultat = (await api<{ data: MembreEquipe[] }>(`/api/membres-equipe?${query.toString()}`)).data
     if (numero === requete) {
       personnes.value = resultat
       actif.value = -1
@@ -47,9 +48,10 @@ function ouvrir() {
   ouvert.value = true
   chercher()
 }
-function choisir(p: Personne) {
-  valeur.value = p.nom_avec_titre
+function choisir(p: MembreEquipe) {
+  valeur.value = props.sansTitre ? p.nom : p.nom_avec_titre
   ouvert.value = false
+  emit('choisi', p)
 }
 function clavier(e: KeyboardEvent) {
   if (!ouvert.value || !personnes.value.length) return

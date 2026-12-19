@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ApiPubliqueController;
 use App\Http\Controllers\Api\AuthentificationController;
 use App\Http\Controllers\Api\AvisSoutenanceController;
 use App\Http\Controllers\Api\CandidatController;
+use App\Http\Controllers\Api\ComiteSuiviController;
 use App\Http\Controllers\Api\CommissionLectureController;
 use App\Http\Controllers\Api\CompteController;
 use App\Http\Controllers\Api\DeclarationVersementController;
@@ -124,6 +125,7 @@ Route::middleware(['auth:sanctum', CompteActif::class, 'throttle:api', ModeMaint
     Route::post('/doctorants/{doctorant}/inscriptions', [InscriptionController::class, 'store'])->name('inscriptions.store');
     Route::post('/doctorants/{doctorant}/photo', [PhotoDoctorantController::class, 'store'])->name('doctorants.photo.store');
     Route::put('/doctorants/{doctorant}/these', [DossierTheseController::class, 'update'])->name('doctorants.these');
+    Route::put('/doctorants/{doctorant}/comite-suivi', [ComiteSuiviController::class, 'update'])->name('doctorants.comite-suivi');
     Route::put('/doctorants/{doctorant}/commission-lecture', [CommissionLectureController::class, 'update'])->name('doctorants.commission');
     Route::post('/doctorants/{doctorant}/commission-lecture/informer', [CommissionLectureController::class, 'informer'])->name('doctorants.commission.informer');
     Route::post('/doctorants/{doctorant}/rappel-livre', [DossierTheseController::class, 'rappeler'])->name('doctorants.rappel-livre');

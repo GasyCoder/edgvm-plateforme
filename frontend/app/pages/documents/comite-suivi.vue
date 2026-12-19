@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import type { LigneFicheInscription } from '~/types'
+
 /*
  * Formulaires du comité de suivi de thèse, remplis avec les dossiers (`FichesDossiers`) : composition du comité en première année, puis
  * rapport à chaque rendez-vous. La plateforme choisit le formulaire d'après le niveau.
+ * Les deux personnalités extérieures d'un doctorant s'ajoutent depuis sa ligne, ou depuis sa fiche.
  */
 definePageMeta({ roles: ['super_admin'] })
 useHead({ title: 'Comité de suivi' })
@@ -20,18 +23,36 @@ const MESSAGES = {
   retire: 'Les doctorants ne voient plus leur formulaire.',
   vide: 'Aucun doctorant actif ne doit remplir ce formulaire.',
 }
+const liste = ref<{ actualiser: () => unknown } | null>(null)
+const dialogue = ref(false)
+const ligne = ref<LigneFicheInscription | null>(null)
+function composer(l: LigneFicheInscription) {
+  ligne.value = l
+  dialogue.value = true
+}
 </script>
 
 <template>
-  <FichesDossiers
-    icone="evaluations"
-    titre="Comité de suivi de thèse"
-    description="Proposition du comité en première année, puis rapport à chaque rendez-vous, remplis avec le dossier. Avis et signatures s'écrivent à la main."
-    adresse="formulaires-comite"
-    filtre="type"
-    colonne="Formulaire"
-    :onglets="ONGLETS"
-    :vierges="VIERGES"
-    :messages="MESSAGES"
-  />
+  <div>
+    <FichesDossiers
+      ref="liste"
+      icone="evaluations"
+      titre="Comité de suivi de thèse"
+      description="Proposition du comité en première année, puis rapport à chaque rendez-vous, remplis avec le dossier. Avis et signatures s'écrivent à la main."
+      adresse="formulaires-comite"
+      filtre="type"
+      colonne="Formulaire"
+      :onglets="ONGLETS"
+      :vierges="VIERGES"
+      :messages="MESSAGES"
+    >
+      <template #ligne="{ ligne: l }">
+        <p class="mt-0.5 text-[0.8rem] leading-snug text-slate-500">
+          <template v-if="l.comite_suivi?.length"><span class="me-1.5">{{ l.comite_suivi.map(p => p.nom_avec_titre).join(', ') }}</span></template>
+          <button type="button" class="font-medium text-brand-700 underline-offset-2 hover:underline" :aria-label="`Personnalités extérieures de ${l.nom_complet}`" @click="composer(l)">{{ l.comite_suivi?.length ? 'Modifier' : 'Ajouter les personnalités' }}</button>
+        </p>
+      </template>
+    </FichesDossiers>
+    <DialogueComiteSuivi v-if="ligne" v-model:open="dialogue" :doctorant="ligne" :comite="ligne.comite_suivi ?? []" @enregistre="liste?.actualiser()" />
+  </div>
 </template>

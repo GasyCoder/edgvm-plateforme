@@ -19,7 +19,7 @@ use Illuminate\Support\Str;
 /**
  * Formulaires du comité de suivi de thèse, d'après les deux modèles Word de l'École (mêmes textes, même ordre, même nombre de pages) :
  * « Composition du comité » (deux pages, première année) et « Rapport du comité de thèse » (quatre pages, un par rendez-vous). Le dossier
- * remplit l'en-tête et l'encadrement ; l'avis, les critères, les remarques et les signatures s'écrivent à la main. Rien n'est enregistré.
+ * remplit l'en-tête, l'encadrement et les personnalités extérieures ; l'avis, les critères, les remarques et les signatures s'écrivent à la main. Rien n'est enregistré.
  */
 class FormulaireComite
 {
@@ -27,7 +27,7 @@ class FormulaireComite
     public const LOT_MAX = 50;
 
     /** Relations lues pour remplir un formulaire */
-    public const RELATIONS = ['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire', 'inscriptions.anneeUniversitaire'];
+    public const RELATIONS = ['user', 'equipeAccueil', 'inscriptionCourante.anneeUniversitaire', 'derniereInscription.anneeUniversitaire', 'inscriptions.anneeUniversitaire', 'comiteSuivi.equipeAccueil'];
 
     public const CRITERES = [
         'Connaissance du sujet', 'Connaissances scientifiques générales', 'Curiosité scientifique et motivation', 'Capacité à formuler des hypothèses',
@@ -95,6 +95,11 @@ class FormulaireComite
         return $this->doctorant === null ? [] : collect([
             'Directeur de thèse' => $v['directeur'],
             ...($this->type->estRapport() ? [] : ['Sujet de thèse' => $v['sujet'], 'Date de première inscription' => $v['premiere_inscription']]),
+            ...match (count($this->personnalites())) {
+                0 => ['Personnalités extérieures' => ''],
+                1 => ['Deuxième personnalité extérieure' => ''],
+                default => [],
+            },
         ])->filter(fn (string $valeur): bool => $valeur === '')->keys()->all();
     }
 
@@ -141,6 +146,7 @@ class FormulaireComite
             'formulaires' => $formulaires->map(fn (self $formulaire): array => [
                 'type' => $formulaire->type,
                 'v' => $formulaire->valeurs($membres),
+                'personnalites' => $formulaire->personnalites(),
                 'qr' => CodeQr::image($formulaire->adresseVerification()),
             ]),
             'rendez_vous' => array_values(array_filter(TypeFormulaireComite::cases(), fn (TypeFormulaireComite $type): bool => $type->estRapport())),
@@ -185,6 +191,23 @@ class FormulaireComite
             'co_directeur' => $encadrant($d?->co_directeur),
             'co_encadrant' => $encadrant($d?->co_encadrant),
         ];
+    }
+
+    /**
+     * Personnalités extérieures enregistrées dans le dossier, dans l'ordre ; une valeur vide laisse la place d'écrire.
+     *
+     * @return list<array{nom_avec_titre: string, nom: string, grade: string, etablissement: string, adresse: string, contact: string}>
+     */
+    private function personnalites(): array
+    {
+        return $this->doctorant === null ? [] : $this->doctorant->loadMissing('comiteSuivi')->comiteSuivi->map(fn (MembreEquipe $membre): array => [
+            'nom_avec_titre' => $membre->nomAvecTitre(),
+            'nom' => $membre->nom,
+            'grade' => (string) $membre->titre,
+            'etablissement' => (string) $membre->etablissement,
+            'adresse' => (string) $membre->adresse,
+            'contact' => implode(', ', array_filter([Telephone::lisible($membre->telephone), $membre->email])),
+        ])->values()->all();
     }
 
     private static function signature(string $contenu): string

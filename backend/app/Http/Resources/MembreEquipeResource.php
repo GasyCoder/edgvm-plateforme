@@ -27,6 +27,7 @@ class MembreEquipeResource extends JsonResource
             'fonction_libelle' => $this->fonction->libelle(),
             'specialite' => $this->specialite,
             'etablissement' => $this->etablissement,
+            'adresse' => $this->adresse,
             'email' => $this->email,
             'telephone' => $this->telephone,
             'passages_count' => $this->whenCounted('passages'),

@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * ou personne extérieure sans équipe. Répertoire réutilisé pour les modérateurs et les jurys.
  */
 #[Table('membres_equipe')]
-#[Fillable(['equipe_accueil_id', 'nom', 'titre', 'fonction', 'specialite', 'etablissement', 'email', 'telephone'])]
+#[Fillable(['equipe_accueil_id', 'nom', 'titre', 'fonction', 'specialite', 'etablissement', 'adresse', 'email', 'telephone'])]
 class MembreEquipe extends Model
 {
     /** @use HasFactory<MembreEquipeFactory> */
@@ -55,7 +55,16 @@ class MembreEquipe extends Model
             ->orWhereRaw('lower(specialite) like ?', [$motif]));
     }
 
-    /** « Pr RAKOTO Jean » : titre puis nom, tel qu'on l'écrit dans un acte. */
+    /**
+     * Doctorants dont la personne est une personnalité extérieure du comité de suivi.
+     *
+     * @return BelongsToMany<Doctorant, $this>
+     */
+    public function comitesSuivi(): BelongsToMany
+    {
+        return $this->belongsToMany(Doctorant::class, 'comite_suivi')->withPivot('ordre')->withTimestamps();
+    }
+
     /**
      * Doctorants dont la personne est membre de la commission de lecture.
      *
@@ -83,6 +92,7 @@ class MembreEquipe extends Model
             ]);
     }
 
+    /** « Pr RAKOTO Jean » : titre puis nom, tel qu'on l'écrit dans un acte. */
     public function nomAvecTitre(): string
     {
         return trim(($this->titre ? $this->titre.' ' : '').$this->nom);

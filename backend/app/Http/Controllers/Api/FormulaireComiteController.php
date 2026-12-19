@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\TypeFormulaireComite;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PersonnaliteComiteResource;
 use App\Models\Doctorant;
 use App\Models\DocumentEcole;
 use App\Models\Reglage;
@@ -42,6 +43,7 @@ class FormulaireComiteController extends Controller
                     'niveau' => $doctorant->niveauConnu(),
                     'formulaire' => $formulaire?->type()->court(),
                     'manques' => $formulaire?->manques() ?? [],
+                    'comite_suivi' => PersonnaliteComiteResource::collection($doctorant->comiteSuivi),
                     'url' => "/telechargements/doctorants/{$doctorant->uuid}/formulaire-comite.pdf",
                 ];
             }),

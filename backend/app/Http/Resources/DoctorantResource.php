@@ -64,6 +64,8 @@ class DoctorantResource extends JsonResource
             'directeur_these' => $this->directeur_these,
             'co_directeur' => $this->co_directeur,
             'co_encadrant' => $this->co_encadrant,
+            /* Personnalités extérieures du comité de suivi de thèse */
+            'comite_suivi' => $this->when(! $this->estCandidat() && $this->relationLoaded('comiteSuivi'), fn () => PersonnaliteComiteResource::collection($this->comiteSuivi)),
             'statut' => $this->statut->value,
             'statut_libelle' => $this->statut->libelle(),
             'est_candidat' => $this->estCandidat(),
